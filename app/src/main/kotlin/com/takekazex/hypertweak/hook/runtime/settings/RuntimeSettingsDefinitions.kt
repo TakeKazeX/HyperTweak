@@ -80,7 +80,7 @@ internal object RuntimeSettingsDefinitions {
     private val nativeKeys = setOf(LauncherDesktopKeys.KEY_ICON_THEME_MODE, LauncherDesktopKeys.KEY_ICON_THEME_COLOR, LauncherDesktopKeys.KEY_GRID, LauncherDesktopKeys.KEY_ICON_SIZE_PERCENT, PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON, PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS,
         PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS, PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT,
         PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION, PlatformSettingsKeys.KEY_RECENTS_CARD_HAPTIC, PlatformSettingsKeys.KEY_FOLDER_STACK_PREVIEW, PlatformSettingsKeys.KEY_ANDROID_WIDGET_STACK, PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK,
-        PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, "prefs_epoch")
+        PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, "prefs_epoch")
     private val aospUiKeys = setOf(
         PlatformSettingsKeys.KEY_AOSP_POWER_MENU, PlatformSettingsKeys.KEY_AOSP_VOLUME_PANEL,
         PlatformSettingsKeys.KEY_AOSP_VOLUME_HAPTIC_MIUI, PlatformSettingsKeys.KEY_EXTEND_UNLOCK_FIX,
@@ -214,6 +214,8 @@ internal object RuntimeSettingsDefinitions {
         RuntimeSettingsGroups.NATIVE_FILE_PICKER to Group(setOf("android", "com.android.photopicker"), strict = setOf(PlatformSettingsKeys.KEY_NATIVE_FILE_PICKER, PlatformSettingsKeys.KEY_NATIVE_PICKER)),
         RuntimeSettingsGroups.PACKAGE_MANAGER to Group(setOf("android"), strict = PackageManagerSettingsKeys.keys),
         RuntimeSettingsGroups.AOSP_INSTALLER to Group(setOf("android"), strict = setOf(PlatformSettingsKeys.KEY_AOSP_PACKAGE_INSTALLER)),
+        // The launcher shows the item natively; system_server routes its click to the share page.
+        RuntimeSettingsGroups.LAUNCHER_SHARE_ROUTE to Group(setOf("android"), strict = setOf(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU)),
         RuntimeSettingsGroups.AOSP_SYSTEM_UI to Group(systemUi, strict = aospUiKeys),
         RuntimeSettingsGroups.AOSP_SECURITY to Group(setOf("com.miui.securitycenter"), strict = aospSecurityKeys),
         RuntimeSettingsGroups.DARK_MODE to Group(setOf("android"), strict = setOf(PlatformSettingsKeys.KEY_DARK_MODE_IMMEDIATE_SCHEDULE)),
@@ -225,7 +227,7 @@ internal object RuntimeSettingsDefinitions {
         ),
         RuntimeSettingsGroups.SCREENSHOT to Group(setOf("com.miui.screenshot"), keys = setOf(ScreenshotSettingsKeys.KEY_SCREENSHOT_AUTO_FRAME, ScreenshotSettingsKeys.KEY_SCREENSHOT_FRAME_EDITOR_MODE, ScreenshotSettingsKeys.KEY_SCREENSHOT_COPY_TO_CLIPBOARD, ScreenshotSettingsKeys.KEY_SCREENSHOT_PICTURES_DIRECTORY, ScreenshotSettingsKeys.KEY_SCREENSHOT_HIDE_STATUS_BAR)),
         RuntimeSettingsGroups.BACK to Group(systemUi + setOf("android", "com.miui.home"), keys = backKeys),
-        RuntimeSettingsGroups.NATIVE to Group(systemUi + "com.miui.home", keys = nativeKeys, strict = setOf(PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK, PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU)),
+        RuntimeSettingsGroups.NATIVE to Group(systemUi + "com.miui.home", keys = nativeKeys, strict = setOf(PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK, PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU)),
         // The app-volume switch reaches both the SystemUI dialog and system_server's MiSound entry gate.
         RuntimeSettingsGroups.VOLUME to Group(systemUi + "android", keys = setOf(PlatformSettingsKeys.KEY_VOLUME_KEY_STEP_ENABLED, PlatformSettingsKeys.KEY_VOLUME_KEY_STEP_COUNT, PlatformSettingsKeys.KEY_VOLUME_KEY_STEP_SCOPE, PlatformSettingsKeys.KEY_VOLUME_FIRST_PRESS, SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME)),
         RuntimeSettingsGroups.XMSF to Group(setOf("com.xiaomi.xmsf"), keys = setOf(PlatformSettingsKeys.KEY_XMSF_UNLOCK_FOCUS_AUTH)),

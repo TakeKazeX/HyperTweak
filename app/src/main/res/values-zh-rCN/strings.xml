@@ -1699,6 +1699,10 @@
     <string name="settings_android_widget_stack_summary">允许安卓小组件加入同尺寸的 Widget 堆叠</string>
     <string name="settings_launcher_small_window_menu_title">图标菜单显示小窗</string>
     <string name="settings_launcher_small_window_menu_summary">在桌面图标长按菜单中显示小窗选项，系统应用也可使用。重新打开菜单后生效</string>
+    <string name="settings_launcher_share_app_menu_title">图标菜单显示分享</string>
+    <string name="settings_launcher_share_app_menu_summary">在桌面图标长按菜单中显示分享应用，系统应用也可分享，分包应用会打包为一个 .apks 文件。重新打开菜单后生效</string>
+    <string name="launcher_share_app_packing">正在打包 %d 个 APK…</string>
+    <string name="launcher_share_app_failed">无法分享此应用</string>
     <string name="back_indicator_material_title">HyperOS（高级材质）</string>
     <string name="back_gesture_haptics_none">关闭</string>
     <string name="security_center_app_details_section">应用详情</string>

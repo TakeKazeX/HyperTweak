@@ -163,6 +163,18 @@
             android:theme="@android:style/Theme.NoDisplay"
             android:excludeFromRecents="true" />
 
+        <!-- Share page for the launcher's "Share app" shortcut. system_server re-targets the
+             launcher's own stream-less APK share request here, so the launcher must be able to
+             start it. It only reads installed APKs and hands one granted URI to the chooser. -->
+        <activity
+            android:name="com.takekazex.hypertweak.ApkShareActivity"
+            android:taskAffinity=""
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            tools:ignore="ExportedActivity" />
+
         <activity
             android:name="com.takekazex.hypertweak.MainActivity"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|layoutDirection|colorMode|fontWeightAdjustment|fontScale"
@@ -221,6 +233,14 @@
             android:exported="true"
             android:grantUriPermissions="false"
             tools:ignore="ExportedContentProvider" />
+
+        <!-- Streams installed APKs and packed split bundles to the launcher share chooser.
+             Not exported; each share grants read access to one URI. -->
+        <provider
+            android:name="com.takekazex.hypertweak.ApkShareProvider"
+            android:authorities="com.takekazex.hypertweak.apkshare"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- Shares downloaded updates with the installer and exported logs with the user's
              selected share target. Not exported; each intent grants read access to one file.

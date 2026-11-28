@@ -40,6 +40,7 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
     var xiaoaiOptions by rememberSaveable { mutableStateOf(settingsStore.launcher.xiaoaiGestureOptions()) }
     var widgetStack by rememberSaveable { mutableStateOf(settingsStore.launcher.androidWidgetStack()) }
     var smallWindowMenu by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, false) }
+    var shareAppMenu by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, false) }
     var recentsHaptic by rememberSaveable { mutableStateOf(settingsStore.launcher.recentsCardHaptic()) }
     var assistantWidgets by rememberSaveable { mutableStateOf(settingsStore.launcher.allowAndroidWidgetsToAssistant()) }
     var backGestureEnabled by rememberStoredSetting(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, settingsStore::putBoolean) { settingsStore.backGesture.backGestureBoolean(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, false) }
@@ -128,6 +129,12 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     onCheckedChange = { smallWindowMenu = it },
                     title = stringResource(R.string.settings_launcher_small_window_menu_title),
                     summary = stringResource(R.string.settings_launcher_small_window_menu_summary)
+                )
+                SwitchPreference(
+                    checked = shareAppMenu,
+                    onCheckedChange = { shareAppMenu = it },
+                    title = stringResource(R.string.settings_launcher_share_app_menu_title),
+                    summary = stringResource(R.string.settings_launcher_share_app_menu_summary)
                 )
                 ArrowPreference(
                     title = stringResource(R.string.settings_opened_folder_restart_title),

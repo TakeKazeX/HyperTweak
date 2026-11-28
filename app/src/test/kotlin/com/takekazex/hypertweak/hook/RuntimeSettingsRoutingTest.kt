@@ -166,6 +166,14 @@ class RuntimeSettingsRoutingTest {
         assertFalse(Groups.AOSP_INSTALLER in Groups.forProcess("com.android.systemui"))
     }
 
+    @Test fun launcherShareSwitchReachesTheLauncherAndTheSystemServerRoute() {
+        val key = PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU
+        assertEquals(setOf(Groups.NATIVE, Groups.LAUNCHER_SHARE_ROUTE), Groups.affected(key))
+        assertTrue(Groups.LAUNCHER_SHARE_ROUTE in Groups.forProcess("system_server", true))
+        assertFalse(Groups.LAUNCHER_SHARE_ROUTE in Groups.forProcess("com.miui.home"))
+        assertNull(RuntimeSettingsSnapshot.read(1, mapOf(key to "true"), setOf(Groups.LAUNCHER_SHARE_ROUTE)))
+    }
+
     @Test fun darkModeScheduleRoutesOnlyToSystemServerAndRestoresAfterReplacementAndReset() {
         val key = PlatformSettingsKeys.KEY_DARK_MODE_IMMEDIATE_SCHEDULE
         val groups = setOf(Groups.DARK_MODE)
@@ -448,7 +456,7 @@ class RuntimeSettingsRoutingTest {
     @Test fun everyExistingLiveRouteHasExplicitConsumersIncludingScreenshotEditorAndSystemServer() {
         assertEquals(setOf(Groups.SCREENSHOT), Groups.forProcess("com.miui.screenshot"))
         assertEquals(Groups.forProcess("com.miui.screenshot"), Groups.forProcess("com.miui.screenshot:photo_editor"))
-        assertEquals(setOf(Groups.POWER_BUTTON, Groups.EXPERIMENTAL_CAPABILITIES, Groups.IME, Groups.BACK, Groups.VOLUME, Groups.FREEFORM, Groups.GESTURE_BAR, Groups.FORCE_SCREENSHOT, Groups.HTML_VIEWER_MILLET, Groups.DARK_MODE, Groups.NATIVE_PHOTO_PICKER, Groups.NATIVE_FILE_PICKER, Groups.AOSP_INSTALLER, Groups.PACKAGE_MANAGER,
+        assertEquals(setOf(Groups.POWER_BUTTON, Groups.EXPERIMENTAL_CAPABILITIES, Groups.IME, Groups.BACK, Groups.VOLUME, Groups.FREEFORM, Groups.GESTURE_BAR, Groups.FORCE_SCREENSHOT, Groups.HTML_VIEWER_MILLET, Groups.DARK_MODE, Groups.NATIVE_PHOTO_PICKER, Groups.NATIVE_FILE_PICKER, Groups.AOSP_INSTALLER, Groups.LAUNCHER_SHARE_ROUTE, Groups.PACKAGE_MANAGER,
             Groups.GMS_RESTRICTIONS, Groups.PASSKEY, Groups.FCM, Groups.POLICY_FEATURES),
             Groups.forProcess("system_server", true))
         assertEquals(setOf(Groups.XMSF), Groups.forProcess("com.xiaomi.xmsf:push"))

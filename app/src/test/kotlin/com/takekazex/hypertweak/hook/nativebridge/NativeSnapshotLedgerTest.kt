@@ -73,6 +73,20 @@ class NativeSnapshotLedgerTest {
             NativeRuleMutation.apply(selected, PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, false, 2))
         assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU to 1) })
     }
+    @Test fun `share app menu survives reload in its trailing slot`() {
+        val stock = NativeRuleStateSnapshot(false, 3, false)
+        val previous = NativeSnapshotLedger().apply { offer(stock) }
+        val selected = stock.copy(shareAppMenu = true, revision = 1)
+        assertTrue(previous.offer(selected))
+        assertEquals(19, previous.save()!!.size)
+        assertEquals(selected, NativeSnapshotLedger().apply { restore(previous.save()) }.latest())
+        val both = selected.copy(smallWindowMenu = true, revision = 2)
+        assertTrue(previous.offer(both))
+        assertEquals(both, NativeSnapshotLedger().apply { restore(previous.save()) }.latest())
+        assertEquals(both.copy(shareAppMenu = false, revision = 3),
+            NativeRuleMutation.apply(both, PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, false, 3))
+        assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU to 1) })
+    }
     @Test fun `Dock glass geometry survives reload and rejects malformed values`() {
         val geometry = NativeDockGlassGeometry(height = 72, margin = 16, bottom = 8, radius = 24).pack()
         val stock = NativeRuleStateSnapshot(false, 3, false)

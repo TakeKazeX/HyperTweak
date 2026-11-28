@@ -1709,6 +1709,10 @@
     <string name="settings_android_widget_stack_summary">Allow Android widgets to join widget stacks of the same size</string>
     <string name="settings_launcher_small_window_menu_title">Small window in icon menu</string>
     <string name="settings_launcher_small_window_menu_summary">Show the small window action in the icon long-press menu, including system apps. Reopen the menu to apply</string>
+    <string name="settings_launcher_share_app_menu_title">Share app in icon menu</string>
+    <string name="settings_launcher_share_app_menu_summary">Show the share action in the icon long-press menu, including system apps. Split apps are packed into one .apks file. Reopen the menu to apply</string>
+    <string name="launcher_share_app_packing">Packing %d APK files…</string>
+    <string name="launcher_share_app_failed">Could not share this app</string>
     <string name="back_indicator_material_title">HyperOS (advanced material)</string>
     <string name="back_gesture_haptics_none">None</string>
     <string name="security_center_app_details_section">App details</string>

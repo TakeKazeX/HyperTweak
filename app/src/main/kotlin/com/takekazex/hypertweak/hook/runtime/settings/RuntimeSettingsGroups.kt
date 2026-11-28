@@ -22,6 +22,7 @@ internal object RuntimeSettingsGroups {
     const val IME = "inputmethod.layout"
     const val PACKAGE_MANAGER = "system.package_manager"
     const val AOSP_INSTALLER = "system.aosp_installer"
+    const val LAUNCHER_SHARE_ROUTE = "system.launcher_share_route"
     const val AOSP_SYSTEM_UI = "systemui.aosp_restore"
     const val AOSP_SECURITY = "securitycenter.aosp_restore"
     const val DARK_MODE = "system.dark_mode"

@@ -3,6 +3,7 @@
 #include "native_rule_settings_record.h"
 #include "dock_native_rule.h"
 #include "launcher_small_window_rule.h"
+#include "launcher_share_app_rule.h"
 #include "recents_haptic_rule.h"
 #include "folder_stack_rule.h"
 #include "widget_stack_rule.h"
@@ -97,6 +98,7 @@ void ApplySettings(const SettingsRecord& record) {
     SetIconTheme(record.options >> 18u & 7u);
     SetNativeDockEnabled((record.options & kNativePadDockOption) != 0u);
     SetLauncherSmallWindowEnabled((record.options & kLauncherSmallWindowOption) != 0u);
+    SetLauncherShareAppEnabled((record.options & kLauncherShareAppOption) != 0u);
 }
 bool Prepare() {
     NativeRuleLibraryQuery internal_query;
@@ -147,7 +149,7 @@ bool Prepare() {
     const bool widget_stack = AndroidWidgetStackRequested();
     const bool xiaoai_options = XiaoaiGestureOptionsRequested();
     const bool icon_scale = DesktopIconScaleNeedsPreparation() || DesktopGridNeedsPreparation();
-    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle)) return true;
+    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle)) return true;
     if (handle == nullptr) {
         // Fallback for an AOT image loaded before our observer. Keep this one
         // reference for the process lifetime; ready inputs never repeat dlopen.
@@ -159,6 +161,7 @@ bool Prepare() {
         pthread_mutex_unlock(&g_settings_lock);
     }
     PrepareLauncherSmallWindowRule(handle);
+    PrepareLauncherShareAppRule(handle);
     const bool rules_ready=PrepareDartRuleTargets(handle, clear, folder, widgets, haptic, stack, widget_stack, xiaoai_options, icon_scale, IconThemeNeedsPreparation());
     // Optional contracts fail independently. A rejected theme must not prevent
     // preparing the grid's own verified targets and metadata on this worker.
@@ -235,7 +238,7 @@ void ObserveNativeRuleDartLibrary(void* handle) {
     pthread_mutex_unlock(&g_settings_lock);
     if (changed) { InvalidateFailedDartRuleTargets(); RequestNativeRulePreparation(); }
 }
-bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu) {
+bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu) {
     if (!HyperTweakIsLauncherProcess() || columns < 3 || columns > 5 || revision < 0 || !ValidIconPercent(icon_percent) || (!ValidDesktopGrid(desktop_grid) || icon_theme_mode < 0 || icon_theme_mode > 4)) return false;
     pthread_mutex_lock(&g_settings_lock);
     // JNI remains a fallback. The authenticated SystemUI publisher owns live
@@ -246,7 +249,7 @@ bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_sea
     }
     SettingsRecord next{kNativeRuleSettingsSchema, hidden ? 1u : 0u, columns,
         (contextual_search ? 1u : 0u) | (assistant_widgets ? 2u : 0u) | (recents_haptic ? 4u : 0u) | (folder_stack ? 8u : 0u) | (widget_stack ? 16u : 0u) | (xiaoai_options ? 32u : 0u) | (static_cast<uint32_t>(icon_percent+1) << 6u) | (static_cast<uint32_t>(desktop_grid)<<14u) | (static_cast<uint32_t>(icon_theme_mode)<<18u) |
-            (native_pad_dock ? kNativePadDockOption : 0u) | (small_window_menu ? kLauncherSmallWindowOption : 0u), 0u};
+            (native_pad_dock ? kNativePadDockOption : 0u) | (small_window_menu ? kLauncherSmallWindowOption : 0u) | (share_app_menu ? kLauncherShareAppOption : 0u), 0u};
     next.checksum = NativeRuleSettingsChecksum(next);
     // An absent or malformed geometry is the default, never a partial update.
     const uint32_t glass = ValidNativeDockGlassGeometry(dock_glass) ? static_cast<uint32_t>(dock_glass) : kNativeDockGlassDefault;

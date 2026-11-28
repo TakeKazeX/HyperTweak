@@ -17,6 +17,7 @@ import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.AppSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
+import com.takekazex.hypertweak.util.share.apkShareFileName
 import io.github.libxposed.api.XposedInterface
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.io.File
@@ -217,14 +218,4 @@ object NamedApkShareHooker : DynamicHooker() {
             if (!ready) staging.deleteRecursively()
         }
     }
-}
-
-private val unsafeApkNameCharacters = Regex("""[\p{Cc}\p{Cf}/\\:*?"<>|]""")
-
-internal fun apkShareFileName(label: String, packageName: String, version: String?): String {
-    fun clean(value: String, limit: Int) = value.replace(unsafeApkNameCharacters, "_")
-        .trim { it.isWhitespace() || it == '.' }.take(limit).trimEnd { it.isHighSurrogate() }
-    val name = clean(label, 52).ifEmpty { clean(packageName, 52) }.ifEmpty { "application" }
-    val versionName = version?.let { clean(it, 24) }.orEmpty()
-    return if (versionName.isEmpty()) "$name.apk" else "${name}_$versionName.apk"
 }

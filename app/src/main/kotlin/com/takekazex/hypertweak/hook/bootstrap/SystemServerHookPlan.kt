@@ -53,6 +53,8 @@ internal object SystemServerHookPlan {
         hook { com.takekazex.hypertweak.hook.rules.system.HtmlViewerMilletHooker }
         hook { NativePhotoPickerHooker }
         hook { NativeFilePickerHooker }
+        // Re-targets the launcher's stream-less "Share app" request to the module share page.
+        hook { com.takekazex.hypertweak.hook.rules.system.LauncherApkShareRouteHooker }
         hook { AospPackageInstallerHooker }
         hook { com.takekazex.hypertweak.hook.rules.system.PackageManagerHooker }
         // AON visual-perception runtime gates (感知锁屏/靠近亮屏/非注视感知) are resource bools read by

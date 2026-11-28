@@ -303,3 +303,40 @@ relaxed. The resolver binds the blacklist helper to the call after the
 recommendation test. All four instruction sites must verify before writing. If
 a write fails, the rule restores the earlier writes. Component checks and the
 Shell and task startup path remain under Launcher control.
+
+## Launcher icon menu share app
+
+The launcher already appends the share-app candidate (`shareAppShortcutMenu`, type 5)
+for app icons. The factory builds its validator, but the validator's File field is never
+initialized. `ValidShareAppShortcutMenu.isValid` still checks the app-model class ID
+and compares the current user with the icon user, yet every path returns the false
+object. `onItemClick` keeps the Rx early return, then requires the nullable File field to
+exist before it shows the first-use disclaimer and calls `shareApk`. `shareApk` sends an
+implicit `SEND` with the APK MIME, `PACKAGE_NAME` and
+`MISHARE_APK_PACKAGE_NAME` extras and no stream. No installed receiver can obtain the
+APK from it: Mi Share only reads the extra to draw the share-sheet header.
+
+`launcher_share_app` matches both bodies with masked words. The resolver also requires
+the class-gate return and the false return to branch to the same async return stub. The
+worker writes three words in order: the own-user `csel` result moves into x0, the next
+word jumps to that async return, and the File gate jumps to the disclaimer read. Restore
+runs in reverse. The class-ID gate, own-user check, Rx return, disclaimer and the host's
+send path remain host code. The host discards its awaited `isSystemPackage` result, so
+system apps pass; clones and other users are still rejected. The switch is
+`launcher_share_app_menu` (default off), carried as native option bit 24 (settings schema 12,
+extra `hypertweak_rule_share_app_menu`, ledger slot 18).
+
+The same key also drives `LauncherApkShareRouteHooker` in system_server, through the
+`system.launcher_share_route` group. `ActivityTaskManagerServiceImpl.hookStartActivity(Intent,
+callingPackage)` runs in `ActivityStarter.Request.resolveActivity` before resolution, and
+its result replaces the request intent. The resolver caller is deoptimized against
+inlining. Only a non-explicit, data-less, stream-less launcher `SEND` with the APK MIME and
+two equal valid package extras is re-targeted to `ApkShareActivity`
+(`util/share/LauncherApkShare`).
+
+That translucent page shares the installed base APK in place through the non-exported
+`ApkShareProvider`. A split app is first packed in the background into one `.apks` (stored
+entries, `cacheDir/apk_share`, stale bundles removed after six hours). The page then opens
+the system chooser with one granted URI. Both sides use `apkShareFileName` for the display
+name. Verify target admission with `dart_probe` and `--mutate` inside each body (801030308
+and 9239 resolve uniquely).

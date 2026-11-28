@@ -73,10 +73,17 @@ int main() {
     NativeRuleSettingsRecord small_window{10, 0, 3, kLauncherSmallWindowOption, 0};
     small_window.checksum = NativeRuleSettingsChecksum(small_window);
     assert(!RestoreNativeRuleSettings(&small_window, &migrated));
-    small_window.schema = kNativeRuleSettingsSchema;
+    small_window.schema = 11;
     small_window.checksum = NativeRuleSettingsChecksum(small_window);
-    assert(RestoreNativeRuleSettings(&small_window, &migrated) && !migrated);
-    auto beyond = small_window; beyond.options |= 1u << 24u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
+    assert(RestoreNativeRuleSettings(&small_window, &migrated) && migrated && small_window.options == kLauncherSmallWindowOption);
+    // The share-app menu bit is new in schema 12; an older record carrying it is corrupt.
+    NativeRuleSettingsRecord share_app{11, 0, 3, kLauncherShareAppOption, 0};
+    share_app.checksum = NativeRuleSettingsChecksum(share_app);
+    assert(!RestoreNativeRuleSettings(&share_app, &migrated));
+    share_app.schema = kNativeRuleSettingsSchema;
+    share_app.checksum = NativeRuleSettingsChecksum(share_app);
+    assert(RestoreNativeRuleSettings(&share_app, &migrated) && !migrated);
+    auto beyond = share_app; beyond.options |= 1u << 25u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
     assert(!RestoreNativeRuleSettings(&beyond, &migrated));
     NativeRuleSettingsRecord dock_v10{10, 0, 3, kNativePadDockOption, 0};
     dock_v10.checksum = NativeRuleSettingsChecksum(dock_v10);
@@ -100,5 +107,5 @@ int main() {
     auto stale = adaptive; stale.checksum = glass.checksum; assert(!RestoreNativeDockGlass(stale));
     assert(!ValidNativeDockGlassGeometry(-1) && ValidNativeDockGlassGeometry(0x7f7f7fff) &&
            !ValidNativeDockGlassGeometry(0x7f7f807f));
-    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, Dock glass geometry record with adaptive flag");
+    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, Dock glass geometry record with adaptive flag");
 }

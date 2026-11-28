@@ -173,6 +173,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_assistant_android_widgets_title, R.string.settings_assistant_android_widgets_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_android_widget_stack_title, R.string.settings_android_widget_stack_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_launcher_small_window_menu_title, R.string.settings_launcher_small_window_menu_summary),
+    SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_launcher_share_app_menu_title, R.string.settings_launcher_share_app_menu_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_opened_folder_restart_title, R.string.settings_opened_folder_restart_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.back_gesture_section, R.string.back_gesture_enabled_title, 0),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.back_gesture_section, R.string.back_gesture_open_upstream, R.string.back_gesture_open_upstream_summary),

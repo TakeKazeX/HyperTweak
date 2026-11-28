@@ -1,4 +1,4 @@
-package com.takekazex.hypertweak.hook.rules.securitycenter
+package com.takekazex.hypertweak.util.share
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

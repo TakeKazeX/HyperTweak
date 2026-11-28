@@ -87,6 +87,9 @@ void ResetXiaoaiGestureOptionsAfterFork() {}
 void SetLauncherSmallWindowEnabled(bool) {}
 bool LauncherSmallWindowNeedsPreparation(void*) { return false; }
 void PrepareLauncherSmallWindowRule(void*) {}
+void SetLauncherShareAppEnabled(bool) {}
+bool LauncherShareAppNeedsPreparation(void*) { return false; }
+void PrepareLauncherShareAppRule(void*) {}
 void SetFolderStackEnabled(bool value) { folder_stack.store(value); }
 bool FolderStackRequested() { return folder_stack.load(); }
 bool ApplyFolderStackRule(void*) { return true; }

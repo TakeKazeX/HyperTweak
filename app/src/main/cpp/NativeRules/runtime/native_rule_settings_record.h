@@ -2,15 +2,17 @@
 #pragma once
 #include <stdint.h>
 namespace hypertweak::native {
-constexpr uint32_t kNativeRuleSettingsSchema = 11u;
+constexpr uint32_t kNativeRuleSettingsSchema = 12u;
 constexpr uint32_t kNativePadDockOption = 1u << 22u;
 constexpr uint32_t kLauncherSmallWindowOption = 1u << 23u;
+constexpr uint32_t kLauncherShareAppOption = 1u << 24u;
 struct NativeRuleSettingsRecord {
     uint32_t schema;
     uint32_t hidden;
     int32_t columns;
     // Contextual search, Android widgets, card haptics, stacked folder preview, widget stack, XiaoAI options,
-    // icon percent, grid, icon theme, native Dock (bit 22, schema 10) and small-window menu (bit 23, schema 11).
+    // icon percent, grid, icon theme, native Dock (bit 22, schema 10), small-window menu (bit 23, schema 11)
+    // and share-app menu (bit 24, schema 12).
     uint32_t options;
     uint32_t checksum;
 };
@@ -50,7 +52,7 @@ inline bool RestoreNativeRuleSettings(NativeRuleSettingsRecord* record, bool* mi
          ((((record->options >> 6u)&255u) != 0u && (((record->options >> 6u)&255u) < 51u || ((record->options >> 6u)&255u) > 201u)) ||
           (record->schema == 7u ? record->options >> 14u :
            (record->schema == 8u ? (record->options >> 14u)>12u :
-            (((record->options >> 14u)&15u)>12u || ((record->options >> 18u)&7u)>4u || (record->options >> (record->schema >= 11u ? 24u : record->schema >= 10u ? 23u : 22u)) != 0u))))) ||
+            (((record->options >> 14u)&15u)>12u || ((record->options >> 18u)&7u)>4u || (record->options >> (record->schema >= 12u ? 25u : record->schema >= 11u ? 24u : record->schema >= 10u ? 23u : 22u)) != 0u))))) ||
         record->checksum != NativeRuleSettingsChecksum(*record)) return false;
     // Bit 21 belonged to the removed automatic night refresh feature.
     if (record->schema != kNativeRuleSettingsSchema || (record->options & (1u << 21u))) {
