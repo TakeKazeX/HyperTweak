@@ -531,6 +531,7 @@ Trigger: implementation changes under AGENTS.md standing delivery authorization,
 
 Trigger: a commit or cleanup request, not every implementation task.
 
+- `.githooks/pre-commit` regenerates `DebugSettingsCatalog.kt` and `SettingsSearchIndex.kt`, stages them, and runs the architecture and hook-callback checks; enable it once per clone with `git config core.hooksPath .githooks`. Never hand-edit those two generated files.
 - Inspect the final diff and selectively stage intended files; run `git diff --check` and `git diff --cached --check`. Commit with a Conventional Commit prefix, then report the hash and remaining status. Do not rerun passed tests solely because a commit was requested.
 - For an authorized PR merge, reuse matching local build/test/lint and device evidence. Do not wait for a duplicate remote build unless branch protection or the user requires it; inspect available CI status and report pending checks accurately. A real failure still needs investigation.
 - Choose the target branch before organizing PR commits. When linear history is requested, rebase onto that baseline and use GitHub rebase merge; avoid creating a temporary merge graph and then rebuilding it. Preserve contributor authorship and unrelated history.

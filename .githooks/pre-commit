@@ -1,0 +1,12 @@
+#!/bin/sh
+# Regenerates the checked-in settings catalogs and stages them, so a commit never carries a stale
+# copy (CI rejects one byte-for-byte), then runs the fast architecture checks.
+# Enable once per clone: git config core.hooksPath .githooks
+set -e
+cd "$(git rev-parse --show-toplevel)"
+python3 .github/scripts/generate_debug_catalog.py >/dev/null
+python3 .github/scripts/generate_search_index.py >/dev/null
+git add app/src/main/kotlin/com/takekazex/hypertweak/settings/contract/debug/DebugSettingsCatalog.kt \
+    app/src/main/kotlin/com/takekazex/hypertweak/ui/search/SettingsSearchIndex.kt
+python3 .github/scripts/check_architecture.py >/dev/null
+python3 .github/scripts/check_hook_callbacks.py >/dev/null
