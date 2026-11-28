@@ -210,6 +210,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("keep_wakeup_gestures_in_power_save", "Boolean", false),
         DebugSetting("launcher_native_dock_glass", "Int", com.takekazex.hypertweak.settings.contract.NativeDockGlassGeometry.DEFAULT_PACKED),
         DebugSetting("launcher_native_pad_dock", "Boolean", false),
+        DebugSetting("launcher_small_window_menu", "Boolean", false),
         DebugSetting("lbe_clipboard_toast", "Boolean", false),
         DebugSetting("link_turbo_all_apps", "Boolean", false),
         DebugSetting("lockscreen_all_notifications", "Boolean", false),

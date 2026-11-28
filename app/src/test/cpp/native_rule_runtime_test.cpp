@@ -84,6 +84,9 @@ bool XiaoaiGestureOptionsRequested() { return xiaoai_options.load(); }
 bool ApplyXiaoaiGestureOptionsRule(void*) { return true; }
 const char* XiaoaiGestureOptionsReason() { return "disabled"; }
 void ResetXiaoaiGestureOptionsAfterFork() {}
+void SetLauncherSmallWindowEnabled(bool) {}
+bool LauncherSmallWindowNeedsPreparation(void*) { return false; }
+void PrepareLauncherSmallWindowRule(void*) {}
 void SetFolderStackEnabled(bool value) { folder_stack.store(value); }
 bool FolderStackRequested() { return folder_stack.load(); }
 bool ApplyFolderStackRule(void*) { return true; }

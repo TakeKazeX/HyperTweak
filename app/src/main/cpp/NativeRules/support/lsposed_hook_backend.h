@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "native_api.h"
 
@@ -16,6 +17,8 @@ int InstallPltHook(void* base_addr, const char* symbol, void* hook_handler,
                    void** original);
 int InstallInlineHook(void* target, void* replacement, void** original);
 int RemoveInlineHook(void* target);
+// Updates one aligned instruction and protects its page from Dart reclamation.
+bool ReplaceNativeInstruction(uint32_t* target, uint32_t expected, uint32_t replacement);
 NativeSymbolResolver* NewNativeSymbolResolver(const char* path,
                                               void* base_addr);
 void FreeNativeSymbolResolver(NativeSymbolResolver* resolver);

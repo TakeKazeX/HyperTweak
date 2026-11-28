@@ -152,6 +152,7 @@ extern const TargetSpec kFolderStackTarget;
 size_t FolderStackSiteSpan(const Image& image, unsigned site, uintptr_t offset);
 extern const TargetSpec kWidgetStackTarget;
 extern const TargetSpec kXiaoaiGestureOptionsTarget;
+extern const TargetSpec kLauncherSmallWindowTarget;
 extern const TargetSpec kIconScaleTarget;
 extern const TargetSpec kIconThemeTarget;
 bool ValidateIconThemeTargets(const Image&,uintptr_t support,uintptr_t refresh,const uint8_t* support_original=nullptr,const uint8_t* refresh_original=nullptr);

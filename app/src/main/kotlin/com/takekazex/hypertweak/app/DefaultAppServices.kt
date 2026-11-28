@@ -47,7 +47,8 @@ internal object DefaultAppServices : AppServicePorts {
                 settings.launcher.openedFolderColumns() != PlatformSettingsKeys.DEFAULT_OPENED_FOLDER_COLUMNS ||
                 settings.backGesture.contextualSearchLongPress() ||
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS, false)) ||
-                (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK, false))
+                (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK, false)) ||
+                (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, false))
         }
     )
     override val nativeRules = object : NativeRulePublisher {

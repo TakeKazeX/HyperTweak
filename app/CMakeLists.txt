@@ -53,6 +53,7 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/resolver/dart_image.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/resolver/dart_targets.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/rules/dock_native_rule.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/rules/launcher_small_window_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/rules/dock_native_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/runtime/dart_rule_support.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/runtime/dart_resolution_cache.cpp"

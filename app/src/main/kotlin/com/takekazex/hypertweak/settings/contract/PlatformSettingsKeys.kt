@@ -5,6 +5,8 @@ object PlatformSettingsKeys {
     const val KEY_HTML_VIEWER_MILLET = "html_viewer_millet"
     const val KEY_AIVS_REDIRECT = "aivs_redirect"
     const val KEY_NATIVE_PAD_DOCK = "launcher_native_pad_dock"
+    /** Shows the small-window action in the launcher icon shortcut menu (native rule). */
+    const val KEY_LAUNCHER_SMALL_WINDOW_MENU = "launcher_small_window_menu"
     /** Packed [NativeDockGlassGeometry]. */
     const val KEY_NATIVE_DOCK_GLASS = "launcher_native_dock_glass"
     const val KEY_NATIVE_RULE_REVISION = "native_rules_revision"

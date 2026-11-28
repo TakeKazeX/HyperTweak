@@ -279,3 +279,27 @@ binds UID, task, arbiter generation, monotonic sequence and expiry. Parse borrow
 Intent data before forwarding the OEM receiver. Independent-module native ownership
 protection still covers these extensions. Native payload activation needs the guarded
 HYOS process refresh; Java hot reload cannot replace it.
+
+## Launcher icon menu small window
+
+The launcher system shortcut list already constructs and renders the small-window
+action. `launcher_small_window` uniquely matches the conditional branch that
+bypasses the phone rejection, the async false path, and the continuation's
+shortcut-model dispatch. The preparation worker atomically redirects the shared
+phone rejection entry and the desktop-mode rejection entry to their original
+success continuations. The write uses the
+shared launcher page guard and rechecks the stock instruction. All subsequent
+eligibility, supported-app checks, menu rendering, and Xiaomi launch calls remain
+host-owned. The switch is `launcher_small_window_menu` (default off), carried as
+native option bit 23 (settings schema 11, extra `hypertweak_rule_small_window_menu`,
+ledger slot 17). The worker installs the words when the bit is set and restores the
+stock words when it is cleared; a replaced Dart handle drops the record without
+touching the old mapping and resolves afresh. A newly opened menu recalculates
+eligibility from the original model. Run `dart_probe` with stock and mutated
+candidate instructions to verify target admission before a device build.
+
+The same validator's app recommendation gate and system-app blacklist are
+relaxed. The resolver binds the blacklist helper to the call after the
+recommendation test. All four instruction sites must verify before writing. If
+a write fails, the rule restores the earlier writes. Component checks and the
+Shell and task startup path remain under Launcher control.

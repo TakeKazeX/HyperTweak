@@ -25,6 +25,7 @@ internal object NativeRuleMutation {
             PlatformSettingsKeys.KEY_FOLDER_STACK_PREVIEW -> base.copy(folderStack = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_RECENTS_CARD_HAPTIC -> base.copy(recentsHaptic = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK -> base.copy(nativePadDock = value as Boolean, revision = revision)
+            PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU -> base.copy(smallWindowMenu = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS -> base.copy(dockGlass = requireNotNull(NativeDockGlassGeometry.unpack(value as Int)) { "invalid Dock glass geometry" }.pack(), revision = revision)
             else -> error("unsupported native setting")
         }

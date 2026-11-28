@@ -788,6 +788,34 @@ int InstallInlineHook(void* target, void* replacement, void** original) {
     return kHookSuccess;
 }
 
+bool ReplaceNativeInstruction(uint32_t* target, uint32_t expected, uint32_t replacement) {
+    const uintptr_t address = reinterpret_cast<uintptr_t>(target);
+    if (!address || address % alignof(uint32_t) != 0 ||
+            !EnsureLsposedMadviseGuard() || !AddProtectedPage(address)) {
+        return false;
+    }
+    const int protection = ReadProtection(address);
+    if (protection != (PROT_READ | PROT_EXEC)) return false;
+    auto* page = reinterpret_cast<void*>(PageStart(address));
+    if (mprotect(page, PageSize(), protection | PROT_WRITE) != 0) return false;
+
+    auto* bytes = reinterpret_cast<char*>(target);
+    const bool changed = __atomic_compare_exchange_n(target, &expected, replacement,
+        false, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+    if (changed) __builtin___clear_cache(bytes, bytes + sizeof(uint32_t));
+    if (mprotect(page, PageSize(), protection) == 0) return changed;
+
+    if (changed) {
+        __atomic_store_n(target, expected, __ATOMIC_RELEASE);
+        __builtin___clear_cache(bytes, bytes + sizeof(uint32_t));
+    }
+    if (mprotect(page, PageSize(), protection) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kLogTag,
+                            "could not restore instruction page permissions");
+    }
+    return false;
+}
+
 int RemoveInlineHook(void* target) {
     if (g_lsposed_api == nullptr || g_lsposed_api->unhookFunc == nullptr ||
             target == nullptr) {

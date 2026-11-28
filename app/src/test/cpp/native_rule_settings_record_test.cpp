@@ -69,6 +69,18 @@ int main() {
     native_dock.checksum = NativeRuleSettingsChecksum(native_dock);
     assert(RestoreNativeRuleSettings(&native_dock, &migrated) && !migrated);
     assert(native_dock.options == kNativePadDockOption);
+    // The small-window menu bit is new in schema 11; an older record carrying it is corrupt.
+    NativeRuleSettingsRecord small_window{10, 0, 3, kLauncherSmallWindowOption, 0};
+    small_window.checksum = NativeRuleSettingsChecksum(small_window);
+    assert(!RestoreNativeRuleSettings(&small_window, &migrated));
+    small_window.schema = kNativeRuleSettingsSchema;
+    small_window.checksum = NativeRuleSettingsChecksum(small_window);
+    assert(RestoreNativeRuleSettings(&small_window, &migrated) && !migrated);
+    auto beyond = small_window; beyond.options |= 1u << 24u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
+    assert(!RestoreNativeRuleSettings(&beyond, &migrated));
+    NativeRuleSettingsRecord dock_v10{10, 0, 3, kNativePadDockOption, 0};
+    dock_v10.checksum = NativeRuleSettingsChecksum(dock_v10);
+    assert(RestoreNativeRuleSettings(&dock_v10, &migrated) && migrated && dock_v10.options == kNativePadDockOption);
     // Dock glass geometry: every byte below 128, and the checksum covers it.
     const uint32_t geometry = 72u | (16u << 8u) | (8u << 16u) | (24u << 24u);
     NativeDockGlassRecord glass{kNativeDockGlassSchema, geometry, 0u};
@@ -88,5 +100,5 @@ int main() {
     auto stale = adaptive; stale.checksum = glass.checksum; assert(!RestoreNativeDockGlass(stale));
     assert(!ValidNativeDockGlassGeometry(-1) && ValidNativeDockGlassGeometry(0x7f7f7fff) &&
            !ValidNativeDockGlassGeometry(0x7f7f807f));
-    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, Dock glass geometry record with adaptive flag");
+    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, Dock glass geometry record with adaptive flag");
 }
