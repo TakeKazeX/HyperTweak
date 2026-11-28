@@ -117,6 +117,12 @@ internal object ServiceAppHookPlan {
                 hook { BluetoothPluginHooker }
                 hook { SpatialAudioBlockerHooker }
             }
+            com.takekazex.hypertweak.hook.rules.mishare.MiShareBrowserHooker.PACKAGE -> {
+                hook { com.takekazex.hypertweak.hook.rules.mishare.MiShareBrowserHooker }
+            }
+            com.takekazex.hypertweak.hook.rules.contentextension.TaplusBrowserHooker.PACKAGE -> {
+                hook { com.takekazex.hypertweak.hook.rules.contentextension.TaplusBrowserHooker }
+            }
             "com.xiaomi.aicr" -> {
                 hook { AicrBrowserWhitelistHooker }
                 hook { AicrDefaultBrowserHooker }

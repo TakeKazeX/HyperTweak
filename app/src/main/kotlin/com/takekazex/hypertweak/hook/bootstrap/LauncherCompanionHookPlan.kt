@@ -25,6 +25,7 @@ internal object LauncherCompanionHookPlan {
             "com.miui.voiceassist" -> {
                 hook { RestartBroadcastHooker }
                 hook { XiaoaiGestureHooker }
+                hook { com.takekazex.hypertweak.hook.rules.voiceassist.XiaoaiBrowserHooker }
             }
             "com.miui.personalassistant" -> {
                 // 机型伪装: rewrites phoneModel/phoneDevice in the assistant's request environment

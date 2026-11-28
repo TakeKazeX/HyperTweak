@@ -24,6 +24,8 @@ com.milink.service
 com.xiaomi.mirror
 com.xiaomi.bluetooth
 com.xiaomi.aicr
+com.miui.mishare.connectivity
+com.miui.contentextension
 com.google.android.googlequicksearchbox
 com.miui.mediaeditor
 com.miui.personalassistant

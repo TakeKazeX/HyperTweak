@@ -32,6 +32,7 @@ internal object SettingsAppHookPlan {
                 hook { GlobalSettingsInterfaceHooker }
                 hook { RestartBroadcastHooker }
                 if (main) hook { SettingsHooker }
+                if (main) hook { com.takekazex.hypertweak.hook.rules.settings.RouterAdminBrowserHooker }
                 hook { AODHooker }
                 hook { PasskeyHooker }
                 // The Bluetooth extension is loaded by Settings, so its UI hook must be

@@ -86,6 +86,9 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
             com.takekazex.hypertweak.ui.page.platform.CommunityPage(onBack = { navController.pop() })
         }
         entry<Route.HtmlViewer> { HtmlViewerPage(onBack = { navController.pop() }) }
+        entry<Route.DefaultBrowser> {
+            com.takekazex.hypertweak.ui.page.platform.DefaultBrowserPage(onBack = { navController.pop() })
+        }
         entry<Route.Purification> {
             PurificationPage(
                 isCurrent = navController.backStack.lastOrNull() == Route.Purification,
@@ -93,6 +96,7 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
                 onNavigateToMarket = { navController.navigateTo(Route.Market) },
                 onNavigateToCommunity = { navController.navigateTo(Route.Community) },
                 onNavigateToHtmlViewer = { navController.navigateTo(Route.HtmlViewer) },
+                onNavigateToDefaultBrowser = { navController.navigateTo(Route.DefaultBrowser) },
             )
         }
 

@@ -15,10 +15,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.OtaNotificationReplay
-import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettings
-import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
-import com.takekazex.hypertweak.ui.app.rememberStoredSetting
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
@@ -35,6 +32,7 @@ fun PurificationPage(
     onNavigateToMarket: () -> Unit,
     onNavigateToCommunity: () -> Unit,
     onNavigateToHtmlViewer: () -> Unit,
+    onNavigateToDefaultBrowser: () -> Unit,
 ) {
     // NavDisplay can lower the entry lifecycle while previewing a back gesture.
     // Only a committed route change or the Activity leaving the foreground stops refresh.
@@ -42,8 +40,6 @@ fun PurificationPage(
     val activityState = activity?.lifecycle?.currentStateAsState()?.value
     val refreshActive = isCurrent && activityState == Lifecycle.State.RESUMED
     val appSettings = LocalAppSettings.current
-    val settingsStore = LocalAppSettingsStore.current
-    var aicrCopyDirectDefaultBrowser by rememberStoredSetting(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, false) }
     val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     AppScrollPage(
         title = stringResource(R.string.purification_title),
@@ -73,6 +69,24 @@ fun PurificationPage(
                             packageName = "com.xiaomi.vipaccount", modifier = Modifier.padding(end = 6.dp),
                             contentDescription = stringResource(R.string.community_title))
                     }, onClick = onNavigateToCommunity)
+                run {
+                    val title = stringResource(R.string.default_browser_title)
+                    val browser = rememberDefaultBrowser()?.getOrNull()
+                    ArrowPreference(
+                        title = title,
+                        summary = stringResource(R.string.default_browser_entry_summary),
+                        startAction = browser?.let { (packageName, _) ->
+                            {
+                                ApplicationIcon(
+                                    packageName = packageName,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = title,
+                                )
+                            }
+                        },
+                        onClick = onNavigateToDefaultBrowser,
+                    )
+                }
                 if (PlatformLevel.isOs4) {
                     val title = stringResource(R.string.html_viewer_section)
                     ArrowPreference(
@@ -95,16 +109,6 @@ fun PurificationPage(
         AivsDirectorySection(refreshActive)
         DarkModeScheduleSection(refreshActive)
         SharePanelSection(refreshActive)
-        AppSection(title = stringResource(R.string.tweaks_aicr_section)) {
-            SwitchPreference(
-                checked = aicrCopyDirectDefaultBrowser,
-                onCheckedChange = { enabled ->
-                    aicrCopyDirectDefaultBrowser = enabled
-                },
-                title = stringResource(R.string.tweaks_aicr_default_browser_title),
-                summary = stringResource(R.string.tweaks_aicr_default_browser_summary)
-            )
-        }
         AppSection(title = stringResource(R.string.tweaks_mitrust_title)) {
             SwitchPreference(
                 checked = appSettings.disableMiTrustRiskMonitoring,

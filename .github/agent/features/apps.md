@@ -1,4 +1,4 @@
-# Other system apps: downloads, Google, PA, recorder, screenshot, HTML Viewer
+# Other system apps: downloads, Google, PA, recorder, screenshot, HTML Viewer, browser redirection
 
 Part of the [feature reference](../features.md). Search by feature or class name and read only the matching section.
 
@@ -156,3 +156,32 @@ consistency and legacy snapshot restoration. New files and MediaStore paths requ
 - Camera config hooks install synchronously at `CameraApplicationInit` (after provider publication, before `Application.onCreate` builds the modes), and the device-mismatch gate inside the provider's own create. Both declare `DexRuntime.synchronousScan`. A warm start must never build the camera operand index (35k classes, 0.2-0.8 s on the install thread): every `CameraSemantics` lookup that reads bytecode goes through `cachedUnique`, `cachedMethods`, `cachedField` or `cachedValues`, and a cache hit is validated by reflection alone. `anchored(..., replay = ...)` separates a cheap signature check from a `shape` that reads code. Hooks that are not needed before the modes are built stay off that boundary: `CameraWatermarkHooker` (debug flag, cloud catalog filter, filter data, Leica hydration) installs through `prepareCachedDexTargets`, so a cold cache scans those on the worker and the hooks publish about 2 s later. A new direct `semantics.dex.*` query outside such a compute lambda brings the index back; `DexOperandIndex: loaded ... thread=main caller=...` names it.
 
 - Camera profile access is shared through `CameraConfigAccess`; `CameraMasterLiveHooks` owns the donor/effect/focal/probe feature family. `MediaEditorWatermarkResolver` discovers/validates `WatermarkContract` targets before its parent installs them. `ImeRaiseController` owns keyboard padding/caption injection state and upgrade restoration.
+
+## Default-browser redirection
+
+One switch per host on `Route.DefaultBrowser`; each hooker is `WHEN_ENABLED` and refreshed
+through `GATED_FEATURES`. `rules/shared/DefaultBrowserRedirect` decides and rewrites: only a
+VIEW (or action-less) intent whose HTTP(S) data is pinned to a Xiaomi Browser package, or a
+`mibrowser:…web_url=` link, is re-targeted to the resolved default browser (package set,
+component cleared). No default browser, or one that cannot open the URL, keeps the host intent.
+Every hook rewrites a host-built intent at its factory; there is no `startActivity` catch-all.
+- Settings main process: the static `(Context, Intent) -> Intent` helper behind "Manage Xiaomi
+  router" (literals `com.android.browser` + `com.android.chrome`).
+- Taplus (`com.miui.contentextension`): the static `(String) -> Intent` factory carrying the
+  `mibrowser://home?origin=contentextension&web_url=` prefix.
+- XiaoAi: screen recognition uses the `(String) -> Intent` factory with that prefix plus the
+  browser literal; recommendation cards use the unique static `(String) -> Intent` with the
+  browser literal and `VIEW`. Bubbles can also carry a ready-made intent URI that never passes
+  the factory, so the bubble action's instance `(String) -> Intent` parser (literals
+  `&innerApp=true` + `parseUri error `) is rewritten too: its result is what the action checks
+  and starts. A `mibrowser` `web_url` without a scheme (screen text such as `www.example.com`)
+  becomes `http://` only for a dotted host or IPv4. Each target is optional and must be unique.
+- Mi Share: the receiver marks link shares with the Xiaomi Browser package. The static
+  open-intent builder `(Context, FileInfo[], TapRecvData, MiShareTask, Z, Z) -> Intent` runs an
+  availability check `(Context, Intent) -> Z` ("is intent available: ") before falling back to
+  `market://`; the intent is re-targeted inside that check only while the builder runs, so the
+  URL survives with or without Xiaomi Browser. `TapData`'s private `(Context, String)` icon
+  loader receives the default browser package for a `TapRecvData` marked with a Xiaomi Browser.
+  Icons are decided at receive time; earlier notifications keep theirs.
+Xiaomi Search (QSB) is not handled: it sends the query to Xiaomi Browser's full-search activity
+as extras, so there is no URL to re-target. Research: `docs/apps/DEFAULT_BROWSER_REDIRECT_PLAN_20261128.md`.

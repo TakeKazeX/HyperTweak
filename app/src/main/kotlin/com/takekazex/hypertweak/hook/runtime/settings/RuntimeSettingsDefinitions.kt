@@ -121,6 +121,13 @@ internal object RuntimeSettingsDefinitions {
         PlatformSettingsKeys.KEY_FORCE_ADAPTIVE_ANC,
         PlatformSettingsKeys.KEY_POWERKEEPER_BLOCK_WHITELIST_RESTORE,
     )
+    private val defaultBrowserKeys = setOf(
+        PlatformSettingsKeys.KEY_MISHARE_DEFAULT_BROWSER,
+        PlatformSettingsKeys.KEY_TAPLUS_DEFAULT_BROWSER,
+        PlatformSettingsKeys.KEY_XIAOAI_SCREEN_DEFAULT_BROWSER,
+        PlatformSettingsKeys.KEY_XIAOAI_RECOMMEND_DEFAULT_BROWSER,
+        PlatformSettingsKeys.KEY_ROUTER_ADMIN_DEFAULT_BROWSER,
+    )
     private val experimentalKeys = setOf(
         PlatformSettingsKeys.KEY_UNLOCK_MORE_VISUAL_PERCEPTION,
         PlatformSettingsKeys.KEY_UNLOCK_MORE_AON_GESTURES,
@@ -255,7 +262,10 @@ internal object RuntimeSettingsDefinitions {
             setOf(
                 "com.miui.securitycenter", "com.android.camera", "com.xiaomi.aicr",
                 "com.miui.personalassistant", "com.miui.mediaeditor",
-            ), keys = setOf(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_MODEL, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_DEVICE) + watermarkKeys, strict = powerSaveKeys + setOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_BERSERK_MODE, PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_DETAILED_POWER_DATA, PlatformSettingsKeys.KEY_SECURITY_CENTER_RESTORE_POWER_RANKING, PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO)),
+                // Default-browser redirection hosts.
+                "com.miui.mishare.connectivity", "com.miui.contentextension", "com.miui.voiceassist",
+                "com.android.settings",
+            ), keys = setOf(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_MODEL, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_DEVICE) + watermarkKeys, strict = powerSaveKeys + defaultBrowserKeys + setOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_BERSERK_MODE, PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_DETAILED_POWER_DATA, PlatformSettingsKeys.KEY_SECURITY_CENTER_RESTORE_POWER_RANKING, PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO)),
         RuntimeSettingsGroups.APP_DETAILS to Group(setOf("com.miui.securitycenter"), strict = setOf(
             AppSettingsKeys.KEY_APP_DETAILS_ICON_LAUNCH, AppSettingsKeys.KEY_APP_DETAILS_HIDE_REPORT,
             AppSettingsKeys.KEY_APP_DETAILS_ALLOW_DISABLE, AppSettingsKeys.KEY_APP_DETAILS_MORE_INFO,

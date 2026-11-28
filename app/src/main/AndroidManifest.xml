@@ -68,6 +68,11 @@
         <package android:name="com.xiaomi.misettings" />
         <package android:name="com.android.mms" />
         <package android:name="com.android.browser" />
+        <!-- Default-browser redirection hosts, shown with their icons on one page. -->
+        <package android:name="com.miui.mishare.connectivity" />
+        <package android:name="com.miui.contentextension" />
+        <package android:name="com.miui.voiceassist" />
+        <package android:name="com.xiaomi.aicr" />
         <package android:name="com.xiaomi.xmsf" />
         <package android:name="com.xiaomi.market" />
         <package android:name="com.xiaomi.vipaccount" />
@@ -80,6 +85,12 @@
         <!-- Lets the AOSP IME picker enumerate installed input methods. -->
         <intent>
             <action android:name="android.view.InputMethod" />
+        </intent>
+        <!-- The default-browser page names and shows the app Android opens web links with. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
         </intent>
         <!-- The predictive-back opt-in picker enumerates launchable apps; package visibility hides
              every launcher activity from a targetSdk 37 app that does not declare this intent. -->
