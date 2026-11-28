@@ -192,6 +192,7 @@ internal class SettingsMutationWriter(private val storage: Storage) {
                                     putBoolean(PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK, snapshot.nativePadDock)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, snapshot.smallWindowMenu)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, snapshot.shareAppMenu)
+                                    putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, snapshot.workspaceLoop)
                                     putInt(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, snapshot.dockGlass)
                                     putInt(LauncherDesktopKeys.KEY_ICON_THEME_MODE, snapshot.iconThemeMode)
                                     putInt(LauncherDesktopKeys.KEY_ICON_THEME_COLOR, snapshot.iconThemeColor)

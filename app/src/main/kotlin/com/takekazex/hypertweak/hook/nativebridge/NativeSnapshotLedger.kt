@@ -29,6 +29,7 @@ internal class NativeSnapshotLedger {
         // Slot 14 was the retired icon-theme refresh switch. Trailing slots appear only
         // when they differ from their defaults, so an older generation still restores.
         when {
+            it.workspaceLoop -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + true
             it.shareAppMenu -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + true
             it.smallWindowMenu -> base + false + it.nativePadDock + it.dockGlass + true
             it.dockGlass != NativeDockGlassGeometry.DEFAULT_PACKED -> base + false + it.nativePadDock + it.dockGlass
@@ -38,7 +39,7 @@ internal class NativeSnapshotLedger {
     }
     fun restore(state: Any?) {
         val values = state as? Array<*> ?: return
-        if (values.size !in 6..19 || values.any { it == null }) return
+        if (values.size !in 6..20 || values.any { it == null }) return
         NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON to values[0],
             PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS to values[1], PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS to values[2],
             PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION to values[3], "prefs_epoch" to values[4], PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT to values[5],
@@ -53,6 +54,7 @@ internal class NativeSnapshotLedger {
             PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK to (values.getOrNull(15) ?: false),
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to (values.getOrNull(16) ?: NativeDockGlassGeometry.DEFAULT_PACKED),
             PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU to (values.getOrNull(17) ?: false),
-            PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU to (values.getOrNull(18) ?: false)) }?.let(::offer)
+            PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU to (values.getOrNull(18) ?: false),
+            PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP to (values.getOrNull(19) ?: false)) }?.let(::offer)
     }
 }

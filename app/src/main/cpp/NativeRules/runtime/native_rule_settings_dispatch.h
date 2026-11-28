@@ -20,6 +20,7 @@ struct NativeRuleSettingsSnapshot {
     int32_t dock_glass = -1;  // absent: the default geometry
     bool small_window_menu = false;
     bool share_app_menu = false;
+    bool workspace_loop = false;
 };
 // Intent/Context belong to the native receiver callback. Capture only primitive
 // values before forwarding: the downstream receiver may consume its arguments.

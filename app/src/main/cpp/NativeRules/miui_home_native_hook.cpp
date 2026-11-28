@@ -8,6 +8,7 @@
 #include "recents_haptic_rule.h"
 #include "folder_stack_rule.h"
 #include "widget_stack_rule.h"
+#include "workspace_loop_rule.h"
 #include "native_rule_settings_dispatch.h"
 #include "dart_runtime_resolver.h"
 #include "dart_state_publisher.h"
@@ -1196,6 +1197,7 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
     (void)ReadNativeI32(extras, "hypertweak_rule_dock_glass", &output->dock_glass);
     (void)ReadNativeBool(extras, "hypertweak_rule_small_window_menu", &output->small_window_menu);
     (void)ReadNativeBool(extras, "hypertweak_rule_share_app_menu", &output->share_app_menu);
+    (void)ReadNativeBool(extras, "hypertweak_rule_workspace_loop", &output->workspace_loop);
     return true;
 }
 bool SendNativeBroadcast(const char* action, void* extras);
@@ -1206,7 +1208,7 @@ extern "C" bool HyperTweakNotifyNativeRulePrepared() {
 void AcceptNativeRuleSettings(const hypertweak::native::NativeRuleSettingsSnapshot& snapshot) {
     if (hypertweak::native::ReceiveNativeRuleSettings(snapshot.hidden, snapshot.columns,
             snapshot.contextual, snapshot.revision, snapshot.widgets, snapshot.recents_haptic, snapshot.folder_stack, snapshot.widget_stack, snapshot.xiaoai_options, snapshot.icon_percent, snapshot.desktop_grid, snapshot.icon_theme_mode,
-            snapshot.native_pad_dock, snapshot.dock_glass, snapshot.small_window_menu, snapshot.share_app_menu)) {
+            snapshot.native_pad_dock, snapshot.dock_glass, snapshot.small_window_menu, snapshot.share_app_menu, snapshot.workspace_loop)) {
         hypertweak::native::ApplyPreparedNativeRules();
         static int64_t grid_nonce_handled=0;
         if (snapshot.grid_nonce > grid_nonce_handled && hypertweak::native::TryNotifyDesktopGridPreparation()) grid_nonce_handled=snapshot.grid_nonce;
@@ -2792,6 +2794,8 @@ void MaintainLauncherHooksOnActionDown(uint32_t slot_index) {
     (void)hypertweak::native::ApplyFolderStackRule(
             hypertweak::native::NativeRuleCurrentDartHandle());
     (void)hypertweak::native::ApplyAndroidWidgetStackRule(
+            hypertweak::native::NativeRuleCurrentDartHandle());
+    (void)hypertweak::native::ApplyWorkspaceLoopRule(
             hypertweak::native::NativeRuleCurrentDartHandle());
     void* dart_handle = AtomicLoad(&g_dart_app_handle);
     if (dart_handle != nullptr && profile != nullptr)

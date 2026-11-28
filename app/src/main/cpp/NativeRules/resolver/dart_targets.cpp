@@ -632,6 +632,7 @@ const TargetSpec kAssistantWidgetTarget = {
 #include "desktop_grid_target.inc"
 #include "launcher_small_window_target.inc"
 #include "launcher_share_app_target.inc"
+#include "workspace_loop_target.inc"
 
 const TargetSpec* const kTargetSpecs[] = {
     &kIconThemeTarget,
@@ -650,6 +651,7 @@ const TargetSpec* const kTargetSpecs[] = {
     &kXiaoaiGestureOptionsTarget,
     &kLauncherSmallWindowTarget,
     &kLauncherShareAppTarget,
+    &kWorkspaceLoopTarget,
 };
 
 const size_t kTargetSpecCount =

@@ -154,6 +154,7 @@ extern const TargetSpec kWidgetStackTarget;
 extern const TargetSpec kXiaoaiGestureOptionsTarget;
 extern const TargetSpec kLauncherSmallWindowTarget;
 extern const TargetSpec kLauncherShareAppTarget;
+extern const TargetSpec kWorkspaceLoopTarget;
 extern const TargetSpec kIconScaleTarget;
 extern const TargetSpec kIconThemeTarget;
 bool ValidateIconThemeTargets(const Image&,uintptr_t support,uintptr_t refresh,const uint8_t* support_original=nullptr,const uint8_t* refresh_original=nullptr);
@@ -180,6 +181,16 @@ struct XiaoaiGestureLayout {
 };
 bool DecodeXiaoaiGestureLayout(const Image&, uintptr_t predicate, uintptr_t decoder, XiaoaiGestureLayout*);
 
+// Workspace loop scrolling: the hooked spring-target choice, its two
+// continuations and the decoded position/activity contract.
+struct WorkspaceLoopLayout {
+    uintptr_t hook, native_return, target_return;
+    uint32_t min_field, viewport_field, velocity_field, activity_field, drag_cid, ballistic_cid, position_cid;
+};
+// The overscroll_target site starts at the reverse-fling call; the hook is its fcmp.
+constexpr uintptr_t kWorkspaceLoopHookDelta = 80u;
+bool DecodeWorkspaceLoopLayout(const Image&, uintptr_t block, uintptr_t user,
+                               uintptr_t factory, uintptr_t ballistic, WorkspaceLoopLayout*);
 struct WidgetStackLayout { uint32_t field, cid; uintptr_t drag_success, target_success; };
 bool DecodeWidgetStackLayout(const Image&, uintptr_t drag, uintptr_t target,
                              uintptr_t serializer, WidgetStackLayout*);

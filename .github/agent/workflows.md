@@ -328,6 +328,26 @@ Worker preparation changes also require the Bionic runtime regression below: a r
 optional contract must leave grid target/layout preparation and partial-completion ACK
 available, with idle sleep, bounded external retries and settings-generation recovery.
 
+### Desktop workspace loop scrolling
+
+For workspace-loop target or shim changes:
+- Compile `workspace_loop_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+  ASan/UBSan.
+- Run it against every stored `libapp.so` (801030308 and 9239). It covers unique sites,
+  adaptive fields and CIDs, the goBallistic cross-check, compare/branch/extent/viewport mutations, a branch into the stolen
+  window, and duplicate ambiguity.
+- Run `run_workspace_loop_abi_test.py <NDK-clang>` with Unicorn and pyelftools. It covers the
+  stock replay and NZCV, enable/ready, position class, drag-only activity (hold/ballistic/idle/null rejected),
+  overscroll and fling thresholds, NaN/inf, null boxes, shifted fields, the compressed heap,
+  and register/SIMD/SP preservation.
+
+On the device, check each of these:
+- A slow drag and a fast flick past the last page.
+- A small bounce that must stay on the last page.
+- Deleting the empty last screen while standing on it.
+- Entering and leaving edit mode on the last page.
+- Live disable.
+
 ### Android widget stack
 
 For Android-widget-stack target or shim changes, compile `widget_stack_target_test.cpp`

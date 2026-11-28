@@ -9,6 +9,7 @@
 #include "folder_columns_rule.h"
 #include "folder_stack_rule.h"
 #include "widget_stack_rule.h"
+#include "workspace_loop_rule.h"
 #include "assistant_widget_rule.h"
 #include "native_config.h"
 #include "icon_scale_rule.h"
@@ -19,14 +20,14 @@
 
 namespace {
 
-constexpr size_t kStatusBufferSize = 512u;
+constexpr size_t kStatusBufferSize = 640u;
 
 jstring BuildStatus(JNIEnv* env) {
     char buffer[kStatusBufferSize];
     snprintf(buffer, sizeof(buffer),
              "clearButton=%s/%s target=0x%zx hits=%u "
              "folderColumns=%d/%s target=0x%zx hits=%u "
-             "assistantWidgets=%d/%s target=0x%zx hits=%u folderStack=%d/%s widgetStack=%d/%s iconPercent=%d/%s config=%s source=%s",
+             "assistantWidgets=%d/%s target=0x%zx hits=%u folderStack=%d/%s widgetStack=%d/%s workspaceLoop=%d/%s iconPercent=%d/%s config=%s source=%s",
              hypertweak::native::ClearButtonHiddenRequested() ? "hide" : "keep",
              hypertweak::native::ClearButtonRuleReason(),
              static_cast<size_t>(hypertweak::native::ClearButtonTargetAddress()),
@@ -43,6 +44,8 @@ jstring BuildStatus(JNIEnv* env) {
              hypertweak::native::FolderStackRuleReason(),
              hypertweak::native::AndroidWidgetStackRequested() ? 1 : 0,
              hypertweak::native::AndroidWidgetStackRuleReason(),
+             hypertweak::native::WorkspaceLoopRequested() ? 1 : 0,
+             hypertweak::native::WorkspaceLoopRuleReason(),
              hypertweak::native::DesktopIconPercentRequested(),
              hypertweak::native::DesktopIconScaleReason(),
              hypertweak::native::ConfigChannelPath(),

@@ -90,6 +90,12 @@ void PrepareLauncherSmallWindowRule(void*) {}
 void SetLauncherShareAppEnabled(bool) {}
 bool LauncherShareAppNeedsPreparation(void*) { return false; }
 void PrepareLauncherShareAppRule(void*) {}
+void SetWorkspaceLoopEnabled(bool) {}
+bool WorkspaceLoopNeedsPreparation() { return false; }
+bool PrepareWorkspaceLoopTargets(void*) { return true; }
+bool ApplyWorkspaceLoopRule(void*) { return true; }
+const char* WorkspaceLoopRuleReason() { return "disabled"; }
+void ResetWorkspaceLoopAfterFork() {}
 void SetFolderStackEnabled(bool value) { folder_stack.store(value); }
 bool FolderStackRequested() { return folder_stack.load(); }
 bool ApplyFolderStackRule(void*) { return true; }

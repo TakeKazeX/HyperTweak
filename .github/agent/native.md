@@ -340,3 +340,65 @@ entries, `cacheDir/apk_share`, stale bundles removed after six hours). The page 
 the system chooser with one granted URI. Both sides use `apkShareFileName` for the display
 name. Verify target admission with `dart_probe` and `--mutate` inside each body (801030308
 and 9239 resolve uniquely).
+
+## Desktop workspace loop scrolling
+
+The workspace `ScreenPageView` passes `NoSwipeRightAtFirstPagePhysics` to `CustomPageView`,
+which wraps it only in `_ForceImplicitScrollPhysics`, so every workspace release reaches its
+`_createBallisticSimulation`. When the position is out of range and
+`_tryReverseFlingSimulation` declines, the host builds a spring to `maxScrollExtent` past the
+last page and to `minScrollExtent` otherwise. `ScrollPositionWithSingleContext.goBallistic`
+builds that simulation before `beginActivity`, so the releasing activity is still current.
+
+`workspace_loop` (`rules/workspace_loop_target.inc`) resolves four masked sites, each unique
+on 801030308 and 9239:
+- The spring block from `bl _tryReverseFlingSimulation` to the velocity read.
+- `WorkspaceGetxController._isUserDrivenScroll`, which supplies the `_activity` field and the
+  two classes the host treats as user driven: `DragScrollActivity` and `BallisticScrollActivity`.
+- The tail of `ScrollPositionWithSingleContext.goBallistic`. It reads the same `_activity` field
+  and allocates the ballistic class, which proves that the predicate's other class is the drag
+  (801030308: drag 0x138c, ballistic 0x138b, hold 0x138d).
+- `PageController.createScrollPosition`, whose allocation stub gives the page-position class.
+
+The decoder requires the following, and rejects the contract otherwise:
+- Adjacent min/max extent fields and tagged displacements.
+- Out-of-line null-check stubs.
+- `viewportDimension` equal to pixels + 4, as the reverse-fling helper reads it.
+- A body test of the same controller class the factory tests.
+- No branch of the enclosing body landing inside the four hooked words.
+
+`workspace_loop_hook.S` replaces `fcmp d0, d1; b.gt; ldur w2, [x1, #min]; add`. Below the
+maximum it replays the stolen load and returns to the stock continuation. Past the last page
+it substitutes `minScrollExtent` (the first page) only when all of these hold:
+- The rule is requested and ready.
+- The position has the page-position class.
+- Its activity is the drag. A screen removal, rotation or edit-mode fraction change runs with
+  an idle, hold or ballistic activity and keeps the stock target. Accepting the ballistic class
+  would let a relayout during a fling loop.
+- Either the overscroll reaches 0.12 of the viewport, or the forward release velocity reaches
+  one viewport per second.
+
+Any NaN or null box keeps the stock target. It clobbers only x16/x17, d2–d4 and NZCV. The host
+writes each of them again before reading it. Two UI-thread counters,
+`hypertweak_workspace_loop_overscrolls` (releases past the last page) and
+`hypertweak_workspace_loop_loops` (loops taken), tell an unreached shim from a gated-out one.
+
+Rule lifecycle:
+- The worker scans the targets (`PrepareWorkspaceLoopTargets`).
+- The receiver and action-down apply boundaries install the passive inline hook once, from
+  prepared results only.
+- Disable and reset only clear readiness, so an executing trampoline is never freed.
+- Fork clears readiness, and the next apply revalidates the owned patch bytes.
+- A rejected layout is not decoded again for the same image. Each failure reason is logged
+  once per change, and `nativeStatus` reports `workspaceLoop=<requested>/<reason>`.
+
+The switch is `launcher_workspace_loop` (default off), carried as native option bit 25
+(settings schema 13, extra `hypertweak_rule_workspace_loop`, ledger slot 19). The left edge of
+page 0 belongs to the assistant, so only last-to-first looping exists. The target is the first
+page, not a different default home screen.
+
+Checks:
+- `workspace_loop_target_test.cpp` against each stored `libapp.so`.
+- `run_workspace_loop_abi_test.py <NDK-clang>` (Unicorn).
+
+The spring's look, the thresholds and edit-mode behaviour remain device acceptance.

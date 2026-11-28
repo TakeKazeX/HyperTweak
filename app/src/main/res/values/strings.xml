@@ -1713,6 +1713,8 @@
     <string name="settings_launcher_share_app_menu_summary">Show the share action in the icon long-press menu, including system apps. Split apps are packed into one .apks file. Reopen the menu to apply</string>
     <string name="launcher_share_app_packing">Packing %d APK files…</string>
     <string name="launcher_share_app_failed">Could not share this app</string>
+    <string name="settings_launcher_workspace_loop_title">Loop desktop pages</string>
+    <string name="settings_launcher_workspace_loop_summary">Swipe past the last desktop page to scroll back to the first page</string>
     <string name="back_indicator_material_title">HyperOS (advanced material)</string>
     <string name="back_gesture_haptics_none">None</string>
     <string name="security_center_app_details_section">App details</string>
