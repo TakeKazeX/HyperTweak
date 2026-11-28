@@ -406,6 +406,10 @@ internal object RuntimeSettingsParticipants {
             GlassMaterialHooker.refreshSettings()
             true
         }
+        registerForProcess(RuntimeSettingsGroups.CONTROL_CENTER_CELLULAR) { _ ->
+            com.takekazex.hypertweak.hook.rules.systemui.controlcenter.CellularDetailFiveGHooker.refreshSettings()
+            true
+        }
         registerForProcess(RuntimeSettingsGroups.CONTROL_CENTER_PRIVACY) { _ ->
             com.takekazex.hypertweak.hook.rules.systemui.icon.ControlCenterPrivacyHooker.refreshSettings()
             true

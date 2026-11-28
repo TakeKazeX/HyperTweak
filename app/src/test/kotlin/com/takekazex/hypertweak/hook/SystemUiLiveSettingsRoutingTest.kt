@@ -190,6 +190,13 @@ class SystemUiLiveSettingsRoutingTest {
         }
     }
 
+    @Test fun cellularDetailFiveGSwitchReachesOnlySystemUi() {
+        val key = SystemUiSettingsKeys.KEY_CC_CELLULAR_FIVEG_TOGGLE
+        assertEquals(setOf(Groups.CONTROL_CENTER_CELLULAR), Groups.affected(key))
+        assertEquals(mapOf(key to true), Groups.subset(systemUi, mapOf(key to true)))
+        assertTrue(Groups.subset("com.android.phone", mapOf(key to true)).isEmpty())
+    }
+
     @Test fun everyLiveSystemUiKeyGroupIsOwnedRoutedAndSnapshotReady() {
         val domains = mapOf(
             Groups.HEADER to SystemUiLiveSettings.HEADER_KEYS,

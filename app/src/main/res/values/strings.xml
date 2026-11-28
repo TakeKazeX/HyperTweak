@@ -1649,6 +1649,8 @@
     <string name="cc_device_center_single_row_title">Single-row Device Center</string>
     <string name="cc_device_center_single_row_summary">Show up to 3 devices in one row, with More in the fourth slot</string>
     <string name="cc_hide_edit_button_title">Hide Edit Button</string>
+    <string name="cc_cellular_5g_toggle_title">5G Switches in Mobile Data Details</string>
+    <string name="cc_cellular_5g_toggle_summary">Long-press mobile data in Control Center to get a "Use 5G networks" switch for each SIM under Other settings, before Smart dual SIM. Whether a SIM shows one follows the system 5G settings</string>
     <string name="cc_hide_edit_button_summary">Remove the Edit button from Control Center. Edit mode, including the card editor, can no longer be opened</string>
     <string name="volume_panel_section">Volume panel</string>
     <string name="app_volume_title">App volume</string>

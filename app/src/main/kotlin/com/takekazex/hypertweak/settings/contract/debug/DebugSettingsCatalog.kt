@@ -402,6 +402,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("systemui_cc_privacy_offset", "Int", com.takekazex.hypertweak.settings.contract.ControlCenterPrivacyPolicy.DEFAULT_OFFSET),
         DebugSetting("systemui_cc_privacy_text_size", "Int", com.takekazex.hypertweak.settings.contract.ControlCenterPrivacyPolicy.DEFAULT_TEXT_SIZE),
         DebugSetting("systemui_cc_rotation_lock_icon", "Boolean", false),
+        DebugSetting("systemui_cellular_detail_5g_toggle", "Boolean", false),
         DebugSetting("systemui_control_center_card_sizes", "String", ""),
         DebugSetting("systemui_control_center_corner_card_dp", "Float", 0f),
         DebugSetting("systemui_control_center_corner_device_dp", "Float", 0f),

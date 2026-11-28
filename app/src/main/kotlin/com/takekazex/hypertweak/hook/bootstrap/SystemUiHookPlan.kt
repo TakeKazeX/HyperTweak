@@ -82,6 +82,7 @@ internal object SystemUiHookPlan {
                 hook { AospVolumeExtrasHooker }
                 hook { ExtendUnlockHooker }
                 hook { ProxyLaunchHooker }
+                hook { com.takekazex.hypertweak.hook.rules.systemui.controlcenter.CellularDetailFiveGHooker }
                 hook { UnlockClipboardHooker }
                 hook { HideBottomBarHooker }
                 add(HookStep.Icons)

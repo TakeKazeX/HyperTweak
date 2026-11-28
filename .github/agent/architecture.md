@@ -121,6 +121,8 @@ which HyperOS records as an auto-start. Boot/package receivers that only recover
 switched off through `WakeReceiverGate` while their feature is unused. Legacy saved scopes cannot invent defaults for newly migrated
 features. Bulk reset/restore uses the same acknowledgement and rollback path.
 
+Hot reload does not exercise cold start. On a cold start `onHook` runs inside `LoadedApk.createAppFactory`, before the Application exists: only look up classes and members there. Do not invoke host or framework singletons, and do not allocate or call host objects. A failed static initializer (for example `miui.telephony.TelephonyManager.getDefault()`, whose `Holder` reads `ActivityThread.currentApplication()`) leaves the class erroneous for the host itself, even when the module catches the error, and caused a SystemUI boot crash loop. Verify a new hooker with one cold start, not only with hot reloads.
+
 `ManagedHookReload` / `BaseHooker.replaceChildren` own hook recreation and host state recovery;
 islands use fresh instances. The vendored back runtime reads the common preferences facade.
 Native launcher delivery remains an output/host adapter, with their old
