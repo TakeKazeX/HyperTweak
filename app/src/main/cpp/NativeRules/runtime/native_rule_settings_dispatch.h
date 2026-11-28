@@ -21,6 +21,7 @@ struct NativeRuleSettingsSnapshot {
     bool small_window_menu = false;
     bool share_app_menu = false;
     bool workspace_loop = false;
+    int32_t recents_header = 0;
 };
 // Intent/Context belong to the native receiver callback. Capture only primitive
 // values before forwarding: the downstream receiver may consume its arguments.

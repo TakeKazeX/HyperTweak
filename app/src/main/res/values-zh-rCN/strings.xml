@@ -1707,6 +1707,12 @@
     <string name="launcher_share_app_failed">无法分享此应用</string>
     <string name="settings_launcher_workspace_loop_title">桌面循环滚动</string>
     <string name="settings_launcher_workspace_loop_summary">在最后一页继续向左滑动时，滚回到第一页</string>
+    <string name="settings_recents_header_center_title">最近任务应用名称居中</string>
+    <string name="settings_recents_header_center_summary">让最近任务卡片上方的应用名称居中，图标保持在名称左侧</string>
+    <string name="settings_recents_header_hide_icon_title">隐藏最近任务应用图标</string>
+    <string name="settings_recents_header_hide_icon_summary">隐藏最近任务卡片上方的应用图标</string>
+    <string name="settings_recents_header_hide_title_title">隐藏最近任务应用名称</string>
+    <string name="settings_recents_header_hide_title_summary">隐藏最近任务卡片上方的应用名称</string>
     <string name="back_indicator_material_title">HyperOS（高级材质）</string>
     <string name="back_gesture_haptics_none">关闭</string>
     <string name="security_center_app_details_section">应用详情</string>

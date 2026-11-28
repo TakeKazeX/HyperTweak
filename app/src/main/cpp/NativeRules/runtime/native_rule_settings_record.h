@@ -2,18 +2,22 @@
 #pragma once
 #include <stdint.h>
 namespace hypertweak::native {
-constexpr uint32_t kNativeRuleSettingsSchema = 13u;
+constexpr uint32_t kNativeRuleSettingsSchema = 14u;
 constexpr uint32_t kNativePadDockOption = 1u << 22u;
 constexpr uint32_t kLauncherSmallWindowOption = 1u << 23u;
 constexpr uint32_t kLauncherShareAppOption = 1u << 24u;
 constexpr uint32_t kWorkspaceLoopOption = 1u << 25u;
+// Recents header mode (center, hide icon, hide title), three bits from 26 (schema 14).
+constexpr uint32_t kRecentsHeaderOptionShift = 26u;
+constexpr uint32_t kRecentsHeaderOptionMask = 7u << kRecentsHeaderOptionShift;
 struct NativeRuleSettingsRecord {
     uint32_t schema;
     uint32_t hidden;
     int32_t columns;
     // Contextual search, Android widgets, card haptics, stacked folder preview, widget stack, XiaoAI options,
     // icon percent, grid, icon theme, native Dock (bit 22, schema 10), small-window menu (bit 23, schema 11)
-    // share-app menu (bit 24, schema 12) and workspace loop scrolling (bit 25, schema 13).
+    // share-app menu (bit 24, schema 12), workspace loop scrolling (bit 25, schema 13) and the recents
+    // header mode (bits 26-28, schema 14).
     uint32_t options;
     uint32_t checksum;
 };
@@ -53,7 +57,7 @@ inline bool RestoreNativeRuleSettings(NativeRuleSettingsRecord* record, bool* mi
          ((((record->options >> 6u)&255u) != 0u && (((record->options >> 6u)&255u) < 51u || ((record->options >> 6u)&255u) > 201u)) ||
           (record->schema == 7u ? record->options >> 14u :
            (record->schema == 8u ? (record->options >> 14u)>12u :
-            (((record->options >> 14u)&15u)>12u || ((record->options >> 18u)&7u)>4u || (record->options >> (record->schema >= 13u ? 26u : record->schema >= 12u ? 25u : record->schema >= 11u ? 24u : record->schema >= 10u ? 23u : 22u)) != 0u))))) ||
+            (((record->options >> 14u)&15u)>12u || ((record->options >> 18u)&7u)>4u || (record->options >> (record->schema >= 14u ? 29u : record->schema >= 13u ? 26u : record->schema >= 12u ? 25u : record->schema >= 11u ? 24u : record->schema >= 10u ? 23u : 22u)) != 0u))))) ||
         record->checksum != NativeRuleSettingsChecksum(*record)) return false;
     // Bit 21 belonged to the removed automatic night refresh feature.
     if (record->schema != kNativeRuleSettingsSchema || (record->options & (1u << 21u))) {

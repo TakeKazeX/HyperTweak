@@ -348,6 +348,27 @@ On the device, check each of these:
 - Entering and leaving edit mode on the last page.
 - Live disable.
 
+### Recents card header layout
+
+For recents-header target or shim changes:
+- Compile `recents_header_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+  ASan/UBSan. Run it against every stored `libapp.so` (801030308 and 9239).
+- The target test covers unique sites, hook offsets, decoded fields, CIDs and center candidates.
+  It also covers rejection of a mismatched start slot, a moved or untagged alignment field, a
+  shifted Flexible child, an empty-widget load into another register, a branch into the hook
+  window and duplicate candidates. It checks that changed hook bytes stay resolved but unverified.
+- Run `run_recents_header_abi_test.py <NDK-clang>` with Unicorn and pyelftools. It covers the
+  stock store and frame pop, disabled/unready/foreign Row, center discovery (class, index,
+  cache, Smi slot, non-start Row), hiding the icon, the name or both with and without the lock
+  slot, Flexible, inner-Row, length, capacity and Smi-child rejection, the write-barrier skip,
+  and register/SIMD/SP preservation.
+
+On the device, check each of these:
+- Each switch alone and all together, with live toggling.
+- Opening and closing an app from recents (hero flight header).
+- A locked task, landscape and split-screen cards.
+- Whether centering looks off by the asymmetric padding.
+
 ### Android widget stack
 
 For Android-widget-stack target or shim changes, compile `widget_stack_target_test.cpp`

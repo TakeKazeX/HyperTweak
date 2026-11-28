@@ -101,6 +101,22 @@ class NativeSnapshotLedgerTest {
             NativeRuleMutation.apply(both, PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, false, 3))
         assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP to 1) })
     }
+    @Test fun `recents header mode survives reload in its trailing slots`() {
+        val stock = NativeRuleStateSnapshot(false, 3, false)
+        val previous = NativeSnapshotLedger().apply { offer(stock) }
+        val selected = stock.copy(recentsHeaderCenter = true, recentsHeaderHideTitle = true, revision = 1)
+        assertEquals(5, selected.recentsHeaderMode)
+        assertTrue(previous.offer(selected))
+        assertEquals(23, previous.save()!!.size)
+        assertEquals(selected, NativeSnapshotLedger().apply { restore(previous.save()) }.latest())
+        val icon = selected.copy(recentsHeaderHideIcon = true, workspaceLoop = true, revision = 2)
+        assertTrue(previous.offer(icon))
+        assertEquals(7, icon.recentsHeaderMode)
+        assertEquals(icon, NativeSnapshotLedger().apply { restore(previous.save()) }.latest())
+        assertEquals(icon.copy(recentsHeaderCenter = false, revision = 3),
+            NativeRuleMutation.apply(icon, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, false, 3))
+        assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON to 1) })
+    }
     @Test fun `Dock glass geometry survives reload and rejects malformed values`() {
         val geometry = NativeDockGlassGeometry(height = 72, margin = 16, bottom = 8, radius = 24).pack()
         val stock = NativeRuleStateSnapshot(false, 3, false)

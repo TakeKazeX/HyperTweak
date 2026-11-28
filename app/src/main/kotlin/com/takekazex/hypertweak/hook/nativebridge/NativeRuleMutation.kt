@@ -28,6 +28,9 @@ internal object NativeRuleMutation {
             PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU -> base.copy(smallWindowMenu = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU -> base.copy(shareAppMenu = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP -> base.copy(workspaceLoop = value as Boolean, revision = revision)
+            PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER -> base.copy(recentsHeaderCenter = value as Boolean, revision = revision)
+            PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON -> base.copy(recentsHeaderHideIcon = value as Boolean, revision = revision)
+            PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE -> base.copy(recentsHeaderHideTitle = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS -> base.copy(dockGlass = requireNotNull(NativeDockGlassGeometry.unpack(value as Int)) { "invalid Dock glass geometry" }.pack(), revision = revision)
             else -> error("unsupported native setting")
         }

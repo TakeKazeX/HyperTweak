@@ -96,6 +96,13 @@ bool PrepareWorkspaceLoopTargets(void*) { return true; }
 bool ApplyWorkspaceLoopRule(void*) { return true; }
 const char* WorkspaceLoopRuleReason() { return "disabled"; }
 void ResetWorkspaceLoopAfterFork() {}
+void SetRecentsHeaderMode(uint32_t) {}
+uint32_t RecentsHeaderMode() { return 0u; }
+bool RecentsHeaderNeedsPreparation() { return false; }
+bool PrepareRecentsHeaderTargets(void*) { return true; }
+bool ApplyRecentsHeaderRule(void*) { return true; }
+const char* RecentsHeaderRuleReason() { return "disabled"; }
+void ResetRecentsHeaderAfterFork() {}
 void SetFolderStackEnabled(bool value) { folder_stack.store(value); }
 bool FolderStackRequested() { return folder_stack.load(); }
 bool ApplyFolderStackRule(void*) { return true; }

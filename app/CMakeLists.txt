@@ -57,6 +57,8 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/rules/launcher_share_app_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/rules/workspace_loop_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/rules/workspace_loop_hook.S"
+    "${HYPERTWEAK_NATIVE_DIR}/rules/recents_header_rule.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/rules/recents_header_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/rules/dock_native_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/runtime/dart_rule_support.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/runtime/dart_resolution_cache.cpp"

@@ -11,6 +11,12 @@ object PlatformSettingsKeys {
     const val KEY_LAUNCHER_SHARE_APP_MENU = "launcher_share_app_menu"
     /** Lets a swipe past the last desktop page scroll back to the first page (native rule). */
     const val KEY_LAUNCHER_WORKSPACE_LOOP = "launcher_workspace_loop"
+    /** Centers the recents card header's icon and title (native rule). */
+    const val KEY_LAUNCHER_RECENTS_HEADER_CENTER = "launcher_recents_header_center"
+    /** Hides the app icon in the recents card header (native rule). */
+    const val KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON = "launcher_recents_header_hide_icon"
+    /** Hides the app name in the recents card header (native rule). */
+    const val KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE = "launcher_recents_header_hide_title"
     /** Hides the status bar while the launcher Recents page is shown (SystemUI visual fade). */
     const val KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR = "launcher_recents_hide_status_bar"
     /** Packed [NativeDockGlassGeometry]. */

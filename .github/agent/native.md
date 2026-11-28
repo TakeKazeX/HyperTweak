@@ -402,3 +402,74 @@ Checks:
 - `run_workspace_loop_abi_test.py <NDK-clang>` (Unicorn).
 
 The spring's look, the thresholds and edit-mode behaviour remain device acceptance.
+
+## Recents card header layout
+
+The `recents_header` target edits the single-task header above each recents card: the app
+icon and name can be centered, and each can be hidden. Two builders share one tail:
+- `_buildIconLayout` builds the card header.
+- `_SingleTaskHeaderLayout.build` builds the hero-flight header used while a card animates.
+
+Each ends with `stur w1, [x0, #0xb]; mov x15, x29; ldp x29, x30, [x15], #0x10; ret`. It builds
+`Row(start, min)[Flexible(Row(start, min)[icon, SizedBox gap, title]), lock...]`. Both parents
+already give the header a tight card width, so changing only the outer Row's
+`mainAxisAlignment` centers it.
+
+How the targets are resolved:
+- There are three masked sites: `card_header_tail`, `flight_header_tail`, and
+  `icon_layout_empty`. The empty site is the zero-icon return that loads the host's empty widget.
+- The flight pattern starts at the inner Row constructor. The two- and multi-task header
+  layouts share only the outer tail, so a shorter pattern is ambiguous.
+- `DecodeRecentsHeaderLayout` cross-checks the card, flight-outer and flight-inner Row
+  constructors. They must agree on the axis, `start` and alignment-field slots and on the Row
+  CID. The Flexible CID must differ from the Row CID, and its child field must be a tagged
+  field other than the flex/fit fields.
+- The card tail and the empty load must be in the same function. The flight tail must be in a
+  different one, and no local branch may land inside either 16-byte hook window.
+- `MainAxisAlignment.center` is never taken from a fixed slot. The decoder collects up to
+  eight pool slots that other Row constructors store into the same field. At the first build,
+  the shim picks the candidate whose class is `start`'s and whose index is 2, then caches it.
+- `_Enum.index` is an unboxed int64 at +7; `_enumToString` reads `_name` at +0xf. The decoder
+  requires the image-wide unboxed-int getter shape, and the shim requires `start` to read a full
+  zero int64 there. A Smi-boxed layout therefore leaves the Row stock.
+
+The shim has one entry per site (`HyperTweakRecentsHeaderCardHook` /
+`...FlightHook`), which only selects that builder's frame slots. It replays the store and
+edits the new widgets in place:
+- Center: only if the field still holds `start`. With the icon and name both shown, the name
+  itself is centred. The inner Row becomes `[icon, name, gap box]`, `Flex.spacing` (an unboxed
+  double, +0x2f) becomes the gap, and the gap box's fresh Double becomes the icon size. The two
+  sides of the name are then equal. The icon size and gap come from the builder's frame:
+  - The card spills them in its entry, which the empty-return pattern now covers.
+  - The flight loads them before it builds the icon and the gap SizedBox.
+  - The decoder takes the slots from those words, the SizedBox and Double CIDs from the flight
+    allocation, and requires all three Row constructors to clear the same spacing field. It
+    also requires the card to build its gap SizedBox from the spilled gap slot.
+  - At run time the frame's gap must equal the gap box's Double, and the icon size must be a
+    positive double below 256. Otherwise only the whole group is centred.
+  - A long name that no longer fits pushes the invisible gap box past the right edge, so it
+    looks like stock.
+- Hide icon: inner children 0 and 1 become the empty widget.
+- Hide name: inner children 1 and 2 become the empty widget.
+
+It class-checks every object on the path and requires the inner list to have exactly three
+children. It skips any store whose write barrier would be needed, so any surprise leaves the
+stock Row. It then pops the frame as the stock tail does.
+
+The rule follows the workspace-loop lifecycle: worker preparation, apply-boundary install,
+disable as a readiness clear, and fork revalidation. `nativeStatus` reports
+`recentsHeader=<mode>/<reason>`.
+
+The switches are `launcher_recents_header_center`, `_hide_icon` and `_hide_title` (default
+off). Natively they are mode bits 0/1/2, carried in option bits 26–28 (settings schema 14,
+extra `hypertweak_rule_recents_header`, ledger slots 20–22).
+
+Not covered:
+- The opening header in the false branch of `_buildTaskHeader`.
+- Two-task and multi-task split cards.
+- The header's padding is asymmetric (metric on the left, 9 on the right), so a centered
+  header can sit off-center by half the difference.
+
+Checks:
+- `recents_header_target_test.cpp` against each stored `libapp.so`.
+- `run_recents_header_abi_test.py <NDK-clang>` (Unicorn).

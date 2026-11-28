@@ -1717,6 +1717,12 @@
     <string name="launcher_share_app_failed">Could not share this app</string>
     <string name="settings_launcher_workspace_loop_title">Loop desktop pages</string>
     <string name="settings_launcher_workspace_loop_summary">Swipe past the last desktop page to scroll back to the first page</string>
+    <string name="settings_recents_header_center_title">Center recents card app name</string>
+    <string name="settings_recents_header_center_summary">Center the app name above each recent task card, with the icon beside it</string>
+    <string name="settings_recents_header_hide_icon_title">Hide recents card icon</string>
+    <string name="settings_recents_header_hide_icon_summary">Hide the app icon above each recent task card</string>
+    <string name="settings_recents_header_hide_title_title">Hide recents card app name</string>
+    <string name="settings_recents_header_hide_title_summary">Hide the app name above each recent task card</string>
     <string name="back_indicator_material_title">HyperOS (advanced material)</string>
     <string name="back_gesture_haptics_none">None</string>
     <string name="security_center_app_details_section">App details</string>

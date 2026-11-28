@@ -8,7 +8,10 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: Int, val contextualSearch: Boolean,
     val revision: Long = 0, val epoch: Long = 0, val assistantWidgets: Boolean = false, val recentsHaptic: Boolean = false, val folderStack: Boolean = false, val widgetStack: Boolean = false, val xiaoaiOptions: Boolean = false, val iconPercent: Int = -1, val desktopGrid: Int = 0, val iconThemeMode: Int = 0, val iconThemeColor: Int = LauncherDesktopKeys.DEFAULT_ICON_COLOR,
     val nativePadDock: Boolean = false, val dockGlass: Int = NativeDockGlassGeometry.DEFAULT_PACKED,
-    val smallWindowMenu: Boolean = false, val shareAppMenu: Boolean = false, val workspaceLoop: Boolean = false) {
+    val smallWindowMenu: Boolean = false, val shareAppMenu: Boolean = false, val workspaceLoop: Boolean = false,
+    val recentsHeaderCenter: Boolean = false, val recentsHeaderHideIcon: Boolean = false, val recentsHeaderHideTitle: Boolean = false) {
+    /** Native recents header mode: bit 0 center, bit 1 hide icon, bit 2 hide title. */
+    val recentsHeaderMode: Int get() = (if (recentsHeaderCenter) 1 else 0) or (if (recentsHeaderHideIcon) 2 else 0) or (if (recentsHeaderHideTitle) 4 else 0)
     fun settingsValues(): Map<String, Any> = mapOf(
         PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON to hidden, PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS to columns,
         PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS to contextualSearch,
@@ -26,6 +29,9 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
         PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU to smallWindowMenu,
         PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU to shareAppMenu,
         PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP to workspaceLoop,
+        PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER to recentsHeaderCenter,
+        PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON to recentsHeaderHideIcon,
+        PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE to recentsHeaderHideTitle,
         PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION to revision, "prefs_epoch" to epoch)
     companion object {
         val REPLAY_DELAYS_MS = longArrayOf(0, 250, 1_000, 3_000, 10_000)
@@ -57,6 +63,11 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
             if (shareAppMenu != null && shareAppMenu !is Boolean) return null
             val workspaceLoop = values[PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP]
             if (workspaceLoop != null && workspaceLoop !is Boolean) return null
+            val headerCenter = values[PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER]
+            val headerHideIcon = values[PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON]
+            val headerHideTitle = values[PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE]
+            if ((headerCenter != null && headerCenter !is Boolean) || (headerHideIcon != null && headerHideIcon !is Boolean) ||
+                (headerHideTitle != null && headerHideTitle !is Boolean)) return null
             val dockGlass = values[PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS]
             if ((dockGlass != null && dockGlass !is Int) || NativeDockGlassGeometry.unpack(dockGlass ?: NativeDockGlassGeometry.DEFAULT_PACKED) == null) return null
             // Reject the whole snapshot on any type mismatch; a partial read is never a default.
@@ -72,7 +83,8 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
             val resolvedPercent = LauncherDesktopKeys.storedPercent(iconPercent ?: -1) ?: return null
             NativeRuleStateSnapshot(hidden ?: false, resolvedColumns, contextual ?: false,
                 resolvedRevision, resolvedEpoch, widgets ?: false, haptic ?: false, stack ?: false, widgetStack ?: false, xiaoaiOptions ?: false, resolvedPercent, grid ?: 0, themeMode ?: 0, themeColor ?: LauncherDesktopKeys.DEFAULT_ICON_COLOR, nativePadDock ?: false,
-                dockGlass ?: NativeDockGlassGeometry.DEFAULT_PACKED, smallWindowMenu ?: false, shareAppMenu ?: false, workspaceLoop ?: false)
+                dockGlass ?: NativeDockGlassGeometry.DEFAULT_PACKED, smallWindowMenu ?: false, shareAppMenu ?: false, workspaceLoop ?: false,
+                headerCenter ?: false, headerHideIcon ?: false, headerHideTitle ?: false)
         }.getOrNull()
     }
 }

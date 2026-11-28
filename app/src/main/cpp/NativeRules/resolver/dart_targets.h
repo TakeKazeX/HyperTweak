@@ -155,6 +155,7 @@ extern const TargetSpec kXiaoaiGestureOptionsTarget;
 extern const TargetSpec kLauncherSmallWindowTarget;
 extern const TargetSpec kLauncherShareAppTarget;
 extern const TargetSpec kWorkspaceLoopTarget;
+extern const TargetSpec kRecentsHeaderTarget;
 extern const TargetSpec kIconScaleTarget;
 extern const TargetSpec kIconThemeTarget;
 bool ValidateIconThemeTargets(const Image&,uintptr_t support,uintptr_t refresh,const uint8_t* support_original=nullptr,const uint8_t* refresh_original=nullptr);
@@ -191,6 +192,23 @@ struct WorkspaceLoopLayout {
 constexpr uintptr_t kWorkspaceLoopHookDelta = 80u;
 bool DecodeWorkspaceLoopLayout(const Image&, uintptr_t block, uintptr_t user,
                                uintptr_t factory, uintptr_t ballistic, WorkspaceLoopLayout*);
+// Recents card header: the two hooked builder tails and the Row/Flexible
+// contract the shim checks before it edits a freshly built header.
+constexpr size_t kRecentsHeaderCenterCandidates = 8u;
+struct RecentsHeaderLayout {
+    uintptr_t card_hook, flight_hook;
+    uint32_t row_cid, flexible_cid, flexible_child_field, main_field;
+    uint32_t start_pool, empty_pool;
+    uint32_t center_pools[kRecentsHeaderCenterCandidates];
+    uint32_t center_count;
+    // Text centring: frame slots (x29-relative) of the icon size and gap in the card
+    // and flight builders, the gap SizedBox (class, boxed width field), the Double
+    // class, and the unboxed Flex.spacing field.
+    int32_t card_gap_slot, card_icon_slot, flight_gap_slot, flight_icon_slot;
+    uint32_t sizedbox_cid, sizedbox_width_field, double_cid, spacing_field;
+};
+bool DecodeRecentsHeaderLayout(const Image&, uintptr_t card, uintptr_t flight, uintptr_t empty,
+                               RecentsHeaderLayout*);
 struct WidgetStackLayout { uint32_t field, cid; uintptr_t drag_success, target_success; };
 bool DecodeWidgetStackLayout(const Image&, uintptr_t drag, uintptr_t target,
                              uintptr_t serializer, WidgetStackLayout*);

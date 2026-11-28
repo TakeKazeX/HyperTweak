@@ -43,6 +43,9 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
     var shareAppMenu by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, false) }
     var workspaceLoop by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, false) }
     var recentsHideStatusBar by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR, false) }
+    var recentsHeaderCenter by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, false) }
+    var recentsHeaderHideIcon by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, false) }
+    var recentsHeaderHideTitle by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, false) }
     var recentsHaptic by rememberSaveable { mutableStateOf(settingsStore.launcher.recentsCardHaptic()) }
     var assistantWidgets by rememberSaveable { mutableStateOf(settingsStore.launcher.allowAndroidWidgetsToAssistant()) }
     var backGestureEnabled by rememberStoredSetting(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, settingsStore::putBoolean) { settingsStore.backGesture.backGestureBoolean(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, false) }
@@ -106,6 +109,24 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     onCheckedChange = { recentsHideStatusBar = it },
                     title = stringResource(R.string.settings_recents_hide_status_bar_title),
                     summary = stringResource(R.string.settings_recents_hide_status_bar_summary)
+                )
+                SwitchPreference(
+                    checked = recentsHeaderCenter,
+                    onCheckedChange = { recentsHeaderCenter = it },
+                    title = stringResource(R.string.settings_recents_header_center_title),
+                    summary = stringResource(R.string.settings_recents_header_center_summary)
+                )
+                SwitchPreference(
+                    checked = recentsHeaderHideIcon,
+                    onCheckedChange = { recentsHeaderHideIcon = it },
+                    title = stringResource(R.string.settings_recents_header_hide_icon_title),
+                    summary = stringResource(R.string.settings_recents_header_hide_icon_summary)
+                )
+                SwitchPreference(
+                    checked = recentsHeaderHideTitle,
+                    onCheckedChange = { recentsHeaderHideTitle = it },
+                    title = stringResource(R.string.settings_recents_header_hide_title_title),
+                    summary = stringResource(R.string.settings_recents_header_hide_title_summary)
                 )
                 ArrowPreference(title = stringResource(R.string.desktop_icon_title),
                     summary = stringResource(R.string.desktop_icon_entry_summary), onClick = onNavigateToDesktopIconSize)

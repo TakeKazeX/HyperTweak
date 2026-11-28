@@ -87,10 +87,17 @@ int main() {
     NativeRuleSettingsRecord loop{12, 0, 3, kWorkspaceLoopOption, 0};
     loop.checksum = NativeRuleSettingsChecksum(loop);
     assert(!RestoreNativeRuleSettings(&loop, &migrated));
-    loop.schema = kNativeRuleSettingsSchema;
+    loop.schema = 13;
     loop.checksum = NativeRuleSettingsChecksum(loop);
-    assert(RestoreNativeRuleSettings(&loop, &migrated) && !migrated);
-    auto beyond = loop; beyond.options |= 1u << 26u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
+    assert(RestoreNativeRuleSettings(&loop, &migrated) && migrated && loop.options == kWorkspaceLoopOption);
+    // The recents header mode is new in schema 14; an older record carrying it is corrupt.
+    NativeRuleSettingsRecord header{13, 0, 3, kRecentsHeaderOptionMask, 0};
+    header.checksum = NativeRuleSettingsChecksum(header);
+    assert(!RestoreNativeRuleSettings(&header, &migrated));
+    header.schema = kNativeRuleSettingsSchema;
+    header.checksum = NativeRuleSettingsChecksum(header);
+    assert(RestoreNativeRuleSettings(&header, &migrated) && !migrated && header.options == kRecentsHeaderOptionMask);
+    auto beyond = header; beyond.options |= 1u << 29u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
     assert(!RestoreNativeRuleSettings(&beyond, &migrated));
     NativeRuleSettingsRecord dock_v10{10, 0, 3, kNativePadDockOption, 0};
     dock_v10.checksum = NativeRuleSettingsChecksum(dock_v10);
@@ -114,5 +121,5 @@ int main() {
     auto stale = adaptive; stale.checksum = glass.checksum; assert(!RestoreNativeDockGlass(stale));
     assert(!ValidNativeDockGlassGeometry(-1) && ValidNativeDockGlassGeometry(0x7f7f7fff) &&
            !ValidNativeDockGlassGeometry(0x7f7f807f));
-    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, Dock glass geometry record with adaptive flag");
+    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, recents header mode in schema 14, Dock glass geometry record with adaptive flag");
 }
