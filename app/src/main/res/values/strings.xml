@@ -1130,6 +1130,8 @@
     <string name="default_browser_xiaoai_recommend_summary">Open XiaoAi recommendation cards in the default browser</string>
     <string name="default_browser_router_title">Manage Xiaomi router</string>
     <string name="default_browser_router_summary">Open the router admin page from Wi-Fi details in the default browser</string>
+    <string name="default_browser_qsb_title">Xiaomi Search</string>
+    <string name="default_browser_qsb_summary">Open web searches, including pull-down search on the home screen, in the default browser with the current Xiaomi Search engine; AI search is unchanged</string>
     <string name="tweaks_personal_assistant_title">Smart Assistant</string>
     <string name="tweaks_phone_title">Phone</string>
     <string name="tweaks_focus_notification_title">Super Island</string>

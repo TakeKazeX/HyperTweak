@@ -1124,6 +1124,8 @@
     <string name="default_browser_xiaoai_recommend_summary">用默认浏览器打开小爱推荐卡片</string>
     <string name="default_browser_router_title">管理小米路由</string>
     <string name="default_browser_router_summary">用默认浏览器打开 WLAN 详情里的路由器管理页</string>
+    <string name="default_browser_qsb_title">小米搜索</string>
+    <string name="default_browser_qsb_summary">桌面下拉搜索等网页搜索用默认浏览器打开，沿用小米搜索当前的搜索引擎；AI 搜索不变</string>
     <string name="tweaks_personal_assistant_title">智能助理</string>
     <string name="tweaks_phone_title">电话</string>
     <string name="tweaks_focus_notification_title">超级岛</string>

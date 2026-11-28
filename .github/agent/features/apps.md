@@ -165,6 +165,7 @@ VIEW (or action-less) intent whose HTTP(S) data is pinned to a Xiaomi Browser pa
 `mibrowser:…web_url=` link, is re-targeted to the resolved default browser (package set,
 component cleared). No default browser, or one that cannot open the URL, keeps the host intent.
 Every hook rewrites a host-built intent at its factory; there is no `startActivity` catch-all.
+QSB is the one exception: it starts the default browser itself, because its launcher has no URL intent to rewrite.
 - Settings main process: the static `(Context, Intent) -> Intent` helper behind "Manage Xiaomi
   router" (literals `com.android.browser` + `com.android.chrome`).
 - Taplus (`com.miui.contentextension`): the static `(String) -> Intent` factory carrying the
@@ -183,5 +184,17 @@ Every hook rewrites a host-built intent at its factory; there is no `startActivi
   URL survives with or without Xiaomi Browser. `TapData`'s private `(Context, String)` icon
   loader receives the default browser package for a `TapRecvData` marked with a Xiaomi Browser.
   Icons are decided at receive time; earlier notifications keep theirs.
-Xiaomi Search (QSB) is not handled: it sends the query to Xiaomi Browser's full-search activity
-as extras, so there is no URL to re-target. Research: `docs/apps/DEFAULT_BROWSER_REDIRECT_PLAN_20261128.md`.
+- Xiaomi Search (`com.android.quicksearchbox`, main process only): the browser-bound web searches
+  (search box, home pull-down search, hot words, H5 results, `ACTION_SEARCH`) end in one static
+  `(Context, Intent, String url, String query, HashMap) -> V` launcher. It has the literals
+  `com.android.browser.fullsearch.FullSearchActivity` and `urlTemp`, and it wraps the
+  already-filled engine URL as an `ACTION_SEARCH` extra for Xiaomi Browser's full-search activity.
+  A before-hook starts `VIEW <url>` in the default browser instead (with `EXTRA_APPLICATION_ID`, so
+  the tab is reused) and skips the launcher. The launcher's analytics extras are dropped with it.
+  It stays native for a non-HTTP(S) URL, when the default browser is Xiaomi Browser, and when the
+  start fails. QSB AI search goes to Xiaomi Browser's AI activity through a separate method and
+  stays native. QSB's own `is_jump_browser` preference still decides whether a search leaves QSB at all.
+  While a Xiaomi `uiMode` bit (`0x2000`) is set, the H5 keyboard button and local suggestions
+  send `intent:#Intent;action=android.intent.action.WEB_SEARCH;package=com.android.browser;end`
+  with only a query extra and no URL. That path stays native.
+Research: `docs/apps/DEFAULT_BROWSER_REDIRECT_PLAN_20261128.md`.

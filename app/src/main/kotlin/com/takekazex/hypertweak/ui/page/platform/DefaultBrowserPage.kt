@@ -33,6 +33,7 @@ private const val TAPLUS = "com.miui.contentextension"
 private const val VOICE_ASSIST = "com.miui.voiceassist"
 private const val AICR = "com.xiaomi.aicr"
 private const val SETTINGS = "com.android.settings"
+private const val QSB = "com.android.quicksearchbox"
 
 /** Every switch that hands a Xiaomi-Browser-pinned web link to Android's default browser. */
 @Composable
@@ -44,7 +45,7 @@ internal fun DefaultBrowserPage(onBack: () -> Unit) {
         backContentDescription = stringResource(R.string.settings_system_ui_back),
         scrollState = scrollState,
     ) {
-        MissingScopeCard(MISHARE, TAPLUS, VOICE_ASSIST, AICR, SETTINGS)
+        MissingScopeCard(MISHARE, TAPLUS, VOICE_ASSIST, AICR, SETTINGS, QSB)
         CurrentDefaultBrowser()
         val settings = LocalAppSettingsStore.current
         var mishare by rememberStoredSetting(PlatformSettingsKeys.KEY_MISHARE_DEFAULT_BROWSER, settings::putBoolean) { settings.getBoolean(PlatformSettingsKeys.KEY_MISHARE_DEFAULT_BROWSER, false) }
@@ -53,6 +54,7 @@ internal fun DefaultBrowserPage(onBack: () -> Unit) {
         var xiaoaiRecommend by rememberStoredSetting(PlatformSettingsKeys.KEY_XIAOAI_RECOMMEND_DEFAULT_BROWSER, settings::putBoolean) { settings.getBoolean(PlatformSettingsKeys.KEY_XIAOAI_RECOMMEND_DEFAULT_BROWSER, false) }
         var copyDirect by rememberStoredSetting(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, settings::putBoolean) { settings.getBoolean(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, false) }
         var router by rememberStoredSetting(PlatformSettingsKeys.KEY_ROUTER_ADMIN_DEFAULT_BROWSER, settings::putBoolean) { settings.getBoolean(PlatformSettingsKeys.KEY_ROUTER_ADMIN_DEFAULT_BROWSER, false) }
+        var qsb by rememberStoredSetting(PlatformSettingsKeys.KEY_QSB_DEFAULT_BROWSER, settings::putBoolean) { settings.getBoolean(PlatformSettingsKeys.KEY_QSB_DEFAULT_BROWSER, false) }
         AppSection(title = stringResource(R.string.default_browser_switches_title)) {
             SwitchPreference(
                 checked = mishare,
@@ -95,6 +97,13 @@ internal fun DefaultBrowserPage(onBack: () -> Unit) {
                 title = stringResource(R.string.default_browser_router_title),
                 summary = stringResource(R.string.default_browser_router_summary),
                 startAction = { HostIcon(SETTINGS) },
+            )
+            SwitchPreference(
+                checked = qsb,
+                onCheckedChange = { qsb = it },
+                title = stringResource(R.string.default_browser_qsb_title),
+                summary = stringResource(R.string.default_browser_qsb_summary),
+                startAction = { HostIcon(QSB) },
             )
         }
     }

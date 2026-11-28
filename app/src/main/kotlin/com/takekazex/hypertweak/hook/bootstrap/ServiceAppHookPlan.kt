@@ -123,6 +123,9 @@ internal object ServiceAppHookPlan {
             com.takekazex.hypertweak.hook.rules.contentextension.TaplusBrowserHooker.PACKAGE -> {
                 hook { com.takekazex.hypertweak.hook.rules.contentextension.TaplusBrowserHooker }
             }
+            com.takekazex.hypertweak.hook.rules.quicksearchbox.QsbBrowserHooker.PACKAGE -> {
+                if (processName == packageName) hook { com.takekazex.hypertweak.hook.rules.quicksearchbox.QsbBrowserHooker }
+            }
             "com.xiaomi.aicr" -> {
                 hook { AicrBrowserWhitelistHooker }
                 hook { AicrDefaultBrowserHooker }

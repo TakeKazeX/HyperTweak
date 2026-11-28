@@ -62,6 +62,7 @@ class DefaultBrowserRedirectTest {
             "com.miui.contentextension" to ("TaplusBrowserHooker" to PlatformSettingsKeys.KEY_TAPLUS_DEFAULT_BROWSER),
             "com.miui.voiceassist" to ("XiaoaiBrowserHooker" to PlatformSettingsKeys.KEY_XIAOAI_SCREEN_DEFAULT_BROWSER),
             "com.android.settings" to ("RouterAdminBrowserHooker" to PlatformSettingsKeys.KEY_ROUTER_ADMIN_DEFAULT_BROWSER),
+            "com.android.quicksearchbox" to ("QsbBrowserHooker" to PlatformSettingsKeys.KEY_QSB_DEFAULT_BROWSER),
         )
         cases.forEach { (pkg, expected) ->
             assertTrue(pkg, expected.first in names(pkg))
@@ -69,5 +70,6 @@ class DefaultBrowserRedirectTest {
         }
         assertTrue(RuntimeSettingsGroups.owns("com.miui.voiceassist", PlatformSettingsKeys.KEY_XIAOAI_RECOMMEND_DEFAULT_BROWSER))
         assertTrue("RouterAdminBrowserHooker" !in names("com.android.settings", "com.android.settings:remote"))
+        assertTrue("QsbBrowserHooker" !in names("com.android.quicksearchbox", "com.android.quicksearchbox:ApplicationsProvider"))
     }
 }

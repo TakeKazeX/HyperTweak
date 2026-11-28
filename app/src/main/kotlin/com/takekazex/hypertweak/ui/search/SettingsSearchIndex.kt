@@ -243,6 +243,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.DefaultBrowser, -1, R.string.default_browser_title, R.string.default_browser_switches_title, R.string.default_browser_xiaoai_recommend_title, R.string.default_browser_xiaoai_recommend_summary),
     SearchEntry(Route.DefaultBrowser, -1, R.string.default_browser_title, R.string.default_browser_switches_title, R.string.tweaks_aicr_default_browser_title, R.string.tweaks_aicr_default_browser_summary),
     SearchEntry(Route.DefaultBrowser, -1, R.string.default_browser_title, R.string.default_browser_switches_title, R.string.default_browser_router_title, R.string.default_browser_router_summary),
+    SearchEntry(Route.DefaultBrowser, -1, R.string.default_browser_title, R.string.default_browser_switches_title, R.string.default_browser_qsb_title, R.string.default_browser_qsb_summary),
     SearchEntry(Route.DefaultBrowser, -1, R.string.default_browser_title, 0, R.string.default_browser_current_title, 0),
     SearchEntry(Route.GlassTuner, -1, R.string.glass_title, 0, R.string.settings_glass_material_tuner, R.string.settings_glass_material_tuner_summary),
     SearchEntry(Route.ExperimentalFeatures, -1, R.string.experimental_features_title, R.string.experimental_features_section, R.string.settings_cc_edit_title, R.string.settings_cc_edit_summary),

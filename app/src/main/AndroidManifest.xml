@@ -71,6 +71,7 @@
         <!-- Default-browser redirection hosts, shown with their icons on one page. -->
         <package android:name="com.miui.mishare.connectivity" />
         <package android:name="com.miui.contentextension" />
+        <package android:name="com.android.quicksearchbox" />
         <package android:name="com.miui.voiceassist" />
         <package android:name="com.xiaomi.aicr" />
         <package android:name="com.xiaomi.xmsf" />
