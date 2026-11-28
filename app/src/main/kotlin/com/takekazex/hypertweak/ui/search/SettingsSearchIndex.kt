@@ -169,6 +169,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_icon_theme_title, R.string.desktop_icon_theme_color, 0),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_xiaoai_section, R.string.settings_xiaoai_gesture_options_title, R.string.settings_xiaoai_gesture_options_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_recents_clear_button_title, R.string.settings_recents_clear_button_summary),
+    SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_recents_hide_status_bar_title, R.string.settings_recents_hide_status_bar_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_recents_card_haptic_title, R.string.settings_recents_card_haptic_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_assistant_android_widgets_title, R.string.settings_assistant_android_widgets_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_section, R.string.settings_android_widget_stack_title, R.string.settings_android_widget_stack_summary),

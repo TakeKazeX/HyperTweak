@@ -14,6 +14,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.notification.DownloadFocusAu
 import com.takekazex.hypertweak.hook.rules.systemui.notification.FocusNotificationWhitelistHooker
 import com.takekazex.hypertweak.hook.rules.systemui.freeform.FreeformBlurTransitionHooker
 import com.takekazex.hypertweak.hook.rules.systemui.freeform.MotionCuesFreeformHooker
+import com.takekazex.hypertweak.hook.rules.systemui.RecentsStatusBarHooker
 import com.takekazex.hypertweak.hook.rules.systemui.gesturebar.HideBottomBarHooker
 import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.HideFingerprintIcon
 import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.HideLockscreenStatusBarHooker
@@ -113,6 +114,7 @@ internal object SystemUiHookPlan {
                 // MiuiDecorationBottomView).
                 hook { FreeformBlurTransitionHooker }
                 if (processName == "com.android.systemui") hook { MotionCuesFreeformHooker }
+                if (processName == "com.android.systemui") hook { RecentsStatusBarHooker }
                 // ControlCenterCardsEditHooker and ControlCenterCardResizeHooker attach only
                 // through SystemUIPluginHooker: their target classes live in
                 // the miui.systemui.plugin APK, whose PathClassLoader only exists after

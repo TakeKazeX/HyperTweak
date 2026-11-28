@@ -92,6 +92,7 @@ internal object RuntimeSettingsGroups {
     const val NOTIFICATION_WHITELIST = "systemui.notification_whitelist"
     const val FREEFORM_BLUR = "systemui.freeform_blur"
     const val MOTION_CUES_FREEFORM = "systemui.motion_cues_freeform"
+    const val RECENTS_STATUS_BAR = "systemui.recents_status_bar"
     const val GOOGLE_APP = "google.omni"
     const val GOOGLE_SETTINGS = "settings.google_services"
     const val HTML_VIEWER_MILLET = "system.html_viewer_millet"

@@ -1383,6 +1383,8 @@
     <string name="settings_launcher_section">System Launcher</string>
     <string name="settings_launcher_summary">Launcher layout and back gestures</string>
     <string name="settings_recents_clear_button_title">Hide recent-apps cleanup button</string>
+    <string name="settings_recents_hide_status_bar_title">Hide status bar in recents</string>
+    <string name="settings_recents_hide_status_bar_summary">Fade out the status bar once you release into recents, without changing app layouts</string>
     <string name="settings_recents_clear_button_summary">Hide the cleanup button; reopen recent apps to apply</string>
     <string name="settings_opened_folder_columns_title">App columns in opened folders</string>
     <string name="settings_opened_folder_columns_summary">Change the number of icon columns; reopen the folder to apply</string>

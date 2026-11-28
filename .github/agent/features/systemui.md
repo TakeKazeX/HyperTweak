@@ -91,3 +91,14 @@ Cross-family state goes through ports wired in `bootstrap/`, not through hooks:
 - slider → controlcenter: `ControlCenterCornerHooker` uses `CornerOverridePolicy` / `CornerOverrideRecord`.
 
 Rule for a new cross-family hook point: put writes behind the existing single-hook routers (`ViewVisibilityRouter`, `ResourceValueRouter`; `IconHostHooks` inside icon), or keep them on disjoint views. Add a surface-specific router only when two families write the *same property of the same view*. That has not happened yet.
+
+## Recents status bar
+- `RecentsStatusBarHooker` (SystemUI main process, key `launcher_recents_hide_status_bar`, group `systemui.recents_status_bar`) fades `PhoneStatusBarView` instances under `StatusBarWindowView` roots via `View.transitionAlpha`. It is visual only: no insets change, so apps do not relayout. Do not move it back to launcher `SystemChrome.setEnabledSystemUIMode`; that path relayouts every visible app and only takes effect after release.
+- The signal is the launcher gesture state that WM Shell receives in `RecentsTransitionHandler$1.onGestureStateUpdated(int)`. That class is the anonymous `IGestureStateUpdateCallback.Stub` wrapper. The shell jar has no InnerClasses attributes, so it is found by probing `$N` nested classes and requiring exactly one Stub subclass.
+- Values come from launcher `StateNotifyUtils.sendStateToShell`:
+  - 0/15 enter Recents, sent on release. The bar hides here.
+  - 3/6/12/14 are gesture-start and mid-gesture states and are neutral. The bar stays visible while the gesture follows the finger. That is the requested behavior, and these states also fire on a plain swipe home.
+  - 2/7/9/13 open an app from Recents. The bar stays hidden until that app's `onSystemBarAttributesChanged` arrives (800 ms fallback). Measured on device, that is about 20 ms after the tap, and `appTransitionFinished` follows at about 620 ms. The bar then fades in over 560 ms on an ease-in curve, so it grows in with the opening card. Gating on `appTransitionFinished` is too late, and a 200 ms fade is too early.
+  - Every other or unknown value shows the bar.
+  - Hiding is instant, because release already lags the finger and a fade reads as a flash. Every other show fades in over 200 ms.
+- Safety: `CommandQueue.onSystemBarAttributesChanged` from a package other than `com.miui.home`, more than 1 s after entry, shows the bar. The switch turning off, hot reload and `hostRecovery` restore alpha 1.

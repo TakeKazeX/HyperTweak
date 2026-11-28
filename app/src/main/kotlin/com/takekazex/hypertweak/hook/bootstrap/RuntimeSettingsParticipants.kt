@@ -17,6 +17,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationWhi
 import com.takekazex.hypertweak.hook.rules.systemui.StatusBarHideSilentHooker
 import com.takekazex.hypertweak.hook.rules.systemui.freeform.FreeformBlurTransitionHooker
 import com.takekazex.hypertweak.hook.rules.systemui.freeform.MotionCuesFreeformHooker
+import com.takekazex.hypertweak.hook.rules.systemui.RecentsStatusBarHooker
 import com.takekazex.hypertweak.hook.rules.securitycenter.AppDetailsIconLaunchHooker
 import com.takekazex.hypertweak.hook.rules.securitycenter.AppDetailsActionsHooker
 import com.takekazex.hypertweak.hook.rules.securitycenter.AppLinkManagementHooker
@@ -375,6 +376,9 @@ internal object RuntimeSettingsParticipants {
         }
         registerForProcess(RuntimeSettingsGroups.MOTION_CUES_FREEFORM) { _ ->
             MotionCuesFreeformHooker.refreshSettings()
+        }
+        registerForProcess(RuntimeSettingsGroups.RECENTS_STATUS_BAR) { _ ->
+            RecentsStatusBarHooker.refreshSettings()
         }
         registerForProcess(RuntimeSettingsGroups.KEYGUARD) { _ ->
             Preferences.invalidateRuntimeReadCache()

@@ -42,6 +42,7 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
     var smallWindowMenu by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, false) }
     var shareAppMenu by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, false) }
     var workspaceLoop by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, false) }
+    var recentsHideStatusBar by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR, false) }
     var recentsHaptic by rememberSaveable { mutableStateOf(settingsStore.launcher.recentsCardHaptic()) }
     var assistantWidgets by rememberSaveable { mutableStateOf(settingsStore.launcher.allowAndroidWidgetsToAssistant()) }
     var backGestureEnabled by rememberStoredSetting(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, settingsStore::putBoolean) { settingsStore.backGesture.backGestureBoolean(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, false) }
@@ -99,6 +100,12 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     },
                     title = stringResource(R.string.settings_recents_card_haptic_title),
                     summary = stringResource(R.string.settings_recents_card_haptic_summary)
+                )
+                SwitchPreference(
+                    checked = recentsHideStatusBar,
+                    onCheckedChange = { recentsHideStatusBar = it },
+                    title = stringResource(R.string.settings_recents_hide_status_bar_title),
+                    summary = stringResource(R.string.settings_recents_hide_status_bar_summary)
                 )
                 ArrowPreference(title = stringResource(R.string.desktop_icon_title),
                     summary = stringResource(R.string.desktop_icon_entry_summary), onClick = onNavigateToDesktopIconSize)

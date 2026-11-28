@@ -11,6 +11,8 @@ object PlatformSettingsKeys {
     const val KEY_LAUNCHER_SHARE_APP_MENU = "launcher_share_app_menu"
     /** Lets a swipe past the last desktop page scroll back to the first page (native rule). */
     const val KEY_LAUNCHER_WORKSPACE_LOOP = "launcher_workspace_loop"
+    /** Hides the status bar while the launcher Recents page is shown (SystemUI visual fade). */
+    const val KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR = "launcher_recents_hide_status_bar"
     /** Packed [NativeDockGlassGeometry]. */
     const val KEY_NATIVE_DOCK_GLASS = "launcher_native_dock_glass"
     const val KEY_NATIVE_RULE_REVISION = "native_rules_revision"
