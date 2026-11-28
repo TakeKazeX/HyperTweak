@@ -1131,6 +1131,12 @@
     <string name="default_browser_router_title">Manage Xiaomi router</string>
     <string name="default_browser_router_summary">Open the router admin page from Wi-Fi details in the default browser</string>
     <string name="default_browser_qsb_title">Xiaomi Search</string>
+    <string name="xiaomi_search_title">Xiaomi Search</string>
+    <string name="xiaomi_search_engines_section">Search engines</string>
+    <string name="xiaomi_search_extra_engines_title">More search engines</string>
+    <string name="xiaomi_search_extra_engines_summary">Add Sogou, Bing, Google, Quark, Metaso AI, DuckDuckGo and bilibili to the engine switcher</string>
+    <string name="xiaomi_search_block_refresh_title">Block engine list updates</string>
+    <string name="xiaomi_search_block_refresh_summary">Stop downloading the engine list every 30 minutes and keep the current one; the server can no longer reset your engine choice</string>
     <string name="default_browser_qsb_summary">Open web searches, including pull-down search on the home screen, in the default browser with the current Xiaomi Search engine; AI search is unchanged</string>
     <string name="tweaks_personal_assistant_title">Smart Assistant</string>
     <string name="tweaks_phone_title">Phone</string>

@@ -1125,6 +1125,12 @@
     <string name="default_browser_router_title">管理小米路由</string>
     <string name="default_browser_router_summary">用默认浏览器打开 WLAN 详情里的路由器管理页</string>
     <string name="default_browser_qsb_title">小米搜索</string>
+    <string name="xiaomi_search_title">小米搜索</string>
+    <string name="xiaomi_search_engines_section">搜索引擎</string>
+    <string name="xiaomi_search_extra_engines_title">更多搜索引擎</string>
+    <string name="xiaomi_search_extra_engines_summary">在引擎切换中加入搜狗、必应、Google、夸克、秘塔AI搜索、DuckDuckGo 和哔哩哔哩</string>
+    <string name="xiaomi_search_block_refresh_title">禁止更新引擎列表</string>
+    <string name="xiaomi_search_block_refresh_summary">不再每 30 分钟联网拉取引擎列表，沿用当前列表；服务器也无法重置你选的引擎</string>
     <string name="default_browser_qsb_summary">桌面下拉搜索等网页搜索用默认浏览器打开，沿用小米搜索当前的搜索引擎；AI 搜索不变</string>
     <string name="tweaks_personal_assistant_title">智能助理</string>
     <string name="tweaks_phone_title">电话</string>

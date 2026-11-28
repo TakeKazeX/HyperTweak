@@ -33,6 +33,7 @@ fun PurificationPage(
     onNavigateToCommunity: () -> Unit,
     onNavigateToHtmlViewer: () -> Unit,
     onNavigateToDefaultBrowser: () -> Unit,
+    onNavigateToXiaomiSearch: () -> Unit,
 ) {
     // NavDisplay can lower the entry lifecycle while previewing a back gesture.
     // Only a committed route change or the Activity leaving the foreground stops refresh.
@@ -69,6 +70,13 @@ fun PurificationPage(
                             packageName = "com.xiaomi.vipaccount", modifier = Modifier.padding(end = 6.dp),
                             contentDescription = stringResource(R.string.community_title))
                     }, onClick = onNavigateToCommunity)
+                top.yukonga.miuix.kmp.preference.ArrowPreference(
+                    title = stringResource(R.string.xiaomi_search_title),
+                    startAction = {
+                        com.takekazex.hypertweak.ui.page.home.ApplicationIcon(
+                            packageName = XIAOMI_SEARCH_PACKAGE, modifier = Modifier.padding(end = 6.dp),
+                            contentDescription = stringResource(R.string.xiaomi_search_title))
+                    }, onClick = onNavigateToXiaomiSearch)
                 run {
                     val title = stringResource(R.string.default_browser_title)
                     val browser = rememberDefaultBrowser()?.getOrNull()

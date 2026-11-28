@@ -89,6 +89,9 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
         entry<Route.DefaultBrowser> {
             com.takekazex.hypertweak.ui.page.platform.DefaultBrowserPage(onBack = { navController.pop() })
         }
+        entry<Route.XiaomiSearch> {
+            com.takekazex.hypertweak.ui.page.platform.XiaomiSearchPage(onBack = { navController.pop() })
+        }
         entry<Route.Purification> {
             PurificationPage(
                 isCurrent = navController.backStack.lastOrNull() == Route.Purification,
@@ -97,6 +100,7 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
                 onNavigateToCommunity = { navController.navigateTo(Route.Community) },
                 onNavigateToHtmlViewer = { navController.navigateTo(Route.HtmlViewer) },
                 onNavigateToDefaultBrowser = { navController.navigateTo(Route.DefaultBrowser) },
+                onNavigateToXiaomiSearch = { navController.navigateTo(Route.XiaomiSearch) },
             )
         }
 

@@ -6,6 +6,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import com.takekazex.hypertweak.R
+import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
+import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
+import com.takekazex.hypertweak.ui.app.rememberStoredSetting
+import com.takekazex.hypertweak.ui.chrome.AppSection
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
 import top.yukonga.miuix.kmp.basic.*
@@ -28,4 +33,33 @@ internal fun PurificationAppPage(title: String, packageName: String, onBack: () 
 @Composable
 internal fun CommunityPage(onBack: () -> Unit) {
     PurificationAppPage(stringResource(R.string.community_title), "com.xiaomi.vipaccount", onBack) { CommunitySection() }
+}
+
+internal const val XIAOMI_SEARCH_PACKAGE = "com.android.quicksearchbox"
+
+@Composable
+internal fun XiaomiSearchPage(onBack: () -> Unit) {
+    PurificationAppPage(stringResource(R.string.xiaomi_search_title), XIAOMI_SEARCH_PACKAGE, onBack) {
+        val settings = LocalAppSettingsStore.current
+        var extraEngines by rememberStoredSetting(PlatformSettingsKeys.KEY_QSB_EXTRA_ENGINES, settings::putBoolean) {
+            settings.getBoolean(PlatformSettingsKeys.KEY_QSB_EXTRA_ENGINES, false)
+        }
+        var blockRefresh by rememberStoredSetting(PlatformSettingsKeys.KEY_QSB_BLOCK_ENGINE_REFRESH, settings::putBoolean) {
+            settings.getBoolean(PlatformSettingsKeys.KEY_QSB_BLOCK_ENGINE_REFRESH, false)
+        }
+        AppSection(title = stringResource(R.string.xiaomi_search_engines_section)) {
+            SwitchPreference(
+                checked = extraEngines,
+                onCheckedChange = { extraEngines = it },
+                title = stringResource(R.string.xiaomi_search_extra_engines_title),
+                summary = stringResource(R.string.xiaomi_search_extra_engines_summary),
+            )
+            SwitchPreference(
+                checked = blockRefresh,
+                onCheckedChange = { blockRefresh = it },
+                title = stringResource(R.string.xiaomi_search_block_refresh_title),
+                summary = stringResource(R.string.xiaomi_search_block_refresh_summary),
+            )
+        }
+    }
 }

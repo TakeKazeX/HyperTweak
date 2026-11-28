@@ -33,6 +33,7 @@ sealed interface Route : NavKey {
     data object Community : Route
     data object HtmlViewer : Route
     data object DefaultBrowser : Route
+    data object XiaomiSearch : Route
     data object Purification : Route
     data object SuperIsland : Route
     data object GoogleServices : Route
@@ -97,6 +98,7 @@ val Route.saveKey: String
         Route.Community -> "Community"
         Route.HtmlViewer -> "HtmlViewer"
         Route.DefaultBrowser -> "DefaultBrowser"
+        Route.XiaomiSearch -> "XiaomiSearch"
         Route.Purification -> "Purification"
         Route.SuperIsland -> "SuperIsland"
         Route.GoogleServices -> "GoogleServices"
@@ -156,6 +158,7 @@ fun routeFromSaveKey(key: String): Route? = when (key) {
     "Community" -> Route.Community
     "HtmlViewer" -> Route.HtmlViewer
     "DefaultBrowser" -> Route.DefaultBrowser
+    "XiaomiSearch" -> Route.XiaomiSearch
     "Purification" -> Route.Purification
     "SuperIsland" -> Route.SuperIsland
     "GoogleServices" -> Route.GoogleServices

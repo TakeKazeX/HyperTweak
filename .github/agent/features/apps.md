@@ -198,3 +198,30 @@ QSB is the one exception: it starts the default browser itself, because its laun
   send `intent:#Intent;action=android.intent.action.WEB_SEARCH;package=com.android.browser;end`
   with only a query extra and no URL. That path stays native.
 Research: `docs/apps/DEFAULT_BROWSER_REDIRECT_PLAN_20261128.md`.
+
+## Xiaomi Search engines
+
+`Route.XiaomiSearch` (Purification → Xiaomi Search, `XiaomiSearchPage` in `PurificationAppPage.kt`)
+holds two switches for `com.android.quicksearchbox` (main process only), both `WHEN_ENABLED` and
+refreshed through `GATED_FEATURES`.
+- `QsbEngineHooker` adds the engines in `QsbExtraEngines` to the cloud engine list. Each scene
+  (search box, hot list) is built by the only `(LinkedHashMap, List, int visibleCount, int sceneId,
+  boolean)` constructor, called from the parser class that reads `homepageSearchEngineCount`. A
+  before-hook inserts the engines into the map and the list after the visible host engines and
+  raises the count, since the parser truncates the search-box list to it. Both scenes get them:
+  hot-word searches switch scenes, and a missing engine falls back to the built-in template.
+  Items are built through the `SearchEngineItem{...}` class's 10-argument constructor; its key
+  field is the constructor's first field write. Keys other than `sogou` use an `ht_` prefix;
+  `sogou` keeps the host's built-in switcher icon, the rest carry 64 px `data:` PNGs
+  (`QsbEngineIcons`) that the host's Glide decodes offline. Install and retirement repost the
+  engine provider's own parse task (static self-typed instance, Handler field, Runnable field of
+  the `QSB.SearchEngineDataProvider` class), so a living host updates without a restart; nothing
+  runs before the Application exists. Turning the switch off while an added engine is selected
+  leaves the stored key unknown: searches use the host's built-in fallback template until the
+  user picks an engine again.
+- `QsbEngineRefreshHooker` answers "up to date" for the search-engine dataset only. All cloud
+  datasets update through the versioned-data base's `(Context, boolean) -> boolean` method
+  (literals `QSB.BasicVersionableData` + `Failed to update `); the engine dataset is the
+  singleton returned by the static getter with the `QSB.SearchEngineVersionableData` lock
+  literal. The host keeps its downloaded file, or `assets/websearch-default/searchengineNew.json`
+  without one, and the server can no longer push `resetSearchEngineData`.

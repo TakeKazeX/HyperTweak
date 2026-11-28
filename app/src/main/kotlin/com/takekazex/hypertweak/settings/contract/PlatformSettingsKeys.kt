@@ -71,6 +71,8 @@ object PlatformSettingsKeys {
     const val KEY_XIAOAI_RECOMMEND_DEFAULT_BROWSER = "xiaoai_recommend_default_browser"
     const val KEY_ROUTER_ADMIN_DEFAULT_BROWSER = "router_admin_default_browser"
     const val KEY_QSB_DEFAULT_BROWSER = "qsb_default_browser"
+    const val KEY_QSB_EXTRA_ENGINES = "qsb_extra_engines"
+    const val KEY_QSB_BLOCK_ENGINE_REFRESH = "qsb_block_engine_refresh"
     const val KEY_MITRUST_DISABLE_RISK_MONITORING = "mitrust_disable_risk_monitoring"
     const val KEY_GUARD_PROVIDER_DISABLE_ENVIRONMENT_CHECK = "guard_provider_disable_environment_check"
     const val KEY_SECURITY_CENTER_DOCK_UNLIMITED_PINNED = "securitycenter_dock_unlimited_pinned"

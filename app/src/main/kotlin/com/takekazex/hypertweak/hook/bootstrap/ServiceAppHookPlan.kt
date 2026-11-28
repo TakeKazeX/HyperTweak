@@ -124,7 +124,11 @@ internal object ServiceAppHookPlan {
                 hook { com.takekazex.hypertweak.hook.rules.contentextension.TaplusBrowserHooker }
             }
             com.takekazex.hypertweak.hook.rules.quicksearchbox.QsbBrowserHooker.PACKAGE -> {
-                if (processName == packageName) hook { com.takekazex.hypertweak.hook.rules.quicksearchbox.QsbBrowserHooker }
+                if (processName == packageName) {
+                    hook { com.takekazex.hypertweak.hook.rules.quicksearchbox.QsbBrowserHooker }
+                    hook { com.takekazex.hypertweak.hook.rules.quicksearchbox.QsbEngineHooker }
+                    hook { com.takekazex.hypertweak.hook.rules.quicksearchbox.QsbEngineRefreshHooker }
+                }
             }
             "com.xiaomi.aicr" -> {
                 hook { AicrBrowserWhitelistHooker }
