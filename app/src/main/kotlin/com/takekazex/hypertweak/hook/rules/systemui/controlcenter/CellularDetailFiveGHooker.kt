@@ -327,8 +327,8 @@ object CellularDetailFiveGHooker : StaticHooker() {
             result.addAll(toggles)
         }
         DebugLog.d(TAG) { "injected 5G rows=${toggles.size} divider=${dividerIndex >= 0}" }
-        val array = java.lang.reflect.Array.newInstance(c.itemType, result.size) as Array<Any?>
-        result.forEachIndexed { index, item -> array[index] = item }
+        val array = java.lang.reflect.Array.newInstance(c.itemType, result.size)
+        result.forEachIndexed { index, item -> java.lang.reflect.Array.set(array, index, item) }
         args[0] = array
     }
 

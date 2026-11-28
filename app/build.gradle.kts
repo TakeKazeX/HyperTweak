@@ -208,6 +208,18 @@ android {
     }
 }
 
+// Compiler warnings fail the build, locally and in CI, so they can't accumulate between cleanups.
+// Native code already builds with -Werror (CMakeLists.txt). Suppress a warning at its site with a reason.
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.add("-Werror")
+}
+
 androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {

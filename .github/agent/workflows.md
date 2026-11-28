@@ -22,6 +22,8 @@ Fix failures caused by the change and rerun affected checks. Report unrelated fa
 
 ## Build toolchain
 
+Compiler warnings fail the build: Kotlin uses `allWarningsAsErrors` and javac `-Werror` (`app/build.gradle.kts`), and native code already builds with `-Werror`. Fix the cause; suppress only at the site, with a reason.
+
 Configuration Cache is enabled with `problems=fail`; fix incompatibilities rather than
 switching artifact builds to warn mode. AGP stays on 9.5 (currently `9.5.2`) because it removes
 the internal `Configuration.setVisible` calls deprecated by Gradle 9.8; `9.4.1` still
