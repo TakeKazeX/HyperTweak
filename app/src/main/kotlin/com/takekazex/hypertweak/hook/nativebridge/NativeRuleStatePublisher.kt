@@ -168,6 +168,7 @@ internal class NativeRuleStatePublisher {
                 .putExtra("hypertweak_rule_workspace_loop", snapshot.workspaceLoop)
                 .putExtra("hypertweak_rule_recents_header", snapshot.recentsHeaderMode)
                 .putExtra("hypertweak_rule_badge_color", snapshot.badgeColor)
+                .putExtra("hypertweak_rule_folder_launch_close", snapshot.folderLaunchClose)
                 .putExtra("hypertweak_grid_nonce", gridNonce)
                 .putExtra("hypertweak_rule_icon_percent", snapshot.iconPercent)
                 .putExtra("sender_uid", Process.myUid())

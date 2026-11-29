@@ -197,6 +197,7 @@ internal class SettingsMutationWriter(private val storage: Storage) {
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, snapshot.recentsHeaderHideIcon)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, snapshot.recentsHeaderHideTitle)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, snapshot.badgeColor)
+                                    putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, snapshot.folderLaunchClose)
                                     putInt(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, snapshot.dockGlass)
                                     putInt(LauncherDesktopKeys.KEY_ICON_THEME_MODE, snapshot.iconThemeMode)
                                     putInt(LauncherDesktopKeys.KEY_ICON_THEME_COLOR, snapshot.iconThemeColor)

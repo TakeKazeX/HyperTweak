@@ -29,6 +29,8 @@ internal class NativeSnapshotLedger {
         // Slot 14 was the retired icon-theme refresh switch. Trailing slots appear only
         // when they differ from their defaults, so an older generation still restores.
         when {
+            it.folderLaunchClose -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + it.workspaceLoop +
+                it.recentsHeaderCenter + it.recentsHeaderHideIcon + it.recentsHeaderHideTitle + it.badgeColor + true
             it.badgeColor -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + it.workspaceLoop +
                 it.recentsHeaderCenter + it.recentsHeaderHideIcon + it.recentsHeaderHideTitle + true
             it.recentsHeaderMode != 0 -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + it.workspaceLoop +
@@ -43,7 +45,7 @@ internal class NativeSnapshotLedger {
     }
     fun restore(state: Any?) {
         val values = state as? Array<*> ?: return
-        if (values.size !in 6..24 || values.any { it == null }) return
+        if (values.size !in 6..25 || values.any { it == null }) return
         NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON to values[0],
             PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS to values[1], PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS to values[2],
             PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION to values[3], "prefs_epoch" to values[4], PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT to values[5],
@@ -63,6 +65,7 @@ internal class NativeSnapshotLedger {
             PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER to (values.getOrNull(20) ?: false),
             PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON to (values.getOrNull(21) ?: false),
             PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE to (values.getOrNull(22) ?: false),
-            PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR to (values.getOrNull(23) ?: false)) }?.let(::offer)
+            PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR to (values.getOrNull(23) ?: false),
+            PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE to (values.getOrNull(24) ?: false)) }?.let(::offer)
     }
 }

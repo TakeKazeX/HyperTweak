@@ -392,6 +392,25 @@ On the device:
   `LauncherBadges: badge colour table sent` (SystemUI).
 - `launcher-kit mem hypertweak_badge_color_hits --size 16`: lookups and recolors.
 
+### Close folder on app launch
+
+For `folder_launch_close` target or rule changes:
+- Compile `folder_launch_close_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp`
+  under ASan/UBSan and run it against every stored `libapp.so`. Each must resolve one site and
+  decode the block; the test rejects eight mutations (installed nop, gate/isOpen/escaping branch
+  targets, a missing isOpen test, `false` passed to the close, the resume slot and its re-test).
+- Run `native_rule_settings_record_test.cpp` (bit 30, schema 16) and `NativeSnapshotLedgerTest`
+  (slot 24).
+
+On the device:
+- Turn the switch on. The launcher logs `folder launch close gate installed gate=0x… open=0x…
+  close=0x… resume=0x…`; turning it off logs `folder launch close gate restored`.
+- Launching an app from an open folder logs the host line `AppIconRemoteClick handleRemoteClick:
+  laptop mode, close opened folder on app launch` under the `flutter` tag even outside laptop
+  mode. That is the host's own text, and it proves the block ran with the folder open.
+- The user checks the launch and return animations, folders in the Dock, the big-folder large
+  icon (folder not open, so no change) and laptop mode (unchanged).
+
 ### Android widget stack
 
 For Android-widget-stack target or shim changes, compile `widget_stack_target_test.cpp`

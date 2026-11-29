@@ -4,6 +4,7 @@
 #include "dock_native_rule.h"
 #include "launcher_small_window_rule.h"
 #include "launcher_share_app_rule.h"
+#include "folder_launch_close_rule.h"
 #include "workspace_loop_rule.h"
 #include "recents_header_rule.h"
 #include "badge_color_rule.h"
@@ -105,6 +106,7 @@ void ApplySettings(const SettingsRecord& record) {
     SetWorkspaceLoopEnabled((record.options & kWorkspaceLoopOption) != 0u);
     SetRecentsHeaderMode((record.options & kRecentsHeaderOptionMask) >> kRecentsHeaderOptionShift);
     SetBadgeColorEnabled((record.options & kBadgeColorOption) != 0u);
+    SetFolderLaunchCloseEnabled((record.options & kFolderLaunchCloseOption) != 0u);
 }
 bool Prepare() {
     NativeRuleLibraryQuery internal_query;
@@ -155,7 +157,7 @@ bool Prepare() {
     const bool widget_stack = AndroidWidgetStackRequested();
     const bool xiaoai_options = XiaoaiGestureOptionsRequested();
     const bool icon_scale = DesktopIconScaleNeedsPreparation() || DesktopGridNeedsPreparation();
-    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle) && !WorkspaceLoopNeedsPreparation() && !RecentsHeaderNeedsPreparation() && !BadgeColorNeedsPreparation()) return true;
+    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle) && !FolderLaunchCloseNeedsPreparation(handle) && !WorkspaceLoopNeedsPreparation() && !RecentsHeaderNeedsPreparation() && !BadgeColorNeedsPreparation()) return true;
     if (handle == nullptr) {
         // Fallback for an AOT image loaded before our observer. Keep this one
         // reference for the process lifetime; ready inputs never repeat dlopen.
@@ -168,6 +170,7 @@ bool Prepare() {
     }
     PrepareLauncherSmallWindowRule(handle);
     PrepareLauncherShareAppRule(handle);
+    PrepareFolderLaunchCloseRule(handle);
     const bool loop_ready = PrepareWorkspaceLoopTargets(handle);
     const bool header_ready = PrepareRecentsHeaderTargets(handle);
     const bool badge_ready = PrepareBadgeColorTargets(handle);
@@ -247,7 +250,7 @@ void ObserveNativeRuleDartLibrary(void* handle) {
     pthread_mutex_unlock(&g_settings_lock);
     if (changed) { InvalidateFailedDartRuleTargets(); RequestNativeRulePreparation(); }
 }
-bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu, bool workspace_loop, int32_t recents_header, bool badge_color) {
+bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu, bool workspace_loop, int32_t recents_header, bool badge_color, bool folder_launch_close) {
     if (!HyperTweakIsLauncherProcess() || columns < 3 || columns > 5 || revision < 0 || recents_header < 0 || recents_header > static_cast<int32_t>(kRecentsHeaderMask) || !ValidIconPercent(icon_percent) || (!ValidDesktopGrid(desktop_grid) || icon_theme_mode < 0 || icon_theme_mode > 4)) return false;
     pthread_mutex_lock(&g_settings_lock);
     // JNI remains a fallback. The authenticated SystemUI publisher owns live
@@ -259,7 +262,7 @@ bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_sea
     SettingsRecord next{kNativeRuleSettingsSchema, hidden ? 1u : 0u, columns,
         (contextual_search ? 1u : 0u) | (assistant_widgets ? 2u : 0u) | (recents_haptic ? 4u : 0u) | (folder_stack ? 8u : 0u) | (widget_stack ? 16u : 0u) | (xiaoai_options ? 32u : 0u) | (static_cast<uint32_t>(icon_percent+1) << 6u) | (static_cast<uint32_t>(desktop_grid)<<14u) | (static_cast<uint32_t>(icon_theme_mode)<<18u) |
             (native_pad_dock ? kNativePadDockOption : 0u) | (small_window_menu ? kLauncherSmallWindowOption : 0u) | (share_app_menu ? kLauncherShareAppOption : 0u) | (workspace_loop ? kWorkspaceLoopOption : 0u) |
-            (static_cast<uint32_t>(recents_header) << kRecentsHeaderOptionShift) | (badge_color ? kBadgeColorOption : 0u), 0u};
+            (static_cast<uint32_t>(recents_header) << kRecentsHeaderOptionShift) | (badge_color ? kBadgeColorOption : 0u) | (folder_launch_close ? kFolderLaunchCloseOption : 0u), 0u};
     next.checksum = NativeRuleSettingsChecksum(next);
     // An absent or malformed geometry is the default, never a partial update.
     const uint32_t glass = ValidNativeDockGlassGeometry(dock_glass) ? static_cast<uint32_t>(dock_glass) : kNativeDockGlassDefault;

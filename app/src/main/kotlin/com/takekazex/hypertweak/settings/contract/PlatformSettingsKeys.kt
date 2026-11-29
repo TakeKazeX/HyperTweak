@@ -19,6 +19,8 @@ object PlatformSettingsKeys {
     const val KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE = "launcher_recents_header_hide_title"
     /** Notification badges take the app icon's colour (native rule, colours sampled in SystemUI). */
     const val KEY_LAUNCHER_BADGE_ICON_COLOR = "launcher_badge_icon_color"
+    /** Launching an app from an open folder closes the folder (native rule, the host's laptop-mode close). */
+    const val KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE = "launcher_folder_launch_close"
     /** Hides the status bar while the launcher Recents page is shown (SystemUI visual fade). */
     const val KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR = "launcher_recents_hide_status_bar"
     /** Packed [NativeDockGlassGeometry]. */

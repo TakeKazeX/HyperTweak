@@ -154,6 +154,17 @@ extern const TargetSpec kWidgetStackTarget;
 extern const TargetSpec kXiaoaiGestureOptionsTarget;
 extern const TargetSpec kLauncherSmallWindowTarget;
 extern const TargetSpec kLauncherShareAppTarget;
+// Close the open folder on app launch: the laptop-mode gate in
+// AppIconRemoteClick.handleRemoteClick, and the host block it guards.
+extern const TargetSpec kFolderLaunchCloseTarget;
+struct FolderLaunchCloseGate {
+    uintptr_t gate;          // tbnz w0, #4, resume (laptop mode off skips the block)
+    uintptr_t resume;        // re-reads laptop mode and launches by real state
+    uintptr_t open_test;     // tbnz on FolderClingGetxController isOpen
+    uintptr_t close_call;    // bl handleFolderClingClose(controller, true)
+    uintptr_t close_target;
+};
+bool DecodeFolderLaunchCloseGate(const Image&, uintptr_t site, FolderLaunchCloseGate*);
 extern const TargetSpec kWorkspaceLoopTarget;
 extern const TargetSpec kRecentsHeaderTarget;
 extern const TargetSpec kIconScaleTarget;

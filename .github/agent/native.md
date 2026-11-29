@@ -474,6 +474,43 @@ Checks:
 - `recents_header_target_test.cpp` against each stored `libapp.so`.
 - `run_recents_header_abi_test.py <NDK-clang>` (Unicorn).
 
+## Close folder on app launch
+
+`AppIconRemoteClick.handleRemoteClick` is the launch path for desktop, Dock and folder
+icons (`ShortcutIconGetxController.clickIcon`, its `finishLaunch` and
+`FolderIconGetxController.handleLargeIconClick`). In laptop mode it already closes an open folder
+before launching. That block is guarded by `ldur x1, [x29, #slot]; bl RxObjectMixin.value;
+tbnz w0, #4, resume`. It then runs these steps:
+1. `Inst.isRegistered` / `Inst.find<FolderClingGetxController>` with one shared type-argument
+   pool reference.
+2. The isOpen Rx at controller `+0x103` on 801030308. `open` writes it first and
+   `handleFolderClingClose` clears it.
+3. `handleFolderClingClose(controller, true)`.
+4. At `resume`, the same frame slot is re-read and re-tested, so the host still picks the laptop or
+   the normal `_doStartApp` path by real state.
+
+`folder_launch_close` replaces only the outer `tbnz` with a `nop`. The stock word carries a
+build-specific branch offset, so it is read and captured at install time, and restore writes it
+back only while the `nop` is still in place.
+
+Resolution:
+- A 25-word masked head (gate, static guard, isRegistered/find) is unique on 801030308, 9239 and
+  9226.
+- `DecodeFolderLaunchCloseGate` then decodes the rest by role:
+  - the registered test and the single isOpen test (`ldur w1, [x0, #imm]` on 9239,
+    `mov x17, #imm; ldr w1, [x0, x17]` on 801030308) both branch to `resume`;
+  - no local branch leaves the block;
+  - `add x2, x22, #0x20` (true) precedes the final `bl`, and `resume` follows it;
+  - `resume` repeats the gate's slot load, Rx call and test.
+
+The switch is `launcher_folder_launch_close` (default off). It is carried as native option bit 30
+(settings schema 16, extra `hypertweak_rule_folder_launch_close`, ledger slot 24).
+
+Limitations:
+- With the switch on, the host still logs its laptop-mode text for every folder launch.
+- `FolderSheetGetXController` folders do not use this path.
+- The folder close animation runs together with the app launch animation.
+
 ## Notification badges follow the icon color
 
 The `badge_color` target recolors desktop and folder-icon notification badges

@@ -101,11 +101,19 @@ int main() {
     NativeRuleSettingsRecord badge{14, 0, 3, kBadgeColorOption | kRecentsHeaderOptionMask, 0};
     badge.checksum = NativeRuleSettingsChecksum(badge);
     assert(!RestoreNativeRuleSettings(&badge, &migrated));
-    badge.schema = kNativeRuleSettingsSchema;
+    badge.schema = 15;
     badge.checksum = NativeRuleSettingsChecksum(badge);
-    assert(RestoreNativeRuleSettings(&badge, &migrated) && !migrated &&
+    assert(RestoreNativeRuleSettings(&badge, &migrated) && migrated &&
            badge.options == (kBadgeColorOption | kRecentsHeaderOptionMask));
-    auto beyond = badge; beyond.options |= 1u << 30u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
+    // Closing the folder on app launch is new in schema 16; an older record carrying it is corrupt.
+    NativeRuleSettingsRecord folder_close{15, 0, 3, kFolderLaunchCloseOption | kBadgeColorOption, 0};
+    folder_close.checksum = NativeRuleSettingsChecksum(folder_close);
+    assert(!RestoreNativeRuleSettings(&folder_close, &migrated));
+    folder_close.schema = kNativeRuleSettingsSchema;
+    folder_close.checksum = NativeRuleSettingsChecksum(folder_close);
+    assert(RestoreNativeRuleSettings(&folder_close, &migrated) && !migrated &&
+           folder_close.options == (kFolderLaunchCloseOption | kBadgeColorOption));
+    auto beyond = folder_close; beyond.options |= 1u << 31u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
     assert(!RestoreNativeRuleSettings(&beyond, &migrated));
     NativeRuleSettingsRecord dock_v10{10, 0, 3, kNativePadDockOption, 0};
     dock_v10.checksum = NativeRuleSettingsChecksum(dock_v10);
@@ -129,5 +137,5 @@ int main() {
     auto stale = adaptive; stale.checksum = glass.checksum; assert(!RestoreNativeDockGlass(stale));
     assert(!ValidNativeDockGlassGeometry(-1) && ValidNativeDockGlassGeometry(0x7f7f7fff) &&
            !ValidNativeDockGlassGeometry(0x7f7f807f));
-    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, recents header mode in schema 14, badge colour in schema 15, Dock glass geometry record with adaptive flag");
+    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, recents header mode in schema 14, badge colour in schema 15, folder close on launch in schema 16, Dock glass geometry record with adaptive flag");
 }

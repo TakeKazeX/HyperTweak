@@ -90,6 +90,9 @@ void PrepareLauncherSmallWindowRule(void*) {}
 void SetLauncherShareAppEnabled(bool) {}
 bool LauncherShareAppNeedsPreparation(void*) { return false; }
 void PrepareLauncherShareAppRule(void*) {}
+void SetFolderLaunchCloseEnabled(bool) {}
+bool FolderLaunchCloseNeedsPreparation(void*) { return false; }
+void PrepareFolderLaunchCloseRule(void*) {}
 void SetWorkspaceLoopEnabled(bool) {}
 bool WorkspaceLoopNeedsPreparation() { return false; }
 bool PrepareWorkspaceLoopTargets(void*) { return true; }

@@ -165,6 +165,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_grid_title, R.string.desktop_icon_preview_rows, 0),
     SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_folders_title, R.string.settings_opened_folder_columns_title, R.string.settings_opened_folder_columns_summary),
     SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_folders_title, R.string.settings_folder_stack_preview_title, R.string.settings_folder_stack_preview_summary),
+    SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_folders_title, R.string.settings_folder_launch_close_title, R.string.settings_folder_launch_close_summary),
     SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_icon_theme_title, R.string.desktop_icon_theme_mode, R.string.desktop_icon_theme_summary),
     SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_icon_theme_title, R.string.desktop_icon_theme_color, 0),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_xiaoai_section, R.string.settings_xiaoai_gesture_options_title, R.string.settings_xiaoai_gesture_options_summary),

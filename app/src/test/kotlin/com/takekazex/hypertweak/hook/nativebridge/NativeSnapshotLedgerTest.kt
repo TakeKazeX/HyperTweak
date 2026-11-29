@@ -113,6 +113,18 @@ class NativeSnapshotLedgerTest {
         assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR to 1) })
     }
 
+    @Test fun `folder launch close survives reload in its trailing slot`() {
+        val stock = NativeRuleStateSnapshot(false, 3, false)
+        val previous = NativeSnapshotLedger().apply { offer(stock) }
+        val close = stock.copy(folderLaunchClose = true, badgeColor = true, revision = 1)
+        assertTrue(previous.offer(close))
+        assertEquals(25, previous.save()!!.size)
+        assertEquals(close, NativeSnapshotLedger().apply { restore(previous.save()) }.latest())
+        assertEquals(close.copy(folderLaunchClose = false, revision = 2),
+            NativeRuleMutation.apply(close, PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, false, 2))
+        assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE to 1) })
+    }
+
     @Test fun `badge table hash matches the native fnv1a32`() {
         // Reference vectors of 32-bit FNV-1a, which the launcher payload computes over the same bytes.
         assertEquals(0x811c9dc5.toInt(), LauncherBadgeColors.fnv1a32(""))

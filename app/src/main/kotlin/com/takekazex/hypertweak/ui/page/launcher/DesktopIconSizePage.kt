@@ -24,6 +24,7 @@ import com.takekazex.hypertweak.settings.contract.LauncherDesktopKeys
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppServices
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
+import com.takekazex.hypertweak.ui.app.rememberStoredSetting
 import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdownPreference
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
@@ -59,6 +60,7 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
     var gridDraftDirty by rememberSaveable { mutableStateOf(false) }
     var folderColumns by rememberSaveable { mutableIntStateOf(store.launcher.openedFolderColumns()) }
     var folderStack by rememberSaveable { mutableStateOf(store.launcher.folderStackPreview()) }
+    var folderLaunchClose by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, store::putBoolean) { store.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     val percent = (DesktopIconPreviewGeometry.relativeScale(progress) * 100).roundToInt()
     fun submit(value: Int) {
@@ -213,6 +215,11 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
                         store.putBoolean(PlatformSettingsKeys.KEY_FOLDER_STACK_PREVIEW, it)
                         services.nativeRules.publish(context, store.launcher.hideRecentsClearButton(), folderStack = it)
                     })
+                SwitchPreference(
+                    title = stringResource(R.string.settings_folder_launch_close_title),
+                    summary = stringResource(R.string.settings_folder_launch_close_summary),
+                    checked = folderLaunchClose,
+                    onCheckedChange = { folderLaunchClose = it })
             }
         }
         if (write.revision > 0 && !write.saving && !write.succeeded) {
