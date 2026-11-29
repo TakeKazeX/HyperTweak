@@ -64,4 +64,50 @@ class HardwareIdentityReaderTest {
         assertEquals("Synaptics", HardwareIdentityReader.format(mapOf("touch" to "N: Name=\"synaptics_ts\""))["touch_vendor"])
         assertEquals("other_vendor", HardwareIdentityReader.format(mapOf("fp_vendor" to "other_vendor"))["fp_vendor"])
     }
+
+    @Test fun `root clock zram and soc nodes format as raw units`() {
+        val values = HardwareIdentityReader.format(HardwareIdentityReader.parse(response("""
+            gpu_max	1100
+            gpu_min	160
+            gpu_cur	1100000000
+            gpu_table	1200 1100 160${" "}
+            ddr_max	5333000
+            ddr_table	547000 5333000 1353000
+            zram_algo	lzo [lzo-rle] lz4 zstd
+            soc_machine	CANOE
+            soc_sku	CANOE-2-AC
+            soc_revision	2.0
+        """.trimIndent())))
+        assertEquals("160–1100 MHz", values["gpu_range"])
+        assertEquals("1100 MHz", values["gpu_cur"])
+        assertEquals("160 / 1100 / 1200 MHz", values["gpu_table"])
+        assertEquals("5333 MHz", values["ddr_max"])
+        assertEquals("547 / 1353 / 5333 MHz", values["ddr_table"])
+        assertEquals("lzo-rle", values["zram_algo"])
+        assertEquals("CANOE", values["soc_machine"])
+        assertEquals("CANOE-2-AC", values["soc_sku"])
+        assertEquals("2.0", values["soc_revision"])
+        assertNull(HardwareIdentityReader.format(mapOf("gpu_table" to "1200 x 160"))["gpu_table"])
+    }
+
+    @Test fun `identifiers keep their exact shape and malformed ones are dropped`() {
+        val values = HardwareIdentityReader.format(HardwareIdentityReader.parse(response("""
+            serial	1a2b3c4d
+            cpuid	0x00000123456789ab
+            chip_serial	1234567890
+            imei1	490154203237518
+            imei2	49015420
+            wifi_mac	02:11:22:33:44:55
+            wifi_factory_mac	00:1a:2b:3c:4d:5e
+            bt_mac	00:1a:2b:3c:4d
+        """.trimIndent())))
+        assertEquals("1a2b3c4d", values["serial"])
+        assertEquals("0x00000123456789ab", values["cpuid"])
+        assertEquals("1234567890", values["chip_serial"])
+        assertEquals("490154203237518", values["imei1"])
+        assertNull(values["imei2"])
+        assertEquals("02:11:22:33:44:55", values["wifi_mac"])
+        assertEquals("00:1A:2B:3C:4D:5E", values["wifi_factory_mac"])
+        assertNull(values["bt_mac"])
+    }
 }

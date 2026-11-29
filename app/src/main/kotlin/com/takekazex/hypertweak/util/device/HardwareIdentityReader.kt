@@ -27,9 +27,14 @@ internal object HardwareIdentityReader {
         }
     }
 
-    private val REQUIRED = setOf("panel", "dram_vendor", "flash_vendor", "flash_model", "touch", "fp_vendor", "fp_module")
+    // Root-only nodes (GPU clocks, DDR bus, zram, soc0) are required too: the app domain cannot read
+    // them, so a local pass that found everything else must still fall through to the root pass.
+    private val REQUIRED = setOf("panel", "dram_vendor", "flash_vendor", "flash_model", "touch", "fp_vendor", "fp_module",
+        "gpu_max", "ddr_max", "zram_algo", "soc_machine")
     private val KEYS = REQUIRED + setOf("dram_type", "dram_mr6", "dram_mr7", "dram_mr8", "flash_rev",
-        "flash_spec", "flash_id", "flash_life_a", "flash_life_b", "flash_eol")
+        "flash_spec", "flash_id", "flash_life_a", "flash_life_b", "flash_eol",
+        "gpu_min", "gpu_cur", "gpu_table", "ddr_table", "soc_sku", "soc_revision",
+        "serial", "cpuid", "chip_serial", "imei1", "imei2", "wifi_mac", "wifi_factory_mac", "bt_mac")
 
     private fun complete(raw: String): Boolean = raw.length <= 16_384 &&
         raw.lineSequence().any { it == "schema\t1" } && raw.lineSequence().any { it == "complete\t1" }
@@ -64,8 +69,37 @@ internal object HardwareIdentityReader {
         listOf("dram_mr6", "dram_mr7", "dram_mr8").mapNotNull { key ->
             raw[key]?.takeIf { it.matches(Regex("[0-9a-fA-F]{8}")) }?.let { "${key.removePrefix("dram_").uppercase()}=0x$it" }
         }.takeIf { it.isNotEmpty() }?.let { put("dram_revision", it.joinToString(" / ")) }
-        for (key in listOf("flash_vendor", "flash_model", "flash_rev", "flash_id", "flash_spec", "fp_module"))
+        for (key in listOf("flash_vendor", "flash_model", "flash_rev", "flash_id", "flash_spec", "fp_module",
+            "soc_machine", "soc_sku", "soc_revision"))
             raw[key]?.let { put(key, it) }
+        fun numbers(key: String): List<Long>? = raw[key]?.trim()?.split(Regex("\\s+"))?.map { it.toLongOrNull() ?: return null }
+            ?.filter { it > 0 }?.distinct()?.sorted()?.takeIf { it.isNotEmpty() }
+        val gpuMin = raw["gpu_min"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+        val gpuMax = raw["gpu_max"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+        when {
+            gpuMin != null && gpuMax != null && gpuMin < gpuMax -> put("gpu_range", "$gpuMin–$gpuMax MHz")
+            gpuMax != null -> put("gpu_range", "$gpuMax MHz")
+        }
+        raw["gpu_cur"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { put("gpu_cur", "${it / 1_000_000} MHz") }
+        numbers("gpu_table")?.let { put("gpu_table", it.joinToString(" / ") + " MHz") }
+        // Qualcomm bus_dcvs reports kHz. Shown as the raw bus clock, not mapped to an LPDDR generation.
+        raw["ddr_max"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { put("ddr_max", "${it / 1000} MHz") }
+        numbers("ddr_table")?.let { put("ddr_table", it.joinToString(" / ") { khz -> "${khz / 1000}" } + " MHz") }
+        // Identifiers are shown verbatim once they have the expected shape; anything else is dropped.
+        val mac = Regex("(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
+        val shapes = mapOf(
+            "serial" to Regex("[A-Za-z0-9]{4,32}"), "cpuid" to Regex("0[xX][0-9a-fA-F]{1,32}"),
+            "chip_serial" to Regex("(?:0[xX])?[0-9a-fA-F]{1,32}"),
+            "imei1" to Regex("[0-9]{14,16}"), "imei2" to Regex("[0-9]{14,16}"),
+            "wifi_mac" to mac, "wifi_factory_mac" to mac, "bt_mac" to mac
+        )
+        for ((key, shape) in shapes) raw[key]?.trim()?.takeIf(shape::matches)?.let {
+            put(key, if (shape === mac) it.uppercase() else it)
+        }
+        raw["zram_algo"]?.let { algorithms ->
+            (Regex("\\[([^\\]]+)]").find(algorithms)?.groupValues?.get(1) ?: algorithms.trim().takeUnless { ' ' in it })
+                ?.let { put("zram_algo", it) }
+        }
         listOf("flash_life_a", "flash_life_b", "flash_eol").mapNotNull { key ->
             raw[key]?.takeIf { it.matches(Regex("0[xX][0-9a-fA-F]{1,2}")) }?.let {
                 "${key.removePrefix("flash_").uppercase()}=$it"
@@ -180,6 +214,29 @@ internal object HardwareIdentityReader {
         fi
         prop fp_vendor persist.vendor.sys.fp.vendor
         prop fp_module persist.vendor.sys.fp.module
+        gpu=/sys/class/kgsl/kgsl-3d0
+        emit gpu_max "${'$'}gpu/max_clock_mhz"
+        emit gpu_min "${'$'}gpu/min_clock_mhz"
+        emit gpu_cur "${'$'}gpu/gpuclk"
+        emit gpu_table "${'$'}gpu/freq_table_mhz"
+        emit ddr_max /sys/devices/system/cpu/bus_dcvs/DDR/hw_max_freq
+        emit ddr_table /sys/devices/system/cpu/bus_dcvs/DDR/available_frequencies
+        emit zram_algo /sys/block/zram0/comp_algorithm
+        emit soc_machine /sys/devices/soc0/machine
+        emit soc_sku /sys/devices/soc0/sku
+        emit soc_revision /sys/devices/soc0/revision
+        prop serial ro.serialno
+        prop cpuid ro.boot.cpuid
+        emit chip_serial /sys/devices/soc0/serial_number
+        value=${'$'}(getprop ro.ril.miui.imei0); [ -n "${'$'}value" ] || value=${'$'}(getprop persist.radio.imei1)
+        [ -n "${'$'}value" ] && printf 'imei1\t%s\n' "${'$'}value"
+        value=${'$'}(getprop ro.ril.miui.imei1); [ -n "${'$'}value" ] || value=${'$'}(getprop persist.radio.imei2)
+        [ -n "${'$'}value" ] && printf 'imei2\t%s\n' "${'$'}value"
+        emit wifi_mac /sys/class/net/wlan0/address
+        value=${'$'}(grep -m1 'name="wifi_sta_factory_mac_address"' /data/misc/apexdata/com.android.wifi/WifiConfigStore.xml 2>/dev/null | sed -n 's/.*>\([0-9A-Fa-f:]*\)<.*/\1/p')
+        [ -n "${'$'}value" ] && printf 'wifi_factory_mac\t%s\n' "${'$'}value"
+        value=${'$'}(sed -n '/^\[Adapter\]/,/^\[/s/^Address *= *//p' /data/misc/bluedroid/bt_config.conf 2>/dev/null | head -n 1)
+        [ -n "${'$'}value" ] && printf 'bt_mac\t%s\n' "${'$'}value"
         printf 'complete\t1\n'
     """.trimIndent()
 }

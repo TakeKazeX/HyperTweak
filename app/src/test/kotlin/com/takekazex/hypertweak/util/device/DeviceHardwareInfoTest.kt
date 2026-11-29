@@ -18,4 +18,21 @@ class DeviceHardwareInfoTest {
         assertEquals("erofs", DeviceHardwareInfo.fileSystem(mounts.asSequence(), "/database"))
         assertNull(DeviceHardwareInfo.fileSystem(sequenceOf("invalid"), "/data"))
     }
+
+    @Test fun `cpu clusters name contiguous and sparse cores with frequency and governor`() {
+        assertEquals("CPU0–5 · 0.38–3.63 GHz · walt", DeviceHardwareInfo.cpuCluster("0 1 2 3 4 5\n", 384000, 3628800, "walt"))
+        assertEquals("CPU7 · 4.61 GHz", DeviceHardwareInfo.cpuCluster("7", null, 4608000, null))
+        assertEquals("CPU0,CPU2", DeviceHardwareInfo.cpuCluster("2 0", 0, 0, " "))
+        assertNull(DeviceHardwareInfo.cpuCluster("", 1, 2, "walt"))
+    }
+
+    @Test fun `vulkan version unpacks the api version and rejects zero`() {
+        assertEquals("1.4.303", DeviceHardwareInfo.vulkanVersion((1 shl 22) or (4 shl 12) or 303))
+        assertNull(DeviceHardwareInfo.vulkanVersion(0))
+    }
+
+    @Test fun `meminfo keeps kilobyte values and skips malformed lines`() {
+        val values = DeviceHardwareInfo.memInfo(sequenceOf("SwapTotal:  16777212 kB", "SwapFree: 10056552 kB", "broken", "Odd: x kB"))
+        assertEquals(mapOf("SwapTotal" to 16777212L, "SwapFree" to 10056552L), values)
+    }
 }
