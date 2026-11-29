@@ -18,7 +18,10 @@ Settings search opens through `MainSearch` (`ui/navigation/GlassRailHost.kt`), o
 Page chrome lives only in `ui/chrome/` and mirrors the upstream example (`AdaptiveTopAppBar`,
 `BlurredBar`, `rememberBlurBackdrop`, `pageScrollModifiers`, `pageContentPadding`) and the
 upstream glass migration guide (Mishka `docs/miuix-glass-migration.md`, Miuix 0.9.5-rc01):
-- Every route is an `AppScrollPage` (column), `AppLazyPage` (lazy list) or, for custom layouts,
+- Every route is an `AppScrollPage` (column), `AppLazyPage` (lazy list), `AppTabPagerPage`
+  (`AppTabRow` + swipeable `HorizontalPager`, after upstream's tabbed IconPage: one shared `MiuixScrollBehavior`,
+  a scroll state per tab, overlap from the visible tab, and the title animated to the target tab's collapse
+  state because the glass band blur follows `collapsedFraction`; all tabs composed) or, for custom layouts,
   `AppPage { padding -> }`. The frame owns the scroll behavior, Miuix `Scaffold`, popup host,
   `LocalAppOverlayHost`, the content-only top-bar backdrop (`LocalTopAppBarBackdrop`, from
   `rememberPageBackdrop`, null when blur is off or RuntimeShader is missing) and `AppTopBar` with the built-in back button. Pages never build a

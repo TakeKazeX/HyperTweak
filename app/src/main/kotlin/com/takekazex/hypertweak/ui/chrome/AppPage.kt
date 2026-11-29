@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,19 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import top.yukonga.miuix.kmp.utils.springAnimateToPage
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -152,6 +166,110 @@ fun AppScrollPage(
             Spacer(Modifier.height(padding.calculateTopPadding() + ContentTopGap))
             content()
             Spacer(Modifier.height(maxOf(padding.calculateBottomPadding(), bottomInset) + ContentBottomGap))
+        }
+    }
+}
+
+/**
+ * A tabbed [AppScrollPage]: [AppTabRow] under the title and one horizontally swipeable page per
+ * tab, after the upstream example's tabbed IconPage (v0.9.5-rc01): one top bar and one shared
+ * [MiuixScrollBehavior], a scroll state per page, and overlap taken from the visible page. All
+ * pages stay composed so switching never reloads them. [selectedTab] is the saved tab and follows
+ * taps and settled swipes.
+ *
+ * The glass band's blur follows the shared behavior's collapsedFraction, so when a swipe or tap
+ * commits to a page the title is animated to that page's state (collapsed if it is scrolled,
+ * expanded at its top), as upstream does before scrolling to a search result.
+ *
+ * [selectedTab] may also change from outside (a search result landing on a tab of a page already on
+ * the back stack); the pager then animates to it.
+ *
+ * @param topBarContent Pinned in the bar above the tab row (a live preview), never swiped.
+ * @param header Shown at the top of every page, for state shared by all tabs (loading, errors).
+ */
+@Composable
+fun AppTabPagerPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    tabs: List<String>,
+    selectedTab: Int,
+    onSelectedTabChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    backContentDescription: String = stringResource(R.string.debug_back),
+    actions: @Composable RowScope.() -> Unit = {},
+    topBarContent: @Composable () -> Unit = {},
+    header: @Composable ColumnScope.() -> Unit = {},
+    page: @Composable ColumnScope.(Int) -> Unit,
+) {
+    if (tabs.isEmpty()) return
+    val scrollBehavior = MiuixScrollBehavior()
+    val pagerState = rememberPagerState(initialPage = selectedTab.coerceIn(tabs.indices)) { tabs.size }
+    val scope = rememberCoroutineScope()
+    // Saveable per tab, like rememberScrollState; the instances are stable while the tab count is.
+    val scrollStates = List(tabs.size) { rememberScrollState() }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect(onSelectedTabChange)
+    }
+    LaunchedEffect(pagerState, selectedTab) {
+        val requested = selectedTab.coerceIn(tabs.indices)
+        if (requested != pagerState.settledPage && requested != pagerState.targetPage) {
+            pagerState.springAnimateToPage(requested)
+        }
+    }
+    LaunchedEffect(pagerState, scrollBehavior) {
+        snapshotFlow { pagerState.targetPage }.drop(1).collectLatest { target ->
+            val state = scrollBehavior.state
+            if (state.heightOffsetLimit >= 0f) return@collectLatest
+            val goal = if ((scrollStates.getOrNull(target)?.value ?: 0) > 0) state.heightOffsetLimit else 0f
+            if (state.heightOffset == goal) return@collectLatest
+            animate(state.heightOffset, goal, animationSpec = scrollBehavior.snapAnimationSpec ?: spring()) { value, _ ->
+                state.heightOffset = value
+            }
+        }
+    }
+    // Upstream `isContentScrolled = activeListState.canScrollBackward`. OS3 keeps its always-blurred
+    // bar, where an explicit value would change its look.
+    val os4 = LocalAppUiStyle.current == AppUiStyle.Os4
+    val pageScrolled by remember(pagerState, tabs.size) {
+        derivedStateOf { (scrollStates.getOrNull(pagerState.currentPage)?.value ?: 0) > 0 }
+    }
+    AppPage(
+        title = title,
+        onBack = onBack,
+        modifier = modifier,
+        backContentDescription = backContentDescription,
+        scrollBehavior = scrollBehavior,
+        contentScrolled = pageScrolled.takeIf { os4 },
+        actions = actions,
+        topBarBottom = {
+            Column(Modifier.fillMaxWidth()) {
+                topBarContent()
+                // targetPage moves the indicator as soon as a swipe or tap commits to a tab.
+                AppTabRow(tabs = tabs, selectedIndex = pagerState.targetPage, onSelect = {
+                    scope.launch { pagerState.springAnimateToPage(it) }
+                })
+            }
+        },
+    ) { padding ->
+        val direction = LocalLayoutDirection.current
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = tabs.lastIndex,
+            key = { it },
+        ) { index ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
+                    .appPageScroll(scrollBehavior)
+                    .verticalScroll(scrollStates[index], overscrollEffect = null),
+            ) {
+                Spacer(Modifier.height(padding.calculateTopPadding() + ContentTopGap))
+                header()
+                page(index)
+                Spacer(Modifier.height(padding.calculateBottomPadding() + ContentBottomGap))
+            }
         }
     }
 }

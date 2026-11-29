@@ -39,8 +39,7 @@ import com.takekazex.hypertweak.settings.contract.SignalStyle
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
 import com.takekazex.hypertweak.ui.chrome.AppOverlayDialog
-import com.takekazex.hypertweak.ui.chrome.AppScrollPage
-import com.takekazex.hypertweak.ui.chrome.AppTabRow
+import com.takekazex.hypertweak.ui.chrome.AppTabPagerPage
 import com.takekazex.hypertweak.ui.chrome.AppTextButton as TextButton
 import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
 import com.takekazex.hypertweak.ui.components.slider.SliderEditState
@@ -63,8 +62,8 @@ private val iconPrefsSaver = Saver<SnapshotStateMap<String, Any>, ArrayList<Any>
  * Status-bar icon customization, ported from Hyper Helper's icon tuner
  * (see the reverse-engineering workspace, cache/xiaomihelper-2bfd4873a4138764, and
  * OS4_ADAPTATION_PLAN.md). Local state updates immediately; SystemUI consumes remote settings
- * and refreshes the existing status-bar/control-center hosts. Controls are grouped behind a
- * Miuix [AppTabRow] (layout, mobile, Wi-Fi, other) so the list stays short.
+ * and refreshes the existing status-bar/control-center hosts. Controls are grouped into
+ * swipeable [AppTabPagerPage] tabs (layout, mobile, Wi-Fi, other) so the list stays short.
  */
 
 @Composable
@@ -281,23 +280,22 @@ fun IconTunerPage(onBack: () -> Unit, onNavigateToIconOrder: () -> Unit, onNavig
     ).safe()
     val onChange: (String, Any) -> Unit = ::changed
 
-    AppScrollPage(
+    AppTabPagerPage(
         title = stringResource(R.string.icon_page_title),
         onBack = onBack,
+        tabs = categories,
+        selectedTab = selectedCategory,
+        onSelectedTabChange = { selectedCategory = it },
         backContentDescription = stringResource(R.string.icon_back),
-        topBarBottom = {
-            Column(Modifier.fillMaxWidth()) {
-                StatusBarPreview(
-                    model = previewModel,
-                    mirrorAirplane = pref(IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE, false),
-                    duoSizes = duoSizes(duoComponentPercents)
-                )
-                AppTabRow(tabs = categories, selectedIndex = selectedCategory, onSelect = { selectedCategory = it })
-            }
+        topBarContent = {
+            StatusBarPreview(
+                model = previewModel,
+                mirrorAirplane = pref(IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE, false),
+                duoSizes = duoSizes(duoComponentPercents)
+            )
         },
-    ) {
-
-        when (selectedCategory.coerceIn(0, categories.lastIndex)) {
+    ) { tab ->
+        when (tab) {
             0 -> {
                 PositionSection(
                     position = pref(IconTunerContract.KEY_POSITION, IconSlotPolicyConfig.POSITION_SYSTEM),
