@@ -473,3 +473,69 @@ Not covered:
 Checks:
 - `recents_header_target_test.cpp` against each stored `libapp.so`.
 - `run_recents_header_abi_test.py <NDK-clang>` (Unicorn).
+
+## Notification badges follow the icon color
+
+The `badge_color` target recolors desktop and folder-icon notification badges
+(`MessageDecorationBox`) with each app's icon color. The switch is
+`KEY_LAUNCHER_BADGE_ICON_COLOR`, settings option bit 29 (schema 15).
+
+Hook point:
+- An inline hook replaces the 16-byte `Color.withAlpha` tail
+  (`stur d2, [x0, #0x1f]; mov x15, x29; ldp x29, x30, [x15], #0x10; ret`). The tail must match
+  exactly, because the shim replays it.
+- The fast path is one load and one compare: x30 must be `_buildDecoration`'s return from its
+  virtual withAlpha call. `[x29+8]` must also be the ValueListenableBuilder closure's return
+  into `_buildDecoration`. The direct path, which builds an empty, invisible badge, is ignored.
+- withAlpha always allocates a fresh Color. The callback overwrites only its r/g/b doubles, so
+  the host keeps animating alpha. Nothing is allocated, no barrier is needed and no Dart code is
+  called. When the input Color equals the result, the call is rejected.
+
+Identity: `HyperTweakBadgeColorApply` resolves the package through the Element tree, reading
+every hop with `process_vm_readv` and checking each class.
+- The path is VLB context → `_parent` box element (its widget is the closure's box) →
+  middle builder (CID from its allocation) → `GetBuilder`. The GetBuilder's update id must be
+  the pool's `shortcut_icon_controller_message_id`.
+- The state's controller must equal the controller the middle builder captured. Its
+  `shortCutInfoModel` CID must lie in the ShortcutInfoModel range.
+- That range is taken from `CellLayoutGetxController._itemPackageName`, whose
+  `is ShortcutInfoModel` test guards a direct call. The decoder requires that call to land on the
+  decoded `ShortcutInfoModel.getPackageName`.
+- The package comes from `getPackageName`'s own fields: the intent component's package,
+  otherwise the model's. OneByteString data offset is learned from the known id string.
+- Element `_parent`, `_widget` and `StatefulElement._state` come from `visitAncestorElements`
+  and the Stateless/Stateful `build` pair.
+
+Color source:
+- The launcher has no Java hooks, so SystemUI's `LauncherBadgeColors` samples every launchable
+  app with `presentation/icon/AppIconColor`. This is the same sampler that app-volume colors use.
+- Each color is darkened until white text reaches 3:1 contrast. In icon tint modes (>= 2) every
+  app gets the applied tint instead.
+- The table is sent after each settings publication on the same carrier action, marked by
+  `hypertweak_badge_schema`. It holds `hypertweak_badge_<i>` = `fnv1a32(package) << 32 | argb`
+  entries, keys strictly ascending, at most 1024. Colliding hashes are dropped.
+- The native capture uses the settings carrier's SystemUI authentication but never touches the
+  settings snapshot. The table sits behind a seqlock, and the UI thread binary-searches it.
+- A package missing from the table keeps the host color.
+
+Host limitations:
+- Already-built badges change only when the host rebuilds them: on a new or changed count, or
+  on a launcher restart. This includes toggling the switch and table updates.
+- The host's only badge-wide rebuild is `MessageBadgeColorController._onThemeChanged`. It hangs
+  off a theme notifier with no external trigger.
+- Icon-reload signals such as a `key_monochrome` change notification do not rebuild the badge
+  subtree, so the module sends none. The switch summary tells the user to restart the launcher.
+- A folder's own badge keeps the host color.
+- Badges of icons inside a folder do follow their apps.
+
+Tests:
+- `app/src/test/cpp/badge_color_target_test.cpp`, run against an external 801030308 `libapp.so`,
+  checks the resolved sites, decoded slots, fields and CIDs, and the mutation rejects.
+- `run_badge_color_abi_test.py <NDK-clang>`, using Unicorn and pyelftools, runs the shim
+  against a callback stub that clobbers every caller-saved register, NZCV and FPSR. It checks
+  three things:
+  - Off the call site, the stock tail runs.
+  - When the rule is not ready, the callback is never reached.
+  - On the call site, the callback's arguments arrive and the native stack is aligned. All Dart
+    registers, q registers, flags and FPCR/FPSR then survive, except the scratch x16.
+- The ledger and FNV vectors are in `NativeSnapshotLedgerTest`.

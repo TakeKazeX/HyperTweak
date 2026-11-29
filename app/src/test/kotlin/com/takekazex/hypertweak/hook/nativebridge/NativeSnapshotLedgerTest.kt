@@ -101,6 +101,25 @@ class NativeSnapshotLedgerTest {
             NativeRuleMutation.apply(both, PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, false, 3))
         assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP to 1) })
     }
+    @Test fun `badge icon colour survives reload in its trailing slot`() {
+        val stock = NativeRuleStateSnapshot(false, 3, false)
+        val previous = NativeSnapshotLedger().apply { offer(stock) }
+        val badge = stock.copy(badgeColor = true, recentsHeaderHideIcon = true, revision = 1)
+        assertTrue(previous.offer(badge))
+        assertEquals(24, previous.save()!!.size)
+        assertEquals(badge, NativeSnapshotLedger().apply { restore(previous.save()) }.latest())
+        assertEquals(badge.copy(badgeColor = false, revision = 2),
+            NativeRuleMutation.apply(badge, PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, false, 2))
+        assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR to 1) })
+    }
+
+    @Test fun `badge table hash matches the native fnv1a32`() {
+        // Reference vectors of 32-bit FNV-1a, which the launcher payload computes over the same bytes.
+        assertEquals(0x811c9dc5.toInt(), LauncherBadgeColors.fnv1a32(""))
+        assertEquals(0xe40c292c.toInt(), LauncherBadgeColors.fnv1a32("a"))
+        assertEquals(0xbf9cf968.toInt(), LauncherBadgeColors.fnv1a32("foobar"))
+    }
+
     @Test fun `recents header mode survives reload in its trailing slots`() {
         val stock = NativeRuleStateSnapshot(false, 3, false)
         val previous = NativeSnapshotLedger().apply { offer(stock) }

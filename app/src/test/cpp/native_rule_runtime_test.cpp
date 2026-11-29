@@ -103,6 +103,15 @@ bool PrepareRecentsHeaderTargets(void*) { return true; }
 bool ApplyRecentsHeaderRule(void*) { return true; }
 const char* RecentsHeaderRuleReason() { return "disabled"; }
 void ResetRecentsHeaderAfterFork() {}
+void SetBadgeColorEnabled(bool) {}
+bool BadgeColorRequested() { return false; }
+bool BadgeColorNeedsPreparation() { return false; }
+bool PrepareBadgeColorTargets(void*) { return true; }
+bool ApplyBadgeColorRule(void*) { return true; }
+const char* BadgeColorRuleReason() { return "disabled"; }
+void ResetBadgeColorAfterFork() {}
+bool SetBadgeColorTable(const uint64_t*, size_t) { return true; }
+uint32_t BadgeColorTableSize() { return 0u; }
 void SetFolderStackEnabled(bool value) { folder_stack.store(value); }
 bool FolderStackRequested() { return folder_stack.load(); }
 bool ApplyFolderStackRule(void*) { return true; }

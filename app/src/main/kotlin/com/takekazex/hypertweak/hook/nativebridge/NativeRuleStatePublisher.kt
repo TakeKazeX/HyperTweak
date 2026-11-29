@@ -26,6 +26,7 @@ internal class NativeRuleStatePublisher {
     private var recentsHaptics = RecentsCardHaptics()
     private var iconTheme: LauncherIconThemeController? = null
     private var iconSize: DesktopIconSizeController? = null
+    private var badgeColors: LauncherBadgeColors? = null
     private var waiting: String? = null
     private var forwarded: NativeRuleStateSnapshot? = null
     @Volatile private var closed = false
@@ -92,6 +93,8 @@ internal class NativeRuleStatePublisher {
             recentsHaptics = RecentsCardHaptics()
             this.context = application
             iconSize = DesktopIconSizeController(application)
+            badgeColors = runCatching { LauncherBadgeColors(application) }
+                .onFailure { DebugLog.w("LauncherBadges", "badge colour sampler unavailable", it) }.getOrNull()
             iconTheme = runCatching { LauncherIconThemeController(application) }
                 .onFailure { DebugLog.w("LauncherIcons", "icon theme controller unavailable", it) }.getOrNull()
             runCatching {
@@ -164,10 +167,13 @@ internal class NativeRuleStatePublisher {
                 .putExtra("hypertweak_rule_share_app_menu", snapshot.shareAppMenu)
                 .putExtra("hypertweak_rule_workspace_loop", snapshot.workspaceLoop)
                 .putExtra("hypertweak_rule_recents_header", snapshot.recentsHeaderMode)
+                .putExtra("hypertweak_rule_badge_color", snapshot.badgeColor)
                 .putExtra("hypertweak_grid_nonce", gridNonce)
                 .putExtra("hypertweak_rule_icon_percent", snapshot.iconPercent)
                 .putExtra("sender_uid", Process.myUid())
             SettingsTransport.send(context, intent)
+            // After the settings carrier: the table is useless to a launcher that has the rule off.
+            badgeColors?.submit(snapshot, iconTheme?.tint)
             if (forwarded != snapshot) {
                 forwarded = snapshot
                 DebugLog.i("NativeRules", "native settings forwarded commit=${snapshot.revision} epoch=${snapshot.epoch} columns=${snapshot.columns} hidden=${snapshot.hidden} widgets=${snapshot.assistantWidgets}")
@@ -188,6 +194,7 @@ internal class NativeRuleStatePublisher {
         iconTheme = null
         recentsHaptics.close()
         iconSize?.close(); iconSize = null
+        badgeColors?.close(); badgeColors = null
         val old = context
         context = null
         handler.removeCallbacksAndMessages(token)

@@ -10,6 +10,7 @@
 #include "widget_stack_rule.h"
 #include "workspace_loop_rule.h"
 #include "recents_header_rule.h"
+#include "badge_color_rule.h"
 #include "native_rule_settings_dispatch.h"
 #include "dart_runtime_resolver.h"
 #include "dart_state_publisher.h"
@@ -1156,6 +1157,29 @@ bool RejectNativeRuleSnapshot(uint32_t stage) {
     }
     return false;
 }
+// Package colour table for badges: `hypertweak_badge_<i>` = fnv1a32(package) << 32 | argb.
+// Same SystemUI authentication as the settings carrier; any malformed entry drops the table.
+void CaptureBadgeColorTable(void* intent, void* extras, IntentGetSenderPackageFn get_sender, int32_t schema) {
+    constexpr int32_t kMaxEntries = 1024;
+    static uint64_t entries[kMaxEntries];
+    int32_t uid = -1, count = -1;
+    if (schema != 1) { RejectNativeRuleSnapshot(6u); return; }
+    const auto sender = get_sender(intent);
+    if (sender.tag != 0u || sender.data == nullptr || sender.length != ConstStringLength(kSystemUiPackage) ||
+        memcmp(sender.data, kSystemUiPackage, sender.length) != 0) { RejectNativeRuleSnapshot(3u); return; }
+    if (!ReadNativeI32(extras, "sender_uid", &uid) || !VerifySystemUiUid(uid)) { RejectNativeRuleSnapshot(4u); return; }
+    if (!ReadNativeI32(extras, "hypertweak_badge_count", &count) || count < 0 || count > kMaxEntries) {
+        RejectNativeRuleSnapshot(7u); return;
+    }
+    char key[40];
+    for (int32_t index = 0; index < count; ++index) {
+        int64_t value = 0;
+        snprintf(key, sizeof(key), "hypertweak_badge_%d", index);
+        if (!ReadNativeI64(extras, key, &value)) { RejectNativeRuleSnapshot(7u); return; }
+        entries[index] = static_cast<uint64_t>(value);
+    }
+    if (!hypertweak::native::SetBadgeColorTable(entries, static_cast<size_t>(count))) RejectNativeRuleSnapshot(8u);
+}
 bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRuleSettingsSnapshot* output) {
     __atomic_fetch_add(&g_native_rule_dispatch_count, uint32_t{1}, __ATOMIC_RELAXED);
     if (!HyperTweakIsLauncherProcess() || output == nullptr) return false;
@@ -1167,6 +1191,11 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
     if (get_sender == nullptr || get_extras == nullptr) return RejectNativeRuleSnapshot(1u);
     void* extras = get_extras(intent);
     int32_t schema = 0, uid = -1, columns = 3;
+    // The badge colour table shares the carrier but never the settings snapshot.
+    if (ReadNativeI32(extras, "hypertweak_badge_schema", &schema)) {
+        CaptureBadgeColorTable(intent, extras, get_sender, schema);
+        return false;
+    }
     // The carrier is also used by Xiaomi and the input arbiter. Missing module
     // schema is normal and must not produce rejection logs for unrelated state.
     if (!ReadNativeI32(extras, "hypertweak_rule_schema", &schema)) return false;
@@ -1200,6 +1229,7 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
     (void)ReadNativeBool(extras, "hypertweak_rule_share_app_menu", &output->share_app_menu);
     (void)ReadNativeBool(extras, "hypertweak_rule_workspace_loop", &output->workspace_loop);
     (void)ReadNativeI32(extras, "hypertweak_rule_recents_header", &output->recents_header);
+    (void)ReadNativeBool(extras, "hypertweak_rule_badge_color", &output->badge_color);
     return true;
 }
 bool SendNativeBroadcast(const char* action, void* extras);
@@ -1210,7 +1240,7 @@ extern "C" bool HyperTweakNotifyNativeRulePrepared() {
 void AcceptNativeRuleSettings(const hypertweak::native::NativeRuleSettingsSnapshot& snapshot) {
     if (hypertweak::native::ReceiveNativeRuleSettings(snapshot.hidden, snapshot.columns,
             snapshot.contextual, snapshot.revision, snapshot.widgets, snapshot.recents_haptic, snapshot.folder_stack, snapshot.widget_stack, snapshot.xiaoai_options, snapshot.icon_percent, snapshot.desktop_grid, snapshot.icon_theme_mode,
-            snapshot.native_pad_dock, snapshot.dock_glass, snapshot.small_window_menu, snapshot.share_app_menu, snapshot.workspace_loop, snapshot.recents_header)) {
+            snapshot.native_pad_dock, snapshot.dock_glass, snapshot.small_window_menu, snapshot.share_app_menu, snapshot.workspace_loop, snapshot.recents_header, snapshot.badge_color)) {
         hypertweak::native::ApplyPreparedNativeRules();
         static int64_t grid_nonce_handled=0;
         if (snapshot.grid_nonce > grid_nonce_handled && hypertweak::native::TryNotifyDesktopGridPreparation()) grid_nonce_handled=snapshot.grid_nonce;
@@ -2800,6 +2830,8 @@ void MaintainLauncherHooksOnActionDown(uint32_t slot_index) {
     (void)hypertweak::native::ApplyWorkspaceLoopRule(
             hypertweak::native::NativeRuleCurrentDartHandle());
     (void)hypertweak::native::ApplyRecentsHeaderRule(
+            hypertweak::native::NativeRuleCurrentDartHandle());
+    (void)hypertweak::native::ApplyBadgeColorRule(
             hypertweak::native::NativeRuleCurrentDartHandle());
     void* dart_handle = AtomicLoad(&g_dart_app_handle);
     if (dart_handle != nullptr && profile != nullptr)

@@ -46,6 +46,7 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
     var recentsHeaderCenter by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, false) }
     var recentsHeaderHideIcon by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, false) }
     var recentsHeaderHideTitle by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, false) }
+    var badgeIconColor by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, false) }
     var recentsHaptic by rememberSaveable { mutableStateOf(settingsStore.launcher.recentsCardHaptic()) }
     var assistantWidgets by rememberSaveable { mutableStateOf(settingsStore.launcher.allowAndroidWidgetsToAssistant()) }
     var backGestureEnabled by rememberStoredSetting(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, settingsStore::putBoolean) { settingsStore.backGesture.backGestureBoolean(BackGestureKeys.KEY_BACK_GESTURE_ENABLED, false) }
@@ -137,6 +138,12 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     onCheckedChange = { workspaceLoop = it },
                     title = stringResource(R.string.settings_launcher_workspace_loop_title),
                     summary = stringResource(R.string.settings_launcher_workspace_loop_summary)
+                )
+                SwitchPreference(
+                    checked = badgeIconColor,
+                    onCheckedChange = { badgeIconColor = it },
+                    title = stringResource(R.string.settings_launcher_badge_icon_color_title),
+                    summary = stringResource(R.string.settings_launcher_badge_icon_color_summary)
                 )
                 SwitchPreference(
                     checked = assistantWidgets,

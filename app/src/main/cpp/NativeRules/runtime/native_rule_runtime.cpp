@@ -6,6 +6,7 @@
 #include "launcher_share_app_rule.h"
 #include "workspace_loop_rule.h"
 #include "recents_header_rule.h"
+#include "badge_color_rule.h"
 #include "recents_haptic_rule.h"
 #include "folder_stack_rule.h"
 #include "widget_stack_rule.h"
@@ -103,6 +104,7 @@ void ApplySettings(const SettingsRecord& record) {
     SetLauncherShareAppEnabled((record.options & kLauncherShareAppOption) != 0u);
     SetWorkspaceLoopEnabled((record.options & kWorkspaceLoopOption) != 0u);
     SetRecentsHeaderMode((record.options & kRecentsHeaderOptionMask) >> kRecentsHeaderOptionShift);
+    SetBadgeColorEnabled((record.options & kBadgeColorOption) != 0u);
 }
 bool Prepare() {
     NativeRuleLibraryQuery internal_query;
@@ -153,7 +155,7 @@ bool Prepare() {
     const bool widget_stack = AndroidWidgetStackRequested();
     const bool xiaoai_options = XiaoaiGestureOptionsRequested();
     const bool icon_scale = DesktopIconScaleNeedsPreparation() || DesktopGridNeedsPreparation();
-    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle) && !WorkspaceLoopNeedsPreparation() && !RecentsHeaderNeedsPreparation()) return true;
+    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle) && !WorkspaceLoopNeedsPreparation() && !RecentsHeaderNeedsPreparation() && !BadgeColorNeedsPreparation()) return true;
     if (handle == nullptr) {
         // Fallback for an AOT image loaded before our observer. Keep this one
         // reference for the process lifetime; ready inputs never repeat dlopen.
@@ -168,13 +170,14 @@ bool Prepare() {
     PrepareLauncherShareAppRule(handle);
     const bool loop_ready = PrepareWorkspaceLoopTargets(handle);
     const bool header_ready = PrepareRecentsHeaderTargets(handle);
+    const bool badge_ready = PrepareBadgeColorTargets(handle);
     const bool rules_ready=PrepareDartRuleTargets(handle, clear, folder, widgets, haptic, stack, widget_stack, xiaoai_options, icon_scale, IconThemeNeedsPreparation());
     // Optional contracts fail independently. A rejected theme must not prevent
     // preparing the grid's own verified targets and metadata on this worker.
     const bool grid_ready=!DesktopGridNeedsPreparation() ||
         (PrepareDesktopGridTargets(handle) && PrepareDesktopGridLayout(handle));
     const bool dock_ready = !native_dock || PrepareNativeDockRule(handle);
-    return rules_ready && grid_ready && dock_ready && loop_ready && header_ready;
+    return rules_ready && grid_ready && dock_ready && loop_ready && header_ready && badge_ready;
 }
 void* Run(void*) {
     (void)pthread_setname_np(pthread_self(), "HT-RulePrepare");
@@ -244,7 +247,7 @@ void ObserveNativeRuleDartLibrary(void* handle) {
     pthread_mutex_unlock(&g_settings_lock);
     if (changed) { InvalidateFailedDartRuleTargets(); RequestNativeRulePreparation(); }
 }
-bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu, bool workspace_loop, int32_t recents_header) {
+bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu, bool workspace_loop, int32_t recents_header, bool badge_color) {
     if (!HyperTweakIsLauncherProcess() || columns < 3 || columns > 5 || revision < 0 || recents_header < 0 || recents_header > static_cast<int32_t>(kRecentsHeaderMask) || !ValidIconPercent(icon_percent) || (!ValidDesktopGrid(desktop_grid) || icon_theme_mode < 0 || icon_theme_mode > 4)) return false;
     pthread_mutex_lock(&g_settings_lock);
     // JNI remains a fallback. The authenticated SystemUI publisher owns live
@@ -256,7 +259,7 @@ bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_sea
     SettingsRecord next{kNativeRuleSettingsSchema, hidden ? 1u : 0u, columns,
         (contextual_search ? 1u : 0u) | (assistant_widgets ? 2u : 0u) | (recents_haptic ? 4u : 0u) | (folder_stack ? 8u : 0u) | (widget_stack ? 16u : 0u) | (xiaoai_options ? 32u : 0u) | (static_cast<uint32_t>(icon_percent+1) << 6u) | (static_cast<uint32_t>(desktop_grid)<<14u) | (static_cast<uint32_t>(icon_theme_mode)<<18u) |
             (native_pad_dock ? kNativePadDockOption : 0u) | (small_window_menu ? kLauncherSmallWindowOption : 0u) | (share_app_menu ? kLauncherShareAppOption : 0u) | (workspace_loop ? kWorkspaceLoopOption : 0u) |
-            (static_cast<uint32_t>(recents_header) << kRecentsHeaderOptionShift), 0u};
+            (static_cast<uint32_t>(recents_header) << kRecentsHeaderOptionShift) | (badge_color ? kBadgeColorOption : 0u), 0u};
     next.checksum = NativeRuleSettingsChecksum(next);
     // An absent or malformed geometry is the default, never a partial update.
     const uint32_t glass = ValidNativeDockGlassGeometry(dock_glass) ? static_cast<uint32_t>(dock_glass) : kNativeDockGlassDefault;
@@ -303,6 +306,7 @@ void ApplyPreparedNativeRules() {
     (void)ApplyXiaoaiGestureOptionsRule(handle);
     (void)ApplyWorkspaceLoopRule(handle);
     (void)ApplyRecentsHeaderRule(handle);
+    (void)ApplyBadgeColorRule(handle);
     (void)ApplyIconThemeRule(handle);
     (void)ApplyDesktopGridRule(handle);
     (void)ApplyDesktopIconScaleRule(handle);
@@ -316,6 +320,7 @@ void ApplyPreparedNativeRules() {
                          strcmp(XiaoaiGestureOptionsReason(), "dart_preparation_pending") == 0 ||
                          strcmp(WorkspaceLoopRuleReason(), "dart_preparation_pending") == 0 ||
                          strcmp(RecentsHeaderRuleReason(), "dart_preparation_pending") == 0 ||
+                         strcmp(BadgeColorRuleReason(), "dart_preparation_pending") == 0 ||
                          strcmp(DesktopIconScaleReason(), "dart_preparation_pending") == 0 ||
                          strcmp(IconThemeReason(), "dart_preparation_pending") == 0;
     if (missing) {
@@ -365,6 +370,7 @@ void ResetNativeRuleRuntimeAfterFork() {
     ResetXiaoaiGestureOptionsAfterFork();
     ResetWorkspaceLoopAfterFork();
     ResetRecentsHeaderAfterFork();
+    ResetBadgeColorAfterFork();
     ResetDesktopIconScaleAfterFork();
     ResetDesktopGridAfterFork();
     ResetIconThemeAfterFork();

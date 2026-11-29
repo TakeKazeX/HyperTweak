@@ -371,6 +371,27 @@ On the device, check each of these:
 - A locked task, landscape and split-screen cards.
 - Whether centering looks off by the asymmetric padding.
 
+### Notification badges follow the icon color
+
+For badge-color target, shim or table changes:
+- Compile `badge_color_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+  ASan/UBSan. Run it against every stored `libapp.so`.
+  - Every sample must resolve uniquely and decode a self-consistent contract.
+  - 801030308 also checks the fixture values and the mutation rejects: the tail, the color
+    slot, the builder call, the controller field, the state builder field and the guarded
+    `getPackageName` call. The moved model field must be decoded, not assumed.
+- Run `run_badge_color_abi_test.py <NDK-clang>` with Unicorn and pyelftools.
+- Run `NativeSnapshotLedgerTest` for the setting slot and the FNV-1a vectors shared with native.
+
+On the device:
+- Turn the switch on and restart the launcher. Badges on the desktop and inside folders take
+  each app's color, and the number stays readable. A folder's own badge keeps the host color.
+- New or changed counts recolor without a restart. Badges already shown need a restart after a
+  toggle or a table change.
+- Logs: `badge colour installed`, `badge colour table applied entries=N` (launcher) and
+  `LauncherBadges: badge colour table sent` (SystemUI).
+- `launcher-kit mem hypertweak_badge_color_hits --size 16`: lookups and recolors.
+
 ### Android widget stack
 
 For Android-widget-stack target or shim changes, compile `widget_stack_target_test.cpp`

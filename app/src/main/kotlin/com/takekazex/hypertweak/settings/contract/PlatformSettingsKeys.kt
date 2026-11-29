@@ -17,6 +17,8 @@ object PlatformSettingsKeys {
     const val KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON = "launcher_recents_header_hide_icon"
     /** Hides the app name in the recents card header (native rule). */
     const val KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE = "launcher_recents_header_hide_title"
+    /** Notification badges take the app icon's colour (native rule, colours sampled in SystemUI). */
+    const val KEY_LAUNCHER_BADGE_ICON_COLOR = "launcher_badge_icon_color"
     /** Hides the status bar while the launcher Recents page is shown (SystemUI visual fade). */
     const val KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR = "launcher_recents_hide_status_bar"
     /** Packed [NativeDockGlassGeometry]. */

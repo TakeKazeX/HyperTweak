@@ -94,10 +94,18 @@ int main() {
     NativeRuleSettingsRecord header{13, 0, 3, kRecentsHeaderOptionMask, 0};
     header.checksum = NativeRuleSettingsChecksum(header);
     assert(!RestoreNativeRuleSettings(&header, &migrated));
-    header.schema = kNativeRuleSettingsSchema;
+    header.schema = 14;
     header.checksum = NativeRuleSettingsChecksum(header);
-    assert(RestoreNativeRuleSettings(&header, &migrated) && !migrated && header.options == kRecentsHeaderOptionMask);
-    auto beyond = header; beyond.options |= 1u << 29u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
+    assert(RestoreNativeRuleSettings(&header, &migrated) && migrated && header.options == kRecentsHeaderOptionMask);
+    // Badge colours following the icon are new in schema 15; an older record carrying them is corrupt.
+    NativeRuleSettingsRecord badge{14, 0, 3, kBadgeColorOption | kRecentsHeaderOptionMask, 0};
+    badge.checksum = NativeRuleSettingsChecksum(badge);
+    assert(!RestoreNativeRuleSettings(&badge, &migrated));
+    badge.schema = kNativeRuleSettingsSchema;
+    badge.checksum = NativeRuleSettingsChecksum(badge);
+    assert(RestoreNativeRuleSettings(&badge, &migrated) && !migrated &&
+           badge.options == (kBadgeColorOption | kRecentsHeaderOptionMask));
+    auto beyond = badge; beyond.options |= 1u << 30u; beyond.checksum = NativeRuleSettingsChecksum(beyond);
     assert(!RestoreNativeRuleSettings(&beyond, &migrated));
     NativeRuleSettingsRecord dock_v10{10, 0, 3, kNativePadDockOption, 0};
     dock_v10.checksum = NativeRuleSettingsChecksum(dock_v10);
@@ -121,5 +129,5 @@ int main() {
     auto stale = adaptive; stale.checksum = glass.checksum; assert(!RestoreNativeDockGlass(stale));
     assert(!ValidNativeDockGlassGeometry(-1) && ValidNativeDockGlassGeometry(0x7f7f7fff) &&
            !ValidNativeDockGlassGeometry(0x7f7f807f));
-    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, recents header mode in schema 14, Dock glass geometry record with adaptive flag");
+    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, recents header mode in schema 14, badge colour in schema 15, Dock glass geometry record with adaptive flag");
 }

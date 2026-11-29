@@ -36,6 +36,9 @@ internal class LauncherIconThemeController(private val context: Context) {
     }
     private var previous: List<Any>? = null
     private var active = false
+    /** The monochrome background colour applied to every icon, while a tint mode is active. */
+    @Volatile var tint: Int? = null
+        private set
     private var closed = false
     private val refresh = Runnable {
         if (!closed && active) runCatching {
@@ -57,6 +60,7 @@ internal class LauncherIconThemeController(private val context: Context) {
             }
             val signature = listOf(snapshot.iconThemeMode, color)
             active = snapshot.iconThemeMode >= 2
+            tint = color.takeIf { active }
             if (previous == signature) return
             // Journal before the first host write; it survives SystemUI death and module replacement.
             if (snapshot.iconThemeMode >= 2) {

@@ -1721,6 +1721,8 @@
     <string name="settings_recents_header_hide_icon_summary">隐藏最近任务卡片上方的应用图标</string>
     <string name="settings_recents_header_hide_title_title">隐藏最近任务应用名称</string>
     <string name="settings_recents_header_hide_title_summary">隐藏最近任务卡片上方的应用名称</string>
+    <string name="settings_launcher_badge_icon_color_title">角标跟随图标颜色</string>
+    <string name="settings_launcher_badge_icon_color_summary">桌面图标的通知角标使用对应应用图标的主色，已显示的角标需重启桌面后更新</string>
     <string name="back_indicator_material_title">HyperOS（高级材质）</string>
     <string name="back_gesture_haptics_none">关闭</string>
     <string name="security_center_app_details_section">应用详情</string>

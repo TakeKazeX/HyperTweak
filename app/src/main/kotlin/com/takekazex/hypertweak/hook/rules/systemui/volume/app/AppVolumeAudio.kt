@@ -10,6 +10,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import com.takekazex.hypertweak.hook.base.GenerationWorker
 import com.takekazex.hypertweak.hook.rules.systemui.volume.app.AppVolumeCandidates.Player
+import com.takekazex.hypertweak.presentation.icon.AppIconColor
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Method
 import java.util.concurrent.ConcurrentHashMap
@@ -155,14 +156,8 @@ internal class AppVolumeAudio(
         val info = packageName?.let { runCatching { packages.getApplicationInfo(it, PackageManager.ApplicationInfoFlags.of(0)) }.getOrNull() }
         val label = info?.loadLabel(packages) ?: packageName ?: uid.toString()
         val original = info?.let { runCatching { it.loadIcon(packages) }.getOrNull() }
-        val displayed = original?.let(::sampleIcon)
-        // The host may supply a themed monochrome icon. Check the declared icon for a hue as well.
-        val declared = if (displayed?.accent == null) info?.takeIf { it.icon != 0 }?.let {
-            runCatching { packages.getDrawable(it.packageName, it.icon, it) }
-                .onFailure { error -> DebugLog.d(TAG, "Cannot load declared app icon: ${error.javaClass.simpleName}") }
-                .getOrNull()?.let(::sampleIcon)
-        } else null
-        val iconColor = displayed?.accent ?: declared?.accent ?: displayed?.tone ?: declared?.tone
+        // The host may supply a themed monochrome icon; the declared icon is checked for a hue too.
+        val iconColor = info?.let { AppIconColor.application(packages, it, original, TAG) }
         DebugLog.d(TAG) { "icon sample uid=$uid drawable=${original?.javaClass?.simpleName} color=${iconColor?.toUInt()?.toString(16)}" }
         // Sample before badging so the work/clone badge does not influence its accent.
         val icon = original?.let { drawable ->
@@ -170,11 +165,6 @@ internal class AppVolumeAudio(
         }
         return App(label, icon, iconColor)
     }
-
-    private fun sampleIcon(icon: Drawable): AppVolumeIconColor.Sample? =
-        runCatching { AppVolumeIconColor.sample(icon) }
-            .onFailure { DebugLog.d(TAG, "Cannot sample ${icon.javaClass.simpleName}: ${it.javaClass.simpleName}: ${it.message}") }
-            .getOrNull()
 
     private companion object {
         const val TAG = "AppVolume"

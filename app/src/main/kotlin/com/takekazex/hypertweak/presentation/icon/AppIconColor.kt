@@ -1,14 +1,18 @@
-package com.takekazex.hypertweak.hook.rules.systemui.volume.app
+package com.takekazex.hypertweak.presentation.icon
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
+import com.takekazex.hypertweak.util.logging.DebugLog
 
-/** Extracts a representative accent from the app icon on the playback worker. */
-internal object AppVolumeIconColor {
+/** Extracts a representative accent from an app icon. Call off the main thread. */
+internal object AppIconColor {
     private const val SIZE = 32
     private const val HUES = 24
     private const val TONAL_BINS = 16
@@ -59,4 +63,35 @@ internal object AppVolumeIconColor {
             bitmap.recycle()
         }
     }
+
+    /**
+     * The colour shown for [info]: the accent of [icon] (what PackageManager displays), else
+     * of the declared icon when the displayed one is a themed monochrome, else a tone.
+     */
+    fun application(packages: PackageManager, info: ApplicationInfo, icon: Drawable?, tag: String): Int? {
+        val displayed = icon?.let { sampleOrNull(it, tag) }
+        val declared = if (displayed?.accent == null) info.takeIf { it.icon != 0 }?.let {
+            runCatching { packages.getDrawable(it.packageName, it.icon, it) }
+                .onFailure { error -> DebugLog.d(tag, "Cannot load declared app icon: ${error.javaClass.simpleName}") }
+                .getOrNull()?.let { drawable -> sampleOrNull(drawable, tag) }
+        } else null
+        return displayed?.accent ?: declared?.accent ?: displayed?.tone ?: declared?.tone
+    }
+
+    /** Darkens [color] until white text on it reaches [minContrast]; hue is kept. */
+    fun underWhiteText(color: Int, minContrast: Double = 3.0): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(color or Color.BLACK, hsl)
+        var result = color or Color.BLACK
+        while (ColorUtils.calculateContrast(Color.WHITE, result) < minContrast && hsl[2] > 0.05f) {
+            hsl[2] = (hsl[2] - 0.02f).coerceAtLeast(0f)
+            result = ColorUtils.HSLToColor(hsl)
+        }
+        return result
+    }
+
+    private fun sampleOrNull(icon: Drawable, tag: String): Sample? =
+        runCatching { sample(icon) }
+            .onFailure { DebugLog.d(tag, "Cannot sample ${icon.javaClass.simpleName}: ${it.javaClass.simpleName}: ${it.message}") }
+            .getOrNull()
 }

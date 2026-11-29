@@ -1731,6 +1731,8 @@
     <string name="settings_recents_header_hide_icon_summary">Hide the app icon above each recent task card</string>
     <string name="settings_recents_header_hide_title_title">Hide recents card app name</string>
     <string name="settings_recents_header_hide_title_summary">Hide the app name above each recent task card</string>
+    <string name="settings_launcher_badge_icon_color_title">Badges follow icon color</string>
+    <string name="settings_launcher_badge_icon_color_summary">Notification badges on desktop icons take the color of each app\'s icon. Restart the launcher to recolor badges already shown</string>
     <string name="back_indicator_material_title">HyperOS (advanced material)</string>
     <string name="back_gesture_haptics_none">None</string>
     <string name="security_center_app_details_section">App details</string>

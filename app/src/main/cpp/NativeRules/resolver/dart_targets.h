@@ -209,6 +209,26 @@ struct RecentsHeaderLayout {
 };
 bool DecodeRecentsHeaderLayout(const Image&, uintptr_t card, uintptr_t flight, uintptr_t empty,
                                RecentsHeaderLayout*);
+// Notification badge colour: the hooked Color.withAlpha tail, the two return
+// addresses that identify the badge build, and the Element/GetBuilder/model chain
+// from the builder's BuildContext to the icon's package name.
+extern const TargetSpec kBadgeColorTarget;
+struct BadgeColorLayout {
+    uintptr_t hook, consume_return, builder_return;
+    int32_t box_slot, color_slot;
+    uint32_t closure_slot, context_slot, closure_context, context_box;
+    uint32_t color_cid, red_field, green_field, blue_field;
+    uint32_t box_cid, middle_cid, middle_builder, controller_context;
+    uint32_t get_builder_cid, get_builder_id, id_pool, state_widget, state_controller;
+    uint32_t controller_model, app_cid_low, app_cid_span;
+    uint32_t parent_field, widget_field, state_field;
+    uint32_t component_flag, model_intent, intent_component, component_package, model_package, sentinel_pool;
+};
+// sites: with_alpha, build_decoration, value_builder, wrap_with_message,
+// message_builder, message_box_builder, get_builder_build, update_message_model.
+bool DecodeBadgeColorLayout(const Image&, const uintptr_t* sites, BadgeColorLayout*);
+// Element, GetBuilder state and ShortcutInfoModel fields, from their own accessors.
+bool DecodeBadgeColorModel(const Image&, BadgeColorLayout*);
 struct WidgetStackLayout { uint32_t field, cid; uintptr_t drag_success, target_success; };
 bool DecodeWidgetStackLayout(const Image&, uintptr_t drag, uintptr_t target,
                              uintptr_t serializer, WidgetStackLayout*);

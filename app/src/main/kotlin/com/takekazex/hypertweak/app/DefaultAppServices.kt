@@ -53,7 +53,8 @@ internal object DefaultAppServices : AppServicePorts {
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, false)) ||
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, false)) ||
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, false)) ||
-                (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, false))
+                (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, false)) ||
+                (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, false))
         }
     )
     override val nativeRules = object : NativeRulePublisher {
