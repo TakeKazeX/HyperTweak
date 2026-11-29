@@ -2,5 +2,5 @@
 <resources>
     <string name="force_screenshot_section">System Framework</string>
     <string name="force_screenshot_title">Force screenshots</string>
-    <string name="force_screenshot_summary">Allow system screenshots of secure windows. Applies to the next screenshot; excluded layers and protected video remain unavailable.</string>
+    <string name="force_screenshot_summary">Allow screenshots and screen recording of secure windows, and hide system screenshot/recording detection. Excluded layers and protected video remain unavailable.</string>
 </resources>

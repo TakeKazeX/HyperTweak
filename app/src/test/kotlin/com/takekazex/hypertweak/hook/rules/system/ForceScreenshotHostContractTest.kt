@@ -101,6 +101,25 @@ class ForceScreenshotHostContractTest {
             call.arguments.contains(DexOperandIndex.Value.Argument(2)) })
     }
 
+    @Test fun extensionTargetsResolveFromServicesBytecode() {
+        val dex = dex("FORCE_SCREENSHOT_SERVICES_JAR")
+        val values = ForceScreenshotExtrasResolver(dex).resolve()
+        assertEquals("Lcom/android/server/wm/WindowState;->isSecureLocked()Z", values["isSecureLocked"])
+        assertTrue(values["isSecureLockedCallers"].orEmpty().contains(
+            "Lcom/android/server/wm/AbsAppSnapshotController;->createSnapshot"))
+        assertEquals("Lcom/android/server/wm/ActivityTaskManagerService;->registerScreenCaptureObserver(Landroid/os/IBinder;Landroid/app/IScreenCaptureObserver;)V",
+            values["registerScreenCaptureObserver"])
+        assertEquals("Lcom/android/server/wm/WindowManagerService;->registerScreenRecordingCallback(Landroid/window/IScreenRecordingCallback;)Z",
+            values["registerScreenRecordingCallback"])
+        assertEquals(listOf(
+            "Lcom/android/server/display/DisplayControl;->createVirtualDisplay(Ljava/lang/String;Z)Landroid/os/IBinder;",
+            "Lcom/android/server/display/DisplayControl;->createVirtualDisplay(Ljava/lang/String;ZZLjava/lang/String;IF)Landroid/os/IBinder;",
+        ), values["virtualDisplayCreators"].orEmpty().lines())
+        assertEquals("Lcom/android/server/display/VirtualDisplayAdapter;->createVirtualDisplayLocked(Landroid/hardware/display/IVirtualDisplayCallback;Landroid/media/projection/IMediaProjection;ILjava/lang/String;Ljava/lang/String;Landroid/view/Surface;ILandroid/hardware/display/VirtualDisplayConfig;)Lcom/android/server/display/DisplayDevice;",
+            values["virtualDisplayLocked"])
+        assertEquals("6", values["virtualDisplayFlagsIndex"])
+    }
+
     @Test fun relayoutPersistsSecureVerdictsAndNativeRefreshRepairsThem() {
         val dex = dex("FORCE_SCREENSHOT_SERVICES_JAR")
         val wm = "Lcom/android/server/wm/WindowManagerService;"

@@ -141,6 +141,12 @@ split-session response to the host. On device, verify opening System Updater
 as the first and second app from Recents, exiting split, and disabling the
 setting. Layout compatibility is app-specific.
 
+## Force screenshot and screen recording
+
+The System Framework page has a default-off `system_force_screenshot` switch. `ForceScreenshotHooker` (system_server) owns the core display-capture policy: it resolves ScreenCaptureInternal/ScreenCapture from the presence of `nativeCaptureLayers`, discovers the CaptureArgs secure-content field by controlled constructor probes, and verifies the LayerCaptureArgs copy chain. `nativeCaptureDisplay` is overridden only while the switch is on; `nativeCaptureLayers` is overridden only inside a WMS `captureDisplay` call, so task snapshots keep the native capture-policy path; the optional `isSecureLocked` extension can still change the snapshot secure verdict, matching HyperCeiler. The vendor `WindowManagerServiceImpl.notAllowCaptureDisplay` override is resolved from the live `WindowManagerServiceStub.get()` singleton and is released outside that call. Request fields are restored in `finally`, including native-call failures.
+
+`ForceScreenshotExtrasHooker` is a separate `WHEN_ENABLED` hooker for the HyperCeiler-parity additions. It resolves the `WindowState.isSecureLocked` predicate from services.jar bytecode (LayoutParams flags plus the global switch, sensitive-content and device-policy checks), deoptimizes its callers, and returns false outside Surface creation. It also hides `registerScreenCaptureObserver` and `registerScreenRecordingCallback`, sets the secure flag on both DisplayControl virtual-display factories, and ORs `VIRTUAL_DISPLAY_FLAG_SECURE` into `VirtualDisplayAdapter.createVirtualDisplayLocked` for non-app/MediaProjection calls. These extensions are optional: a missing/ambiguous symbol fails only the extension, leaving the core screenshot path installed. The same switch drives both hookers; the runtime settings group refreshes core first and then installs/removes the extension. Missing or ambiguous contracts keep native behavior. `ForceScreenshotSurfaceRecovery` still repairs Surface security left by older global `isSecureLocked` generations when the feature is disabled or a new generation takes over. SKIP_SCREENSHOT and protected/DRM content remain outside this feature.
+
 ## Package manager core patches
 
 `PackageManagerHooker` runs only in `system_server`. The shared UID signature option

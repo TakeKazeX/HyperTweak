@@ -168,7 +168,9 @@ internal object RuntimeSettingsParticipants {
             NativeFilePickerHooker.refreshSettings(); true
         }
         registerForProcess(RuntimeSettingsGroups.FORCE_SCREENSHOT) { _ ->
-            com.takekazex.hypertweak.hook.rules.system.ForceScreenshotHooker.refreshSettings(); true
+            com.takekazex.hypertweak.hook.rules.system.ForceScreenshotHooker.refreshSettings()
+            com.takekazex.hypertweak.hook.rules.system.ForceScreenshotExtrasHooker.refreshSettings()
+            true
         }
         // PackageManagerHooker reads slots refreshed before group dispatch.
         registerForProcess(RuntimeSettingsGroups.PACKAGE_MANAGER) { _ -> true }

@@ -22,6 +22,7 @@ import com.takekazex.hypertweak.hook.rules.system.ForceDarkAppListHooker
 import com.takekazex.hypertweak.hook.rules.settings.AdaptiveRefreshSettingsHooker
 import com.takekazex.hypertweak.hook.rules.system.FcmLiveSystemHooker
 import com.takekazex.hypertweak.hook.rules.system.SystemServerReadinessHooker
+import com.takekazex.hypertweak.hook.rules.system.ForceScreenshotExtrasHooker
 import com.takekazex.hypertweak.hook.rules.system.GestureBarTransitionHooker
 import com.takekazex.hypertweak.hook.rules.backgesture.AospBackSystemHooker
 import com.takekazex.hypertweak.hook.base.BaseHooker
@@ -34,6 +35,7 @@ internal object SystemServerHookPlan {
         hook { ForceSplitScreenHooker }
         hook { AospBackSystemHooker }
         hook { com.takekazex.hypertweak.hook.rules.system.ForceScreenshotHooker }
+        hook { ForceScreenshotExtrasHooker }
         hook { SystemConfigHooker }
         // The enabled com.android.systemui.gesture.line.overlay turns
         // config_attachNavBarToAppDuringTransition off, so the gesture bar stays a separate layer

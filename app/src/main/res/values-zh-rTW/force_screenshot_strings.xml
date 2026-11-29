@@ -2,5 +2,5 @@
 <resources>
     <string name="force_screenshot_section">系統框架</string>
     <string name="force_screenshot_title">強制截圖</string>
-    <string name="force_screenshot_summary">允許系統擷取安全視窗，下次截圖生效。不支援主動排除的圖層與受保護影片。</string>
+    <string name="force_screenshot_summary">允許對安全視窗截圖和錄影，並關閉系統截圖/錄影偵測。主動排除的圖層與受保護影片仍不可用。</string>
 </resources>

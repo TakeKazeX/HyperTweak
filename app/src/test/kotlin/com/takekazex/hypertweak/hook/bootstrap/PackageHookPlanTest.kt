@@ -152,6 +152,7 @@ class PackageHookPlanTest {
         val ime = "AospImeSystemHooker"
         assertEquals("SystemServerReadinessHooker", boot.first())
         assertFalse(ime in boot)
+        assertTrue("ForceScreenshotExtrasHooker" in boot)
 
         for (enabled in listOf(false, true)) {
             val observed = mutableListOf<String>()

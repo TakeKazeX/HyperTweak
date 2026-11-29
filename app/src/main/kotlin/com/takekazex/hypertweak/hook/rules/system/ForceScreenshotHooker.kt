@@ -27,6 +27,9 @@ object ForceScreenshotHooker : StaticHooker() {
         SystemServerStartupRetry(hookerName, action = { restoreNativeSurfaces?.invoke() ?: true })
     }
 
+    /** Extensions must follow the installed core generation, not a second settings read. */
+    internal val isExtensionEnabled: Boolean get() = enabled && ready && failure == null
+
     fun refreshSettings() {
         enabled = ready && failure == null && settingForceScreenshot
         DebugLog.i(hookerName, "settings applied enabled=$enabled ready=$ready failed=${failure != null}")
