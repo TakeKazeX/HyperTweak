@@ -72,6 +72,7 @@ object GlassMaterialHooker : StaticHooker() {
     private const val TAG = "GlassMaterial"
     private const val SHADE_BLUR = "com.miui.systemui.shade.blur.ShadeBlendBlurControllerImpl"
     private const val BLUR_UTILS = "com.miui.systemui.statusbar.policy.BlurUtilsExt"
+    private const val BLUR_PROVIDER = "$SHADE_BLUR\$BlurProvider"
 
     init {
         hostRecovery(HostRecoveryPhase.CONTENT) { scope ->
@@ -222,6 +223,7 @@ object GlassMaterialHooker : StaticHooker() {
             after { param -> blurUtils = WeakReference(param.thisObject) }
         }
         hookViewSetMiGlass()
+        hookShadeBlurRamp()
     }
 
     private fun refreshHostResources() {
@@ -240,6 +242,45 @@ object GlassMaterialHooker : StaticHooker() {
             HostAccess.method(listener, "onDensityOrFontScaleChanged", boolean, boolean)
                 ?.invoke(listener, false, false)
         }.onFailure { DebugLog.w(TAG, "Shade radius refresh failed", it) }
+    }
+
+    /**
+     * Keeps the sinking shade backdrops on the stock radius ramp (see [ShadeBlurRadiusRamp]) after
+     * each host radius write: `setBlurRatio` per drag frame and `updateMaxRadius` on resource
+     * refresh. Disable and hot reload go through [refreshHostResources], whose `updateMaxRadius`
+     * writes the host radius back. The provider's two ratio callers are deoptimized so the small
+     * setter is not inlined past the hook.
+     */
+    private fun hookShadeBlurRamp() {
+        val target = "$BLUR_PROVIDER#setBlurRatio/updateMaxRadius"
+        runCatching {
+            val provider = BLUR_PROVIDER.toClassOrNull() ?: return DebugLog.hookSkipped(TAG, target, "provider missing")
+            val ramp = ShadeBlurRadiusRamp.resolve(provider)
+            val float = Float::class.javaPrimitiveType!!
+            val int = Int::class.javaPrimitiveType!!
+            val methods = listOf(
+                HostAccess.requireDeclaredMethod(provider, "setBlurRatio", float, accessible = true),
+                HostAccess.requireDeclaredMethod(provider, "updateMaxRadius", int, int, int, accessible = true),
+            )
+            methods.forEach { method ->
+                method.hook {
+                    after { param ->
+                        if (!enabled || radiusScale >= 1f) return@after
+                        runCatching { ramp.apply(param.thisObject, radiusScale) }
+                            .onFailure { DebugLog.w(TAG, "Shade blur ramp failed", it) }
+                    }
+                }
+            }
+            val controller = SHADE_BLUR.toClassOrNull()
+            listOfNotNull(
+                controller?.let { HostAccess.declaredMethod(it, "updateCombined", accessible = true) },
+                controller?.let { HostAccess.declaredMethod(it, "updateMaxBlurRadius", Boolean::class.javaPrimitiveType!!, accessible = true) },
+                "$SHADE_BLUR\$start\$2\$1".toClassOrNull()?.let {
+                    HostAccess.declaredMethod(it, "emit", Any::class.java, kotlin.coroutines.Continuation::class.java, accessible = true)
+                },
+            ).forEach { caller -> runCatching { deoptimize(caller) }.onFailure { DebugLog.w(TAG, "Deoptimize failed: $caller", it) } }
+            DebugLog.hookRegistered(TAG, target)
+        }.onFailure { DebugLog.hookFailed(TAG, target, it) }
     }
 
     private fun replayShaders() {
