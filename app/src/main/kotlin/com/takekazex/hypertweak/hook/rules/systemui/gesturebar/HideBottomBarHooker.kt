@@ -26,6 +26,8 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import com.takekazex.hypertweak.hook.base.ResourceValueRouter
 import com.takekazex.hypertweak.util.ignoreFailure
+import io.github.libxposed.api.XposedInterface
+import kotlin.math.roundToInt
 
 /**
  * Hides the gesture bar (小白条) and keeps it hidden for exactly as long as recent tasks owns the
@@ -36,7 +38,9 @@ import com.takekazex.hypertweak.util.ignoreFailure
  * - [PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS] hides it only in recent tasks;
  * - [PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_LAUNCHER] hides it only over the launcher's Home surface;
  * - [SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION] keeps it attached to the application during
- *   the swipe-up transition, which is what makes hiding it there look native.
+ *   the swipe-up transition, which is what makes hiding it there look native;
+ * - [SystemUiSettingsKeys.KEY_GESTURE_BAR_AUTO_HIDE] fades it out after a few idle seconds over an
+ *   application and back in when the bottom edge is touched ([GestureBarIdleController]).
  *
  * The desktop switch is decided by [LauncherHomePolicy] from the newest task of the primary
  * display. It is the only source that survives HYOS running Recents inside the same launcher
@@ -67,6 +71,9 @@ object HideBottomBarHooker : StaticHooker() {
     private val settingGestureBarAttachTransition by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION, false)
     }
+    private val settingGestureBarAutoHide by hookSetting(false) {
+        Preferences.getBoolean(SystemUiSettingsKeys.KEY_GESTURE_BAR_AUTO_HIDE, false)
+    }
 
     init {
         hostRecovery(HostRecoveryPhase.WINDOWS) {
@@ -88,6 +95,7 @@ object HideBottomBarHooker : StaticHooker() {
     private var hideInRecentsEnabled by generationState { false }
     private var hideInLauncherEnabled by generationState { false }
     private var attachTransitionEnabled by generationState { false }
+    private var autoHideEnabled by generationState { false }
     private var followGenerationActive by generationState { false }
 
     private val state = GestureBarState()
@@ -104,7 +112,7 @@ object HideBottomBarHooker : StaticHooker() {
 
     private val home: GestureBarHomeProbe = GestureBarHomeProbe(
         context = { hostContext.get() }, handler = { followHandler },
-        enabled = { hideInLauncherEnabled }, active = { followGenerationActive },
+        enabled = { hideInLauncherEnabled || autoHideEnabled }, active = { followGenerationActive },
         overviewOnScreen = { state.isOverviewOnScreen(PRIMARY_DISPLAY) || queryOverviewVisible(PRIMARY_DISPLAY) == true },
         repaint = ::repaintGestureBarViews)
 
@@ -117,9 +125,28 @@ object HideBottomBarHooker : StaticHooker() {
     // only in that state, so the framework Resources reader is not hooked for anyone else.
     private var navBarHeightRule: AutoCloseable? by generationState { null }
 
+    /** The bottom-edge observer; non-null exactly while idle auto-hide is armed. Main thread only. */
+    private var touchObserver: GestureBarTouchObserver? by generationState { null }
+
+    private val idle: GestureBarIdleController = GestureBarIdleController(
+        scheduler = HandlerGestureBarScheduler { followHandler },
+        fader = AnimatorFader(),
+        requestEvidence = {
+            SystemClock.uptimeMillis().also { home.refreshLauncherHome("idle") }
+        },
+        mayHide = { GestureBarIdlePolicy.mayHide(idleInputs(it)) },
+        repaint = ::repaintPrimaryHandles,
+        onDecision = { since, fade ->
+            DebugLog.d(TAG, if (fade) "auto-hide fading out" else "auto-hide kept the bar ${idleInputs(since)}")
+        }
+    )
+
+    /** Guards the idle alpha layer against a handle subclass whose onDraw re-enters the parent's. */
+    private val idleLayerActive = ThreadLocal<Boolean>()
+
     /** Whether any feature of this hooker is on, so the draw hooks can skip work when idle. */
     private val anyEnabled: Boolean
-        get() = hideGestureBarEnabled || hideInLauncherEnabled ||
+        get() = hideGestureBarEnabled || hideInLauncherEnabled || autoHideEnabled ||
             (hideInRecentsEnabled && attachTransitionEnabled)
 
     // ── Lifecycle ────────────────────────────────────────────────────────────────
@@ -174,6 +201,7 @@ object HideBottomBarHooker : StaticHooker() {
         // A replacement generation starts with no desktop answer, and the switch may already be
         // on: re-read it before the first frame instead of waiting for the next task move.
         home.refreshLauncherHome("recovery")
+        syncAutoHide("recovery")
         presentation.applyCurrentState()
         // The replacement's draw gate is a different callback instance; the frame recorded by the
         // retired generation was drawn under the old decision. Repaint so a switch that changed
@@ -191,6 +219,15 @@ object HideBottomBarHooker : StaticHooker() {
         }
         AospBackSystemUiHooker.setOverviewVisibilityListener(null)
         hooksApplied.set(false)
+        // The retiring generation hands the bar back fully visible; the replacement re-arms and
+        // starts a fresh idle countdown instead of inheriting a faded state.
+        runCatching {
+            HostAccess.onMain {
+                touchObserver?.close()
+                touchObserver = null
+                idle.reset()
+            }
+        }.onFailure { DebugLog.w(TAG, "failed to retire gesture bar auto-hide", it) }
 
         home.retire()
 
@@ -231,11 +268,13 @@ object HideBottomBarHooker : StaticHooker() {
             if (visible == null) return@setOverviewVisibilityListener
             if (events.onOverview(PRIMARY_DISPLAY, visible)) {
                 DebugLog.d(TAG, "launcher overview=$visible")
+                wakeIdle()
             }
         }
         // Upgrades from versions that saved no feature state, and any start where the switch is
         // already on, need the desktop answer before the first frame can be decided.
         home.refreshLauncherHome("package ready")
+        syncAutoHide("package ready")
     }
 
     // ── Launcher Home surface ────────────────────────────────────────────────────
@@ -268,23 +307,27 @@ object HideBottomBarHooker : StaticHooker() {
         val previousRecents = hideInRecentsEnabled
         val previousLauncher = hideInLauncherEnabled
         val previousAttach = attachTransitionEnabled
+        val previousAutoHide = autoHideEnabled
         loadSettings()
+        // Idempotent, and also the hot-reload path: a restored generation loads the same switches
+        // in onHook, so the comparison below would return before the observer was ever attached.
+        syncAutoHide("settings")
         if (previousHide == hideGestureBarEnabled && previousRaise == raiseLayoutEnabled &&
             previousRecents == hideInRecentsEnabled && previousLauncher == hideInLauncherEnabled &&
-            previousAttach == attachTransitionEnabled
+            previousAttach == attachTransitionEnabled && previousAutoHide == autoHideEnabled
         ) return
         DebugLog.i(TAG, "live settings applied hide=$hideGestureBarEnabled raise=$raiseLayoutEnabled " +
             "recents=$hideInRecentsEnabled launcher=$hideInLauncherEnabled " +
-            "attach=$attachTransitionEnabled")
+            "attach=$attachTransitionEnabled autoHide=$autoHideEnabled")
         if (previousHide != hideGestureBarEnabled || previousRaise != raiseLayoutEnabled) {
             refreshNavigationLayout()
         }
-        if (previousLauncher != hideInLauncherEnabled) {
+        if (previousLauncher != hideInLauncherEnabled || previousAutoHide != autoHideEnabled) {
             // Turning the switch off must hand the display back immediately, and turning it back
             // on must re-read the surface instead of trusting an answer from another session. A
             // value restored across replacement is kept: the switch did not change here, and the
             // forced re-probe below corrects it without drawing the bar for a frame in between.
-            if (!hideInLauncherEnabled) home.launcherHomeVisible = false
+            if (!hideInLauncherEnabled && !autoHideEnabled) home.launcherHomeVisible = false
             home.launcherHomeProbedAt = 0L
             home.refreshLauncherHome("settings")
         }
@@ -312,6 +355,7 @@ object HideBottomBarHooker : StaticHooker() {
         hideInRecentsEnabled = settingHideGestureBarRecents
         hideInLauncherEnabled = settingHideGestureBarLauncher
         attachTransitionEnabled = settingGestureBarAttachTransition
+        autoHideEnabled = settingGestureBarAutoHide
         syncNavBarHeightRule()
     }
 
@@ -329,6 +373,93 @@ object HideBottomBarHooker : StaticHooker() {
             ignoreFailure(rule::close)
             navBarHeightRule = null
         }
+    }
+
+    // ── Idle auto-hide ───────────────────────────────────────────────────────────
+
+    /**
+     * Attaches the bottom-edge observer while auto-hide is wanted and detaches it otherwise.
+     *
+     * Without an observer the bar would have no way back, so a refused attachment leaves auto-hide
+     * disarmed ([GestureBarIdlePolicy] requires the observer) rather than hiding blindly.
+     */
+    private fun syncAutoHide(reason: String) {
+        if (generationRetired) return
+        runCatching {
+            HostAccess.onMain {
+                if (!followGenerationActive) return@onMain
+                val wanted = autoHideEnabled && !hideGestureBarEnabled
+                val observer = touchObserver
+                when {
+                    wanted && observer == null -> {
+                        val context = hostContext.get() ?: run {
+                            DebugLog.d(TAG, "auto-hide waits for a host context ($reason)"); return@onMain
+                        }
+                        val attached = GestureBarTouchObserver.attach(
+                            context, PRIMARY_DISPLAY, ::bottomZoneTop, idle::wake
+                        ) ?: return@onMain
+                        touchObserver = attached
+                        DebugLog.i(TAG, "auto-hide armed ($reason)")
+                        home.refreshLauncherHome("auto-hide")
+                        idle.wake()
+                    }
+                    !wanted && observer != null -> {
+                        touchObserver = null
+                        observer.close()
+                        idle.reset()
+                        DebugLog.i(TAG, "auto-hide disarmed ($reason)")
+                    }
+                    !wanted -> idle.reset()
+                }
+            }
+        }.onFailure { DebugLog.w(TAG, "failed to sync gesture bar auto-hide", it) }
+    }
+
+    /** Shows the bar and restarts the countdown after an event that may have changed the screen. */
+    private fun wakeIdle() {
+        if (!autoHideEnabled || !followGenerationActive) return
+        followHandler.post {
+            if (followGenerationActive && touchObserver != null) idle.wake()
+        }
+    }
+
+    private fun idleInputs(evidenceSince: Long): GestureBarIdleInputs =
+        GestureBarIdleInputs(
+            enabled = autoHideEnabled && followGenerationActive,
+            hideEverywhere = hideGestureBarEnabled,
+            touchObserverAttached = touchObserver != null,
+            evidenceFresh = home.topTaskAnswered && home.launcherHomeProbedAt >= evidenceSince,
+            launcherHome = home.launcherHomeVisible,
+            overviewOrSession = state.isOverviewOnScreen(PRIMARY_DISPLAY) ||
+                state.isTracked(PRIMARY_DISPLAY),
+            keyguardLocked = home.keyguardLocked
+        )
+
+    /**
+     * Top edge, in display coordinates, of the touch zone that reveals the bar: the navigation bar
+     * window, extended to [MIN_TOUCH_ZONE_DP] when the gestural window is thinner than a finger.
+     * With no live handle there is no zone, and nothing hidden to reveal either.
+     */
+    private fun bottomZoneTop(): Float {
+        val handle = liveGestureBarViews().firstOrNull {
+            isHandle(it) && (it.display?.displayId ?: PRIMARY_DISPLAY) == PRIMARY_DISPLAY
+        } ?: return Float.MAX_VALUE
+        val root = handle.rootView
+        val location = IntArray(2)
+        root.getLocationOnScreen(location)
+        val top = location[1].toFloat()
+        val minZone = MIN_TOUCH_ZONE_DP * root.resources.displayMetrics.density
+        return minOf(top, top + root.height - minZone)
+    }
+
+    /** Repaints the primary display's handles for one step of the idle fade. */
+    private fun repaintPrimaryHandles() {
+        liveGestureBarViews()
+            .filter { isHandle(it) && (it.display?.displayId ?: PRIMARY_DISPLAY) == PRIMARY_DISPLAY }
+            .forEach { view ->
+                runCatching { view.invalidate() }
+                    .onFailure { DebugLog.w(TAG, "failed to repaint the gesture bar", it) }
+            }
     }
 
     // ── Evidence → state ─────────────────────────────────────────────────────────
@@ -497,7 +628,7 @@ object HideBottomBarHooker : StaticHooker() {
         DebugLog.i(TAG, "dynamic hooks installed " +
             "handles=${handleViews.snapshot().size} hide=$hideGestureBarEnabled " +
             "recents=$hideInRecentsEnabled launcher=$hideInLauncherEnabled " +
-            "attach=$attachTransitionEnabled")
+            "attach=$attachTransitionEnabled autoHide=$autoHideEnabled")
     }
 
     /**
@@ -531,7 +662,12 @@ object HideBottomBarHooker : StaticHooker() {
                 methods.forEach { (name, parameters) ->
                     runCatching {
                         HostAccess.requireDeclaredMethod(type, name, *parameters, accessible = false).hook {
-                            after { home.refreshLauncherHome("$className.$name") }
+                            after {
+                                home.refreshLauncherHome("$className.$name")
+                                // A new task in front (an app opening, returning, rotating to
+                                // another display) or the keyguard: show the bar and recount.
+                                if (name != "onTaskStackChanged") wakeIdle()
+                            }
                         }
                     }.onFailure { DebugLog.hookSkipped(TAG, "$className#$name", "${it.message}") }
                 }
@@ -608,6 +744,7 @@ object HideBottomBarHooker : StaticHooker() {
                         val display = param.args[0] as? Int ?: return@after
                         runCatching { events.onTransitionFinished(display) }
                             .onFailure { DebugLog.w(TAG, "failed to restore the gesture bar", it) }
+                        if (display == PRIMARY_DISPLAY) wakeIdle()
                     }
                 }
         }.onFailure { DebugLog.hookFailed(TAG, "appTransitionFinished(int)", it) }
@@ -631,6 +768,7 @@ object HideBottomBarHooker : StaticHooker() {
                         val displayId = param.args.firstOrNull() as? Int ?: return@after
                         runCatching { events.onOverview(displayId, visible) }
                             .onFailure { DebugLog.w(TAG, "failed to apply overview visibility", it) }
+                        if (displayId == PRIMARY_DISPLAY) wakeIdle()
                     }
                 }
             }
@@ -690,10 +828,37 @@ object HideBottomBarHooker : StaticHooker() {
                             param.result = null
                         }
                     }
+                    // Runs only when the gate above let the frame through.
+                    intercept { chain -> drawWithIdleAlpha(chain) }
                 }
             }
         } catch (t: Throwable) {
             DebugLog.hookFailed(TAG, target, t)
+        }
+    }
+
+    /**
+     * Draws the handle through the idle auto-hide multiplier: skipped while fully hidden, through a
+     * view-sized alpha layer while fading, untouched otherwise.
+     */
+    private fun drawWithIdleAlpha(chain: XposedInterface.Chain): Any? {
+        val alpha = idle.drawAlpha
+        if (alpha >= 1f || idleLayerActive.get() == true) return chain.proceed()
+        val view = chain.thisObject as? View ?: return chain.proceed()
+        val canvas = chain.getArg(0) as? Canvas ?: return chain.proceed()
+        if ((view.display?.displayId ?: PRIMARY_DISPLAY) != PRIMARY_DISPLAY) return chain.proceed()
+        if (!autoHideEnabled) return chain.proceed()
+        // The screen may have changed owner without a wake event (an app finishing itself).
+        idle.revealIfNoLongerAllowed()
+        if (alpha <= 0f) return null
+        val saved = canvas.saveLayerAlpha(0f, 0f, view.width.toFloat(), view.height.toFloat(),
+            (alpha * 255f).roundToInt().coerceIn(0, 255))
+        idleLayerActive.set(true)
+        try {
+            return chain.proceed()
+        } finally {
+            idleLayerActive.remove()
+            canvas.restoreToCount(saved)
         }
     }
 
@@ -757,6 +922,9 @@ object HideBottomBarHooker : StaticHooker() {
 
     private const val TAG = "HideBottomBar"
     private const val PRIMARY_DISPLAY = 0
+
+    /** Smallest finger-sized band at the bottom edge that reveals an auto-hidden bar. */
+    private const val MIN_TOUCH_ZONE_DP = 32f
 
     /** Depth bound for the one-off handle discovery; SystemUI window trees are far shallower. */
     private const val MAX_VIEW_DEPTH = 40

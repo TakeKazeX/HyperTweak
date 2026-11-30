@@ -64,6 +64,7 @@ internal class AppSettingsState(val storage: AppSettingsStore) {
     var gestureBarRaiseLayout by persisted(SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT, false) }
     var hideGestureBarRecents by persisted(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS, false) }
     var hideGestureBarLauncher by persisted(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_LAUNCHER, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_LAUNCHER, false) }
+    var gestureBarAutoHide by persisted(SystemUiSettingsKeys.KEY_GESTURE_BAR_AUTO_HIDE, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_GESTURE_BAR_AUTO_HIDE, false) }
     var gestureBarAttachTransition by persisted(SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION, false) }
     var powerButtonAction by settings.preference(write = { storage.powerButton.setPowerButtonAction(it) }) { storage.powerButton.powerButtonAction() }
     var contextualSearchLongPress by persisted(PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS, storage::putBoolean) { storage.backGesture.contextualSearchLongPress() }

@@ -100,6 +100,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("freeform_blur_transition", "Boolean", false),
         DebugSetting("fullscreen_direct_back", "Boolean", false),
         DebugSetting("gesture_bar_attach_transition", "Boolean", false),
+        DebugSetting("gesture_bar_auto_hide", "Boolean", false),
         DebugSetting("gesture_bar_raise_layout", "Boolean", false),
         DebugSetting("glass_tuner_blend_alpha", "Float", 1f),
         DebugSetting("glass_tuner_blend_lightness", "Float", 1f),

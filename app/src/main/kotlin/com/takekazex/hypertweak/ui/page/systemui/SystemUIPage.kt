@@ -403,6 +403,13 @@ fun SystemUIPage(
                 enabled = !appSettings.hideGestureBar
             )
             SwitchPreference(
+                checked = appSettings.gestureBarAutoHide,
+                onCheckedChange = { appSettings.gestureBarAutoHide = it },
+                title = stringResource(R.string.tweaks_gesture_bar_auto_hide_title),
+                summary = stringResource(R.string.tweaks_gesture_bar_auto_hide_summary),
+                enabled = !appSettings.hideGestureBar
+            )
+            SwitchPreference(
                 checked = appSettings.contextualSearchLongPress,
                 onCheckedChange = { checked ->
                     appSettings.contextualSearchLongPress = checked

@@ -38,6 +38,12 @@ internal class GestureBarHomeProbe(
     /** Uptime millis of the last completed launcher-Home probe; 0 means "never asked". */
     @Volatile var launcherHomeProbedAt = 0L
 
+    /** Whether the newest completed probe saw the keyguard; read by the idle auto-hide. */
+    @Volatile var keyguardLocked = false
+
+    /** Whether the newest completed probe got an answer about the top task at all. */
+    @Volatile var topTaskAnswered = false
+
     /** Guards against stacking probes while one is already queued on the main thread. */
     private val launcherHomeProbePending = AtomicBoolean(false)
 
@@ -72,6 +78,8 @@ internal class GestureBarHomeProbe(
     private fun probeLauncherHome(reason: String) {
         if (!active()) return
         val probe = readEvidence?.invoke() ?: platformEvidence() ?: return
+        keyguardLocked = probe.keyguardLocked
+        topTaskAnswered = probe.topTaskIsHome != null
         launcherHomeProbedAt = scheduler.now()
         acceptEvidence(probe, reason)
     }
@@ -177,6 +185,8 @@ internal class GestureBarHomeProbe(
     fun retire() {
         launcherHomeVisible = false
         launcherHomeProbedAt = 0L
+        keyguardLocked = false
+        topTaskAnswered = false
         launcherHomeProbeTask?.let { scheduler.remove(it) }
         launcherHomeProbeTask = null
         launcherHomeProbePending.set(false)

@@ -1181,6 +1181,8 @@
     <string name="tweaks_hide_gesture_bar_recents_summary">在最近任务界面隐藏小白条，退出后恢复</string>
     <string name="tweaks_hide_gesture_bar_launcher_title">桌面隐藏小白条</string>
     <string name="tweaks_hide_gesture_bar_launcher_summary">仅在系统桌面隐藏小白条，进入应用后恢复</string>
+    <string name="tweaks_gesture_bar_auto_hide_title">应用内自动隐藏小白条</string>
+    <string name="tweaks_gesture_bar_auto_hide_summary">在应用内静置几秒后淡出小白条，触摸屏幕底部区域时淡入显示一会</string>
     <string name="tweaks_gesture_bar_attach_transition_title">小白条跟手上滑</string>
     <string name="tweaks_gesture_bar_attach_transition_summary">上滑进入最近任务时让小白条跟随手指移动</string>
     <string name="tweaks_slider_show_percentage_title">滑块显示百分比数值</string>

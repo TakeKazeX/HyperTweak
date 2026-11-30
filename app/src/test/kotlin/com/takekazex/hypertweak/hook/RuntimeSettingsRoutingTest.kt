@@ -466,6 +466,8 @@ class RuntimeSettingsRoutingTest {
         assertEquals(setOf(Groups.GESTURE_BAR, Groups.GESTURE_BAR_UI), Groups.affected(SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION))
         assertEquals(setOf(Groups.GESTURE_BAR_UI), Groups.affected(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR))
         assertEquals(setOf(Groups.GESTURE_BAR_UI), Groups.affected(SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT))
+        // Idle auto-hide is drawn entirely inside SystemUI.
+        assertEquals(setOf(Groups.GESTURE_BAR_UI), Groups.affected(SystemUiSettingsKeys.KEY_GESTURE_BAR_AUTO_HIDE))
         val systemUi = Groups.subset("com.android.systemui", mapOf(
             SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION to true,
             PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR to true,

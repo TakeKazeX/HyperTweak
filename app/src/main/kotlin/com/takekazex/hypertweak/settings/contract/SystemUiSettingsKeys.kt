@@ -36,6 +36,7 @@ object SystemUiSettingsKeys {
     const val KEY_LOCKSCREEN_CHARGING_DETAIL_INTERVAL_MS = "lockscreen_charging_detail_interval_ms"
     const val KEY_GESTURE_BAR_RAISE_LAYOUT = "gesture_bar_raise_layout"
     const val KEY_GESTURE_BAR_ATTACH_TRANSITION = "gesture_bar_attach_transition"
+    const val KEY_GESTURE_BAR_AUTO_HIDE = "gesture_bar_auto_hide"
     const val KEY_SLIDER_DISPLAY_MODE = "systemui_slider_percentage_display_mode"
     const val KEY_SLIDER_VALUE_MODE = "systemui_slider_percentage_value_mode"
     const val KEY_SLIDER_POPUP_STYLE = "systemui_slider_percentage_popup_style"

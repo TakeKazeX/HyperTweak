@@ -245,7 +245,7 @@ internal object RuntimeSettingsDefinitions {
         // SystemUI: HideBottomBarHooker caches its switches in volatile fields, so a committed
         // change must reach it through the dispatcher. Without this route the hooks keep the value
         // captured at install time and the switch only applies after a SystemUI restart.
-        RuntimeSettingsGroups.GESTURE_BAR_UI to Group(systemUi, keys = setOf(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR, SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT, PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS, SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION, PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_LAUNCHER)),
+        RuntimeSettingsGroups.GESTURE_BAR_UI to Group(systemUi, keys = setOf(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR, SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT, PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS, SystemUiSettingsKeys.KEY_GESTURE_BAR_ATTACH_TRANSITION, PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_LAUNCHER, SystemUiSettingsKeys.KEY_GESTURE_BAR_AUTO_HIDE)),
         RuntimeSettingsGroups.XIAOAI_GESTURES to Group(setOf("com.miui.voiceassist"), strict = setOf(PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS)),
         RuntimeSettingsGroups.SETTINGS_AI to Group(setOf("com.android.settings"), strict = setOf(PlatformSettingsKeys.KEY_SETTINGS_ONDEVICE_MODEL_ENTRY, PlatformSettingsKeys.KEY_SETTINGS_GEMINI_ENTRY)),
         RuntimeSettingsGroups.ANALYTICS to Group(
