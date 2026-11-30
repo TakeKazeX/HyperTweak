@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.nativebridge
 
+import com.takekazex.hypertweak.settings.contract.LauncherLayoutMargins
 import com.takekazex.hypertweak.settings.contract.NativeDockGlassGeometry
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -176,5 +177,32 @@ class NativeSnapshotLedgerTest {
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, packed, 1).dockGlass)
         // The flag is no height: 0x80 | 121 still carries an out-of-range height.
         assertNull(NativeDockGlassGeometry.unpack(0x80 or 121))
+    }
+    @Test fun `launcher layout margins survive reload in slot 25 and reject malformed values`() {
+        val margins = LauncherLayoutMargins(top = -12, bottom = 40)
+        val packed = margins.pack()
+        assertEquals(0xf4 or (40 shl 8), packed)
+        assertEquals(margins, LauncherLayoutMargins.unpack(packed))
+        val stock = NativeRuleStateSnapshot(false, 3, false)
+        val ledger = NativeSnapshotLedger().apply { offer(stock) }
+        assertEquals(14, ledger.save()!!.size)
+        val custom = stock.copy(layoutMargins = packed, revision = 1)
+        assertTrue(ledger.offer(custom))
+        assertEquals(26, ledger.save()!!.size)
+        assertEquals(packed, ledger.save()!![25])
+        assertEquals(custom, NativeSnapshotLedger().apply { restore(ledger.save()) }.latest())
+        assertEquals(custom.copy(layoutMargins = 0, revision = 2),
+            NativeRuleMutation.apply(custom, PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, 0, 2))
+        assertTrue(runCatching { NativeRuleMutation.apply(custom, PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, 1 shl 16, 2) }.isFailure)
+        assertNull(LauncherLayoutMargins.unpack(1 shl 16))
+        // An out-of-range stored offset is clamped, never a rejected snapshot.
+        val older = 0xd0 shl 8
+        assertEquals(LauncherLayoutMargins(0, -32), LauncherLayoutMargins.unpack(older))
+        assertEquals(LauncherLayoutMargins(0, -32).pack(),
+            NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS to older) }!!.layoutMargins)
+        assertEquals(LauncherLayoutMargins(0, 96), LauncherLayoutMargins.unpack(97 shl 8))
+        assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS to -1) })
+        assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS to 1L) })
+        assertEquals(0, NativeRuleStateSnapshot.read { emptyMap<String, Any>() }!!.layoutMargins)
     }
 }

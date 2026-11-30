@@ -61,6 +61,8 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/rules/recents_header_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/rules/badge_color_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/rules/folder_launch_close_rule.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/rules/launcher_margin_rule.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/rules/launcher_margin_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/rules/badge_color_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/rules/dock_native_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/runtime/dart_rule_support.cpp"

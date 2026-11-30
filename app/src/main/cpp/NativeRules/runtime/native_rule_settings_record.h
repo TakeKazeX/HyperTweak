@@ -49,6 +49,33 @@ inline bool RestoreNativeDockGlass(const NativeDockGlassRecord& record) {
     return record.schema == kNativeDockGlassSchema && ValidNativeDockGlassGeometry(record.geometry) &&
            record.checksum == NativeDockGlassChecksum(record);
 }
+// Launcher layout offsets in logical pixels (LauncherLayoutMargins): the workspace top
+// offset in the low byte and the bottom area offset in the next, each a signed byte.
+constexpr uint32_t kLauncherLayoutMarginsSchema = 1u;
+constexpr int32_t kLauncherLayoutTopMin = -48, kLauncherLayoutTopMax = 120;
+constexpr int32_t kLauncherLayoutBottomMin = -32, kLauncherLayoutBottomMax = 96;
+struct LauncherLayoutMarginsRecord {
+    uint32_t schema;
+    uint32_t packed;
+    uint32_t checksum;
+};
+static_assert(sizeof(LauncherLayoutMarginsRecord) == 12u);
+inline int32_t LauncherLayoutTop(uint32_t packed) { return static_cast<int8_t>(packed & 0xffu); }
+inline int32_t LauncherLayoutBottom(uint32_t packed) { return static_cast<int8_t>((packed >> 8u) & 0xffu); }
+inline bool ValidLauncherLayoutMargins(int64_t packed) {
+    if (packed < 0 || packed > 0xffff) return false;
+    const auto value = static_cast<uint32_t>(packed);
+    const int32_t top = LauncherLayoutTop(value), bottom = LauncherLayoutBottom(value);
+    return top >= kLauncherLayoutTopMin && top <= kLauncherLayoutTopMax &&
+           bottom >= kLauncherLayoutBottomMin && bottom <= kLauncherLayoutBottomMax;
+}
+inline uint32_t LauncherLayoutMarginsChecksum(const LauncherLayoutMarginsRecord& record) {
+    return 0x48544c4du ^ record.schema ^ (record.packed * 0x9e3779b9u);
+}
+inline bool RestoreLauncherLayoutMargins(const LauncherLayoutMarginsRecord& record) {
+    return record.schema == kLauncherLayoutMarginsSchema && ValidLauncherLayoutMargins(record.packed) &&
+           record.checksum == LauncherLayoutMarginsChecksum(record);
+}
 inline uint32_t NativeRuleSettingsChecksum(const NativeRuleSettingsRecord& record) {
     return 0x48545231u ^ record.schema ^ (record.hidden << 8u) ^
            (static_cast<uint32_t>(record.columns) << 16u) ^ (record.schema < 7u ? record.options << 24u : record.options * 0x9e3779b9u);

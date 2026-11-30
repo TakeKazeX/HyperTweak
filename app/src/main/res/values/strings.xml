@@ -1979,6 +1979,12 @@
     <string name="desktop_icon_override_summary">Adjustments are saved continuously. Turning this off restores the original desktop size.</string>
     <string name="desktop_icon_save_failed">Save failed. Your draft is retained; check the module connection and retry.</string>
     <string name="desktop_folders_title">Folders</string>
+    <string name="desktop_layout_margins_title">Layout margins</string>
+    <string name="desktop_layout_margin_top">App area top offset</string>
+    <string name="desktop_layout_margin_top_summary">Positive values move the icon area down from the top of the screen</string>
+    <string name="desktop_layout_margin_bottom">Dock and search offset</string>
+    <string name="desktop_layout_margin_bottom_summary">Positive values lift the Dock apps and the search button together from the bottom of the screen</string>
+    <string name="desktop_layout_margins_restart">If a change does not show, restart the Home screen</string>
     <string name="desktop_grid_title">Desktop grid</string>
     <string name="desktop_grid_confirm">Confirm changes</string>
     <string name="desktop_grid_cancel">Cancel changes</string>

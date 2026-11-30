@@ -193,11 +193,17 @@ bool GridCopyContext(const Image& image,uintptr_t copy,uint32_t context_x,uint32
  }
  *context_y=fields[1];return true;
 }
-bool DecodeDesktopGridLayout(const Image& image,const uintptr_t* sites,DesktopGridLayout* out,const uint8_t* handler,const uint8_t* variable,const uint8_t* rows,const uint8_t* clamp){
- if(!sites||!out)return false;
+bool DecodeDesktopGridLayout(const Image& image,const uintptr_t* sites,DesktopGridLayout* out,const uint8_t* handler,const uint8_t* variable,const uint8_t* rows,const uint8_t* clamp,const OwnedCodeWindow* foreign,size_t foreign_count){
+ if(!sites||!out||(foreign_count&&!foreign))return false;
+ // Another rule's patch inside a verified body (the launcher margin padding
+ // window in the phone values body) is checked against the bytes it replaced.
+ auto code_byte=[&](uintptr_t at){
+  for(size_t k=0;k<foreign_count;++k)if(foreign[k].original&&at>=foreign[k].offset&&at<foreign[k].offset+16)return foreign[k].original[at-foreign[k].offset];
+  return image.base[at];
+ };
  auto verify=[&](uintptr_t at,const BytePattern& pattern,const uint8_t* original=nullptr,size_t begin=0){
   if(!Contains(image,at,pattern.size,kFlagRead|kFlagExec))return false;
-  for(size_t i=0;i<pattern.size;++i){const auto byte=original&&i>=begin&&i<begin+16?original[i-begin]:image.base[at+i];if((byte&pattern.mask[i])!=(pattern.bytes[i]&pattern.mask[i]))return false;}return true;
+  for(size_t i=0;i<pattern.size;++i){const auto byte=original&&i>=begin&&i<begin+16?original[i-begin]:code_byte(at+i);if((byte&pattern.mask[i])!=(pattern.bytes[i]&pattern.mask[i]))return false;}return true;
  };
  auto find_owned=[&](const BytePattern& pattern,size_t begin,const uint8_t* original,uintptr_t* at){
   // Search around our owned window without ignoring the rest of the function.

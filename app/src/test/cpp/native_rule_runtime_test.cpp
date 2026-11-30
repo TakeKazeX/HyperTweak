@@ -65,6 +65,9 @@ bool ApplyIconThemeRule(void*){return true;}
 void ResetIconThemeAfterFork(){}
 const char* IconThemeReason(){return "disabled";}
 void SetDesktopGrid(int value) {grid_requested.store(value);}
+void RequestDesktopGridReload() {}
+void SetDesktopGridBridgeWanted(bool) {}
+bool DesktopGridBridgeWanted() { return false; }
 bool DesktopGridNeedsPreparation(){return grid_requested.load()!=0;}
 bool PrepareDesktopGridTargets(void*){++grid_targets;return true;}
 bool PrepareDesktopGridLayout(void*){++grid_layouts;return true;}
@@ -93,6 +96,10 @@ void PrepareLauncherShareAppRule(void*) {}
 void SetFolderLaunchCloseEnabled(bool) {}
 bool FolderLaunchCloseNeedsPreparation(void*) { return false; }
 void PrepareFolderLaunchCloseRule(void*) {}
+void SetLauncherMargins(int, int) {}
+bool LauncherMarginNeedsPreparation(void*) { return false; }
+void PrepareLauncherMarginRule(void*) {}
+bool LauncherMarginTakeReload() { return false; }
 void SetWorkspaceLoopEnabled(bool) {}
 bool WorkspaceLoopNeedsPreparation() { return false; }
 bool PrepareWorkspaceLoopTargets(void*) { return true; }

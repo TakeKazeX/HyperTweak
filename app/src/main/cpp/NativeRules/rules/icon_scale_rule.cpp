@@ -79,7 +79,7 @@ bool ApplyDesktopIconScaleRule(void* handle) {
     if (pthread_mutex_trylock(&lock)!=0) return false;
     struct Unlock { ~Unlock(){pthread_mutex_unlock(&lock);} } unlock;
     if (!ApplyDesktopIconGate()) { __atomic_store_n(&reason,"native_icon_gate_pending",__ATOMIC_RELEASE); return false; }
-    if (DesktopIconPercentRequested()==-1 && !IconThemeNeedsPreparation() && !DesktopGridNeedsPreparation() && !hooks[0].target && !hooks[1].target) {
+    if (DesktopIconPercentRequested()==-1 && !IconThemeNeedsPreparation() && !DesktopGridNeedsPreparation() && !DesktopGridBridgeWanted() && !hooks[0].target && !hooks[1].target) {
         __atomic_store_n(&reason,"disabled",__ATOMIC_RELEASE); return true;
     }
     DartResolution resolution{};

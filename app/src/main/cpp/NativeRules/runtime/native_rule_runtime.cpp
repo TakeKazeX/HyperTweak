@@ -5,6 +5,7 @@
 #include "launcher_small_window_rule.h"
 #include "launcher_share_app_rule.h"
 #include "folder_launch_close_rule.h"
+#include "launcher_margin_rule.h"
 #include "workspace_loop_rule.h"
 #include "recents_header_rule.h"
 #include "badge_color_rule.h"
@@ -50,6 +51,13 @@ pthread_mutex_t g_settings_lock = PTHREAD_MUTEX_INITIALIZER;
 SettingsRecord g_settings{};
 uint32_t g_dock_glass = kNativeDockGlassDefault;
 bool g_dock_glass_dirty = false;
+uint32_t g_layout_margins = 0u;
+bool g_layout_margins_dirty = false;
+void ApplyLayoutMargins(uint32_t packed) {
+    SetLauncherMargins(LauncherLayoutTop(packed), LauncherLayoutBottom(packed));
+    // Live changes reach the host through a GridController reload on the frame bridge.
+    SetDesktopGridBridgeWanted(packed != 0u);
+}
 NativeRulePreparationGate g_gate{};
 bool g_received_settings = false;
 bool g_settings_dirty = false;
@@ -131,6 +139,11 @@ bool Prepare() {
             g_dock_glass = glass.geometry;
             (void)SetNativeDockGlassGeometry(g_dock_glass);
         }
+        LauncherLayoutMarginsRecord margins{};
+        if (ReadNativeRecord("layout_margins", &margins, sizeof(margins)) && RestoreLauncherLayoutMargins(margins)) {
+            g_layout_margins = margins.packed;
+            ApplyLayoutMargins(g_layout_margins);
+        }
     }
     if (g_settings_dirty) {
         const bool saved = WriteNativeRecord("settings", &g_settings, sizeof(g_settings));
@@ -145,6 +158,12 @@ bool Prepare() {
         if (!WriteNativeRecord("dock_glass", &glass, sizeof(glass))) LogWarn("native Dock glass geometry persistence failed");
         g_dock_glass_dirty = false;
     }
+    if (g_layout_margins_dirty) {
+        LauncherLayoutMarginsRecord margins{kLauncherLayoutMarginsSchema, g_layout_margins, 0u};
+        margins.checksum = LauncherLayoutMarginsChecksum(margins);
+        if (!WriteNativeRecord("layout_margins", &margins, sizeof(margins))) LogWarn("launcher layout margins persistence failed");
+        g_layout_margins_dirty = false;
+    }
     PrepareDesktopGridStorage();
     const bool clear = ClearButtonHiddenRequested();
     const bool folder = FolderColumnsRequested() != 3;
@@ -156,8 +175,9 @@ bool Prepare() {
     const bool stack = FolderStackRequested();
     const bool widget_stack = AndroidWidgetStackRequested();
     const bool xiaoai_options = XiaoaiGestureOptionsRequested();
-    const bool icon_scale = DesktopIconScaleNeedsPreparation() || DesktopGridNeedsPreparation();
-    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle) && !FolderLaunchCloseNeedsPreparation(handle) && !WorkspaceLoopNeedsPreparation() && !RecentsHeaderNeedsPreparation() && !BadgeColorNeedsPreparation()) return true;
+    const bool grid_bridge = DesktopGridNeedsPreparation() || DesktopGridBridgeWanted();
+    const bool icon_scale = DesktopIconScaleNeedsPreparation() || grid_bridge;
+    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle) && !FolderLaunchCloseNeedsPreparation(handle) && !LauncherMarginNeedsPreparation(handle) && !WorkspaceLoopNeedsPreparation() && !RecentsHeaderNeedsPreparation() && !BadgeColorNeedsPreparation()) return true;
     if (handle == nullptr) {
         // Fallback for an AOT image loaded before our observer. Keep this one
         // reference for the process lifetime; ready inputs never repeat dlopen.
@@ -171,13 +191,15 @@ bool Prepare() {
     PrepareLauncherSmallWindowRule(handle);
     PrepareLauncherShareAppRule(handle);
     PrepareFolderLaunchCloseRule(handle);
+    PrepareLauncherMarginRule(handle);
+    if (LauncherMarginTakeReload()) RequestDesktopGridReload();
     const bool loop_ready = PrepareWorkspaceLoopTargets(handle);
     const bool header_ready = PrepareRecentsHeaderTargets(handle);
     const bool badge_ready = PrepareBadgeColorTargets(handle);
     const bool rules_ready=PrepareDartRuleTargets(handle, clear, folder, widgets, haptic, stack, widget_stack, xiaoai_options, icon_scale, IconThemeNeedsPreparation());
     // Optional contracts fail independently. A rejected theme must not prevent
     // preparing the grid's own verified targets and metadata on this worker.
-    const bool grid_ready=!DesktopGridNeedsPreparation() ||
+    const bool grid_ready=!grid_bridge ||
         (PrepareDesktopGridTargets(handle) && PrepareDesktopGridLayout(handle));
     const bool dock_ready = !native_dock || PrepareNativeDockRule(handle);
     return rules_ready && grid_ready && dock_ready && loop_ready && header_ready && badge_ready;
@@ -250,7 +272,7 @@ void ObserveNativeRuleDartLibrary(void* handle) {
     pthread_mutex_unlock(&g_settings_lock);
     if (changed) { InvalidateFailedDartRuleTargets(); RequestNativeRulePreparation(); }
 }
-bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu, bool workspace_loop, int32_t recents_header, bool badge_color, bool folder_launch_close) {
+bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu, bool workspace_loop, int32_t recents_header, bool badge_color, bool folder_launch_close, int32_t layout_margins) {
     if (!HyperTweakIsLauncherProcess() || columns < 3 || columns > 5 || revision < 0 || recents_header < 0 || recents_header > static_cast<int32_t>(kRecentsHeaderMask) || !ValidIconPercent(icon_percent) || (!ValidDesktopGrid(desktop_grid) || icon_theme_mode < 0 || icon_theme_mode > 4)) return false;
     pthread_mutex_lock(&g_settings_lock);
     // JNI remains a fallback. The authenticated SystemUI publisher owns live
@@ -266,9 +288,10 @@ bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_sea
     next.checksum = NativeRuleSettingsChecksum(next);
     // An absent or malformed geometry is the default, never a partial update.
     const uint32_t glass = ValidNativeDockGlassGeometry(dock_glass) ? static_cast<uint32_t>(dock_glass) : kNativeDockGlassDefault;
+    const uint32_t margins = ValidLauncherLayoutMargins(layout_margins) ? static_cast<uint32_t>(layout_margins) : 0u;
     const bool changed = !g_received_settings || next.hidden != g_settings.hidden ||
                          next.columns != g_settings.columns || next.options != g_settings.options ||
-                         glass != g_dock_glass;
+                         glass != g_dock_glass || margins != g_layout_margins;
     if (revision > 0 && revision == g_systemui_revision && changed) {
         pthread_mutex_unlock(&g_settings_lock);
         return false;
@@ -278,11 +301,14 @@ bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_sea
     g_settings = next;
     if (glass != g_dock_glass) g_dock_glass_dirty = true;
     g_dock_glass = glass;
+    if (margins != g_layout_margins) g_layout_margins_dirty = true;
+    g_layout_margins = margins;
     __atomic_store_n(&g_source, revision > 0 ? "systemui_live" : "preferences_jni", __ATOMIC_RELEASE);
     if (changed) {
         g_settings_dirty = true;
         ApplySettings(next);
         (void)SetNativeDockGlassGeometry(glass);
+        ApplyLayoutMargins(margins);
         g_gate.Changed();
         LogInfo("native settings received revision=%lld hidden=%u columns=%d widgets=%u source=%s",
                 static_cast<long long>(revision), next.hidden, next.columns, (next.options >> 1u) & 1u,

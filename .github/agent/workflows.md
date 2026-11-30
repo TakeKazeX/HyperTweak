@@ -392,6 +392,25 @@ On the device:
   `LauncherBadges: badge colour table sent` (SystemUI).
 - `launcher-kit mem hypertweak_badge_color_hits --size 16`: lookups and recolors.
 
+### Launcher layout margins
+
+For `launcher_margin` target or rule changes:
+- Compile `launcher_margin_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+  ASan/UBSan and run it against every stored `libapp.so`. Each must decode one padding block and
+  one hotseat getter; nine mutations must be rejected.
+- Run `dart_probe` on a copy with both windows filled with `0xa5`: every other target must
+  resolve unchanged.
+- Run `run_desktop_grid_test.py` (owned-window overlay, bridge-only reloads with no grid
+  requested), `run_icon_scale_test.py`, `native_rule_settings_record_test.cpp` (layout margins
+  record) and `NativeSnapshotLedgerTest` (slot 25).
+
+On the device:
+- A nonzero offset logs `launcher margin hooks installed padding=0x… hotseat=0x… resume=0x…`.
+  With no grid requested, `desktop grid ComputePipeline hooks installed` still follows.
+- Each slider change logs `desktop grid layout reload dispatched`.
+- `launcher-kit mem hypertweak_launcher_margin --size 48 --as top:f64@0,lift:f64@8,drop:f64@24,seen:f64@40`
+  shows the published offsets and the last host Dock margin. Visible movement is a manual check.
+
 ### Close folder on app launch
 
 For `folder_launch_close` target or rule changes:

@@ -137,5 +137,17 @@ int main() {
     auto stale = adaptive; stale.checksum = glass.checksum; assert(!RestoreNativeDockGlass(stale));
     assert(!ValidNativeDockGlassGeometry(-1) && ValidNativeDockGlassGeometry(0x7f7f7fff) &&
            !ValidNativeDockGlassGeometry(0x7f7f807f));
-    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, recents header mode in schema 14, badge colour in schema 15, folder close on launch in schema 16, Dock glass geometry record with adaptive flag");
+    // Launcher layout margins: two signed bytes in range, nothing above them.
+    const uint32_t margins = static_cast<uint8_t>(-12) | (40u << 8u);
+    LauncherLayoutMarginsRecord layout{kLauncherLayoutMarginsSchema, margins, 0u};
+    layout.checksum = LauncherLayoutMarginsChecksum(layout);
+    assert(RestoreLauncherLayoutMargins(layout) && LauncherLayoutTop(margins) == -12 && LauncherLayoutBottom(margins) == 40);
+    auto moved = layout; moved.packed ^= 1u; assert(!RestoreLauncherLayoutMargins(moved));
+    auto later = layout; later.schema = kLauncherLayoutMarginsSchema + 1u;
+    later.checksum = LauncherLayoutMarginsChecksum(later); assert(!RestoreLauncherLayoutMargins(later));
+    assert(ValidLauncherLayoutMargins(0) && ValidLauncherLayoutMargins(120u | (96u << 8u)) &&
+           ValidLauncherLayoutMargins(static_cast<uint8_t>(-48) | (static_cast<uint32_t>(static_cast<uint8_t>(-32)) << 8u)));
+    assert(!ValidLauncherLayoutMargins(121) && !ValidLauncherLayoutMargins(static_cast<uint8_t>(-49)) &&
+           !ValidLauncherLayoutMargins(97u << 8u) && !ValidLauncherLayoutMargins(static_cast<uint32_t>(static_cast<uint8_t>(-33)) << 8u) && !ValidLauncherLayoutMargins(1u << 16u) && !ValidLauncherLayoutMargins(-1));
+    puts("native snapshots: schemas 1-9 migrate, native Pad Dock persists in schema 10, small-window menu in schema 11, share-app menu in schema 12, workspace loop in schema 13, recents header mode in schema 14, badge colour in schema 15, folder close on launch in schema 16, Dock glass geometry record with adaptive flag, launcher layout margins record");
 }

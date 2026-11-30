@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.launcher.DesktopIconPreviewGeometry
 import com.takekazex.hypertweak.settings.contract.LauncherDesktopKeys
+import com.takekazex.hypertweak.settings.contract.LauncherLayoutMargins
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppServices
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
@@ -30,6 +31,7 @@ import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.dialog.IntValueDialog
 import com.takekazex.hypertweak.ui.effect.DesktopIconPreviewView
+import com.takekazex.hypertweak.ui.page.glass.DockSlider
 import com.takekazex.hypertweak.ui.effect.DesktopPreviewIcon
 import com.takekazex.hypertweak.ui.state.DesktopGridWriter
 import com.takekazex.hypertweak.ui.state.DesktopIconSizeWriter
@@ -62,6 +64,10 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
     var folderStack by rememberSaveable { mutableStateOf(store.launcher.folderStackPreview()) }
     var folderLaunchClose by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, store::putBoolean) { store.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var layoutMargins by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, store::putInt) {
+        store.getInt(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, LauncherLayoutMargins.DEFAULT_PACKED)
+    }
+    val margins = LauncherLayoutMargins.unpack(layoutMargins) ?: LauncherLayoutMargins.DEFAULT
     val percent = (DesktopIconPreviewGeometry.relativeScale(progress) * 100).roundToInt()
     fun submit(value: Int) {
         val appContext = context.applicationContext
@@ -188,6 +194,15 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
             }
         }
         if (PlatformLevel.isOs4) {
+            AppSection(title = stringResource(R.string.desktop_layout_margins_title)) {
+                val applyNote = stringResource(R.string.desktop_layout_margins_restart)
+                DockSlider(stringResource(R.string.desktop_layout_margin_top), margins.top, LauncherLayoutMargins.TOP,
+                    LauncherLayoutMargins.DEFAULT.top, "dp", { layoutMargins = margins.copy(top = it).pack() },
+                    summary = stringResource(R.string.desktop_layout_margin_top_summary) + "\n" + applyNote)
+                DockSlider(stringResource(R.string.desktop_layout_margin_bottom), margins.bottom, LauncherLayoutMargins.BOTTOM,
+                    LauncherLayoutMargins.DEFAULT.bottom, "dp", { layoutMargins = margins.copy(bottom = it).pack() },
+                    summary = stringResource(R.string.desktop_layout_margin_bottom_summary) + "\n" + applyNote)
+            }
             LauncherIconThemePreferences()
             AppSection(title = stringResource(R.string.desktop_folders_title)) {
                 OverlayDropdownPreference(

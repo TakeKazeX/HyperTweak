@@ -165,6 +165,29 @@ struct FolderLaunchCloseGate {
     uintptr_t close_target;
 };
 bool DecodeFolderLaunchCloseGate(const Image&, uintptr_t site, FolderLaunchCloseGate*);
+extern const TargetSpec kLauncherMarginTarget;
+// PhoneCellSizeHandler.calVariableValues, where the phone grid publishes its
+// padding (workspace top, Dock bottom) and the search bar bottom margin.
+struct LauncherMarginLayout {
+    uintptr_t function;       // enclosing Dart body
+    uintptr_t padding_window; // fadd d8, d6, d7; fneg d6, d1; ... (padding top/bottom)
+    uintptr_t insets_copy;    // Insets.copyWith
+    uint32_t extra_top_field; // closure-context displacement of the extra top space
+};
+// A 16-byte window another rule has patched, with the bytes it replaced. A
+// decoder that verifies a whole body reads these originals instead.
+struct OwnedCodeWindow {
+    uintptr_t offset;
+    const uint8_t* original;
+};
+bool DecodeLauncherMargin(const Image&, uintptr_t site, LauncherMarginLayout*);
+struct HotseatMarginLayout {
+    uintptr_t function;      // GridController.hotSeatsMarginBottom
+    uintptr_t window;        // ldur d1, [x29, #-0x10]; fadd d2, d1, d0; mov v0, v2; mov x15, x29
+    uintptr_t resume;        // ldp x29, x30, [x15], #0x10; ret
+    uintptr_t screen_margin; // GridController.screenMarginBottom
+};
+bool DecodeHotseatMargin(const Image&, uintptr_t site, HotseatMarginLayout*);
 extern const TargetSpec kWorkspaceLoopTarget;
 extern const TargetSpec kRecentsHeaderTarget;
 extern const TargetSpec kIconScaleTarget;
@@ -179,7 +202,7 @@ struct DesktopGridLayout {
  uint32_t x=0,y=0,index=0,layout=0,cell_cid=0,grid_x=0,grid_y=0;
  uint32_t context_x=0,context_y=0,input_rows=0,load_descriptor=0;
 };
-bool DecodeDesktopGridLayout(const Image&,const uintptr_t*,DesktopGridLayout*,const uint8_t* handler=nullptr,const uint8_t* variable=nullptr,const uint8_t* rows=nullptr,const uint8_t* clamp=nullptr);
+bool DecodeDesktopGridLayout(const Image&,const uintptr_t*,DesktopGridLayout*,const uint8_t* handler=nullptr,const uint8_t* variable=nullptr,const uint8_t* rows=nullptr,const uint8_t* clamp=nullptr,const OwnedCodeWindow* foreign=nullptr,size_t foreign_count=0);
 
 struct IconScaleLayout {
     uintptr_t frame_returns[2];

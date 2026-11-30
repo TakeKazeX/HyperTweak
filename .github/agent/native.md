@@ -511,6 +511,71 @@ Limitations:
 - `FolderSheetGetXController` folders do not use this path.
 - The folder close animation runs together with the app launch animation.
 
+## Launcher layout margins
+
+The phone grid geometry comes from `ComputePipeline` handlers, not the legacy
+`PhoneDeviceRules`/`GridSizeCalRules`. `PhoneCellSizeHandler.calVariableValues` builds
+`ComputeContext.padding` with `Insets.copyWith(top: d6 + d7, bottom: -d1)`:
+- `d7` is the closure's extra top space (context `+0x53` on 801030308). `padding.top` places
+  the workspace grid; the leftover height is not redistributed, so the icons move.
+- `d1` is the Dock bottom margin (search bar margin, plus 62 when the search bar shows, plus
+  the hotseat height). `GridController.hotSeatsMarginBottom` reads `|padding.bottom|` and
+  places the whole hotseat layer, so the Dock icons and the search button move together.
+- `GridController.searchBarMarginBottom` reads the separate `ComputeContext` field fed from
+  context `+0x33`. Offsetting it showed no visible effect on 801030308: the phone search
+  button is laid out inside the hotseat. An independent search offset needs that layout first.
+
+`launcher_margin` installs two LSPosed inline hooks once either offset is nonzero; they stay
+installed, and zero offsets reproduce the host. State is `hypertweak_launcher_margin` (logical px
+doubles). The bottom offset is split by sign:
+- Padding window (`fadd d8, d6, d7` …): the shim adds `top` to `d7` and the lift (bottom > 0) to
+  `d1`, then continues in the LSPosed backup. Lifting also shrinks the workspace above the Dock.
+- `GridController.hotSeatsMarginBottom` returns `|padding.bottom| + screenMarginBottom`, so a
+  negative `d1` would flip the Dock back up. `padding.bottom` itself must stay non-positive:
+  `workspaceCellPaddingBottom` and `FolderClingGetxController.getFolderInitPaddingBottom` read it
+  signed. Lowering (bottom < 0) is therefore added to the getter's result, held at zero, by
+  replacing `ldur d1, [x29, #-0x10]; fadd d2, d1, d0; mov v0, v2; mov x15, x29` and resuming at
+  the epilogue. The workspace does not move. Every hotseat consumer (Dock, search button, hit
+  tests, page indicator) calls this getter; none inlines it. The shim records the host value at
+  offset 40: 32.08 dp on 801030308, hence the -32 floor.
+- `GridConfig.==` compares every value field, padding included, and a reload whose config
+  compares equal does not re-lay out the hotseat. Lowering alone changes no field, so the lift
+  slot then carries a sub-pixel mark (2^-20 px per dp, never negative) to make each offset a
+  distinct config.
+
+Resolution:
+- A 48-word masked block (`ldur w3, [x2, #F]` … `cmp x0, x3`) and the 24-word getter tail (abs,
+  spill, `bl screenMarginBottom`, sum, epilogue) are each unique on 801030308 (`0x18482cc`,
+  `0x919d74`), 9239 and 9226. Register numbers are exact; displacements, pool slots, calls and
+  branch offsets are masked.
+- `DecodeLauncherMargin` decodes the `Insets.copyWith` call; `DecodeHotseatMargin` requires the
+  getter body to end at the matched `ret` and the call to reach a Dart function. Both reject any
+  branch in the body landing inside their window.
+
+Coexistence: the desktop grid rule verifies the whole values body with `kGridValues`. It reads
+the margin windows' original bytes through `LauncherMarginOwnedWindows` / `OwnedCodeWindow`, so
+either rule may install first. With both windows filled, every other target still resolves.
+
+Live refresh: each offset change makes the next preparation call `RequestDesktopGridReload`. The
+grid frame bridge dispatches `GridController.loadGridConfig(26)` once while no grid transaction
+runs (log `desktop grid layout reload dispatched`). A nonzero offset sets
+`SetDesktopGridBridgeWanted`, which installs the passive grid hooks (geometry 0) and the icon-scale
+frame dispatch without a grid or icon-size request; storage, journal and restore still follow
+`DesktopGridNeedsPreparation`. The want lasts while a reload is pending, so returning to zero
+still reloads once.
+
+The setting is `launcher_layout_margins`, a packed Int (`LauncherLayoutMargins`): top in the
+low signed byte (-48..120), bottom in the next (-32..96). Kotlin clamps an out-of-range stored
+value rather than rejecting the snapshot. It travels as the extra
+`hypertweak_rule_layout_margins`, ledger slot 25, and persists in its own native record
+`layout_margins` (schema 1, checksum). An absent or malformed value is 0.
+
+Limitations:
+- Live refresh needs the grid metadata and the icon-scale frame contracts. If either is rejected
+  after an OTA, offsets apply after a launcher restart; the UI says so as a fallback.
+- The search button cannot be offset separately from the Dock yet.
+- Only the phone cell-size handler is covered; Pad/fold handlers are untouched.
+
 ## Notification badges follow the icon color
 
 The `badge_color` target recolors desktop and folder-icon notification badges

@@ -636,6 +636,7 @@ const TargetSpec kAssistantWidgetTarget = {
 #include "workspace_loop_target.inc"
 #include "recents_header_target.inc"
 #include "badge_color_target.inc"
+#include "launcher_margin_target.inc"
 
 const TargetSpec* const kTargetSpecs[] = {
     &kIconThemeTarget,
@@ -658,6 +659,7 @@ const TargetSpec* const kTargetSpecs[] = {
     &kWorkspaceLoopTarget,
     &kRecentsHeaderTarget,
     &kBadgeColorTarget,
+    &kLauncherMarginTarget,
 };
 
 const size_t kTargetSpecCount =

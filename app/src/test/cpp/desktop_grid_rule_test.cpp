@@ -30,6 +30,7 @@ extern "C" void HyperTweakDesktopGridClampHook(){}
 
 namespace hypertweak::native {
 bool TryNotifyDesktopGridPreparation(){return true;}
+size_t LauncherMarginOwnedWindows(const void*,dart::OwnedCodeWindow*,size_t){return 0;}
 void LogInfo(const char*,...){}
 void LogWarn(const char*,...){}
 bool ReadNativeRecord(const char*,void* data,size_t size){if(!bad_journal)return false;Journal bad{};bad.original=2;bad.active=1;memcpy(data,&bad,size);return true;}
@@ -47,6 +48,15 @@ int main(int argc,char** argv){
  for(unsigned i=0;i<8;++i){const auto at=resolved.sites[i].offset;const auto saved=image_bytes[at];image_bytes[at]^=0xff;const auto bad=dart::ResolveTarget(image,dart::kDesktopGridTarget);assert(!bad.resolved||!bad.verified);image_bytes[at]=saved;}
  uintptr_t sites[8]{};for(unsigned i=0;i<8;++i)sites[i]=resolved.sites[i].offset;
  dart::DesktopGridLayout decoded{};assert(dart::DecodeDesktopGridLayout(image,sites,&decoded));
+ // The launcher margin rule patches a window inside the verified phone values
+ // body. Its patch is rejected unless the decoder is handed the original bytes.
+ {const auto margin=dart::ResolveTarget(image,dart::kLauncherMarginTarget);assert(margin.resolved&&margin.sites[0].candidates==1u);
+  dart::LauncherMarginLayout m{};assert(dart::DecodeLauncherMargin(image,margin.sites[0].offset,&m));
+  uint8_t original[16];memcpy(original,image_bytes.data()+m.padding_window,16);memset(image_bytes.data()+m.padding_window,0xa5,16);
+  assert(!dart::DecodeDesktopGridLayout(image,sites,&decoded));
+  const dart::OwnedCodeWindow owned{m.padding_window,original};
+  assert(dart::DecodeDesktopGridLayout(image,sites,&decoded,nullptr,nullptr,nullptr,nullptr,&owned,1u));
+  memcpy(image_bytes.data()+m.padding_window,original,16);}
  // The inlined/expanded family permits relocation and CID renumbering, but
  // divergent async returns or type guards must still reject the contract.
  // Sites are located by role: the first branch leaving each async body, and
@@ -126,6 +136,11 @@ int main(int argc,char** argv){
  SetDesktopGrid(9);assert(tick()==reinterpret_cast<uintptr_t>(base+layout.prepare));prepared();SetDesktopGrid(8);assert(tick()==reinterpret_cast<uintptr_t>(base+layout.change));assert(Integer(option,layout.y)==5&&transaction==9);rebuild();apply(9);persisted_code=9;PrepareDesktopGridStorage();assert(stage==1&&requested==8);
  begin(8);for(unsigned i=0;i<1201;++i)tick();assert(stage==1&&rolling_back);begin(9);rebuild();apply(9);PrepareDesktopGridStorage();assert(stage==7&&observed==9);
  SetDesktopGrid(0);begin(2);rebuild();apply(2);persisted_code=2;PrepareDesktopGridStorage();assert(stage==4&&!journal.active&&!DesktopGridGeometryActive());assert(tick()==reinterpret_cast<uintptr_t>(base+layout.load));assert(stage==0&&!stock_reload_pending);
+ // Launcher margins with no grid requested: the passive hooks and the frame
+ // bridge stay, storage does not, and each requested reload dispatches once.
+ SetDesktopGridBridgeWanted(true);assert(!DesktopGridNeedsPreparation()&&DesktopGridBridgeWanted()&&ApplyDesktopGridRule(nullptr)&&!DesktopGridGeometryActive());
+ assert(!tick());RequestDesktopGridReload();assert(tick()==reinterpret_cast<uintptr_t>(base+layout.load)&&d.x1==grid_controller&&d.x2==26&&stage==0);assert(!tick());
+ SetDesktopGridBridgeWanted(false);RequestDesktopGridReload();assert(DesktopGridBridgeWanted());assert(tick()==reinterpret_cast<uintptr_t>(base+layout.load));assert(!DesktopGridBridgeWanted()&&!tick()&&!journal.active);
  // Reusing an open 4x6 DB at 6x8 must not cause a false persistence rollback.
  journal.original=2;journal.active=1;storage_ready=true;geometry(12);boot_baseline=2;
  SetDesktopGrid(12);begin(12);assert(Integer(current,layout.x)==4&&Integer(current,layout.y)==6);

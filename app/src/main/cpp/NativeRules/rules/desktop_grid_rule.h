@@ -10,6 +10,14 @@ inline int DesktopGridRows(int code){return code?5+(code-1)%4:0;}
 bool DesktopGridGeometryActive();
 bool DesktopGridNeedsPreparation();
 void SetDesktopGrid(int code);
+// Asks the frame bridge for one GridController.loadGridConfig while no grid
+// transaction is running, so the host recomputes and re-lays out its layers.
+void RequestDesktopGridReload();
+// Another rule (launcher margins) needs the frame bridge for reloads although no
+// grid is requested. Installs the passive grid hooks and the frame dispatch only;
+// storage, journal and restore still follow DesktopGridNeedsPreparation.
+void SetDesktopGridBridgeWanted(bool wanted);
+bool DesktopGridBridgeWanted();
 bool PrepareDesktopGridLayout(void* handle);
 bool ApplyDesktopGridRule(void* handle);
 void PrepareDesktopGridStorage();

@@ -23,6 +23,8 @@ object PlatformSettingsKeys {
     const val KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE = "launcher_folder_launch_close"
     /** Hides the status bar while the launcher Recents page is shown (SystemUI visual fade). */
     const val KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR = "launcher_recents_hide_status_bar"
+    /** Packed [LauncherLayoutMargins]: workspace top and Dock/search bottom offsets (native rule). */
+    const val KEY_LAUNCHER_LAYOUT_MARGINS = "launcher_layout_margins"
     /** Packed [NativeDockGlassGeometry]. */
     const val KEY_NATIVE_DOCK_GLASS = "launcher_native_dock_glass"
     const val KEY_NATIVE_RULE_REVISION = "native_rules_revision"

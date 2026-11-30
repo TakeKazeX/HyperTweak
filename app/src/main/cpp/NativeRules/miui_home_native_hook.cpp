@@ -1231,6 +1231,7 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
     (void)ReadNativeI32(extras, "hypertweak_rule_recents_header", &output->recents_header);
     (void)ReadNativeBool(extras, "hypertweak_rule_badge_color", &output->badge_color);
     (void)ReadNativeBool(extras, "hypertweak_rule_folder_launch_close", &output->folder_launch_close);
+    (void)ReadNativeI32(extras, "hypertweak_rule_layout_margins", &output->layout_margins);
     return true;
 }
 bool SendNativeBroadcast(const char* action, void* extras);
@@ -1241,7 +1242,7 @@ extern "C" bool HyperTweakNotifyNativeRulePrepared() {
 void AcceptNativeRuleSettings(const hypertweak::native::NativeRuleSettingsSnapshot& snapshot) {
     if (hypertweak::native::ReceiveNativeRuleSettings(snapshot.hidden, snapshot.columns,
             snapshot.contextual, snapshot.revision, snapshot.widgets, snapshot.recents_haptic, snapshot.folder_stack, snapshot.widget_stack, snapshot.xiaoai_options, snapshot.icon_percent, snapshot.desktop_grid, snapshot.icon_theme_mode,
-            snapshot.native_pad_dock, snapshot.dock_glass, snapshot.small_window_menu, snapshot.share_app_menu, snapshot.workspace_loop, snapshot.recents_header, snapshot.badge_color, snapshot.folder_launch_close)) {
+            snapshot.native_pad_dock, snapshot.dock_glass, snapshot.small_window_menu, snapshot.share_app_menu, snapshot.workspace_loop, snapshot.recents_header, snapshot.badge_color, snapshot.folder_launch_close, snapshot.layout_margins)) {
         hypertweak::native::ApplyPreparedNativeRules();
         static int64_t grid_nonce_handled=0;
         if (snapshot.grid_nonce > grid_nonce_handled && hypertweak::native::TryNotifyDesktopGridPreparation()) grid_nonce_handled=snapshot.grid_nonce;

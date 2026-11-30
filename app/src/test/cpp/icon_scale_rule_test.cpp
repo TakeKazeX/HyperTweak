@@ -18,6 +18,7 @@ namespace hypertweak::native {
 bool IconThemeNeedsPreparation(){return false;}
 uintptr_t IconThemeObserverFrame(uintptr_t,uintptr_t,uintptr_t,uintptr_t*){return 0;}
 bool DesktopGridNeedsPreparation(){return false;}
+bool DesktopGridBridgeWanted(){return false;}
 uintptr_t DesktopGridFrame(uintptr_t,uintptr_t,uintptr_t,uintptr_t,uintptr_t,DesktopGridDispatch*){return 0;}
 void LogInfo(const char*,...) {}
 bool ApplyDesktopIconGate() { return true; }

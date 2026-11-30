@@ -24,6 +24,7 @@ struct NativeRuleSettingsSnapshot {
     int32_t recents_header = 0;
     bool badge_color = false;
     bool folder_launch_close = false;
+    int32_t layout_margins = 0;  // absent: the host layout
 };
 // Intent/Context belong to the native receiver callback. Capture only primitive
 // values before forwarding: the downstream receiver may consume its arguments.

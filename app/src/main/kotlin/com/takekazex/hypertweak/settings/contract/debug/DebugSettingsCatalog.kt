@@ -210,6 +210,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("keep_wakeup_gestures_in_power_save", "Boolean", false),
         DebugSetting("launcher_badge_icon_color", "Boolean", false),
         DebugSetting("launcher_folder_launch_close", "Boolean", false),
+        DebugSetting("launcher_layout_margins", "Int", com.takekazex.hypertweak.settings.contract.LauncherLayoutMargins.DEFAULT_PACKED),
         DebugSetting("launcher_native_dock_glass", "Int", com.takekazex.hypertweak.settings.contract.NativeDockGlassGeometry.DEFAULT_PACKED),
         DebugSetting("launcher_native_pad_dock", "Boolean", false),
         DebugSetting("launcher_recents_header_center", "Boolean", false),

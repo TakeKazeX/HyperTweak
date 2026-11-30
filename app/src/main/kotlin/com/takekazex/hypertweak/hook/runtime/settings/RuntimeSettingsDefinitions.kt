@@ -81,7 +81,7 @@ internal object RuntimeSettingsDefinitions {
         PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS, PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT,
         PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION, PlatformSettingsKeys.KEY_RECENTS_CARD_HAPTIC, PlatformSettingsKeys.KEY_FOLDER_STACK_PREVIEW, PlatformSettingsKeys.KEY_ANDROID_WIDGET_STACK, PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK,
         PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP,
-        PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, "prefs_epoch")
+        PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, "prefs_epoch")
     private val aospUiKeys = setOf(
         PlatformSettingsKeys.KEY_AOSP_POWER_MENU, PlatformSettingsKeys.KEY_AOSP_VOLUME_PANEL,
         PlatformSettingsKeys.KEY_AOSP_VOLUME_HAPTIC_MIUI, PlatformSettingsKeys.KEY_EXTEND_UNLOCK_FIX,

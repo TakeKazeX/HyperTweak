@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "desktop_grid_rule.h"
+#include "launcher_margin_rule.h"
 #include "dart_rule_support.h"
 #include "native_store.h"
 #include "native_rule_runtime.h"
@@ -28,6 +29,8 @@ uint8_t prepared_original[4][16]{};
 struct Journal {uint32_t schema=1,original=0,active=0,checksum=0;} journal{};
 bool metadata_ready=false,ready=false,storage_read=false,storage_ready=false,storage_queued=false,invalid_journal=false;
 bool rolling_back=false,migration_sent=false,stock_reload_pending=false;
+// Atomic: read by the preparation and apply gates without the rule lock.
+bool layout_reload_pending=false,bridge_wanted=false;
 unsigned storage_failures=0;
 int requested=0,transaction=0,previous=0,observed=0,stage=0,frames=0,boot_baseline=0;
 uint64_t readback_deadline=0;
@@ -63,6 +66,10 @@ int DesktopGridStage(){pthread_mutex_lock(&lock);Unlock unlock;return stage;}
 int DesktopGridObserved(){pthread_mutex_lock(&lock);Unlock unlock;return observed;}
 const char* DesktopGridReason(){pthread_mutex_lock(&lock);Unlock unlock;return reason;}
 bool DesktopGridGeometryActive(){return __atomic_load_n(&hypertweak_grid_geometry,__ATOMIC_ACQUIRE)!=0;}
+void RequestDesktopGridReload(){__atomic_store_n(&layout_reload_pending,true,__ATOMIC_RELEASE);}
+void SetDesktopGridBridgeWanted(bool wanted){__atomic_store_n(&bridge_wanted,wanted,__ATOMIC_RELEASE);}
+// Kept while a reload is pending, so returning every offset to zero still reloads once.
+bool DesktopGridBridgeWanted(){return __atomic_load_n(&bridge_wanted,__ATOMIC_ACQUIRE)||__atomic_load_n(&layout_reload_pending,__ATOMIC_ACQUIRE);}
 bool DesktopGridNeedsPreparation(){pthread_mutex_lock(&lock);Unlock unlock;return requested!=0||stage!=0;}
 int DesktopGridReadbackDelay(){pthread_mutex_lock(&lock);Unlock unlock;return stage==5&&migration_sent?100:-1;}
 void SetDesktopGrid(int code){if(!ValidDesktopGrid(code))return;pthread_mutex_lock(&lock);Unlock unlock;if(requested==code)return;requested=code;if(invalid_journal){stage=7;reason="invalid_restore_journal";}else if(stage>=2&&stage<=5)reason="next_layout_queued";else Queue(code);}
@@ -93,13 +100,14 @@ bool PrepareDesktopGridLayout(void* handle){
  uintptr_t sites[8]{};const char* names[]={"to","prepare","create","change","apply","variable","fixed","lookup"};
  for(unsigned i=0;i<8;++i){const auto address=r.Find(names[i]);if(address<reinterpret_cast<uintptr_t>(r.base))return false;sites[i]=address-reinterpret_cast<uintptr_t>(r.base);}
  dart::DesktopGridLayout next{};
- if(!dart::DecodeDesktopGridLayout(image,sites,&next,hooks[0].target?hooks[0].original:nullptr,hooks[1].target?hooks[1].original:nullptr,hooks[2].target?hooks[2].original:nullptr,hooks[3].target?hooks[3].original:nullptr)){reason="grid_pipeline_contract_rejected";LogWarn("desktop grid pipeline metadata rejected");return false;}
+ dart::OwnedCodeWindow foreign[2]{};const size_t foreign_count=LauncherMarginOwnedWindows(r.base,foreign,2u);
+ if(!dart::DecodeDesktopGridLayout(image,sites,&next,hooks[0].target?hooks[0].original:nullptr,hooks[1].target?hooks[1].original:nullptr,hooks[2].target?hooks[2].original:nullptr,hooks[3].target?hooks[3].original:nullptr,foreign,foreign_count)){reason="grid_pipeline_contract_rejected";LogWarn("desktop grid pipeline metadata rejected");return false;}
  const uintptr_t points[]={next.handler,next.variable,next.rows_window,next.clamp};
  for(unsigned i=0;i<4;++i){if(hooks[i].target&&hooks[i].target!=r.base+points[i]){reason="grid_owned_site_changed";return false;}memcpy(prepared_original[i],hooks[i].target?hooks[i].original:r.base+points[i],16);}
  prepared_layout=next;prepared_base=r.base;metadata_ready=true;return true;
 }
 bool ApplyDesktopGridRule(void* handle){
- if(!DesktopGridNeedsPreparation())return true;
+ if(!DesktopGridNeedsPreparation()&&!DesktopGridBridgeWanted())return true;
  if(pthread_mutex_trylock(&lock))return false;Unlock unlock;
  DartResolution r{};if(!ResolveDartSites(handle,dart::kDesktopGridTarget,&r)){reason=r.reason;return false;}
  if(base==r.base&&Intact())return true;
@@ -125,13 +133,19 @@ uintptr_t DesktopGridFrame(uintptr_t thread,uintptr_t heap,uintptr_t null,uintpt
  if(!out||pthread_mutex_trylock(&lock))return 0;Unlock unlock;*out={};
  if(!ready||!grid||invalid_journal)return 0;
  observed=DesktopGridCode(static_cast<int>(Integer(grid,layout.grid_x)),static_cast<int>(Integer(grid,layout.grid_y)));
- if(stage==0||stage==6||stage==7)return 0;
+ if(stage==0||stage==6||stage==7){
+  // Idle: only a layout reload requested by another rule (launcher margins).
+  if(!__atomic_load_n(&layout_reload_pending,__ATOMIC_ACQUIRE))return 0;
+  uintptr_t statics=0,sentinel=0,grid_controller=0;memcpy(&statics,reinterpret_cast<void*>(thread+0x78),8);memcpy(&sentinel,reinterpret_cast<void*>(pool+0x40),8);if(!statics)return 0;
+  memcpy(&grid_controller,reinterpret_cast<void*>(statics+layout.grid_controller_slot),8);if(!Object(grid_controller,null,sentinel))return 0;
+  __atomic_store_n(&layout_reload_pending,false,__ATOMIC_RELEASE);LogInfo("desktop grid layout reload dispatched stage=%d",stage);out->x1=grid_controller;out->x2=26;memcpy(&out->x4,reinterpret_cast<void*>(pool+layout.load_descriptor),8);out->target=reinterpret_cast<uintptr_t>(base+layout.load);return out->target;
+ }
  if((stage==2||stage==3||stage==4)&&!stock_reload_pending&&++frames>1200){Restore("host_future_timeout_restoring");return 0;}
  uintptr_t statics=0,sentinel=0,controller=0,grid_controller=0;memcpy(&statics,reinterpret_cast<void*>(thread+0x78),8);memcpy(&sentinel,reinterpret_cast<void*>(pool+0x40),8);if(!statics)return 0;
  memcpy(&controller,reinterpret_cast<void*>(statics+layout.controller_slot),8);memcpy(&grid_controller,reinterpret_cast<void*>(statics+layout.grid_controller_slot),8);
  if(!Object(controller,null,sentinel)){out->target=reinterpret_cast<uintptr_t>(base+layout.to);return out->target;}
  if(!Object(grid_controller,null,sentinel))return 0;
- auto reload=[&](){out->x1=grid_controller;out->x2=26;memcpy(&out->x4,reinterpret_cast<void*>(pool+layout.load_descriptor),8);out->target=reinterpret_cast<uintptr_t>(base+layout.load);return out->target;};
+ auto reload=[&](){__atomic_store_n(&layout_reload_pending,false,__ATOMIC_RELEASE);out->x1=grid_controller;out->x2=26;memcpy(&out->x4,reinterpret_cast<void*>(pool+layout.load_descriptor),8);out->target=reinterpret_cast<uintptr_t>(base+layout.load);return out->target;};
  if(stock_reload_pending){stock_reload_pending=false;stage=0;reason="original_layout_restored";return reload();}
  if(!journal.active){if(!observed){stage=7;reason="unsupported_original_grid";return 0;}journal.original=observed;journal.active=1;storage_ready=false;storage_queued=TryNotifyDesktopGridPreparation();reason="waiting_restore_journal";return 0;}
  if(!storage_ready){if(storage_failures>=3){stage=7;reason="restore_journal_unavailable";}else if(!storage_queued)storage_queued=TryNotifyDesktopGridPreparation();return 0;}
