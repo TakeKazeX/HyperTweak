@@ -1952,6 +1952,10 @@
     <string name="icon_stacked_margin_end">Signal icon right margin</string>
     <string name="icon_type_margin_start">Type label left margin</string>
     <string name="icon_type_margin_end">Type label right margin</string>
+    <string name="icon_layout_fine_tune">Fine-tune layout</string>
+    <string name="icon_stacked_layout_summary">Icon size, bar spacing and side margins</string>
+    <string name="icon_type_layout_summary">Side margins of the type label</string>
+    <string name="icon_type_layout_per_row_summary">Spacing between each label and its bars</string>
     <string name="back_gesture_upstream_detection_disabled_title">Disable upstream detection</string>
     <string name="back_gesture_upstream_detection_disabled_summary">Skip upstream module detection and allow HyperTweak back gestures. If upstream is already running, disable it in LSPosed and restart the affected apps before switching.</string>
     <string name="shortcuts_pin_lsposed">Add LSPosed to home screen</string>

@@ -1942,6 +1942,10 @@
     <string name="icon_stacked_margin_end">信号图标右边距</string>
     <string name="icon_type_margin_start">类型标签左边距</string>
     <string name="icon_type_margin_end">类型标签右边距</string>
+    <string name="icon_layout_fine_tune">布局微调</string>
+    <string name="icon_stacked_layout_summary">图标大小、信号格间距和左右边距</string>
+    <string name="icon_type_layout_summary">类型标签的左右边距</string>
+    <string name="icon_type_layout_per_row_summary">每行标签与信号之间的间距</string>
     <string name="back_gesture_upstream_detection_disabled_title">关闭上游检测</string>
     <string name="back_gesture_upstream_detection_disabled_summary">跳过上游模块检测，允许使用本模块返回手势。若上游已在运行，请先在 LSPosed 中停用上游并重启相关宿主。</string>
     <string name="shortcuts_pin_lsposed">添加 LSPosed 到桌面</string>

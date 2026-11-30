@@ -55,9 +55,7 @@ internal fun SignalStyleSection(
     style: SignalStyle,
     stackedArtwork: Boolean,
     artworkStyle: Int,
-    typeLabelStyle: Int,
     barGap: Float,
-    typeGap: Float,
     sizePercent: Int,
     marginStart: Float,
     marginEnd: Float,
@@ -83,6 +81,17 @@ internal fun SignalStyleSection(
             selectedIndex = style.ordinal,
             onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_SIGNAL_STYLE, it) }
         )
+        // The SIM order also applies to the control-center carrier rows, so it stays visible.
+        OverlayDropdownPreference(
+            title = stringResource(R.string.icon_mobile_row_style),
+            summary = stringResource(R.string.icon_mobile_row_style_summary),
+            items = listOf(
+                stringResource(R.string.icon_mobile_row_style_slot),
+                stringResource(R.string.icon_mobile_row_style_data)
+            ),
+            selectedIndex = mobileRowStyle.coerceIn(0, 1),
+            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE, it) }
+        )
         MiuixExpandableContent(visible = stackedArtwork) {
             OverlayDropdownPreference(
                 title = stringResource(R.string.icon_stacked_signal_artwork),
@@ -95,54 +104,6 @@ internal fun SignalStyleSection(
                 onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, it) }
             )
         }
-        MiuixExpandableContent(visible = stackedArtwork) {
-            SliderRow(
-                stringResource(R.string.icon_stacked_bar_gap),
-                StackedSpacing.barGap(barGap), StackedSpacing.BAR_GAP_RANGE_DP.start, StackedSpacing.BAR_GAP_RANGE_DP.endInclusive,
-                normalize = ::dpStep,
-                valueLabel = { dp -> if (dpStep(dp) == 0f) "0 dp" else "%+.1f dp".format(Locale.ROOT, dpStep(dp)) },
-                keyPoints = listOf(StackedSpacing.DEFAULT_BAR_GAP_DP)
-            ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, it) }
-            SliderRow(
-                stringResource(R.string.icon_stacked_size),
-                StackedSpacing.size(sizePercent).toFloat(), StackedSpacing.SIZE_RANGE_PERCENT.first.toFloat(),
-                StackedSpacing.SIZE_RANGE_PERCENT.last.toFloat(),
-                normalize = { (it / 5f).roundToInt() * 5f },
-                valueLabel = { "${it.roundToInt()}%" },
-                keyPoints = listOf(StackedSpacing.DEFAULT_SIZE_PERCENT.toFloat())
-            ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_SIZE, it.roundToInt()) }
-            DpMarginSliders(
-                start = StackedSpacing.margin(marginStart), end = StackedSpacing.margin(marginEnd),
-                range = StackedSpacing.MARGIN_RANGE_DP, default = StackedSpacing.DEFAULT_MARGIN_DP,
-                titles = R.string.icon_stacked_margin_start to R.string.icon_stacked_margin_end,
-                startKey = IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START,
-                endKey = IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END,
-                onChange = onChange
-            )
-        }
-        // Capsule only; Duo's expanded stacked destination always keeps the host's standalone label.
-        val capsule = SignalSvgStyle.fromStored(artworkStyle) == SignalSvgStyle.CAPSULE
-        MiuixExpandableContent(visible = style == SignalStyle.STACKED && capsule) {
-            OverlayDropdownPreference(
-                title = stringResource(R.string.icon_stacked_type_label_style),
-                summary = stringResource(R.string.icon_stacked_type_label_style_summary),
-                items = listOf(
-                    stringResource(R.string.icon_stacked_type_label_style_standalone),
-                    stringResource(R.string.icon_stacked_type_label_style_per_row)
-                ),
-                selectedIndex = typeLabelStyle.coerceIn(0, 1),
-                onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, it) }
-            )
-        }
-        MiuixExpandableContent(visible = style == SignalStyle.STACKED && capsule && typeLabelStyle == 1) {
-            SliderRow(
-                stringResource(R.string.icon_stacked_type_gap),
-                StackedSpacing.typeGap(typeGap), StackedSpacing.TYPE_GAP_RANGE_DP.start, StackedSpacing.TYPE_GAP_RANGE_DP.endInclusive,
-                normalize = ::dpStep,
-                valueLabel = { dp -> "%.1f dp".format(Locale.ROOT, dpStep(dp)) },
-                keyPoints = listOf(StackedSpacing.DEFAULT_TYPE_GAP_DP)
-            ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, it) }
-        }
         MiuixExpandableContent(visible = style != SignalStyle.NORMAL) {
             SliderRow(
                 stringResource(R.string.icon_stacked_signal_weight),
@@ -150,19 +111,53 @@ internal fun SignalStyleSection(
                 valueLabel = { "${(it * 100).roundToInt()}%" }
             ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT, it) }
         }
-        // The SIM order also applies to the control-center carrier rows, so it stays visible.
-        OverlayDropdownPreference(
-            title = stringResource(R.string.icon_mobile_row_style),
-            summary = stringResource(R.string.icon_mobile_row_style_summary),
-            items = listOf(
-                stringResource(R.string.icon_mobile_row_style_slot),
-                stringResource(R.string.icon_mobile_row_style_data)
-            ),
-            selectedIndex = mobileRowStyle.coerceIn(0, 1),
-            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE, it) }
-        )
+        MiuixExpandableContent(visible = stackedArtwork) {
+            val customized = StackedSpacing.size(sizePercent) != StackedSpacing.DEFAULT_SIZE_PERCENT ||
+                StackedSpacing.barGap(barGap) != StackedSpacing.DEFAULT_BAR_GAP_DP ||
+                StackedSpacing.margin(marginStart) != StackedSpacing.DEFAULT_MARGIN_DP ||
+                StackedSpacing.margin(marginEnd) != StackedSpacing.DEFAULT_MARGIN_DP
+            LayoutFold(stringResource(R.string.icon_stacked_layout_summary), customized) {
+                SliderRow(
+                    stringResource(R.string.icon_stacked_size),
+                    StackedSpacing.size(sizePercent).toFloat(), StackedSpacing.SIZE_RANGE_PERCENT.first.toFloat(),
+                    StackedSpacing.SIZE_RANGE_PERCENT.last.toFloat(),
+                    normalize = { (it / 5f).roundToInt() * 5f },
+                    valueLabel = { "${it.roundToInt()}%" },
+                    keyPoints = listOf(StackedSpacing.DEFAULT_SIZE_PERCENT.toFloat())
+                ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_SIZE, it.roundToInt()) }
+                SliderRow(
+                    stringResource(R.string.icon_stacked_bar_gap),
+                    StackedSpacing.barGap(barGap), StackedSpacing.BAR_GAP_RANGE_DP.start, StackedSpacing.BAR_GAP_RANGE_DP.endInclusive,
+                    normalize = ::dpStep,
+                    valueLabel = ::signedDp,
+                    keyPoints = listOf(StackedSpacing.DEFAULT_BAR_GAP_DP)
+                ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, it) }
+                DpMarginSliders(
+                    start = StackedSpacing.margin(marginStart), end = StackedSpacing.margin(marginEnd),
+                    range = StackedSpacing.MARGIN_RANGE_DP, default = StackedSpacing.DEFAULT_MARGIN_DP,
+                    titles = R.string.icon_stacked_margin_start to R.string.icon_stacked_margin_end,
+                    startKey = IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START,
+                    endKey = IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END,
+                    onChange = onChange
+                )
+            }
+        }
     }
 }
+
+/**
+ * A view-only switch folding spacing sliders, like Duo's advanced sizes. Folding never resets the
+ * values; the fold starts open while any of them differs from its default.
+ */
+@Composable
+private fun LayoutFold(summary: String, customized: Boolean, content: @Composable () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(customized) }
+    TunerSwitch(open, stringResource(R.string.icon_layout_fine_tune), summary) { open = it }
+    MiuixExpandableContent(visible = open) { content() }
+}
+
+private fun signedDp(dp: Float): String =
+    if (dpStep(dp) == 0f) "0 dp" else "%+.1f dp".format(Locale.ROOT, dpStep(dp))
 
 /** Accessory indicators drawn next to each SIM's bars. */
 @Composable
@@ -348,11 +343,15 @@ internal fun CellularTypeSection(
     typeOrder: Int,
     hideWhenDisconnected: Boolean,
     small5GaEnabled: Boolean,
-    rowTypeLabels: Boolean,
+    /** Home stacked HarmonyOS artwork: the only style that can draw labels per row. */
+    labelStyleAvailable: Boolean,
+    typeLabelStyle: Int,
+    typeGap: Float,
     marginStart: Float,
     marginEnd: Float,
     onChange: (String, Any) -> Unit
 ) {
+    val rowTypeLabels = labelStyleAvailable && typeLabelStyle == 1
     // Stacked bars always pair with the native standalone label, so it is forced on there.
     val separate = forceSingle || stacked
     AppSection(title = stringResource(R.string.icon_cellular_type_title)) {
@@ -365,15 +364,16 @@ internal fun CellularTypeSection(
             ),
             enabled = !stacked
         ) { onChange(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SINGLE, it) }
-        // Per-row labels mask the whole native row, so the standalone label has no box to move.
-        MiuixExpandableContent(visible = separate && !rowTypeLabels) {
-            DpMarginSliders(
-                start = StackedSpacing.typeMargin(marginStart), end = StackedSpacing.typeMargin(marginEnd),
-                range = StackedSpacing.TYPE_MARGIN_RANGE_DP, default = StackedSpacing.DEFAULT_TYPE_MARGIN_DP,
-                titles = R.string.icon_type_margin_start to R.string.icon_type_margin_end,
-                startKey = IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START,
-                endKey = IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END,
-                onChange = onChange
+        MiuixExpandableContent(visible = labelStyleAvailable) {
+            OverlayDropdownPreference(
+                title = stringResource(R.string.icon_stacked_type_label_style),
+                summary = stringResource(R.string.icon_stacked_type_label_style_summary),
+                items = listOf(
+                    stringResource(R.string.icon_stacked_type_label_style_standalone),
+                    stringResource(R.string.icon_stacked_type_label_style_per_row)
+                ),
+                selectedIndex = typeLabelStyle.coerceIn(0, 1),
+                onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, it) }
             )
         }
         OverlayDropdownPreference(
@@ -432,6 +432,36 @@ internal fun CellularTypeSection(
             SliderRow(stringResource(R.string.icon_type_weight), typography.weight.toFloat(), 100f, 900f,
                 valueLabel = { it.roundToInt().toString() }
             ) { onChange(IconSettingsKeys.KEY_ICON_TYPE_WEIGHT, it.roundToInt()) }
+        }
+        // Per-row labels sit inside the stacked icon (one gap); the standalone label is a native
+        // view with its own margins. The per-row mode masks that native row entirely.
+        MiuixExpandableContent(visible = separate) {
+            val customized = if (rowTypeLabels) StackedSpacing.typeGap(typeGap) != StackedSpacing.DEFAULT_TYPE_GAP_DP
+                else StackedSpacing.typeMargin(marginStart) != StackedSpacing.DEFAULT_TYPE_MARGIN_DP ||
+                    StackedSpacing.typeMargin(marginEnd) != StackedSpacing.DEFAULT_TYPE_MARGIN_DP
+            LayoutFold(stringResource(
+                if (rowTypeLabels) R.string.icon_type_layout_per_row_summary else R.string.icon_type_layout_summary
+            ), customized) {
+                if (rowTypeLabels) {
+                    SliderRow(
+                        stringResource(R.string.icon_stacked_type_gap),
+                        StackedSpacing.typeGap(typeGap), StackedSpacing.TYPE_GAP_RANGE_DP.start,
+                        StackedSpacing.TYPE_GAP_RANGE_DP.endInclusive,
+                        normalize = ::dpStep,
+                        valueLabel = { dp -> "%.1f dp".format(Locale.ROOT, dpStep(dp)) },
+                        keyPoints = listOf(StackedSpacing.DEFAULT_TYPE_GAP_DP)
+                    ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, it) }
+                } else {
+                    DpMarginSliders(
+                        start = StackedSpacing.typeMargin(marginStart), end = StackedSpacing.typeMargin(marginEnd),
+                        range = StackedSpacing.TYPE_MARGIN_RANGE_DP, default = StackedSpacing.DEFAULT_TYPE_MARGIN_DP,
+                        titles = R.string.icon_type_margin_start to R.string.icon_type_margin_end,
+                        startKey = IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START,
+                        endKey = IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END,
+                        onChange = onChange
+                    )
+                }
+            }
         }
     }
 }
@@ -678,7 +708,7 @@ private fun DpMarginSliders(
     endKey: String,
     onChange: (String, Any) -> Unit
 ) {
-    val label = { dp: Float -> if (dpStep(dp) == 0f) "0 dp" else "%+.1f dp".format(Locale.ROOT, dpStep(dp)) }
+    val label = ::signedDp
     SliderRow(stringResource(titles.first), start, range.start, range.endInclusive,
         normalize = ::dpStep, valueLabel = label, keyPoints = listOf(default)) { onChange(startKey, it) }
     SliderRow(stringResource(titles.second), end, range.start, range.endInclusive,
