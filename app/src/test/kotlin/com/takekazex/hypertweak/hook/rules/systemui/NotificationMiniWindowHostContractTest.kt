@@ -31,6 +31,20 @@ class NotificationMiniWindowHostContractTest {
         assertTrue(touch.reads.any { it.definingClass == row && it.name == "canSlide" })
         val bar = dex.code("$row->updateMiniWindowBar()V")
         assertTrue(bar.calls.any { it.method.name == "getState" && it.method.definingClass.contains("StatusBarStateController") })
+        // Heads-up handle hiding: the bar expression reads the gate's canSlide plus pinned,
+        // modal and disappear state; the hidden branch is a visibility change, and the reserved
+        // height counts only a VISIBLE bar. The touch path never consults the bar view.
+        val notificationRow = "Lcom/android/systemui/statusbar/notification/row/ExpandableNotificationRow;"
+        assertTrue(bar.reads.any { it.definingClass == row && it.name == "canSlide" })
+        assertTrue(bar.reads.any { it.definingClass == row && it.name == "isInModal" && it.type == "Z" })
+        assertTrue(bar.reads.any { it.definingClass == notificationRow && it.name == "mHeadsupDisappearRunning" && it.type == "Z" })
+        assertTrue(bar.reads.any { it.definingClass == notificationRow && it.name == "mPinnedStatus" })
+        assertTrue(bar.writes.any { it.first.definingClass == row && it.first.name == "miniBarVisible" })
+        assertTrue(bar.calls.any { it.method.definingClass == "Landroid/view/View;" && it.method.name == "setVisibility" })
+        val extra = dex.code("Lcom/android/systemui/statusbar/notification/row/wrapper/NotificationViewWrapperInjector;->getExtraMeasureHeight(Lcom/android/systemui/statusbar/notification/row/wrapper/NotificationViewWrapper;$notificationRow)I")
+        assertTrue(extra.calls.any { it.method.name == "getMiniBar" })
+        assertTrue(extra.calls.any { it.method.definingClass == "Landroid/view/View;" && it.method.name == "getVisibility" })
+        assertFalse(touch.calls.any { it.method.name == "getMiniBar" })
         assertEquals("Lcom/android/systemui/statusbar/notification/row/ExpandableViewInjector;",
             dex.classDefinition("Lcom/android/systemui/statusbar/notification/row/ExpandableView;")!!.fields.single { it.name == "mInjector" }.type)
     }

@@ -1742,6 +1742,8 @@
     <string name="security_center_allow_app_disable_summary">为当前用户的更多应用显示「禁用」按钮，受保护应用除外</string>
     <string name="settings_notification_mini_window_title">解锁横幅通知小窗手势</string>
     <string name="settings_notification_mini_window_summary">移除应用白名单，允许更多横幅通知显示手势条并下拉打开小窗</string>
+    <string name="settings_notification_heads_up_mini_bar_hidden_title">隐藏悬浮通知小横条</string>
+    <string name="settings_notification_heads_up_mini_bar_hidden_summary">隐藏横幅通知底部的小横条及其占位，保留原有的下拉打开小窗手势；通知中心长按通知时依旧显示</string>
     <string name="notification_menu_summary">通知行为、图标过滤与通知中心样式</string>
     <string name="media_card_menu_summary">媒体卡片图标与设备切换按钮</string>
     <string name="notification_icon_threshold_title">状态栏通知图标显示等级</string>

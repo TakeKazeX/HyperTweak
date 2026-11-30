@@ -1752,6 +1752,8 @@
     <string name="security_center_allow_app_disable_summary">Show Disable for more apps on the current user. Protected apps are excluded.</string>
     <string name="settings_notification_mini_window_title">Unlock banner mini-window gesture</string>
     <string name="settings_notification_mini_window_summary">Remove the app whitelist for the native banner handle and pull-down floating window gesture</string>
+    <string name="settings_notification_heads_up_mini_bar_hidden_title">Hide banner handle</string>
+    <string name="settings_notification_heads_up_mini_bar_hidden_summary">Hide the handle under banner notifications and the space it reserves. The existing pull-down gesture to a floating window is kept, and long-pressed notifications in the shade keep the handle</string>
     <string name="notification_menu_summary">Notification behavior, icon filtering and shade appearance</string>
     <string name="media_card_menu_summary">Media card icons and output switch</string>
     <string name="notification_icon_threshold_title">Status bar notification icon level</string>

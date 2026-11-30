@@ -90,6 +90,7 @@ object SystemUiSettingsKeys {
     const val KEY_NOTIFICATION_ICON_FILTER_MODE = "notification_icon_filter_mode"
     const val KEY_NOTIFICATION_WHITELIST_BYPASS = "notification_float_whitelist_bypass"
     const val KEY_NOTIFICATION_MINI_WINDOW = "notification_mini_window"
+    const val KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN = "notification_heads_up_mini_bar_hidden"
     const val KEY_NOTIFICATION_BLOCK_FOLD = "notification_block_fold"
     const val KEY_CC_HIDE_SUPER_ISLAND = "systemui_cc_hide_super_island"
     // Control-center header carrier block (`ControlCenterHeaderHooker`, `CarrierRenderer`):

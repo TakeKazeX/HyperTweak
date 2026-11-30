@@ -16,14 +16,23 @@ import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
+import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
-/** Unlock the native whitelist, retaining PendingIntent, window-state and keyguard gates. */
+/**
+ * Unlock the native whitelist, retaining PendingIntent, window-state and keyguard gates, and
+ * optionally hide the banner's mini-window handle (and the height it reserves) while keeping
+ * the pull-down gesture. Long-pressed (modal) shade rows keep their handle.
+ */
 object NotificationMiniWindowHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationMiniWindow by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, false)
+    }
+    private val settingHideHeadsUpBar by hookSetting(false) {
+        Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, false)
     }
 
     init {
@@ -43,6 +52,11 @@ object NotificationMiniWindowHooker : StaticHooker() {
     private var updateBar: Method? by generationState { null }
     private var updateTip: Method? by generationState { null }
     private var enabled by generationState { false }
+    private var hideHeadsUpBar by generationState { false }
+    private var barContract: HeadsUpBarContract? by generationState { null }
+    // Main-thread only: set for the duration of one suppressed updateMiniWindowBar() call.
+    private var suppressGateOn: Thread? = null
+    private var suppressedSlide: Boolean? = null
     @Volatile
     private var retired = false
     init { generationCleanup { retired = true } }
@@ -73,6 +87,7 @@ object NotificationMiniWindowHooker : StaticHooker() {
             // already-inlined gate bodies after attaching to a living SystemUI process.
             deoptimize(updateBar!!)
             deoptimize(updateTip!!)
+            hideHeadsUpBar = settingHideHeadsUpBar
             gate.hook {
                 before { param -> boundary("whitelist") {
                     if (!retired && enabled) {
@@ -81,8 +96,46 @@ object NotificationMiniWindowHooker : StaticHooker() {
                         wrap(settingsInstance)
                     }
                 } }
+                after { param -> boundary("heads-up bar gate") {
+                    if (suppressGateOn === Thread.currentThread() && suppressedSlide == null && !param.hasThrowable) {
+                        // Only this call's bar expression sees false; canSlide is written back.
+                        suppressedSlide = param.result as? Boolean ?: return@boundary
+                        param.result = false
+                    }
+                } }
             }
             DebugLog.i(TAG, "HOOK_OK native notification slide whitelist; bar and gesture remain host-owned")
+        }
+        boundary("resolve heads-up bar") {
+            val bar = updateBar ?: return@boundary
+            val contract = HeadsUpBarContract.resolve(bar.declaringClass)
+            barContract = contract
+            bar.hook {
+                intercept { chain -> interceptBar(chain, contract) }
+            }
+            DebugLog.i(TAG, "HOOK_OK heads-up mini-window bar visibility; pull-down stays native")
+        }
+    }
+
+    private fun interceptBar(chain: XposedInterface.Chain, contract: HeadsUpBarContract): Any? {
+        val suppress = !retired && hideHeadsUpBar && HookFailurePolicy.open(TAG, "heads-up bar state", false) {
+            contract.isHeadsUpOutsideModal(chain.thisObject ?: return@open false)
+        }
+        if (!suppress) return chain.proceed()
+        val previousOwner = suppressGateOn
+        val previousSlide = suppressedSlide
+        suppressGateOn = Thread.currentThread()
+        suppressedSlide = null
+        try {
+            return chain.proceed()
+        } finally {
+            val real = suppressedSlide
+            suppressGateOn = previousOwner
+            suppressedSlide = previousSlide
+            if (real != null) boundary("restore canSlide") {
+                contract.canSlide.setBoolean(chain.thisObject, real)
+                DebugLog.d(TAG, "heads-up handle hidden; canSlide restored=$real")
+            }
         }
     }
 
@@ -99,6 +152,7 @@ object NotificationMiniWindowHooker : StaticHooker() {
     fun refreshSettings() {
         Preferences.invalidateRuntimeReadCache()
         enabled = settingNotificationMiniWindow
+        hideHeadsUpBar = settingHideHeadsUpBar
         main.post {
             if (!retired) boundary("refresh existing rows") {
                 val views = ArrayList<View>()
@@ -129,6 +183,7 @@ object NotificationMiniWindowHooker : StaticHooker() {
 
     override fun onPrepareHotReload() {
         retired = true
+        // The successor replays rows after attaching; a retired generation never suppresses.
         main.removeCallbacksAndMessages(null)
         // Never leave a retired module's List/callback in the host, and never overwrite newer
         // cloud data that replaced our wrapper. Replacement recovery enrolls existing rows.
@@ -142,4 +197,59 @@ object NotificationMiniWindowHooker : StaticHooker() {
 
     private inline fun boundary(action: String, crossinline block: () -> Unit) =
         HookFailurePolicy.open(TAG, action, Unit) { block() }
+}
+
+/**
+ * Native `updateMiniWindowBar()` shows the handle when
+ * `canSlide && (pinned || isInModal || headsUpDisappearRunning) && state == SHADE`.
+ * On regular screens modal entry requires an unpinned, non-heads-up row; tiny (flip cover)
+ * screens skip that check, so the explicit isInModal test is what keeps the long-press handle.
+ */
+private class HeadsUpBarContract(
+    private val view: Field,
+    private val isInModal: Field,
+    val canSlide: Field,
+    private val pinnedStatus: Field,
+    private val isPinned: Method,
+    private val disappearRunning: Field,
+) {
+    fun isHeadsUpOutsideModal(injector: Any): Boolean {
+        if (isInModal.getBoolean(injector)) return false
+        val row = view.get(injector) ?: return false
+        if (!pinnedStatus.declaringClass.isInstance(row)) return false
+        val status = pinnedStatus.get(row)
+        return (status != null && isPinned.invoke(status) == true) || disappearRunning.getBoolean(row)
+    }
+
+    companion object {
+        private const val ROW = "com.android.systemui.statusbar.notification.row.ExpandableNotificationRow"
+
+        fun resolve(injectorClass: Class<*>): HeadsUpBarContract {
+            val loader = injectorClass.classLoader
+            val row = Class.forName(ROW, false, loader)
+            fun boolField(owner: Class<*>, name: String) = HostAccess.requireDeclaredField(owner, name, accessible = true).apply {
+                check(type == Boolean::class.javaPrimitiveType && !Modifier.isStatic(modifiers)) { "Unexpected $name" }
+                isAccessible = true
+            }
+            val view = generateSequence<Class<*>>(injectorClass.superclass) { it.superclass }
+                .firstNotNullOfOrNull { owner -> owner.declaredFields.singleOrNull { it.name == "view" } }
+                ?: error("Missing injector view field")
+            check(view.type.isAssignableFrom(row)) { "Injector view is not a notification row" }
+            view.isAccessible = true
+            val pinned = HostAccess.requireDeclaredField(row, "mPinnedStatus", accessible = true).apply { isAccessible = true }
+            check(pinned.type.isEnum) { "PinnedStatus is not an enum" }
+            val isPinned = HostAccess.requireDeclaredMethod(pinned.type, "isPinned", accessible = true)
+            check(isPinned.returnType == Boolean::class.javaPrimitiveType)
+            // At least one constant must read as unpinned, or "pinned" carries no signal.
+            check(pinned.type.enumConstants.orEmpty().any { isPinned.invoke(it) == false })
+            return HeadsUpBarContract(
+                view = view,
+                isInModal = boolField(injectorClass, "isInModal"),
+                canSlide = boolField(injectorClass, "canSlide"),
+                pinnedStatus = pinned,
+                isPinned = isPinned,
+                disappearRunning = boolField(row, "mHeadsupDisappearRunning"),
+            )
+        }
+    }
 }

@@ -491,6 +491,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.Notifications, -1, 0, R.string.settings_system_ui_section_notifications, R.string.settings_notification_more_settings_title, R.string.settings_notification_more_settings_summary),
     SearchEntry(Route.Notifications, -1, 0, R.string.settings_system_ui_section_notifications, R.string.settings_notification_badge_title, R.string.settings_notification_badge_summary),
     SearchEntry(Route.Notifications, -1, 0, R.string.settings_system_ui_section_notifications, R.string.settings_notification_mini_window_title, R.string.settings_notification_mini_window_summary),
+    SearchEntry(Route.Notifications, -1, 0, R.string.settings_system_ui_section_notifications, R.string.settings_notification_heads_up_mini_bar_hidden_title, R.string.settings_notification_heads_up_mini_bar_hidden_summary),
     SearchEntry(Route.Notifications, -1, 0, R.string.settings_system_ui_section_notifications, R.string.settings_notification_block_fold_title, R.string.settings_notification_block_fold_summary),
     SearchEntry(Route.Notifications, -1, 0, R.string.settings_system_ui_section_notifications, R.string.notification_icon_threshold_title, 0),
     SearchEntry(Route.Notifications, -1, 0, R.string.home_scope_barrage, R.string.settings_barrage_any_app_title, R.string.settings_barrage_any_app_summary),

@@ -31,6 +31,7 @@ fun NotificationPage(
     var notifMoreSettings by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_MORE_SETTINGS, settingsStore::putBoolean) { settingsStore.systemUi.notificationMoreSettings() }
     var notifBadge by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BADGE, settingsStore::putBoolean) { settingsStore.systemUi.notificationBadge() }
     var notifMiniWindow by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, false) }
+    var notifHeadsUpBarHidden by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, false) }
     var notifBlockFold by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BLOCK_FOLD, settingsStore::putBoolean) { settingsStore.systemUi.notificationBlockFold() }
     var iconFilterMode by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, settingsStore::putInt) { com.takekazex.hypertweak.settings.contract.NotificationIconPolicy.normalize(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, 0)) }
     NotificationMenuLayout(stringResource(R.string.settings_system_ui_section_notifications), onBack) {
@@ -59,6 +60,14 @@ fun NotificationPage(
                 },
                 title = stringResource(R.string.settings_notification_mini_window_title),
                 summary = stringResource(R.string.settings_notification_mini_window_summary)
+            )
+            SwitchPreference(
+                checked = notifHeadsUpBarHidden,
+                onCheckedChange = { value ->
+                    notifHeadsUpBarHidden = value
+                },
+                title = stringResource(R.string.settings_notification_heads_up_mini_bar_hidden_title),
+                summary = stringResource(R.string.settings_notification_heads_up_mini_bar_hidden_summary)
             )
             SwitchPreference(
                 checked = notifBlockFold,
