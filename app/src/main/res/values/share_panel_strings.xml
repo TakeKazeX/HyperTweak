@@ -3,4 +3,18 @@
     <string name="share_panel_title">Share panel</string>
     <string name="share_panel_show_all">Show all share targets</string>
     <string name="share_panel_show_all_summary">Show the full app list when opening Xiaomi’s share panel.</string>
+    <string name="share_menu_editor_title">Edit share menu</string>
+    <string name="share_menu_editor_entry_summary">Hide entries or pin them to the top of the system share menu.</string>
+    <string name="open_with_editor_title">Edit Open with</string>
+    <string name="open_with_editor_entry_summary">Hide apps or pin them to the top of the Open with menu.</string>
+    <string name="share_menu_editor_hint">Turn an entry off to hide it, or tap the pin to show it first. Changes apply the next time the menu opens.</string>
+    <string name="open_with_hide_recommend">Hide recommended card</string>
+    <string name="open_with_hide_recommend_summary">Keep the app the system recommends (such as Mi Video or WPS) in the normal list instead of a large card at the top.</string>
+    <string name="share_menu_pinned_title">Pinned</string>
+    <string name="share_menu_pinned_hint">Shown first, in this order. Long-press and drag to reorder.</string>
+    <string name="share_menu_entries_title">All entries</string>
+    <string name="share_menu_loading">Loading…</string>
+    <string name="share_menu_empty">No apps can handle this menu.</string>
+    <string name="share_menu_pin">Pin</string>
+    <string name="share_menu_unpin">Unpin</string>
 </resources>

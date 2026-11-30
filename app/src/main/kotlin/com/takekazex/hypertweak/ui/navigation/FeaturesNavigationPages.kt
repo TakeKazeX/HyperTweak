@@ -101,6 +101,20 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
                 onNavigateToHtmlViewer = { navController.navigateTo(Route.HtmlViewer) },
                 onNavigateToDefaultBrowser = { navController.navigateTo(Route.DefaultBrowser) },
                 onNavigateToXiaomiSearch = { navController.navigateTo(Route.XiaomiSearch) },
+                onNavigateToShareMenuEditor = { navController.navigateTo(Route.ShareMenuEditor) },
+                onNavigateToOpenWithEditor = { navController.navigateTo(Route.OpenWithEditor) },
+            )
+        }
+        entry<Route.ShareMenuEditor> {
+            com.takekazex.hypertweak.ui.page.platform.ShareMenuEditorPage(
+                kind = com.takekazex.hypertweak.ui.page.platform.ShareMenuKind.Share,
+                onBack = { navController.pop() },
+            )
+        }
+        entry<Route.OpenWithEditor> {
+            com.takekazex.hypertweak.ui.page.platform.ShareMenuEditorPage(
+                kind = com.takekazex.hypertweak.ui.page.platform.ShareMenuKind.OpenWith,
+                onBack = { navController.pop() },
             )
         }
 

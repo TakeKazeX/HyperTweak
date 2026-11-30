@@ -186,6 +186,45 @@ legacy `KEY_NATIVE_PICKER`, while explicit false wins. Photo needs `system`; fil
 needs `com.android.photopicker` scope. Changes affect subsequent requests, so active pickers
 must be reopened. See `docs/framework/PICKER_REROUTE_RESEARCH_20261024.md`.
 
+## Share menu and Open with editors
+
+Both menus live in `com.android.intentresolver` (`/system_ext/priv-app/MiIntentResolver`):
+`ChooserActivity` in `:chooser` and `ResolverActivity` (Open with, verified with
+`cmd package resolve-activity`) in the main process. `SharePanelHooker` owns the
+show-all-channels gate; `ShareMenuEditorHooker` owns the editors. Both are under Purification →
+Share panel and share the `intentresolver.share_panel` settings group.
+
+- Storage: `ShareMenuLists` encodes newline-separated flattened `ComponentName`s
+  (`KEY_SHARE_MENU_HIDDEN/PINNED`, `KEY_OPEN_WITH_HIDDEN/PINNED`) plus the strict
+  `KEY_OPEN_WITH_HIDE_RECOMMEND`. Keys are per activity, so WeChat's 朋友 and 朋友圈 entries are
+  controlled separately. Entries for uninstalled apps stay stored.
+- Hide: both `ResolverListController.isComponentFiltered` and the `ChooserListController`
+  override answer true for hidden components. `filterIneligibleActivities`, which is called
+  from `ResolverListAdapter.rebuildList`, is their only caller and is deoptimized. The
+  recommendation card and the “查看全部” gate therefore see the filtered list. Open with
+  reduced to one entry follows AOSP's single-target auto-launch.
+- Pin, share menu: `MiuiChooserGridAdapter$UpdateListTask.updateList()` merges tiles by
+  `package#label#userId` (`MultiDisplayResolveInfo.mTargetInfos`). `onPostExecute` then moves
+  Notes, Mirror, voice assistant, sub-screen center and Xiaomi Share to fixed slots, some only
+  under conditions such as `is_first_update` or sharing images from Notes. The hook reorders
+  the grouped list after that pass, so pinned tiles lead, and calls
+  `notifyDataSetChangedSafely()`.
+- Pin, Open with: reorders `ResolverListAdapter.mDisplayList` before
+  `MiuiResolverAdapterImpl.onListRebuilt`.
+- Recommendation card: the China-build branch of `onListRebuilt` lifts one entry into
+  `RecommendView`. Candidates are `com.miui.video` for videos, WPS lite for documents, and
+  activities whose `mi_appchooser_reommended_enabled_key` metadata names a Settings.System
+  switch set to 1. Once shown, the card never hides itself. With the switch on, every candidate
+  is set aside before the call and reinserted at its index afterwards, so the card never fills
+  and MIUI's chosen state is untouched.
+- Not covered: the special top rows (Xiaomi Share, casting, car address, tap share) and caller
+  `EXTRA_INITIAL_INTENTS` targets.
+- Limitation: changes apply the next time a menu opens; an open menu keeps its list.
+- Editor UI: the candidate list comes from `MATCH_DEFAULT_ONLY` queries for SEND/SEND_MULTIPLE
+  and VIEW on content/file URIs, declared in the manifest `<queries>`. Reordering uses the shared
+  `ui/components/DragReorderColumn`, which `IconOrderPage` also uses.
+- Contract test: `ShareMenuEditorHostContractTest` with `SHARE_PANEL_APK`.
+
 ## Motion Cues and floating window gestures
 
 On OS4, the Google Services switch `motion_cues_freeform_fix` is off by default.

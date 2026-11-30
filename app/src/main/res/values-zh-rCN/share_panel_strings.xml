@@ -3,4 +3,18 @@
     <string name="share_panel_title">分享面板</string>
     <string name="share_panel_show_all">直接显示全部渠道</string>
     <string name="share_panel_show_all_summary">打开小米分享面板时，直接显示完整应用列表。</string>
+    <string name="share_menu_editor_title">编辑分享菜单</string>
+    <string name="share_menu_editor_entry_summary">隐藏系统分享菜单中的入口，或将其置顶优先显示。</string>
+    <string name="open_with_editor_title">编辑打开方式</string>
+    <string name="open_with_editor_entry_summary">隐藏“打开方式”菜单中的应用，或将其置顶优先显示。</string>
+    <string name="share_menu_editor_hint">关闭开关即可隐藏入口，点按图钉可置顶优先显示。修改在下次打开菜单时生效。</string>
+    <string name="open_with_hide_recommend">隐藏推荐卡片</string>
+    <string name="open_with_hide_recommend_summary">系统推荐的应用（如小米视频、WPS）不再以顶部大卡片显示，而是留在普通列表中。</string>
+    <string name="share_menu_pinned_title">置顶</string>
+    <string name="share_menu_pinned_hint">按此顺序优先显示。长按拖动可调整顺序。</string>
+    <string name="share_menu_entries_title">全部入口</string>
+    <string name="share_menu_loading">正在加载…</string>
+    <string name="share_menu_empty">没有可处理此菜单的应用。</string>
+    <string name="share_menu_pin">置顶</string>
+    <string name="share_menu_unpin">取消置顶</string>
 </resources>

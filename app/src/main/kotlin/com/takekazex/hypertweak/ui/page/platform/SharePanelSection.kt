@@ -6,10 +6,15 @@ import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
 import com.takekazex.hypertweak.ui.chrome.AppSection
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 @Composable
-internal fun SharePanelSection(refreshActive: Boolean) {
+internal fun SharePanelSection(
+    refreshActive: Boolean,
+    onEditShareMenu: () -> Unit,
+    onEditOpenWith: () -> Unit,
+) {
     val settingsStore = LocalAppSettingsStore.current
     var enabled by remember { mutableStateOf(settingsStore.getBoolean(PlatformSettingsKeys.KEY_SHARE_PANEL_SHOW_ALL, false)) }
     LaunchedEffect(refreshActive) {
@@ -26,6 +31,16 @@ internal fun SharePanelSection(refreshActive: Boolean) {
             },
             title = stringResource(R.string.share_panel_show_all),
             summary = stringResource(R.string.share_panel_show_all_summary)
+        )
+        ArrowPreference(
+            title = stringResource(R.string.share_menu_editor_title),
+            summary = stringResource(R.string.share_menu_editor_entry_summary),
+            onClick = onEditShareMenu,
+        )
+        ArrowPreference(
+            title = stringResource(R.string.open_with_editor_title),
+            summary = stringResource(R.string.open_with_editor_entry_summary),
+            onClick = onEditOpenWith,
         )
     }
 }

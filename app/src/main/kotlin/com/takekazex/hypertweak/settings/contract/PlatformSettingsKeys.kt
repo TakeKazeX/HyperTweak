@@ -101,6 +101,12 @@ object PlatformSettingsKeys {
     const val KEY_CONTACTS_BUSINESS_HALL_IGNORE_OFFLINE = "contacts_business_hall_ignore_offline"
     const val KEY_CONTACTS_BUSINESS_HALL_AD_BLOCK = "contacts_business_hall_ad_block"
     const val KEY_SHARE_PANEL_SHOW_ALL = "share_panel_show_all"
+    /** [ShareMenuLists] lists for the share menu (ChooserActivity) and Open with (ResolverActivity). */
+    const val KEY_SHARE_MENU_HIDDEN = "share_menu_hidden"
+    const val KEY_SHARE_MENU_PINNED = "share_menu_pinned"
+    const val KEY_OPEN_WITH_HIDDEN = "open_with_hidden"
+    const val KEY_OPEN_WITH_PINNED = "open_with_pinned"
+    const val KEY_OPEN_WITH_HIDE_RECOMMEND = "open_with_hide_recommend"
     const val KEY_GUARD_PROVIDER_BLOCK_UPLOAD_APP_LIST = "guard_provider_block_upload_app_list"
     const val KEY_MILINK_BLOCK_HPPLAY_FILES = "milink_block_hpplay_files"
     /** MiLink sub-screen allow list plus Mirror's relay allow list (needs the `com.xiaomi.mirror` scope). */

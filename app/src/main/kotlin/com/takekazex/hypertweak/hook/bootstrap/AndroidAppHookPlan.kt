@@ -10,6 +10,7 @@ import com.takekazex.hypertweak.hook.rules.contacts.BusinessHallAdBlockHooker
 import com.takekazex.hypertweak.hook.rules.downloads.DownloadFocusNotificationHooker
 import com.takekazex.hypertweak.hook.rules.downloads.DownloadUiHooker
 import com.takekazex.hypertweak.hook.rules.downloads.DownloadXlLogDirectoryHooker
+import com.takekazex.hypertweak.hook.rules.intentresolver.ShareMenuEditorHooker
 import com.takekazex.hypertweak.hook.rules.intentresolver.SharePanelHooker
 import com.takekazex.hypertweak.hook.rules.module.RestartBroadcastHooker
 import com.takekazex.hypertweak.hook.rules.phone.NetworkTypeMenuHooker
@@ -78,6 +79,7 @@ internal object AndroidAppHookPlan {
             }
             "com.android.intentresolver" -> {
                 hook { SharePanelHooker }
+                hook { ShareMenuEditorHooker }
             }
             "com.xiaomi.barrage" -> if (processName == packageName) {
                 hook { BarrageAnyAppHooker }

@@ -264,7 +264,14 @@ internal object RuntimeSettingsDefinitions {
         RuntimeSettingsGroups.SMS to Group(setOf(com.takekazex.hypertweak.settings.contract.SmsSettingsKeys.PACKAGE), strict = setOf(com.takekazex.hypertweak.settings.contract.SmsSettingsKeys.KEY_SMS_AUTO_COPY_CODE)),
         RuntimeSettingsGroups.MARKET to Group(setOf(com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.PACKAGE), strict = com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.keys),
         RuntimeSettingsGroups.COMMUNITY to Group(setOf(com.takekazex.hypertweak.settings.contract.CommunitySettings.PACKAGE), keys = com.takekazex.hypertweak.settings.contract.CommunitySettings.keys, strict = setOf(com.takekazex.hypertweak.settings.contract.CommunitySettingsKeys.KEY_COMMUNITY_BLOCK_DETECTION, com.takekazex.hypertweak.settings.contract.CommunitySettingsKeys.KEY_COMMUNITY_DEVICE_MODIFY)),
-        RuntimeSettingsGroups.SHARE_PANEL to Group(setOf("com.android.intentresolver"), strict = setOf(PlatformSettingsKeys.KEY_SHARE_PANEL_SHOW_ALL)),
+        RuntimeSettingsGroups.SHARE_PANEL to Group(
+            setOf("com.android.intentresolver"),
+            keys = setOf(
+                PlatformSettingsKeys.KEY_SHARE_MENU_HIDDEN, PlatformSettingsKeys.KEY_SHARE_MENU_PINNED,
+                PlatformSettingsKeys.KEY_OPEN_WITH_HIDDEN, PlatformSettingsKeys.KEY_OPEN_WITH_PINNED,
+            ),
+            strict = setOf(PlatformSettingsKeys.KEY_SHARE_PANEL_SHOW_ALL, PlatformSettingsKeys.KEY_OPEN_WITH_HIDE_RECOMMEND),
+        ),
         // Presence-deciding switches. These keys make a hooker install or disappear, so the owning
         // process must be told about them even though no visible value changes inside a callback.
         RuntimeSettingsGroups.GATED_FEATURES to Group(

@@ -34,6 +34,8 @@ fun PurificationPage(
     onNavigateToHtmlViewer: () -> Unit,
     onNavigateToDefaultBrowser: () -> Unit,
     onNavigateToXiaomiSearch: () -> Unit,
+    onNavigateToShareMenuEditor: () -> Unit,
+    onNavigateToOpenWithEditor: () -> Unit,
 ) {
     // NavDisplay can lower the entry lifecycle while previewing a back gesture.
     // Only a committed route change or the Activity leaving the foreground stops refresh.
@@ -116,7 +118,7 @@ fun PurificationPage(
         SystemHelperSection(refreshActive)
         AivsDirectorySection(refreshActive)
         DarkModeScheduleSection(refreshActive)
-        SharePanelSection(refreshActive)
+        SharePanelSection(refreshActive, onNavigateToShareMenuEditor, onNavigateToOpenWithEditor)
         AppSection(title = stringResource(R.string.tweaks_mitrust_title)) {
             SwitchPreference(
                 checked = appSettings.disableMiTrustRiskMonitoring,

@@ -1,12 +1,5 @@
 package com.takekazex.hypertweak.ui.page.systemui.icon
 
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,24 +18,17 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicyConfig
@@ -54,10 +40,9 @@ import com.takekazex.hypertweak.ui.chrome.AppPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.chrome.AppTextButton as TextButton
 import com.takekazex.hypertweak.ui.chrome.appPageScroll
+import com.takekazex.hypertweak.ui.components.DragReorderColumn
+import com.takekazex.hypertweak.ui.components.DragReorderViewport
 import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
@@ -66,15 +51,8 @@ import top.yukonga.miuix.kmp.icon.extended.Sort
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Uniform row height: the drag math converts a pixel offset into an index with it. */
+/** Uniform row height: [DragReorderColumn] converts a pixel offset into an index with it. */
 private val ORDER_ROW_HEIGHT = 56.dp
-
-/** Pixels scrolled per frame while the dragged row is held near a viewport edge. */
-private const val AUTO_SCROLL_STEP_PX = 16f
-private const val AUTO_SCROLL_FRAME_MS = 16L
-
-/** Fraction of the visible height, at each end, that triggers auto-scrolling. */
-private const val AUTO_SCROLL_EDGE_FRACTION = 0.2f
 
 /**
  * Order editor behind the icon tuner's 图标顺序 row.
@@ -101,7 +79,7 @@ fun IconOrderPage(onBack: () -> Unit) {
 
     // The auto-scroll threshold is compared against the scroll viewport's own bounds, so a
     // platform inset or a large-font top bar cannot move the effective edge.
-    val viewport = remember { OrderViewport() }
+    val viewport = remember { DragReorderViewport() }
 
     val config = decodeIconSettings(settingsStore)
     val storedEntries = remember {
@@ -184,12 +162,14 @@ fun IconOrderPage(onBack: () -> Unit) {
                 MiuixExpandableContent(visible = custom) {
                     AppSection(title = stringResource(R.string.icon_position_custom)) {
                         OrderHint(stringResource(R.string.icon_order_custom_hint))
-                        SlotOrderList(
-                            slots = order,
+                        DragReorderColumn(
+                            items = order,
+                            key = { it },
                             scrollState = pageScroll,
                             viewport = viewport,
-                            onReorder = { writeOrder(it) }
-                        )
+                            onReorder = { writeOrder(it) },
+                            rowHeight = ORDER_ROW_HEIGHT,
+                        ) { slot -> SlotOrderRow(slot) }
                         TextButton(
                             text = stringResource(R.string.icon_order_custom_reset),
                             onClick = {
@@ -209,12 +189,6 @@ fun IconOrderPage(onBack: () -> Unit) {
     }
 }
 
-/** Mutable viewport bounds shared with [SlotOrderList] without recomposing the whole page. */
-private class OrderViewport {
-    var top by mutableFloatStateOf(0f)
-    var bottom by mutableFloatStateOf(0f)
-}
-
 @Composable
 private fun OrderHint(text: String) {
     Text(
@@ -224,157 +198,32 @@ private fun OrderHint(text: String) {
     )
 }
 
-/**
- * The reorderable half of the page. [slots] is always the full order list
- * ([IconSlotCatalog.orderSlots]), so every row the host can place can be dragged to any position.
- *
- * Interaction is the module's established long-press-then-drag (see [AppShortcutsPage]): the drag
- * consumes the pointer stream, which keeps the page's own scroll container from fighting it. The
- * row itself follows the finger through `graphicsLayer`, and the list scrolls by itself while the
- * row is held near a viewport edge, so a slot can be dragged past the visible area in one gesture.
- */
+/** One drag row: Material preview icon, localized name and the drag handle. */
 @Composable
-private fun SlotOrderList(
-    slots: List<String>,
-    scrollState: ScrollState,
-    viewport: OrderViewport,
-    onReorder: (List<String>) -> Unit
-) {
-    val rowHeightPx = with(LocalDensity.current) { ORDER_ROW_HEIGHT.toPx() }
-    var dragIndex by remember { mutableIntStateOf(-1) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    var listTopInRoot by remember { mutableFloatStateOf(0f) }
-
-    val viewportHeight = viewport.bottom - viewport.top
-    val edge = viewportHeight * AUTO_SCROLL_EDGE_FRACTION
-    val pointerInRoot = listTopInRoot + dragIndex * rowHeightPx + dragOffsetY + rowHeightPx / 2f
-    val autoScroll = when {
-        dragIndex < 0 || viewportHeight <= 0f -> 0
-        pointerInRoot < viewport.top + edge -> -1
-        pointerInRoot > viewport.bottom - edge -> 1
-        else -> 0
-    }
-
-    LaunchedEffect(dragIndex, autoScroll) {
-        if (dragIndex < 0 || autoScroll == 0) return@LaunchedEffect
-        while (isActive) {
-            val consumed = scrollState.scrollBy(autoScroll * AUTO_SCROLL_STEP_PX)
-            if (consumed == 0f) break
-            // The scroll moves the row's slot too; adding the same delta back keeps the row under
-            // the finger and keeps the committed index consistent with the visible order.
-            dragOffsetY += consumed
-            delay(AUTO_SCROLL_FRAME_MS)
-        }
-    }
-
-    val virtualIndex = if (dragIndex >= 0) {
-        (dragIndex + (dragOffsetY / rowHeightPx).roundToInt()).coerceIn(0, slots.lastIndex)
-    } else {
-        -1
-    }
-
-    Column(
-        Modifier.fillMaxWidth().onGloballyPositioned {
-            listTopInRoot = it.boundsInRoot().top
-        }
-    ) {
-        slots.forEachIndexed { index, slot ->
-            val dragging = index == dragIndex
-            val shift = when {
-                dragging || dragIndex !in slots.indices -> 0f
-                index in (dragIndex + 1)..virtualIndex -> -rowHeightPx
-                index in virtualIndex until dragIndex -> rowHeightPx
-                else -> 0f
-            }
-            SlotOrderRow(
-                slot = slot,
-                dragging = dragging,
-                translationY = if (dragging) dragOffsetY else shift,
-                onDragStart = {
-                    dragIndex = index
-                    dragOffsetY = 0f
-                },
-                onDrag = { deltaY -> dragOffsetY += deltaY },
-                onDragEnd = { completed ->
-                    val target = (
-                        dragIndex + (dragOffsetY / rowHeightPx).roundToInt()
-                        ).coerceIn(0, slots.lastIndex)
-                    if (completed && dragIndex in slots.indices && target != dragIndex) {
-                        onReorder(slots.toMutableList().apply { add(target, removeAt(dragIndex)) })
-                    }
-                    dragIndex = -1
-                    dragOffsetY = 0f
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun SlotOrderRow(
-    slot: String,
-    dragging: Boolean,
-    translationY: Float,
-    onDragStart: () -> Unit,
-    onDrag: (Float) -> Unit,
-    onDragEnd: (Boolean) -> Unit
-) {
+private fun SlotOrderRow(slot: String) {
     val info = IconSlotCatalog.of(slot)
-    Box(
-        Modifier.fillMaxWidth()
-            .height(ORDER_ROW_HEIGHT)
-            .zIndex(if (dragging) 10f else 0f)
-            .graphicsLayer {
-                this.translationY = translationY
-                alpha = if (dragging) 0.92f else 1f
-                shadowElevation = if (dragging) 8f else 0f
-            }
-            .background(
-                if (dragging) MiuixTheme.colorScheme.surfaceContainerHigh
-                else MiuixTheme.colorScheme.surfaceContainer
-            )
-            .pointerInput(slot) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val longPress = awaitLongPressOrCancellation(down.id)
-                        ?: return@awaitEachGesture
-                    longPress.consume()
-                    onDragStart()
-                    var completed = false
-                    try {
-                        completed = drag(longPress.id) { change ->
-                            change.consume()
-                            onDrag(change.position.y - change.previousPosition.y)
-                        }
-                    } finally {
-                        onDragEnd(completed)
-                    }
-                }
-            }
+    Row(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SlotRowGlyph(
-                iconRes = info?.iconRes ?: IconSlotCatalog.fallbackIconRes(),
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = if (info != null) {
-                    stringResource(info.labelRes)
-                } else {
-                    IconSlotCatalog.fallbackLabel(slot)
-                },
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = MiuixIcons.Sort,
-                contentDescription = stringResource(R.string.icon_order_drag_handle),
-                modifier = Modifier.size(20.dp),
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions
-            )
-        }
+        SlotRowGlyph(
+            iconRes = info?.iconRes ?: IconSlotCatalog.fallbackIconRes(),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = if (info != null) {
+                stringResource(info.labelRes)
+            } else {
+                IconSlotCatalog.fallbackLabel(slot)
+            },
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = MiuixIcons.Sort,
+            contentDescription = stringResource(R.string.icon_order_drag_handle),
+            modifier = Modifier.size(20.dp),
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions
+        )
     }
 }
