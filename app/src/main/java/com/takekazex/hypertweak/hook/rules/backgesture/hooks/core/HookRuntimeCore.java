@@ -158,6 +158,7 @@ public abstract class HookRuntimeCore {
 
     protected static final int TRANSIT_CLOSE = 2;
     protected static final int TRANSIT_PREDICTIVE_BACK = 13;
+    protected static final int TRANSIT_OPEN = 1;
     protected static final int TRANSIT_TO_FRONT = 3;
     protected static final int TRANSIT_TO_BACK = 4;
     protected static final int TRANSIT_CHANGE = 6;

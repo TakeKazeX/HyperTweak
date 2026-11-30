@@ -27,8 +27,10 @@ Boolean snapshot (both default off). Each dropdown commits its two flags togethe
 the selected haptic scheme and does not mute contextual search. See
 `docs/backgesture/BACK_GESTURE_UPSTREAM.md` for the upstream pin and integration boundaries.
 
-Feature synchronization through upstream 0.13.0 (`c4a39e0`) adds a Binder-identity
-Launcher connection observer, revocable Recents OPEN completion receipts, and
+Feature synchronization through upstream 0.15.0 (`ba8afe51`; launcher-side changes
+already covered by the native resolver) adds a Binder-identity
+Launcher connection observer, revocable Recents OPEN completion receipts (OPEN or TO_FRONT; a verified attempt
+overrides the stale launcher overview flag), and
 independent default-off status-bar-follow / return-to-Home-preview switches.
 `SystemUiReturnHomePreviewRuntime` owns only the optional runner/Surface handoff;
 `barfollow/` owns the private App bar graph and authenticated WMS window leases.

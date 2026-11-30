@@ -432,7 +432,8 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
                     ? launcherOpenBreakGenerationCandidate : 0L;
             launcherOpenBreakAttemptId = launcherOpenBreakCandidate
                     ? launcherOpenBreakAttemptIds.incrementAndGet() : 0L;
-            launcherOverviewGesture = miuiOverviewVisible && !launcherShadeCandidate;
+            launcherOverviewGesture = miuiOverviewVisible && !launcherShadeCandidate
+                    && recentsOpenGesture == null;
             launcherShadeGesture = launcherShadeCandidate;
             launcherXiaoAiGesture = launcherXiaoAiCandidate;
             if (launcherXiaoAiGesture) {
