@@ -228,7 +228,11 @@ class ControlCenterCornerHooker(
         runCatching {
             view.background = record.background
             record.outlineProvider?.let { view.outlineProvider = it }
-            applyBlurOutline(view, record.hostRadius)
+            // Tiles, cards and the media holder report their radius through setCornerRadius, not
+            // a drawable: with the glass material the card has no background, so the drawable
+            // radius reads 0 and restoring it squared the blur outline. Prefer the host's own
+            // last requested radius when one was seen.
+            applyBlurOutline(view, setterBaselines[view] ?: record.hostRadius)
             view.invalidateOutline()
         }.onFailure { Log.e("HyperTweak", "CC corner: restore " + view.javaClass.simpleName, it) }
     }
