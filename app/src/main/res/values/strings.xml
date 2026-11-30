@@ -1206,8 +1206,10 @@
     <string name="tweaks_cc_corner_media_title">Media Player</string>
     <string name="tweaks_cc_corner_follow_system">Follow system</string>
     <string name="tweaks_cc_corner_dialog_title">Enter Corner Radius</string>
-    <string name="tweaks_cc_corner_dialog_summary">0 means follow the system design</string>
+    <string name="tweaks_cc_corner_dialog_summary">Stock radius is %1$d dp (follows the system). The largest visible radius is %2$d dp</string>
     <string name="tweaks_cc_corner_unit">dp</string>
+    <string name="tweaks_cc_corner_values_title">Corner radius</string>
+    <string name="tweaks_cc_corner_preview_title">Preview</string>
     <string name="settings_cc_edit_title">Control Center Editor Cards</string>
     <string name="settings_cc_edit_summary">Add and drag big cards and other elements in the control-center editor</string>
     <string name="settings_pa_model_spoof_title">Device Model Spoof (Smart Assistant)</string>

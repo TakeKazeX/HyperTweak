@@ -2,18 +2,23 @@ package com.takekazex.hypertweak.ui.page.systemui.controlcenter
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.takekazex.hypertweak.R
+import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry
+import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry.Span
+import com.takekazex.hypertweak.settings.contract.AppSettingsStore
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
 import com.takekazex.hypertweak.ui.app.rememberStoredSetting
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.dialog.IntValueDialog
+import com.takekazex.hypertweak.ui.components.slider.SliderEditState
 import com.takekazex.hypertweak.ui.components.slider.rememberSliderEdit
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
@@ -28,34 +33,34 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * Observable row values are persisted through AppSettingsStore and dispatched live to SystemUI.
  *
  * Each row mirrors the interface-scale interaction from [AppearancePage]: tapping the row expands an
- * inline continuous slider AND opens a numeric value dialog ([CornerRadiusDialog]) for precise
- * entry. The slider runs 0..100 dp continuously with no key-point snapping, so any millimetre
- * precision is reachable; 0 dp means "follow system". Rows are shown in a fixed order.
+ * inline slider AND opens a numeric value dialog for precise entry. The slider position is the
+ * real radius: the host's stock radius is a snap point, and landing on it stores 0 ("follow
+ * system", which keeps tracking the host). The left end is 1 dp because a stored 0 already means
+ * follow system to the hook. Each row's range ends where its element becomes a full capsule/circle (half its short
+ * side, see [ControlCenterGeometry]); past that the host drawable cannot round any further, so a
+ * larger range only produced dead travel. The limits follow the resize page's sizes when that
+ * feature is on. Stored values above a limit are left as-is and shown clamped.
+ *
+ * The compact preview above the rows draws a stock-ordered control center with every element
+ * at its live (in-drag) radius, and the rows follow the same top-to-bottom order.
  */
 @Composable
 fun ControlCenterCornerPage(onBack: () -> Unit) {
     val settingsStore = LocalAppSettingsStore.current
     var enabled by rememberStoredSetting(SystemUiSettingsKeys.KEY_CC_CORNER_ENABLED, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CC_CORNER_ENABLED, false) }
 
-    // All corner radius items with their preference keys, in the fixed display order.
-    val items = remember {
-        listOf(
-            CornerItem(R.string.tweaks_cc_corner_slider_title, R.string.tweaks_cc_corner_slider_summary, SystemUiSettingsKeys.KEY_CC_CORNER_SLIDER),
-            CornerItem(R.string.tweaks_cc_corner_tile_title, R.string.tweaks_cc_corner_tile_summary, SystemUiSettingsKeys.KEY_CC_CORNER_TILE),
-            CornerItem(R.string.tweaks_cc_corner_card_title, R.string.tweaks_cc_corner_card_summary, SystemUiSettingsKeys.KEY_CC_CORNER_CARD),
-            CornerItem(R.string.tweaks_cc_corner_device_title, R.string.tweaks_cc_corner_device_summary, SystemUiSettingsKeys.KEY_CC_CORNER_DEVICE),
-            CornerItem(R.string.tweaks_cc_corner_media_title, R.string.tweaks_cc_corner_media_summary, SystemUiSettingsKeys.KEY_CC_CORNER_MEDIA)
-        )
-    }
+    val layout = remember { readCornerLayout(settingsStore) }
+    val limits = remember(layout) { CornerKind.entries.associateWith { layout.limitDp(it) } }
 
-    // Item values stored in a map keyed by preference key.
+    // Committed values keyed by kind; the slider states below carry the in-drag value.
     val itemValues = remember {
-        androidx.compose.runtime.mutableStateMapOf<String, Float>().apply {
-            items.forEach { item ->
-                this[item.key] = settingsStore.getFloat(item.key, 0f)
-            }
+        mutableStateMapOf<CornerKind, Float>().apply {
+            CornerKind.entries.forEach { this[it] = settingsStore.getFloat(it.key, 0f) }
         }
     }
+    val edits: Map<CornerKind, SliderEditState> =
+        CornerKind.entries.associateWith { kind -> rememberSliderEdit(kind.displayDp(itemValues[kind] ?: 0f)) }
+    var active by remember { mutableStateOf<CornerKind?>(null) }
 
     AppScrollPage(
         title = stringResource(R.string.tweaks_cc_corner_enabled_title),
@@ -74,101 +79,187 @@ fun ControlCenterCornerPage(onBack: () -> Unit) {
             )
         }
 
-        items.forEach { item ->
-            CornerRadiusRow(
-                title = stringResource(item.titleRes),
-                summary = stringResource(item.summaryRes),
-                value = itemValues[item.key] ?: 0f,
-                onValueChange = { newValue ->
-                    itemValues[item.key] = newValue
-                    settingsStore.putFloat(item.key, newValue)
-                }
+        // Compact so the rows below stay on screen while one is dragged.
+        AppSection(title = stringResource(R.string.tweaks_cc_corner_preview_title)) {
+            ControlCenterCornerPreview(
+                layout = layout,
+                // Mirrors the values even while the master switch is off, so a radius can be
+                // tuned before it is applied.
+                radiusDp = { kind -> edits.getValue(kind).value.coerceAtMost(limits.getValue(kind).toFloat()) },
+                highlighted = active
             )
+        }
+
+        AppSection(title = stringResource(R.string.tweaks_cc_corner_values_title)) {
+            CornerKind.entries.forEach { kind ->
+                CornerRadiusRow(
+                    kind = kind,
+                    title = stringResource(kind.titleRes),
+                    summary = stringResource(kind.summaryRes),
+                    slider = edits.getValue(kind),
+                    limitDp = limits.getValue(kind),
+                    expanded = active == kind,
+                    onExpandedChange = { expanded ->
+                        active = if (expanded) kind else active.takeUnless { it == kind }
+                    },
+                    committedValue = { itemValues[kind] ?: 0f },
+                    onValueChange = { radiusDp ->
+                        val stored = kind.storedDp(radiusDp)
+                        itemValues[kind] = stored
+                        settingsStore.putFloat(kind.key, stored)
+                    }
+                )
+            }
         }
     }
 }
 
 /**
- * One corner-radius group: an expandable row whose inline Slider runs continuously over 0..100 dp
- * (no key-point snapping) and whose tap also opens a numeric [CornerRadiusDialog]. 0 = follow
- * system.
+ * One corner-radius group: an expandable row whose inline Slider runs over 1..[limitDp] with the
+ * host's stock radius as a snap point, and whose tap also opens a numeric dialog. [onValueChange]
+ * receives the real radius in whole dp; the caller maps the stock radius to "follow system".
  */
 @Composable
 private fun CornerRadiusRow(
+    kind: CornerKind,
     title: String,
     summary: String,
-    value: Float,
+    slider: SliderEditState,
+    limitDp: Int,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    committedValue: () -> Float,
     onValueChange: (Float) -> Unit
 ) {
-    val slider = rememberSliderEdit(value)
-    var expanded by remember { mutableStateOf(false) }
+    val limit = limitDp.toFloat()
+    val stock = kind.stockRadiusDp
     ArrowPreference(
         title = title,
         summary = summary,
         endActions = {
             Text(
-                text = cornerRadiusText(slider.value),
+                text = cornerRadiusText(slider.value.coerceAtMost(limit), stock),
                 color = MiuixTheme.colorScheme.onSurfaceVariantActions
             )
         },
-        onClick = { expanded = !expanded },
+        onClick = { onExpandedChange(!expanded) },
         holdDownState = expanded,
         bottomAction = {
             Slider(
-                value = slider.value.coerceIn(0f, MAX_CORNER_RADIUS_DP),
+                value = slider.value.coerceIn(MIN_RADIUS_DP, limit),
                 onValueChange = slider::update,
-                onValueChangeFinished = { slider.finish()?.let(onValueChange) },
-                valueRange = 0f..MAX_CORNER_RADIUS_DP,
+                onValueChangeFinished = {
+                    slider.finish { it.roundToInt().toFloat().coerceIn(MIN_RADIUS_DP, limit) }?.let(onValueChange)
+                },
+                valueRange = MIN_RADIUS_DP..limit,
+                showKeyPoints = true,
+                keyPoints = listOf(stock),
+                magnetThreshold = 0.02f,
+                // Ticks at the stock snap point and the ends only, never on every drag frame.
                 hapticEffect = SliderDefaults.SliderHapticEffect.Step
             )
         }
     )
     // Tapping the row opens the numeric dialog at the same time the inline slider expands,
     // mirroring the interface-scale row in AppearancePage.
-    CornerRadiusDialog(
+    IntValueDialog(
         show = expanded,
-        onDismissRequest = { expanded = false },
-        current = { value },
-        onValueChange = onValueChange
+        title = stringResource(R.string.tweaks_cc_corner_dialog_title),
+        summary = stringResource(R.string.tweaks_cc_corner_dialog_summary, stock.toInt(), limitDp),
+        suffix = stringResource(R.string.tweaks_cc_corner_unit),
+        range = MIN_RADIUS_DP.toInt()..limitDp,
+        currentValue = { kind.displayDp(committedValue()).coerceAtMost(limit).toInt() },
+        // An empty field goes back to the stock radius, i.e. follow system.
+        emptyValue = stock.toInt(),
+        onValueConfirmed = { onValueChange(it.toFloat()) },
+        onDismissRequest = { onExpandedChange(false) }
     )
 }
 
 @Composable
-private fun cornerRadiusText(value: Float): String {
-    return if (value <= 0f) {
-        stringResource(R.string.tweaks_cc_corner_follow_system)
+private fun cornerRadiusText(value: Float, stock: Float): String {
+    val dp = "${value.roundToInt()}${stringResource(R.string.tweaks_cc_corner_unit)}"
+    return if (value.roundToInt() == stock.roundToInt()) {
+        "${stringResource(R.string.tweaks_cc_corner_follow_system)} · $dp"
     } else {
-        "${value.toInt()}${stringResource(R.string.tweaks_cc_corner_unit)}"
+        dp
     }
 }
 
-/** Numeric value dialog for one corner-radius row, mirroring [ScaleDialog]. */
-@Composable
-private fun CornerRadiusDialog(
-    show: Boolean,
-    onDismissRequest: () -> Unit,
-    current: () -> Float,
-    onValueChange: (Float) -> Unit
-) {
-    IntValueDialog(
-        show = show,
-        title = stringResource(R.string.tweaks_cc_corner_dialog_title),
-        summary = stringResource(R.string.tweaks_cc_corner_dialog_summary),
-        suffix = stringResource(R.string.tweaks_cc_corner_unit),
-        range = 0..MAX_CORNER_RADIUS_DP.toInt(),
-        currentValue = { current().toInt() },
-        // Empty field means 0 dp = follow system, so a blank value commits 0 rather than the
-        // current radius.
-        emptyValue = 0,
-        onValueConfirmed = { onValueChange(it.toFloat()) },
-        onDismissRequest = onDismissRequest
-    )
-}
+/** Left end of every slider; a stored 0 is reserved for "follow system". */
+private const val MIN_RADIUS_DP = 1f
 
-private const val MAX_CORNER_RADIUS_DP = 100f
-
-private data class CornerItem(
+/** The five corner groups in the preview's top-to-bottom order, with each one's stock radius. */
+internal enum class CornerKind(
     val titleRes: Int,
     val summaryRes: Int,
-    val key: String
-)
+    val key: String,
+    val stockRadiusDp: Float
+) {
+    CARD(R.string.tweaks_cc_corner_card_title, R.string.tweaks_cc_corner_card_summary, SystemUiSettingsKeys.KEY_CC_CORNER_CARD, ControlCenterGeometry.STOCK_RADIUS_DP),
+    MEDIA(R.string.tweaks_cc_corner_media_title, R.string.tweaks_cc_corner_media_summary, SystemUiSettingsKeys.KEY_CC_CORNER_MEDIA, ControlCenterGeometry.STOCK_RADIUS_DP),
+    SLIDER(R.string.tweaks_cc_corner_slider_title, R.string.tweaks_cc_corner_slider_summary, SystemUiSettingsKeys.KEY_CC_CORNER_SLIDER, ControlCenterGeometry.STOCK_RADIUS_DP),
+    DEVICE(R.string.tweaks_cc_corner_device_title, R.string.tweaks_cc_corner_device_summary, SystemUiSettingsKeys.KEY_CC_CORNER_DEVICE, ControlCenterGeometry.STOCK_RADIUS_DP),
+    // Small tiles are circles at stock: QSTileItemIconView.getCornerRadius() = tileSize / 2.
+    TILE(R.string.tweaks_cc_corner_tile_title, R.string.tweaks_cc_corner_tile_summary, SystemUiSettingsKeys.KEY_CC_CORNER_TILE, ControlCenterGeometry.TILE_CAPSULE_RADIUS_DP);
+
+    /** Slider position for a stored value: 0 ("follow system") sits on the stock radius. */
+    fun displayDp(stored: Float): Float = if (stored <= 0f) stockRadiusDp else stored
+
+    /** Stored value for a chosen radius: the stock radius is saved as "follow system". */
+    fun storedDp(radiusDp: Float): Float = if (radiusDp.roundToInt() == stockRadiusDp.roundToInt()) 0f else radiusDp
+}
+
+/** Element sizes in effect: the resize page's sizes when it is on, otherwise stock. */
+internal data class CornerLayout(
+    val wifiCard: Span,
+    val cellCard: Span,
+    /** Every card size one corner key covers (stock cards plus any resized spec). */
+    val allCards: List<Span>,
+    val brightness: Span,
+    val volume: Span,
+    val media: Span,
+    val device: Span
+) {
+    /**
+     * Largest radius that still changes the element. Keys shared by several elements take the
+     * largest one, so the biggest of them can still reach its capsule.
+     */
+    fun limitDp(kind: CornerKind): Int {
+        val capsule = when (kind) {
+            CornerKind.SLIDER -> maxOf(capsule(brightness), capsule(volume))
+            CornerKind.TILE -> ControlCenterGeometry.TILE_CAPSULE_RADIUS_DP
+            CornerKind.CARD -> allCards.maxOf(::capsule)
+            CornerKind.DEVICE -> capsule(device)
+            CornerKind.MEDIA -> capsule(media)
+        }
+        return ControlCenterGeometry.sliderLimitDp(capsule)
+    }
+
+    private fun capsule(span: Span) = ControlCenterGeometry.capsuleRadiusDp(span)
+}
+
+private fun readCornerLayout(store: AppSettingsStore): CornerLayout {
+    val g = ControlCenterGeometry
+    if (!store.getBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, false)) {
+        return CornerLayout(g.STOCK_CARD, g.STOCK_CARD, listOf(g.STOCK_CARD), g.STOCK_SLIDER, g.STOCK_SLIDER, g.STOCK_MEDIA, g.STOCK_DEVICE)
+    }
+    val cards = store.getString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, "")
+        .split(',')
+        .mapNotNull { entry ->
+            val idx = entry.indexOf('=')
+            if (idx <= 0) null
+            else entry.substring(0, idx).trim().lowercase() to (g.parseSpan(entry.substring(idx + 1)) ?: return@mapNotNull null)
+        }
+        .toMap()
+    fun token(key: String, stock: Span) = g.parseSpan(store.getString(key, "")) ?: stock
+    return CornerLayout(
+        wifiCard = cards["wifi"] ?: g.STOCK_CARD,
+        cellCard = cards["cell"] ?: g.STOCK_CARD,
+        allCards = listOf(g.STOCK_CARD) + cards.values,
+        brightness = token(SystemUiSettingsKeys.KEY_CC_SIZE_BRIGHTNESS, g.STOCK_SLIDER),
+        volume = token(SystemUiSettingsKeys.KEY_CC_SIZE_VOLUME, g.STOCK_SLIDER),
+        media = token(SystemUiSettingsKeys.KEY_CC_SIZE_MEDIA, g.STOCK_MEDIA),
+        device = token(SystemUiSettingsKeys.KEY_CC_SIZE_DEVICE, g.STOCK_DEVICE)
+    )
+}

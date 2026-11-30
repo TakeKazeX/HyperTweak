@@ -1200,8 +1200,10 @@
     <string name="tweaks_cc_corner_media_title">播控中心</string>
     <string name="tweaks_cc_corner_follow_system">跟随系统</string>
     <string name="tweaks_cc_corner_dialog_title">输入圆角大小</string>
-    <string name="tweaks_cc_corner_dialog_summary">0 表示跟随系统设计</string>
+    <string name="tweaks_cc_corner_dialog_summary">系统默认 %1$d dp（即跟随系统），最大可见圆角为 %2$d dp</string>
     <string name="tweaks_cc_corner_unit">dp</string>
+    <string name="tweaks_cc_corner_values_title">圆角大小</string>
+    <string name="tweaks_cc_corner_preview_title">预览</string>
     <string name="settings_cc_edit_title">控制中心编辑卡片</string>
     <string name="settings_cc_edit_summary">在控制中心编辑中添加并拖动大卡片等元素</string>
     <string name="settings_pa_model_spoof_title">机型伪装（智能助理）</string>
