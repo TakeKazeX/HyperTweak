@@ -107,6 +107,11 @@ class ForceScreenshotHostContractTest {
         assertEquals("Lcom/android/server/wm/WindowState;->isSecureLocked()Z", values["isSecureLocked"])
         assertTrue(values["isSecureLockedCallers"].orEmpty().contains(
             "Lcom/android/server/wm/AbsAppSnapshotController;->createSnapshot"))
+        // The hooker exempts Surface creation by this one role: the predicate's class, void, Builder only.
+        assertEquals(listOf("Lcom/android/server/wm/WindowState;->setInitialSurfaceControlProperties(Landroid/view/SurfaceControl\$Builder;)V"),
+            values["isSecureLockedCallers"].orEmpty().lines().filter {
+                it.startsWith("Lcom/android/server/wm/WindowState;->") && it.endsWith("(Landroid/view/SurfaceControl\$Builder;)V")
+            })
         assertEquals("Lcom/android/server/wm/ActivityTaskManagerService;->registerScreenCaptureObserver(Landroid/os/IBinder;Landroid/app/IScreenCaptureObserver;)V",
             values["registerScreenCaptureObserver"])
         assertEquals("Lcom/android/server/wm/WindowManagerService;->registerScreenRecordingCallback(Landroid/window/IScreenRecordingCallback;)Z",

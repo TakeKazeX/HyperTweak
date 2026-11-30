@@ -1,6 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.system
 
 import android.hardware.display.DisplayManager
+import android.view.SurfaceControl
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.dex.DexFeature
@@ -19,6 +20,10 @@ private object ForceScreenshotExtrasFeature : DexFeature {
  * - let secure windows reach virtual displays used by screen recording;
  * - make WindowState.isSecureLocked answer false outside Surface creation.
  *
+ * Surface creation is the one decoded caller that builds a `SurfaceControl.Builder`
+ * (`setInitialSurfaceControlProperties`). It marks its own thread, so the predicate hook costs
+ * one ThreadLocal read instead of a stack walk on every relayout.
+ *
  * This is a separate WHEN_ENABLED hooker so the switch-off state has no hot-path hook and a
  * missing extension symbol cannot disable the core ForceScreenshotHooker.
  */
@@ -29,6 +34,8 @@ object ForceScreenshotExtrasHooker : StaticHooker() {
     override val hookerName = TAG
     override val installPolicy = InstallPolicy.WHEN_ENABLED
     private var extras: ForceScreenshotExtras? by generationState { null }
+    /** Set while the surface-creation caller runs on this thread; the native verdict applies there. */
+    private val surfaceCreation = ThreadLocal<Boolean>()
 
     override fun isFeatureEnabled(): Boolean = ForceScreenshotHooker.isExtensionEnabled
 
@@ -65,11 +72,29 @@ object ForceScreenshotExtrasHooker : StaticHooker() {
             target.isSecureLockedCallers.forEach { caller ->
                 check(deoptimize(caller)) { "Cannot deoptimize secure predicate caller: $caller" }
             }
-            check(deoptimize(target.isSecureLocked)) { "Cannot deoptimize secure predicate: $target.isSecureLocked" }
+            check(deoptimize(target.isSecureLocked)) { "Cannot deoptimize secure predicate: ${target.isSecureLocked}" }
+            // The surface path is identified by its role, not its name: the predicate's own class,
+            // void, taking only the SurfaceControl.Builder it configures.
+            val surfaceCaller = target.isSecureLockedCallers.singleOrNull { caller ->
+                caller.declaringClass == target.isSecureLocked.declaringClass && caller.returnType == Void.TYPE &&
+                    caller.parameterTypes.contentEquals(arrayOf(SurfaceControl.Builder::class.java))
+            } ?: error("Surface-creation caller of the secure predicate missing or ambiguous")
+
+            surfaceCaller.hook("force_screenshot_surface_creation") {
+                intercept { chain ->
+                    val outer = surfaceCreation.get()
+                    surfaceCreation.set(true)
+                    try {
+                        chain.proceed()
+                    } finally {
+                        if (outer == null) surfaceCreation.remove() else surfaceCreation.set(outer)
+                    }
+                }
+            }
 
             target.isSecureLocked.hook("force_screenshot_secure_locked") {
                 before { param ->
-                    if (extras === target && !isSurfaceCreationCall()) param.result = false
+                    if (extras === target && surfaceCreation.get() != true) param.result = false
                 }
             }
             target.registerScreenCaptureObserver.hook("force_screenshot_capture_observer") {
@@ -102,18 +127,6 @@ object ForceScreenshotExtrasHooker : StaticHooker() {
             DebugLog.hookFailed(TAG, "screenshot extension contract", t)
         }
     }
-
-    /** Mirrors HyperCeiler's surface-creation exception; failure keeps the native verdict. */
-    private fun isSurfaceCreationCall(): Boolean = runCatching {
-        StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk { frames ->
-            frames.limit(16).anyMatch { frame ->
-                val owner = frame.declaringClass?.name ?: return@anyMatch false
-                frame.declaringClass?.classLoader === classLoader &&
-                    ((frame.methodName == "setInitialSurfaceControlProperties" && owner.endsWith("WindowState")) ||
-                        (frame.methodName == "createSurfaceLocked" && owner.endsWith("WindowStateAnimator")))
-            }
-        }
-    }.getOrDefault(true)
 
     override fun recoverHotReloadHosts() {
         refreshSettings()
