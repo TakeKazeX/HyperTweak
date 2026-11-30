@@ -32,6 +32,11 @@ internal class StackedPanelMotion(private val callback: Any) {
     private var picture: Picture? = null
     private var barMorphs: List<SignalBarMorph> = emptyList()
     private var splitFraction: Float? = null
+    /** Horizontal fractions of the home holder drawn by [picture]; null when it fills the holder. */
+    private var barsSpan: ClosedFloatingPointRange<Float>? = null
+    /** Per-row label boxes (fractions of the holder); labels without a carrier type fade in place. */
+    private var labelBounds: List<RectF?> = emptyList()
+    private val fades = HashMap<Int, LabelFadeLayer>()
     private val crop = RectF()
     private val sourceBounds = RectF()
     private val detachListener = object : View.OnAttachStateChangeListener {
@@ -44,8 +49,12 @@ internal class StackedPanelMotion(private val callback: Any) {
     }
 
     fun update(nextRows: List<DuoSignalRow>, commands: Picture?, fraction: Float?, showing: Boolean?, stackedSplitFraction: Float?,
-               morphs: List<SignalBarMorph> = emptyList()) {
+               morphs: List<SignalBarMorph> = emptyList(), span: ClosedFloatingPointRange<Float>? = null,
+               labels: List<RectF?> = emptyList()) {
+        labelBounds = labels
         rows = nextRows; picture = commands; splitFraction = stackedSplitFraction; barMorphs = morphs
+        barsSpan = span?.takeIf { it.start.isFinite() && it.endInclusive.isFinite() && it.start >= 0f &&
+            it.endInclusive <= 1f && it.start < it.endInclusive }
         fraction?.takeIf { it.isFinite() }?.let { progress = it.coerceIn(0f, 1f); if (it > 0f) visible = true }
         showing?.let { visible = it }
         if (!visible || progress <= 0f || progress >= 1f || picture == null || rows.isEmpty()) { clear(); return }
@@ -114,6 +123,13 @@ internal class StackedPanelMotion(private val callback: Any) {
             sourceBounds.set(drawable.bounds)
             source.imageMatrix.mapRect(sourceBounds)
             sourceBounds.offset(source.paddingLeft.toFloat(), source.paddingTop.toFloat())
+            barsSpan?.let { span ->
+                // Labels share the holder: only the bars region is the morph source.
+                val left = sourceBounds.left
+                val width = sourceBounds.width()
+                sourceBounds.left = left + width * span.start
+                sourceBounds.right = left + width * span.endInclusive
+            }
             val height = sourceBounds.height()
             val originY = sourceBounds.top
             sourceBounds.top = originY + height * top
@@ -128,6 +144,22 @@ internal class StackedPanelMotion(private val callback: Any) {
             allPrepared = allPrepared && motion.hasFrame
         }
         completeFrame(allPrepared, allReady)
+        updateFades(host, container, source, allPrepared && allReady)
+    }
+
+    /**
+     * Once the control-center copies are masked, a label whose SIM has no carrier type label would
+     * vanish at once; keep it at home and blur/fade it with the drag. Labels with a destination
+     * travel through the carrier hand-over instead.
+     */
+    private fun updateFades(host: ViewGroup, container: View, source: ImageView, masked: Boolean) {
+        val wanted = if (!masked) emptySet() else rows.indices.filterTo(HashSet()) { index ->
+            val label = labelBounds.getOrNull(index) ?: return@filterTo false
+            val target = HandoverCoordinator.networkTarget(container, false, rows[index].subId)
+            if (target != null && target.isVisible) return@filterTo false
+            fades.getOrPut(index) { LabelFadeLayer() }.update(host, source, label, progress)
+        }
+        fades.keys.filterNot { it in wanted }.forEach { fades.remove(it)?.clear() }
     }
 
     private fun completeFrame(allPrepared: Boolean, allReady: Boolean) {
@@ -166,6 +198,7 @@ internal class StackedPanelMotion(private val callback: Any) {
         }
     }
     private fun clearLayers() {
+        fades.values.forEach { it.clear() }; fades.clear()
         (motions.keys + targets.keys).toSet().forEach { subId ->
             runCatching { release(subId) }.onFailure { DebugLog.w("IconPanel", "stacked endpoint release failed", it) }
         }

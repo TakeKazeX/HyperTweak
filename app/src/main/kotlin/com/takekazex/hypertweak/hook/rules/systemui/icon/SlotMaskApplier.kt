@@ -305,9 +305,13 @@ internal object SlotMaskApplier : IconRenderer() {
                 runCatching { SubscriptionManager.getSlotIndex(id) }.getOrDefault(-1)
             }, visibility = mobilePolicy)
         val ready = stackedPublished && currentConfig.hasStackedSignal
+        // Per-row labels draw every SIM's type inside the stacked artwork, so the whole native
+        // row, standalone label included, is replaced.
+        val rowLabels = currentConfig.stackedRowTypeLabels
         val claims = PlanSurface.entries.filter { it != PlanSurface.AOD }.map { surface ->
-            Claim(RendererId.STACKED, surface,
-                state.subscriptionOrder.mapTo(linkedSetOf()) { SlotPart.MobileBars(it) }, ready, 100)
+            Claim(RendererId.STACKED, surface, state.subscriptionOrder.mapTo(linkedSetOf()) {
+                if (rowLabels) SlotPart.MobileRow(it) else SlotPart.MobileBars(it)
+            }, ready, 100)
         }
         val plan = IconLayoutPlan.plan(currentConfig, network, claims)
         mobileMasks = PlanSurface.entries.associateWith {

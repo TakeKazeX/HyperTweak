@@ -1938,8 +1938,15 @@
     <string name="native_file_picker_title">System file picker</string>
     <string name="native_file_picker_summary">Use DocumentsUI for file requests and the photo picker’s Browse action. Requires System Framework and Photo Picker scope. Reopen any active picker.</string>
     <string name="icon_stacked_signal_artwork">Signal icon style</string>
-    <string name="icon_stacked_signal_artwork_hyperos3">HyperOS 3</string>
-    <string name="icon_stacked_signal_artwork_ios27">iOS 27</string>
+    <string name="icon_stacked_signal_artwork_hyperos3">HyperOS</string>
+    <string name="icon_stacked_signal_artwork_ios27">iOS</string>
+    <string name="icon_stacked_signal_artwork_capsule">HarmonyOS</string>
+    <string name="icon_stacked_type_label_style">Network type label</string>
+    <string name="icon_stacked_type_label_style_summary">Per SIM row draws each SIM\'s type beside its own bars</string>
+    <string name="icon_stacked_type_label_style_standalone">Standalone</string>
+    <string name="icon_stacked_type_label_style_per_row">Per SIM row</string>
+    <string name="icon_stacked_bar_gap">Bar spacing</string>
+    <string name="icon_stacked_type_gap">Type label spacing</string>
     <string name="back_gesture_upstream_detection_disabled_title">Disable upstream detection</string>
     <string name="back_gesture_upstream_detection_disabled_summary">Skip upstream module detection and allow HyperTweak back gestures. If upstream is already running, disable it in LSPosed and restart the affected apps before switching.</string>
     <string name="shortcuts_pin_lsposed">Add LSPosed to home screen</string>

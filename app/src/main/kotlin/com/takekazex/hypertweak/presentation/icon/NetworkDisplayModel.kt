@@ -37,7 +37,12 @@ internal data class NetworkDisplayModel(
         val hidden = mobile.subscriptionOrder.filterTo(linkedSetOf()) {
             layout.owner(SlotPart.MobileRow(it)) is Ownership.Hidden
         }
+        // A whole-row claim also took the type label: nothing of that native row stays.
+        val typeReplaced = replaced.filterTo(linkedSetOf()) {
+            layout.owner(SlotPart.TypeLabel(it)) == Ownership.Replaced(RendererId.STACKED)
+        }
         val stacked = nativeMask(stackedPublished = true, ignoreSystemHide = ignoreSystemHide)
-        return NativeMobileMask(hidden + stacked.hidden.intersect(replaced), stacked.typeOnly.intersect(replaced))
+        return NativeMobileMask(hidden + (stacked.hidden + typeReplaced).intersect(replaced),
+            stacked.typeOnly.intersect(replaced) - typeReplaced)
     }
 }

@@ -16,6 +16,8 @@ import com.takekazex.hypertweak.settings.contract.CarrierRowVisibility
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.MobileTypeTypography
 import com.takekazex.hypertweak.settings.contract.SignalStyle
+import com.takekazex.hypertweak.settings.contract.StackedSpacing
+import java.util.Locale
 import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
 import com.takekazex.hypertweak.settings.contract.SignalWeight
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
@@ -53,6 +55,9 @@ internal fun SignalStyleSection(
     style: SignalStyle,
     stackedArtwork: Boolean,
     artworkStyle: Int,
+    typeLabelStyle: Int,
+    barGap: Float,
+    typeGap: Float,
     weight: Float,
     mobileRowStyle: Int,
     onChange: (String, Any) -> Unit
@@ -80,11 +85,44 @@ internal fun SignalStyleSection(
                 title = stringResource(R.string.icon_stacked_signal_artwork),
                 items = listOf(
                     stringResource(R.string.icon_stacked_signal_artwork_hyperos3),
-                    stringResource(R.string.icon_stacked_signal_artwork_ios27)
+                    stringResource(R.string.icon_stacked_signal_artwork_ios27),
+                    stringResource(R.string.icon_stacked_signal_artwork_capsule)
                 ),
                 selectedIndex = SignalSvgStyle.fromStored(artworkStyle).storedValue,
                 onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, it) }
             )
+        }
+        MiuixExpandableContent(visible = stackedArtwork) {
+            SliderRow(
+                stringResource(R.string.icon_stacked_bar_gap),
+                StackedSpacing.barGap(barGap), StackedSpacing.BAR_GAP_RANGE_DP.start, StackedSpacing.BAR_GAP_RANGE_DP.endInclusive,
+                normalize = ::dpStep,
+                valueLabel = { dp -> if (dpStep(dp) == 0f) "0 dp" else "%+.1f dp".format(Locale.ROOT, dpStep(dp)) },
+                keyPoints = listOf(StackedSpacing.DEFAULT_BAR_GAP_DP)
+            ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, it) }
+        }
+        // Capsule only; Duo's expanded stacked destination always keeps the host's standalone label.
+        val capsule = SignalSvgStyle.fromStored(artworkStyle) == SignalSvgStyle.CAPSULE
+        MiuixExpandableContent(visible = style == SignalStyle.STACKED && capsule) {
+            OverlayDropdownPreference(
+                title = stringResource(R.string.icon_stacked_type_label_style),
+                summary = stringResource(R.string.icon_stacked_type_label_style_summary),
+                items = listOf(
+                    stringResource(R.string.icon_stacked_type_label_style_standalone),
+                    stringResource(R.string.icon_stacked_type_label_style_per_row)
+                ),
+                selectedIndex = typeLabelStyle.coerceIn(0, 1),
+                onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, it) }
+            )
+        }
+        MiuixExpandableContent(visible = style == SignalStyle.STACKED && capsule && typeLabelStyle == 1) {
+            SliderRow(
+                stringResource(R.string.icon_stacked_type_gap),
+                StackedSpacing.typeGap(typeGap), StackedSpacing.TYPE_GAP_RANGE_DP.start, StackedSpacing.TYPE_GAP_RANGE_DP.endInclusive,
+                normalize = ::dpStep,
+                valueLabel = { dp -> "%.1f dp".format(Locale.ROOT, dpStep(dp)) },
+                keyPoints = listOf(StackedSpacing.DEFAULT_TYPE_GAP_DP)
+            ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, it) }
         }
         MiuixExpandableContent(visible = style != SignalStyle.NORMAL) {
             SliderRow(
@@ -591,3 +629,6 @@ private fun DuoSizeRow(slider: SliderEditState, onChange: (Int) -> Unit) {
         onDismissRequest = { expanded = false }
     )
 }
+
+/** Spacing sliders move in 0.1 dp steps. */
+private fun dpStep(value: Float): Float = (value * 10f).roundToInt() / 10f

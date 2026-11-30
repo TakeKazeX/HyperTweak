@@ -23,6 +23,7 @@ import com.takekazex.hypertweak.presentation.icon.IconSvgSnapshot
 import com.takekazex.hypertweak.presentation.icon.MobileSignalState
 import com.takekazex.hypertweak.presentation.icon.NativeMobileMask
 import com.takekazex.hypertweak.presentation.icon.NetworkIconVisibility
+import com.takekazex.hypertweak.presentation.icon.StackedTypeLabels
 import com.takekazex.hypertweak.presentation.icon.duo.DuoSignalRow
 import com.takekazex.hypertweak.presentation.icon.duo.DuoSignalRows
 import com.takekazex.hypertweak.presentation.icon.duo.SignalBarMorph
@@ -30,6 +31,7 @@ import com.takekazex.hypertweak.settings.contract.SignalStyle
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
 import com.takekazex.hypertweak.settings.contract.IconSurface
 import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
+import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.util.platform.ResourceLookup
 import java.lang.ref.WeakReference
@@ -54,7 +56,8 @@ import org.luckypray.dexkit.result.MethodData
  * the same visibility registrations whether or not the stacked bars are enabled. The stacked slot
  * draws the bars only; the 5G text is the host's standalone label in the active data row, which
  * [NativeTypeOnlyMask] reduces to that label, so typography, 5GA, custom names and the keep-on-Wi-Fi
- * rule are the native ones.
+ * rule are the native ones. With per-row type labels ([StackedTypeLabels]) the slot draws every SIM's
+ * label beside its own bars instead and the whole native row is masked.
  */
 internal object StackedRenderer : IconRenderer() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
@@ -66,6 +69,18 @@ internal object StackedRenderer : IconRenderer() {
     private val networkVisibility by hookSetting(NetworkIconVisibility()) { IconTunerOptions.networkVisibility() }
     private val settingIconStackedSignalStyle by hookSetting(0) { Preferences.iconConfig().stacked.stackedSignalStyle }
     private val settingIconStackedWeight by hookSetting(0f) { Preferences.iconConfig().stacked.stackedWeight }
+    private val settingBarGap by hookSetting(StackedSpacing.DEFAULT_BAR_GAP_DP) { Preferences.iconConfig().stacked.barGap }
+    private val settingTypeGap by hookSetting(StackedSpacing.DEFAULT_TYPE_GAP_DP) { Preferences.iconConfig().stacked.typeGap }
+    private val settingRowTypeLabels by hookSetting(null as StackedTypeLabels.Style?) {
+        val config = Preferences.iconConfig()
+        if (!config.stackedRowTypeLabels) return@hookSetting null
+        val cellular = config.cellular
+        StackedTypeLabels.Style(
+            hideType = cellular.hideCellularType,
+            customText = cellular.cellularTypeCustomVal.trim().takeIf { cellular.cellularTypeCustom && it.isNotEmpty() },
+            small5Ga = cellular.cellularTypeSmall5ga
+        )
+    }
 
 
     private const val PANEL_CALLBACK_OWNER_MARKER =
@@ -128,6 +143,7 @@ internal object StackedRenderer : IconRenderer() {
 
     private var renderStacked by generationState { false }
     private var currentStyle by generationState { -1 }
+    private var currentBarGap by generationState { StackedSpacing.DEFAULT_BAR_GAP_DP }
     private val panelMotions = generationMainResource(IdentityHashMap<Any, StackedPanelMotion>()) { it.clear() }
     private var slotIndices: Map<Int, Int> by generationState { emptyMap() }
     private var publishedSignalRows: List<DuoSignalRow> by generationState { emptyList() }
@@ -135,9 +151,13 @@ internal object StackedRenderer : IconRenderer() {
     private data class SignalRenderKey(
         val artworkHash: String,
         val levels: List<Int>,
-        val config: IconSvgRenderConfig
+        val config: IconSvgRenderConfig,
+        /** Per-row labels and the font they were drawn with; null for bars-only artwork. */
+        val labels: List<String?>? = null,
+        val labelFont: Any? = null
     )
     private var publishedSignalKey: SignalRenderKey? by generationState { null }
+    private var labeledCache: Pair<SignalRenderKey, StackedTypeLabels.Labeled>? by generationState { null }
     private var pendingRender: Runnable? by generationState { null }
 
     /** What the stacked pass leaves the native rows: the mask follows it, or stays put. */
@@ -153,8 +173,14 @@ internal object StackedRenderer : IconRenderer() {
 
     private var options by generationState { IconTunerOptions.snapshot() }
 
+    /**
+     * [barsSpan]: the horizontal fractions of the holder occupied by [picture], when labeled;
+     * [labeled] then also supplies each row's label for the carrier type hand-over.
+     */
     private data class PublishedSignalPicture(val picture: Picture, val splitFraction: Float,
-        val morphs: List<SignalBarMorph>)
+        val morphs: List<SignalBarMorph>, val barsSpan: ClosedFloatingPointRange<Float>? = null,
+        val labeled: StackedTypeLabels.Labeled? = null)
+    private var labelSourceCache: Pair<List<Any>, PictureSource>? by generationState { null }
 
     private data class SignalAssets(
         val bindingGeneration: Long,
@@ -225,6 +251,7 @@ internal object StackedRenderer : IconRenderer() {
         options = IconTunerOptions.snapshot()
         renderStacked = settingIconStackedEnabled
         currentStyle = settingIconStackedSignalStyle
+        currentBarGap = settingBarGap
         // Installed while every option is off too: the exposed flows are then already bound, so a
         // SIM-hiding toggle only re-applies the mask and the host binder animates the row in place.
         enabled = true
@@ -252,8 +279,10 @@ internal object StackedRenderer : IconRenderer() {
             dataFirst = settingIconMobileRowStyle == 1
             options = IconTunerOptions.snapshot()
             renderStacked = settingIconStackedEnabled && SlotMaskApplier.typeOnlyInstalled
-            if (currentStyle != settingIconStackedSignalStyle) {
+            // Bar spacing rewrites the artwork source, so a spacing change reloads it.
+            if (currentStyle != settingIconStackedSignalStyle || currentBarGap != settingBarGap) {
                 currentStyle = settingIconStackedSignalStyle
+                currentBarGap = settingBarGap
                 assetLoads.advance(SignalSvgStyle.fromStored(currentStyle))
                 scheduleSignalAssetsLoad(generation.get())
             }
@@ -286,7 +315,8 @@ internal object StackedRenderer : IconRenderer() {
                         !(networkVisibility.hideMobileOnWifi && NetworkHub.state.wifiDefault == true)
                 }
                 motion.update(publishedSignalRows, drawable?.picture, PanelHub.state.progress,
-                    PanelHub.state.visible, drawable?.splitFraction, drawable?.morphs.orEmpty())
+                    PanelHub.state.visible, drawable?.splitFraction, drawable?.morphs.orEmpty(), drawable?.barsSpan,
+                    drawable?.labeled?.labelBounds.orEmpty())
             }.onFailure { motion.clear(); DebugLog.w(TAG, "stacked signal handoff unavailable", it) }
         })
     }
@@ -402,12 +432,26 @@ internal object StackedRenderer : IconRenderer() {
         // Key the bitmap by the loaded source, not just levels/geometry: a live SVG switch
         // must republish even while every SIM stays at the same strength.
         val artwork = if (renderRows.size == 1) assets.single else assets.stacked
-        val renderKey = SignalRenderKey(artwork.sourceHash, renderRows.map { it.level }, config)
+        val labels = settingRowTypeLabels?.let { style ->
+            StackedTypeLabels.labels(state, renderRows.map { it.subId }, style).takeIf { it.any { label -> label != null } }
+        }
+        val labelFont = labels?.let { listOf(hostContext?.let(MobileTypeHostMetrics::font), MobileTypeTypographySettings.current,
+            settingRowTypeLabels?.small5Ga, typeGapFraction()) }
+        val renderKey = SignalRenderKey(artwork.sourceHash, renderRows.map { it.level }, config, labels, labelFont)
+        val labeled = labels?.let {
+            labeledCache?.takeIf { cached -> cached.first == renderKey }?.second
+                ?: runCatching { labeledPicture(artwork.document, renderRows, it) }
+                    .onFailure { DebugLog.w(TAG, "stacked type labels unavailable", it) }.getOrNull()
+                    ?.also { composed -> labeledCache = renderKey to composed }
+                ?: return keepOrRestore()
+        }
         // Visibility and masking still reconcile on every state update. Only an intact owned
         // holder may reuse the last successfully published artwork.
         if (renderKey != publishedSignalKey || !bridge.owns(SLOT_STACKED)) {
             val bitmap = runCatching {
-                if (renderRows.size == 1) {
+                if (labeled != null) {
+                    IconSvgRenderer.renderPicture(labeled.picture, config)
+                } else if (renderRows.size == 1) {
                     IconSvgRenderer.renderSingle(assets.single.document, renderRows[0].level, config)
                 } else {
                     IconSvgRenderer.renderStacked(
@@ -435,18 +479,22 @@ internal object StackedRenderer : IconRenderer() {
         }
         clearRetiredSlots()
         publishedSignalRows = renderRows
+        // The handover always morphs the bars alone; with labels it reads them from their span of
+        // the holder, and the labels leave with the home icons.
         publishedSignalPicture = if (replacementVisible) PublishedSignalPicture(IconSvgRenderer.signalPicture(
             if (renderRows.size > 1) assets.stacked.document else assets.single.document,
             renderRows.map { it.level }, SIGNAL_ALPHA_BG, SIGNAL_ALPHA_ERROR,
             weight = settingIconStackedWeight),
-            assets.style.stackedSplitFraction, assets.morphs(renderRows.size, settingIconStackedWeight)) else null
+            assets.style.stackedSplitFraction, assets.morphs(renderRows.size, settingIconStackedWeight),
+            labeled?.let { it.barsStart..it.barsEnd }, labeled) else null
         if (panelMotions.isNotEmpty()) {
             val commands = publishedSignalPicture.takeIf { stackHasHomeSource() }
             panelMotions.values.forEach { motion ->
                 runCatching {
                     motion.update(
                         renderRows, commands?.picture, null, null,
-                        commands?.splitFraction, commands?.morphs.orEmpty()
+                        commands?.splitFraction, commands?.morphs.orEmpty(), commands?.barsSpan,
+                        commands?.labeled?.labelBounds.orEmpty()
                     )
                 }.onFailure { motion.clear() }
             }
@@ -476,9 +524,62 @@ internal object StackedRenderer : IconRenderer() {
     internal fun duoSignalTarget(container: View): StackedSignalTarget? {
         val published = publishedSignalPicture ?: return null
         val rows = publishedSignalRows
-        if (rows.isEmpty() || rows.size != published.morphs.size) return null
+        // Duo's stacked target maps morphs onto the whole holder, which labels would offset.
+        if (rows.isEmpty() || rows.size != published.morphs.size || published.barsSpan != null) return null
         val view = duoSlot(container, SLOT_STACKED) ?: return null
         return StackedSignalTarget(view, rows, published.splitFraction, published.morphs.map { it.source })
+    }
+
+    /**
+     * The per-row label of [subId] in the stacked holder under [row] (the fake control-center row
+     * during a pull), as a picture in that holder's pixels. The holder itself is masked by
+     * [StackedPanelMotion]; the carrier hand-over only borrows this geometry.
+     */
+    internal fun typeLabelSource(row: ViewGroup, subId: Int): PictureSource? {
+        val labeled = publishedSignalPicture?.labeled ?: return null
+        val index = publishedSignalRows.indexOfFirst { it.subId == subId }
+        val label = labeled.labels.getOrNull(index) ?: return null
+        val view = findSlot(row) ?: return null
+        val drawable = view.drawable ?: return null
+        val bounds = android.graphics.RectF(drawable.bounds)
+        view.imageMatrix.mapRect(bounds)
+        bounds.offset(view.paddingLeft.toFloat(), view.paddingTop.toFloat())
+        if (bounds.isEmpty || view.width <= 0 || view.height <= 0) return null
+        val key = listOf(view, label, bounds, view.width, view.height)
+        labelSourceCache?.takeIf { it.first == key }?.let { return it.second }
+        val picture = Picture()
+        val canvas = picture.beginRecording(view.width, view.height)
+        try {
+            canvas.translate(bounds.left, bounds.top)
+            canvas.scale(bounds.width() / label.width, bounds.height() / label.height)
+            canvas.drawPicture(label)
+        } finally { picture.endRecording() }
+        return PictureSource(view, picture).also { labelSourceCache = key to it }
+    }
+
+    private fun findSlot(view: View): ImageView? {
+        if (view is ImageView && HostAccess.read(view, "mSlot") == SLOT_STACKED &&
+            view.isAttachedToWindow && view.width > 0) return view
+        if (view is ViewGroup) for (i in 0 until view.childCount) findSlot(view.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    /** dp converted to fractions of the rendered icon height, the unit the artwork scales by. */
+    private fun dpFraction(dp: Float): Float {
+        val context = hostContext ?: return 0f
+        return dp * context.resources.displayMetrics.density / renderIconHeight(context).coerceAtLeast(1)
+    }
+
+    private fun typeGapFraction(): Float = dpFraction(settingTypeGap)
+
+    private fun labeledPicture(document: IconSvgRenderer.Document, rows: List<DuoSignalRow>,
+                               labels: List<String?>): StackedTypeLabels.Labeled? {
+        val font = hostContext?.let(MobileTypeHostMetrics::font)
+        val bars = IconSvgRenderer.signalPicture(document, rows.map { it.level }, SIGNAL_ALPHA_BG, SIGNAL_ALPHA_ERROR,
+            weight = settingIconStackedWeight)
+        return StackedTypeLabels.picture(document, bars, labels, font?.typeface, font?.variationSettings,
+            MobileTypeTypographySettings.current, settingRowTypeLabels?.small5Ga == true, rtl = false,
+            gapFraction = typeGapFraction())
     }
 
     private fun hasPublishedReplacement(): Boolean = iconBridge?.owns(SLOT_STACKED) == true
@@ -515,9 +616,10 @@ internal object StackedRenderer : IconRenderer() {
         if (assetsRetired || !enabled || !renderStacked) return
         val repository = svgRepository ?: return
         val ticket = assetLoads.begin(bindingGeneration, SystemClock.elapsedRealtime()) ?: return
+        val barGap = dpFraction(settingBarGap)
         val accepted = assetExecutor.execute {
             if (assetsRetired || generation.get() != ticket.generation) return@execute
-            val assets = runCatching { loadSignalAssets(repository, ticket) }
+            val assets = runCatching { loadSignalAssets(repository, ticket, barGap) }
                 .onFailure { DebugLog.w(TAG, "asynchronous signal SVG load failed", it) }
                 .getOrNull()
             if (assetsRetired || generation.get() != ticket.generation) return@execute
@@ -532,11 +634,12 @@ internal object StackedRenderer : IconRenderer() {
         if (!accepted) assetLoads.complete(ticket, null, SystemClock.elapsedRealtime())
     }
 
-    private fun loadSignalAssets(repository: IconSvgRepository, ticket: SignalAssetLoadState.Ticket): SignalAssets? {
-        val single = repository.loadSignalSingle(ticket.style)
+    private fun loadSignalAssets(repository: IconSvgRepository, ticket: SignalAssetLoadState.Ticket,
+                                 barGap: Float): SignalAssets? {
+        val single = repository.loadSignalSingle(ticket.style, barGap)
             .onFailure { DebugLog.w(TAG, "single signal SVG unavailable", it) }.getOrNull()
             ?: return null
-        val stacked = repository.loadSignalStacked(ticket.style)
+        val stacked = repository.loadSignalStacked(ticket.style, barGap)
             .onFailure { DebugLog.w(TAG, "stacked signal SVG unavailable", it) }.getOrNull()
             ?: return null
         return SignalAssets(ticket.generation, ticket.style, single, stacked,

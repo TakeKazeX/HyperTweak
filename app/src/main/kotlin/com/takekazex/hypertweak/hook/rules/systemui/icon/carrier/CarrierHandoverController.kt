@@ -126,7 +126,16 @@ internal class CarrierHandoverController(private val host: Host) {
                 }
                 if (parts.cellularReady && !parts.typeSuppressed && parts.typeBitmap != null &&
                     parts.type !in duoTargets && parts.type.isVisible && isUsable(parts.type)) {
-                    move(parts, parts.type, typeGlyph(fakeRow, model?.networkSubId), clamped, used, sources)
+                    val native = typeGlyph(fakeRow, model?.networkSubId)
+                    // Stacked per-row labels: the label leaves its row of the stacked holder, whose
+                    // copy the stacked motion masks, so the holder alpha is not borrowed here.
+                    val stacked = if (native == null) model?.networkSubId
+                        ?.takeIf(host::allowsCellularSource)
+                        ?.let { IconHostPorts.stackedTypeLabel(fakeRow, it) } else null
+                    if (stacked != null) {
+                        move(parts, parts.type, stacked.view, clamped, used, sources,
+                            sourcePicture = stacked.picture, suppressSource = false)
+                    } else move(parts, parts.type, native, clamped, used, sources)
                 }
             }
         }
@@ -137,7 +146,8 @@ internal class CarrierHandoverController(private val host: Host) {
 
     private fun move(
         parts: CarrierRowParts, target: ImageView, source: View?, value: Float,
-        used: MutableSet<View>, sources: MutableSet<View>, composite: CarrierNativeGlyph? = null
+        used: MutableSet<View>, sources: MutableSet<View>, composite: CarrierNativeGlyph? = null,
+        sourcePicture: android.graphics.Picture? = composite?.picture, suppressSource: Boolean = true
     ) {
         if (source == null || !isUsable(source) || target in duoTargets ||
             target.visibility != View.VISIBLE || !isUsable(target)) return
@@ -149,9 +159,10 @@ internal class CarrierHandoverController(private val host: Host) {
             root, source, target, value,
             // The cellular endpoint is recolored for the carrier row even if it replays this view.
             sameArtwork = target.colorFilter == null && (target.drawable as? CarrierNativeGlyph)?.source === source,
-            sourcePicture = composite?.picture
+            sourcePicture = sourcePicture
         )
         val components = composite?.children
+        if (!suppressSource) return
         if (components == null) {
             sources += source
             endpointAlphas.suppress(source, ready)

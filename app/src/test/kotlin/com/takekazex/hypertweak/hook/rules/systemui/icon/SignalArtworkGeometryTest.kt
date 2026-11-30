@@ -3,6 +3,10 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon
 import com.takekazex.hypertweak.settings.contract.SignalWeight
 
 import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
+import com.takekazex.hypertweak.settings.contract.StackedSpacing
+import com.takekazex.hypertweak.settings.contract.SignalSpacing
+import com.takekazex.hypertweak.settings.contract.REFERENCE_BAR_GAP
+import com.takekazex.hypertweak.presentation.icon.CapsuleSignalArtwork
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -55,9 +59,20 @@ class SignalArtworkGeometryTest {
     }
 
     @Test fun realArtworkRemainsInsideCanvasAndEachHandoffCropAtEveryWeight() {
-        for (style in SignalSvgStyle.entries) {
-            val family = if (style == SignalSvgStyle.HYPEROS3) "HyperOS3" else "iOS27"
-            val source = File("src/main/assets/svg/Signal-$family-Stacked.svg").readText()
+        val artwork = SignalSvgStyle.entries.flatMap { style ->
+            val base = when (style) {
+                SignalSvgStyle.HYPEROS3 -> File("src/main/assets/svg/Signal-HyperOS3-Stacked.svg").readText()
+                SignalSvgStyle.IOS27 -> File("src/main/assets/svg/Signal-iOS27-Stacked.svg").readText()
+                SignalSvgStyle.CAPSULE -> CapsuleSignalArtwork.stacked()
+            }
+            // Every spacing the settings accept keeps the same guarantees; 1 dp = 1/20 of the
+            // icon height is the common 20 dp status-bar icon.
+            listOf(StackedSpacing.BAR_GAP_RANGE_DP.start, StackedSpacing.DEFAULT_BAR_GAP_DP,
+                StackedSpacing.BAR_GAP_RANGE_DP.endInclusive).map { dp ->
+                Triple(style, "${style.name} spacing $dp dp", SignalSpacing.apply(base, dp / 20f, style.barGapAdjust))
+            }
+        }
+        for ((style, family, source) in artwork) {
             val original = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(source.byteInputStream())
             for (weight in listOf(0f, .5f, 1f)) {
                 val result = DocumentBuilderFactory.newInstance().newDocumentBuilder()
@@ -87,6 +102,12 @@ class SignalArtworkGeometryTest {
                     rows.getOrPut(row) { mutableListOf() } += b
                 }
                 assertEquals(setOf(1,2), rows.keys)
+                // Every family defaults to HyperOS's gap between bars.
+                if (family.endsWith("spacing 0.0 dp")) rows.values.forEach { row ->
+                    val sorted = row.sortedBy { it.left }
+                    for (i in 0 until 3) assertEquals("$family bar gap", REFERENCE_BAR_GAP.toDouble(),
+                        sorted[i + 1].left - sorted[i].right, .02)
+                }
                 assertTrue(rows.getValue(2).minOf { it.top } - rows.getValue(1).maxOf { it.bottom } - weight*.9 > .45)
             }
             for (bad in listOf(-1f, Float.NaN, Float.POSITIVE_INFINITY)) assertEquals(source, SignalWeight.apply(source, bad))

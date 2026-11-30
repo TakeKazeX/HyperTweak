@@ -161,6 +161,23 @@ object IconSvgRenderer {
         }
     }
 
+    /**
+     * Rasterizes composed vector commands, such as bars with per-row labels, at the icon height.
+     * Uncached: the caller publishes only when its own render key changes.
+     */
+    fun renderPicture(commands: Picture, config: IconSvgRenderConfig): Bitmap {
+        val safe = config.safe()
+        val contentHeight = max(1, ceil(safe.iconHeightPx * safe.scale).toInt())
+        val contentWidth = max(1, ceil(contentHeight * commands.width.toFloat() / max(1, commands.height)).toInt())
+        val start = if (safe.rtl) safe.paddingEndPx else safe.paddingStartPx
+        val end = if (safe.rtl) safe.paddingStartPx else safe.paddingEndPx
+        val outputWidth = (contentWidth + start + end).coerceAtMost(2048)
+        return createBitmap(outputWidth, contentHeight, Bitmap.Config.ARGB_8888).also { bitmap ->
+            Canvas(bitmap).drawPicture(commands,
+                RectF(start.toFloat(), 0f, (start + contentWidth).toFloat(), contentHeight.toFloat()))
+        }
+    }
+
     fun renderStacked(
         document: Document,
         upperLevel: Int,

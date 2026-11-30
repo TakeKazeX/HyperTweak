@@ -118,6 +118,9 @@ data class StackedIconConfig internal constructor(val values: Map<String, Any>) 
     val mobileRowStyle: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE) as Int
     val stackedSignalStyle: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE) as Int
     val stackedWeight: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT) as Float
+    val typeLabelStyle: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE) as Int
+    val barGap: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP) as Float
+    val typeGap: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP) as Float
 }
 
 @ConsistentCopyVisibility
@@ -222,6 +225,12 @@ data class IconConfig internal constructor(
 ) {
     val duoExpandedStacked: Boolean get() = signalStyle == SignalStyle.DUO && duo.expandedSignalStyle == 1
     val hasStackedSignal: Boolean get() = signalStyle == SignalStyle.STACKED || duoExpandedStacked
+    /**
+     * Home stacked Capsule only: the other families keep the standalone label, and Duo's expanded
+     * stacked destination keeps its bars-only artwork.
+     */
+    val stackedRowTypeLabels: Boolean get() = signalStyle == SignalStyle.STACKED && stacked.typeLabelStyle == 1 &&
+        SignalSvgStyle.fromStored(stacked.stackedSignalStyle) == SignalSvgStyle.CAPSULE
     val separateCellularType: Boolean get() =
         hasStackedSignal || cellular.boolean(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SINGLE)
     val keepCellularTypeOnWifi: Boolean get() = cellular.boolean(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_KEEP_ON_WIFI)
@@ -306,6 +315,15 @@ internal object IconConfigReload {
             effects += setOf(IndependentIconDomain.MOBILE_SIGNAL, IndependentIconDomain.DUO,
                 IndependentIconDomain.CONTROL_CENTER_HEADER)
         }
+        // Per-row labels claim the whole native row instead of leaving its standalone label.
+        if (before.stackedRowTypeLabels != after.stackedRowTypeLabels) effects += IndependentIconDomain.POLICY
+        // Per-row labels are drawn by the stacked renderer from the cellular type settings.
+        if (after.stackedRowTypeLabels && (oldCell.hideCellularType != newCell.hideCellularType ||
+                oldCell.cellularTypeCustom != newCell.cellularTypeCustom ||
+                oldCell.cellularTypeCustomVal != newCell.cellularTypeCustomVal ||
+                oldCell.cellularTypeSmall5ga != newCell.cellularTypeSmall5ga || oldCell.typeTypography != newCell.typeTypography ||
+                oldCell.typeSizePercent != newCell.typeSizePercent || oldCell.typeWeight != newCell.typeWeight))
+            effects += IndependentIconDomain.MOBILE_SIGNAL
         if (before.duo != after.duo) effects += IndependentIconDomain.DUO
         val oldCc = before.controlCenter
         val newCc = after.controlCenter
@@ -395,6 +413,9 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_HIDE_SIM_TWO, false)
         put(IconSettingsKeys.KEY_ICON_HIDE_MOBILE_ON_WIFI, false)
         put(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, 0)
+        put(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, 0)
+        put(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, 0f) // StackedSpacing.DEFAULT_BAR_GAP_DP
+        put(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, 2f) // StackedSpacing.DEFAULT_TYPE_GAP_DP
         put(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT, 0f)
         put(IconSettingsKeys.KEY_ICON_DUO_TOP_PERCENT, false)
         put(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_DOTS, false)
@@ -471,8 +492,11 @@ object IconConfigDecoder {
                     key == IconSettingsKeys.KEY_ICON_CELLULAR_ROAM_MODE ||
                         key == IconSettingsKeys.KEY_ICON_WIFI_STANDARD_MODE -> (value as Int).coerceIn(0, 3)
                     key == IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE -> SignalSvgStyle.fromStored(value as Int).storedValue
+                    key == IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP -> StackedSpacing.barGap(value as Float)
+                    key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP -> StackedSpacing.typeGap(value as Float)
                     key == IconSettingsKeys.KEY_ICON_CC_CARRIER_HIDING -> CarrierRowVisibility.normalize(value as Int)
-                    key == IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE -> (value as Int).takeIf { it in 0..1 } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE ||
+                        key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE -> (value as Int).takeIf { it in 0..1 } ?: 0
                     key == IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_ORDER -> (value as Int).takeIf { it in 0..3 } ?: 0
                     key == IconSettingsKeys.KEY_ICON_SIM_ONE_VISIBILITY ||
                         key == IconSettingsKeys.KEY_ICON_SIM_TWO_VISIBILITY ||
@@ -557,6 +581,9 @@ object IconConfigDecoder {
     private val stackedKeys: Set<String> = setOf(
         IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE,
         IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE,
+        IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE,
+        IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP,
+        IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP,
         IconSettingsKeys.KEY_ICON_STACKED_WEIGHT,
     )
     private val duoKeys: Set<String> = setOf(

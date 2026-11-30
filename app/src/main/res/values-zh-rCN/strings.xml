@@ -1928,8 +1928,15 @@
     <string name="native_file_picker_title">原生文件选择器</string>
     <string name="native_file_picker_summary">文件选择请求和照片选择器的“浏览”使用系统文件选择器，需勾选系统框架和照片选择器作用域。已打开的选择器需重新打开。</string>
     <string name="icon_stacked_signal_artwork">信号图标样式</string>
-    <string name="icon_stacked_signal_artwork_hyperos3">澎湃 OS 3</string>
-    <string name="icon_stacked_signal_artwork_ios27">iOS 27</string>
+    <string name="icon_stacked_signal_artwork_hyperos3">HyperOS</string>
+    <string name="icon_stacked_signal_artwork_ios27">iOS</string>
+    <string name="icon_stacked_signal_artwork_capsule">HarmonyOS</string>
+    <string name="icon_stacked_type_label_style">网络类型标签</string>
+    <string name="icon_stacked_type_label_style_summary">逐行显示时，每张卡的网络类型画在它自己的信号旁</string>
+    <string name="icon_stacked_type_label_style_standalone">独立显示</string>
+    <string name="icon_stacked_type_label_style_per_row">逐行显示</string>
+    <string name="icon_stacked_bar_gap">信号格间距</string>
+    <string name="icon_stacked_type_gap">类型与信号间距</string>
     <string name="back_gesture_upstream_detection_disabled_title">关闭上游检测</string>
     <string name="back_gesture_upstream_detection_disabled_summary">跳过上游模块检测，允许使用本模块返回手势。若上游已在运行，请先在 LSPosed 中停用上游并重启相关宿主。</string>
     <string name="shortcuts_pin_lsposed">添加 LSPosed 到桌面</string>

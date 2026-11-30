@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.icon.duo.DuoLayout
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
+import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicyConfig
 import com.takekazex.hypertweak.settings.contract.IconTunerContract
@@ -47,6 +48,7 @@ import com.takekazex.hypertweak.ui.components.slider.rememberSliderEdit
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -322,6 +324,9 @@ fun IconTunerPage(onBack: () -> Unit, onNavigateToIconOrder: () -> Unit, onNavig
                     style = signalStyle,
                     stackedArtwork = config.hasStackedSignal,
                     artworkStyle = pref(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, 0),
+                    typeLabelStyle = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, 0),
+                    barGap = pref(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, StackedSpacing.DEFAULT_BAR_GAP_DP),
+                    typeGap = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, StackedSpacing.DEFAULT_TYPE_GAP_DP),
                     weight = pref(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT, 0f),
                     mobileRowStyle = pref(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE, 0),
                     onChange = onChange
@@ -441,7 +446,9 @@ fun IconTunerPage(onBack: () -> Unit, onNavigateToIconOrder: () -> Unit, onNavig
 }
 
 @Composable
-internal fun SliderRow(title: String, value: Float, rangeStart: Float, rangeEnd: Float, normalize: (Float) -> Float = { it }, valueLabel: ((Float) -> String)? = null, editState: SliderEditState? = null, onValue: (Float) -> Unit) {
+internal fun SliderRow(title: String, value: Float, rangeStart: Float, rangeEnd: Float, normalize: (Float) -> Float = { it }, valueLabel: ((Float) -> String)? = null, editState: SliderEditState? = null,
+                       /** Snap points, e.g. the default value; null keeps a plain slider. */
+                       keyPoints: List<Float>? = null, onValue: (Float) -> Unit) {
     val slider = editState ?: rememberSliderEdit(value)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Text(valueLabel?.let { "$title · ${it(slider.value)}" } ?: title)
@@ -449,7 +456,11 @@ internal fun SliderRow(title: String, value: Float, rangeStart: Float, rangeEnd:
             value = slider.value.coerceIn(rangeStart, rangeEnd),
             onValueChange = slider::update,
             onValueChangeFinished = { slider.finish(normalize)?.let(onValue) },
-            valueRange = rangeStart..rangeEnd
+            valueRange = rangeStart..rangeEnd,
+            showKeyPoints = keyPoints != null,
+            keyPoints = keyPoints.orEmpty(),
+            magnetThreshold = if (keyPoints != null) 0.02f else 0f,
+            hapticEffect = if (keyPoints != null) SliderDefaults.SliderHapticEffect.Step else SliderDefaults.SliderHapticEffect.None
         )
     }
 }

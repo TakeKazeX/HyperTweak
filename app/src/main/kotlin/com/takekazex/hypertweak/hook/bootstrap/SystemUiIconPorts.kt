@@ -50,7 +50,8 @@ internal object SystemUiIconPorts {
         ),
         republish = { IconManagerHooker.republishMergedLists() },
         mobileReady = { MobilePipelineAdapter.mobilePipelineConnected },
-        stackedTypeOnlyLost = { StackedRenderer.refreshSettings() }
+        stackedTypeOnlyLost = { StackedRenderer.refreshSettings() },
+        stackedTypeLabel = { row, subId -> StackedRenderer.typeLabelSource(row, subId) }
     ))
     fun retire(owner: Any) = IconHostPorts.services.retire(owner)
 }

@@ -5,6 +5,9 @@ import android.view.ViewGroup
 import android.view.View
 import android.content.Context
 
+/** A hand-over source drawn by [picture] in [view]'s local pixel coordinates. */
+internal class PictureSource(val view: View, val picture: android.graphics.Picture)
+
 /** Cross-feature host capabilities, wired by the SystemUI composition root before attachment. */
 internal class IconHostServices {
     data class Left(
@@ -57,7 +60,9 @@ internal class IconHostServices {
         val keyguard: Keyguard = Keyguard(),
         val republish: () -> Unit = {}, val mobileReady: () -> Boolean = { false },
         /** The type-only row became unusable; the stacked takeover must re-evaluate. */
-        val stackedTypeOnlyLost: () -> Unit = {}
+        val stackedTypeOnlyLost: () -> Unit = {},
+        /** A per-row type label of the stacked holder under this row root, for that SIM. */
+        val stackedTypeLabel: (ViewGroup, Int) -> PictureSource? = { _, _ -> null }
     )
     private data class Owned(val owner: Any?, val binding: Binding)
     @Volatile private var current = Owned(null, Binding())
@@ -79,4 +84,5 @@ internal object IconHostPorts {
     fun republish() = services.binding.republish()
     fun mobileReady() = services.binding.mobileReady()
     fun stackedTypeOnlyLost() = services.binding.stackedTypeOnlyLost()
+    fun stackedTypeLabel(row: ViewGroup, subId: Int) = services.binding.stackedTypeLabel(row, subId)
 }

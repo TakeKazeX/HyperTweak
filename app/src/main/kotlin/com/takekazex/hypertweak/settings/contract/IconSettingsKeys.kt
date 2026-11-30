@@ -64,6 +64,12 @@ object IconSettingsKeys {
     // Hyper Helper's t32.f-o: single/stacked styles are independent because their source documents
     // have different id matrices; style 2 means the validated imported SVG for that side.
     const val KEY_ICON_STACKED_SIGNAL_STYLE = "icon_stacked_signal_style"
+    /** 0: the host's standalone label beside the bars; 1: each SIM's label drawn at its own row. */
+    const val KEY_ICON_STACKED_TYPE_LABEL_STYLE = "icon_stacked_type_label_style"
+    /** dp added to every artwork's gap between bars ([StackedSpacing.BAR_GAP_RANGE_DP]). */
+    const val KEY_ICON_STACKED_BAR_GAP = "icon_stacked_bar_gap_dp"
+    /** Per-row label to bars gap in dp ([StackedSpacing.TYPE_GAP_RANGE_DP]). */
+    const val KEY_ICON_STACKED_TYPE_GAP = "icon_stacked_type_gap_dp"
     const val KEY_ICON_STACKED_ENABLED = "icon_stacked_enabled"
     const val KEY_ICON_STACKED_WEIGHT = "icon_tuner_stacked_weight"
     const val KEY_ICON_STACKED_ALPHA_FG = "icon_tuner_stacked_icon_alpha_fg"
