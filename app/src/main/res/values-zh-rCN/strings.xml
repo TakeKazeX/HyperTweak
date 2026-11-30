@@ -1385,6 +1385,9 @@
     <string name="powerkeeper_block_whitelist_restore_summary">阻止电量与性能把应用改回「无限制」后台使用，包括其内置的微信、QQ、时钟名单；它自己临时移出的应用仍可恢复。已在白名单中的应用需在系统设置里手动改回一次</string>
     <string name="power_save_exit_charging_summary">接电时关闭，拔电后按电量切换；充电时仍可手动开启</string>
     <string name="settings_launcher_section">系统桌面</string>
+    <string name="settings_launcher_home_section">桌面</string>
+    <string name="settings_launcher_widgets_section">小部件</string>
+    <string name="settings_launcher_recents_section">最近任务</string>
     <string name="settings_launcher_summary">桌面布局与返回手势</string>
     <string name="settings_recents_clear_button_title">隐藏最近任务清理按钮</string>
     <string name="settings_recents_hide_status_bar_title">最近任务隐藏状态栏</string>

@@ -1,13 +1,17 @@
 package com.takekazex.hypertweak.ui.page.launcher
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.BackGestureKeys
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -68,21 +72,65 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
     ) {
         MissingScopeCard("com.miui.home", "com.miui.voiceassist")
 
-        AppSection(title = stringResource(R.string.settings_xiaoai_section)) {
-            SwitchPreference(
-                checked = xiaoaiOptions,
-                onCheckedChange = {
-                    xiaoaiOptions = it
-                    settingsStore.putBoolean(PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, it)
-                    services.nativeRules.publish(context, hideRecentsClearButton, xiaoaiOptions = it)
-                },
-                title = stringResource(R.string.settings_xiaoai_gesture_options_title),
-                summary = stringResource(R.string.settings_xiaoai_gesture_options_summary)
-            )
+        if (PlatformLevel.isOs4) {
+            AppSection(title = stringResource(R.string.settings_launcher_home_section)) {
+                ArrowPreference(title = stringResource(R.string.desktop_icon_title),
+                    summary = stringResource(R.string.desktop_icon_entry_summary), onClick = onNavigateToDesktopIconSize)
+                ArrowPreference(title = stringResource(R.string.dock_title),
+                    summary = stringResource(R.string.dock_summary), onClick = onNavigateToDockBackground)
+                SwitchPreference(
+                    checked = workspaceLoop,
+                    onCheckedChange = { workspaceLoop = it },
+                    title = stringResource(R.string.settings_launcher_workspace_loop_title),
+                    summary = stringResource(R.string.settings_launcher_workspace_loop_summary)
+                )
+                SwitchPreference(
+                    checked = badgeIconColor,
+                    onCheckedChange = { badgeIconColor = it },
+                    title = stringResource(R.string.settings_launcher_badge_icon_color_title),
+                    summary = stringResource(R.string.settings_launcher_badge_icon_color_summary)
+                )
+                SwitchPreference(
+                    checked = smallWindowMenu,
+                    onCheckedChange = { smallWindowMenu = it },
+                    title = stringResource(R.string.settings_launcher_small_window_menu_title),
+                    summary = stringResource(R.string.settings_launcher_small_window_menu_summary)
+                )
+                SwitchPreference(
+                    checked = shareAppMenu,
+                    onCheckedChange = { shareAppMenu = it },
+                    title = stringResource(R.string.settings_launcher_share_app_menu_title),
+                    summary = stringResource(R.string.settings_launcher_share_app_menu_summary)
+                )
+            }
+
+            AppSection(title = stringResource(R.string.settings_launcher_widgets_section)) {
+                SwitchPreference(
+                    checked = assistantWidgets,
+                    onCheckedChange = {
+                        assistantWidgets = it
+                        settingsStore.putBoolean(PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT, it)
+                        services.nativeRules.publish(context, hideRecentsClearButton,
+                            assistantWidgets = it)
+                    },
+                    title = stringResource(R.string.settings_assistant_android_widgets_title),
+                    summary = stringResource(R.string.settings_assistant_android_widgets_summary)
+                )
+                SwitchPreference(
+                    checked = widgetStack,
+                    onCheckedChange = {
+                        widgetStack = it
+                        settingsStore.putBoolean(PlatformSettingsKeys.KEY_ANDROID_WIDGET_STACK, it)
+                        services.nativeRules.publish(context, hideRecentsClearButton, widgetStack = it)
+                    },
+                    title = stringResource(R.string.settings_android_widget_stack_title),
+                    summary = stringResource(R.string.settings_android_widget_stack_summary)
+                )
+            }
         }
 
-        // Preserve the launcher controls' original platform gates.
-        AppSection(title = stringResource(R.string.settings_launcher_section)) {
+        // Only the cleanup button predates OS4; the rest keep their OS4 gate.
+        AppSection(title = stringResource(R.string.settings_launcher_recents_section)) {
             SwitchPreference(
                 checked = hideRecentsClearButton,
                 onCheckedChange = {
@@ -129,72 +177,20 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     title = stringResource(R.string.settings_recents_header_hide_title_title),
                     summary = stringResource(R.string.settings_recents_header_hide_title_summary)
                 )
-                ArrowPreference(title = stringResource(R.string.desktop_icon_title),
-                    summary = stringResource(R.string.desktop_icon_entry_summary), onClick = onNavigateToDesktopIconSize)
-                ArrowPreference(title = stringResource(R.string.dock_title),
-                    summary = stringResource(R.string.dock_summary), onClick = onNavigateToDockBackground)
-                SwitchPreference(
-                    checked = workspaceLoop,
-                    onCheckedChange = { workspaceLoop = it },
-                    title = stringResource(R.string.settings_launcher_workspace_loop_title),
-                    summary = stringResource(R.string.settings_launcher_workspace_loop_summary)
-                )
-                SwitchPreference(
-                    checked = badgeIconColor,
-                    onCheckedChange = { badgeIconColor = it },
-                    title = stringResource(R.string.settings_launcher_badge_icon_color_title),
-                    summary = stringResource(R.string.settings_launcher_badge_icon_color_summary)
-                )
-                SwitchPreference(
-                    checked = assistantWidgets,
-                    onCheckedChange = {
-                        assistantWidgets = it
-                        settingsStore.putBoolean(PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT, it)
-                        services.nativeRules.publish(context, hideRecentsClearButton,
-                            assistantWidgets = it)
-                    },
-                    title = stringResource(R.string.settings_assistant_android_widgets_title),
-                    summary = stringResource(R.string.settings_assistant_android_widgets_summary)
-                )
-                SwitchPreference(
-                    checked = widgetStack,
-                    onCheckedChange = {
-                        widgetStack = it
-                        settingsStore.putBoolean(PlatformSettingsKeys.KEY_ANDROID_WIDGET_STACK, it)
-                        services.nativeRules.publish(context, hideRecentsClearButton, widgetStack = it)
-                    },
-                    title = stringResource(R.string.settings_android_widget_stack_title),
-                    summary = stringResource(R.string.settings_android_widget_stack_summary)
-                )
-                SwitchPreference(
-                    checked = smallWindowMenu,
-                    onCheckedChange = { smallWindowMenu = it },
-                    title = stringResource(R.string.settings_launcher_small_window_menu_title),
-                    summary = stringResource(R.string.settings_launcher_small_window_menu_summary)
-                )
-                SwitchPreference(
-                    checked = shareAppMenu,
-                    onCheckedChange = { shareAppMenu = it },
-                    title = stringResource(R.string.settings_launcher_share_app_menu_title),
-                    summary = stringResource(R.string.settings_launcher_share_app_menu_summary)
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.settings_opened_folder_restart_title),
-                    summary = stringResource(R.string.settings_opened_folder_restart_summary),
-                    enabled = !restartInProgress(RestartScopeSelection(miuiHome = true)),
-                    onClick = {
-                        settingsStore.flush()
-                        services.restarts.restartScope(
-                            context = context,
-                            coroutineScope = coroutineScope,
-                            selection = RestartScopeSelection(miuiHome = true),
-                            onCompleted = { completed ->
-                                handleRestartedScopes(completed)
-                            },
-                        )
-                    }
-                )
             }
+        }
+
+        AppSection(title = stringResource(R.string.settings_xiaoai_section)) {
+            SwitchPreference(
+                checked = xiaoaiOptions,
+                onCheckedChange = {
+                    xiaoaiOptions = it
+                    settingsStore.putBoolean(PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, it)
+                    services.nativeRules.publish(context, hideRecentsClearButton, xiaoaiOptions = it)
+                },
+                title = stringResource(R.string.settings_xiaoai_gesture_options_title),
+                summary = stringResource(R.string.settings_xiaoai_gesture_options_summary)
+            )
         }
 
         if (PlatformLevel.isOs4) {
@@ -306,6 +302,27 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     enabled = backOptionsAvailable && backGestureEnabled,
                     onCheckedChange = {
                         crossTaskWallpaper = it
+                    }
+                )
+            }
+        }
+        if (PlatformLevel.isOs4) {
+            Spacer(Modifier.height(12.dp))
+            AppSection {
+                ArrowPreference(
+                    title = stringResource(R.string.settings_opened_folder_restart_title),
+                    summary = stringResource(R.string.settings_opened_folder_restart_summary),
+                    enabled = !restartInProgress(RestartScopeSelection(miuiHome = true)),
+                    onClick = {
+                        settingsStore.flush()
+                        services.restarts.restartScope(
+                            context = context,
+                            coroutineScope = coroutineScope,
+                            selection = RestartScopeSelection(miuiHome = true),
+                            onCompleted = { completed ->
+                                handleRestartedScopes(completed)
+                            },
+                        )
                     }
                 )
             }

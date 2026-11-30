@@ -1391,6 +1391,9 @@
     <string name="powerkeeper_block_whitelist_restore_summary">Stop Battery &amp; performance from putting apps back to unrestricted background use, including its built-in WeChat, QQ and Clock list. Apps it removed itself can still return. Apps already allowlisted need one manual change in Settings</string>
     <string name="power_save_exit_charging_summary">Turn off when plugged in and switch by battery level when unplugged; manual control remains available</string>
     <string name="settings_launcher_section">System Launcher</string>
+    <string name="settings_launcher_home_section">Home screen</string>
+    <string name="settings_launcher_widgets_section">Widgets</string>
+    <string name="settings_launcher_recents_section">Recents</string>
     <string name="settings_launcher_summary">Launcher layout and back gestures</string>
     <string name="settings_recents_clear_button_title">Hide recent-apps cleanup button</string>
     <string name="settings_recents_hide_status_bar_title">Hide status bar in recents</string>
