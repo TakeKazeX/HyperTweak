@@ -58,6 +58,9 @@ internal fun SignalStyleSection(
     typeLabelStyle: Int,
     barGap: Float,
     typeGap: Float,
+    sizePercent: Int,
+    marginStart: Float,
+    marginEnd: Float,
     weight: Float,
     mobileRowStyle: Int,
     onChange: (String, Any) -> Unit
@@ -100,6 +103,22 @@ internal fun SignalStyleSection(
                 valueLabel = { dp -> if (dpStep(dp) == 0f) "0 dp" else "%+.1f dp".format(Locale.ROOT, dpStep(dp)) },
                 keyPoints = listOf(StackedSpacing.DEFAULT_BAR_GAP_DP)
             ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, it) }
+            SliderRow(
+                stringResource(R.string.icon_stacked_size),
+                StackedSpacing.size(sizePercent).toFloat(), StackedSpacing.SIZE_RANGE_PERCENT.first.toFloat(),
+                StackedSpacing.SIZE_RANGE_PERCENT.last.toFloat(),
+                normalize = { (it / 5f).roundToInt() * 5f },
+                valueLabel = { "${it.roundToInt()}%" },
+                keyPoints = listOf(StackedSpacing.DEFAULT_SIZE_PERCENT.toFloat())
+            ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_SIZE, it.roundToInt()) }
+            DpMarginSliders(
+                start = StackedSpacing.margin(marginStart), end = StackedSpacing.margin(marginEnd),
+                range = StackedSpacing.MARGIN_RANGE_DP, default = StackedSpacing.DEFAULT_MARGIN_DP,
+                titles = R.string.icon_stacked_margin_start to R.string.icon_stacked_margin_end,
+                startKey = IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START,
+                endKey = IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END,
+                onChange = onChange
+            )
         }
         // Capsule only; Duo's expanded stacked destination always keeps the host's standalone label.
         val capsule = SignalSvgStyle.fromStored(artworkStyle) == SignalSvgStyle.CAPSULE
@@ -329,6 +348,9 @@ internal fun CellularTypeSection(
     typeOrder: Int,
     hideWhenDisconnected: Boolean,
     small5GaEnabled: Boolean,
+    rowTypeLabels: Boolean,
+    marginStart: Float,
+    marginEnd: Float,
     onChange: (String, Any) -> Unit
 ) {
     // Stacked bars always pair with the native standalone label, so it is forced on there.
@@ -343,6 +365,17 @@ internal fun CellularTypeSection(
             ),
             enabled = !stacked
         ) { onChange(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SINGLE, it) }
+        // Per-row labels mask the whole native row, so the standalone label has no box to move.
+        MiuixExpandableContent(visible = separate && !rowTypeLabels) {
+            DpMarginSliders(
+                start = StackedSpacing.typeMargin(marginStart), end = StackedSpacing.typeMargin(marginEnd),
+                range = StackedSpacing.TYPE_MARGIN_RANGE_DP, default = StackedSpacing.DEFAULT_TYPE_MARGIN_DP,
+                titles = R.string.icon_type_margin_start to R.string.icon_type_margin_end,
+                startKey = IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START,
+                endKey = IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END,
+                onChange = onChange
+            )
+        }
         OverlayDropdownPreference(
             title = stringResource(R.string.icon_cellular_type_swap),
             summary = stringResource(
@@ -632,3 +665,22 @@ private fun DuoSizeRow(slider: SliderEditState, onChange: (Int) -> Unit) {
 
 /** Spacing sliders move in 0.1 dp steps. */
 private fun dpStep(value: Float): Float = (value * 10f).roundToInt() / 10f
+
+/** Start/end dp sliders snapping to 0.1 dp, with a magnet at the default. */
+@Composable
+private fun DpMarginSliders(
+    start: Float,
+    end: Float,
+    range: ClosedFloatingPointRange<Float>,
+    default: Float,
+    titles: Pair<Int, Int>,
+    startKey: String,
+    endKey: String,
+    onChange: (String, Any) -> Unit
+) {
+    val label = { dp: Float -> if (dpStep(dp) == 0f) "0 dp" else "%+.1f dp".format(Locale.ROOT, dpStep(dp)) }
+    SliderRow(stringResource(titles.first), start, range.start, range.endInclusive,
+        normalize = ::dpStep, valueLabel = label, keyPoints = listOf(default)) { onChange(startKey, it) }
+    SliderRow(stringResource(titles.second), end, range.start, range.endInclusive,
+        normalize = ::dpStep, valueLabel = label, keyPoints = listOf(default)) { onChange(endKey, it) }
+}

@@ -36,6 +36,7 @@ internal data class DebugSetting(val key: String, val type: String, val default:
         key == "systemui_control_center_tile_message_duration_ms" -> 0..5000
         key == "lockscreen_charging_detail_interval_ms" -> 1000..10000
         key == "icon_duo_size" -> 16..32
+        key == "icon_stacked_size_percent" -> com.takekazex.hypertweak.settings.contract.StackedSpacing.SIZE_RANGE_PERCENT
         key.startsWith("icon_duo_") && key.endsWith("_scale") -> 50..150
         key == "update_check_interval" -> 0..3
         key == "debug_log_level" -> 2..7
@@ -50,6 +51,8 @@ internal data class DebugSetting(val key: String, val type: String, val default:
         key == "icon_tuner_stacked_weight" -> 0f..1f
         key == "icon_stacked_bar_gap_dp" -> com.takekazex.hypertweak.settings.contract.StackedSpacing.BAR_GAP_RANGE_DP
         key == "icon_stacked_type_gap_dp" -> com.takekazex.hypertweak.settings.contract.StackedSpacing.TYPE_GAP_RANGE_DP
+        key.startsWith("icon_stacked_margin_") -> com.takekazex.hypertweak.settings.contract.StackedSpacing.MARGIN_RANGE_DP
+        key.startsWith("icon_cellular_type_margin_") -> com.takekazex.hypertweak.settings.contract.StackedSpacing.TYPE_MARGIN_RANGE_DP
         key.startsWith("icon_tuner_wifi_padding_") -> 0f..24f
         else -> null
     }

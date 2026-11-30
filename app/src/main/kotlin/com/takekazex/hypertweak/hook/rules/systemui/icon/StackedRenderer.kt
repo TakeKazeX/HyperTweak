@@ -71,6 +71,9 @@ internal object StackedRenderer : IconRenderer() {
     private val settingIconStackedWeight by hookSetting(0f) { Preferences.iconConfig().stacked.stackedWeight }
     private val settingBarGap by hookSetting(StackedSpacing.DEFAULT_BAR_GAP_DP) { Preferences.iconConfig().stacked.barGap }
     private val settingTypeGap by hookSetting(StackedSpacing.DEFAULT_TYPE_GAP_DP) { Preferences.iconConfig().stacked.typeGap }
+    private val settingSize by hookSetting(StackedSpacing.DEFAULT_SIZE_PERCENT) { Preferences.iconConfig().stacked.sizePercent }
+    private val settingMarginStart by hookSetting(StackedSpacing.DEFAULT_MARGIN_DP) { Preferences.iconConfig().stacked.marginStart }
+    private val settingMarginEnd by hookSetting(StackedSpacing.DEFAULT_MARGIN_DP) { Preferences.iconConfig().stacked.marginEnd }
     private val settingRowTypeLabels by hookSetting(null as StackedTypeLabels.Style?) {
         val config = Preferences.iconConfig()
         if (!config.stackedRowTypeLabels) return@hookSetting null
@@ -100,7 +103,6 @@ internal object StackedRenderer : IconRenderer() {
     private const val SIGNAL_ALPHA_FG = 1f
     private const val SIGNAL_ALPHA_BG = 0.4f
     private const val SIGNAL_ALPHA_ERROR = 0.2f
-    private const val SIGNAL_SCALE = 1f
     private const val SIGNAL_PADDING_START_PX = 0
     private const val SIGNAL_PADDING_END_PX = 0
 
@@ -144,6 +146,9 @@ internal object StackedRenderer : IconRenderer() {
     private var renderStacked by generationState { false }
     private var currentStyle by generationState { -1 }
     private var currentBarGap by generationState { StackedSpacing.DEFAULT_BAR_GAP_DP }
+    private var currentSize by generationState { StackedSpacing.DEFAULT_SIZE_PERCENT }
+    private val holderLayout = StackedHolderLayout(this, SLOT_STACKED)
+    init { generationCleanup { HostAccess.onMain { holderLayout.retire() } } }
     private val panelMotions = generationMainResource(IdentityHashMap<Any, StackedPanelMotion>()) { it.clear() }
     private var slotIndices: Map<Int, Int> by generationState { emptyMap() }
     private var publishedSignalRows: List<DuoSignalRow> by generationState { emptyList() }
@@ -252,6 +257,7 @@ internal object StackedRenderer : IconRenderer() {
         renderStacked = settingIconStackedEnabled
         currentStyle = settingIconStackedSignalStyle
         currentBarGap = settingBarGap
+        currentSize = settingSize
         // Installed while every option is off too: the exposed flows are then already bound, so a
         // SIM-hiding toggle only re-applies the mask and the host binder animates the row in place.
         enabled = true
@@ -262,6 +268,8 @@ internal object StackedRenderer : IconRenderer() {
         // Without the type-only row the stacked bars would stand alone, losing the 5G text.
         if (renderStacked && !SlotMaskApplier.typeOnlyInstalled) renderStacked = false
         hookPanelMotion()
+        holderLayout.install()
+        updateHolderLayout()
         HandoverCoordinator.registerStacked(this, ::duoSignalTarget)
         MobileSignalHub.subscribe(this, ::onMobileState)
         hostContext?.let { scheduleSignalAssetsLoad(generation.get()) }
@@ -279,14 +287,18 @@ internal object StackedRenderer : IconRenderer() {
             dataFirst = settingIconMobileRowStyle == 1
             options = IconTunerOptions.snapshot()
             renderStacked = settingIconStackedEnabled && SlotMaskApplier.typeOnlyInstalled
-            // Bar spacing rewrites the artwork source, so a spacing change reloads it.
-            if (currentStyle != settingIconStackedSignalStyle || currentBarGap != settingBarGap) {
+            // Bar spacing rewrites the artwork source in units of the icon height, so a spacing or
+            // size change reloads it.
+            if (currentStyle != settingIconStackedSignalStyle || currentBarGap != settingBarGap ||
+                currentSize != settingSize) {
                 currentStyle = settingIconStackedSignalStyle
                 currentBarGap = settingBarGap
+                currentSize = settingSize
                 assetLoads.advance(SignalSvgStyle.fromStored(currentStyle))
                 scheduleSignalAssetsLoad(generation.get())
             }
             if (!renderStacked) restoreNative()
+            updateHolderLayout()
             renderCurrent()
             DebugLog.i(TAG, "mobile signal settings refreshed render=$renderStacked dataFirst=$dataFirst " +
                 "visibility=$networkVisibility")
@@ -564,10 +576,18 @@ internal object StackedRenderer : IconRenderer() {
         return null
     }
 
-    /** dp converted to fractions of the rendered icon height, the unit the artwork scales by. */
+    /** dp converted to fractions of the rendered (sized) icon height, the unit the artwork scales by. */
     private fun dpFraction(dp: Float): Float {
         val context = hostContext ?: return 0f
-        return dp * context.resources.displayMetrics.density / renderIconHeight(context).coerceAtLeast(1)
+        return dp * context.resources.displayMetrics.density /
+            (renderIconHeight(context) * sizeScale()).coerceAtLeast(1f)
+    }
+
+    private fun sizeScale(): Float = StackedSpacing.size(settingSize) / 100f
+
+    private fun updateHolderLayout() {
+        holderLayout.update(enabled && renderStacked, StackedSpacing.margin(settingMarginStart),
+            StackedSpacing.margin(settingMarginEnd))
     }
 
     private fun typeGapFraction(): Float = dpFraction(settingTypeGap)
@@ -651,7 +671,7 @@ internal object StackedRenderer : IconRenderer() {
         val height = renderIconHeight(context)
         return IconSvgRenderConfig(
             iconHeightPx = height.coerceIn(1, 512),
-            scale = SIGNAL_SCALE,
+            scale = sizeScale(),
             alphaFg = SIGNAL_ALPHA_FG,
             alphaBg = SIGNAL_ALPHA_BG,
             alphaError = SIGNAL_ALPHA_ERROR,

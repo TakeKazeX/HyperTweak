@@ -70,6 +70,11 @@ object IconSettingsKeys {
     const val KEY_ICON_STACKED_BAR_GAP = "icon_stacked_bar_gap_dp"
     /** Per-row label to bars gap in dp ([StackedSpacing.TYPE_GAP_RANGE_DP]). */
     const val KEY_ICON_STACKED_TYPE_GAP = "icon_stacked_type_gap_dp"
+    const val KEY_ICON_STACKED_SIZE = "icon_stacked_size_percent"
+    const val KEY_ICON_STACKED_MARGIN_START = "icon_stacked_margin_start_dp"
+    const val KEY_ICON_STACKED_MARGIN_END = "icon_stacked_margin_end_dp"
+    const val KEY_ICON_TYPE_MARGIN_START = "icon_cellular_type_margin_start_dp"
+    const val KEY_ICON_TYPE_MARGIN_END = "icon_cellular_type_margin_end_dp"
     const val KEY_ICON_STACKED_ENABLED = "icon_stacked_enabled"
     const val KEY_ICON_STACKED_WEIGHT = "icon_tuner_stacked_weight"
     const val KEY_ICON_STACKED_ALPHA_FG = "icon_tuner_stacked_icon_alpha_fg"

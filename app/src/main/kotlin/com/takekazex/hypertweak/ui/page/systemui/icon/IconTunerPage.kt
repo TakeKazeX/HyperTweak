@@ -327,6 +327,9 @@ fun IconTunerPage(onBack: () -> Unit, onNavigateToIconOrder: () -> Unit, onNavig
                     typeLabelStyle = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, 0),
                     barGap = pref(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, StackedSpacing.DEFAULT_BAR_GAP_DP),
                     typeGap = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, StackedSpacing.DEFAULT_TYPE_GAP_DP),
+                    sizePercent = pref(IconSettingsKeys.KEY_ICON_STACKED_SIZE, StackedSpacing.DEFAULT_SIZE_PERCENT),
+                    marginStart = pref(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START, StackedSpacing.DEFAULT_MARGIN_DP),
+                    marginEnd = pref(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END, StackedSpacing.DEFAULT_MARGIN_DP),
                     weight = pref(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT, 0f),
                     mobileRowStyle = pref(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE, 0),
                     onChange = onChange
@@ -367,6 +370,9 @@ fun IconTunerPage(onBack: () -> Unit, onNavigateToIconOrder: () -> Unit, onNavig
                     typeOrder = typeOrder,
                     hideWhenDisconnected = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_DISCONNECT, false),
                     small5GaEnabled = pref(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA, false),
+                    rowTypeLabels = config.stackedRowTypeLabels,
+                    marginStart = pref(IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START, StackedSpacing.DEFAULT_TYPE_MARGIN_DP),
+                    marginEnd = pref(IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END, StackedSpacing.DEFAULT_TYPE_MARGIN_DP),
                     typography = typography,
                     onChange = onChange
                 )

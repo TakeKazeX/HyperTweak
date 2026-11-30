@@ -18,6 +18,7 @@ import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
+import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.settings.contract.IconSettingsPreferencePolicy
 import com.takekazex.hypertweak.settings.contract.MobileTypeLabelStyle
 import com.takekazex.hypertweak.settings.contract.SmallMobileTypeLabel
@@ -56,12 +57,21 @@ internal object CellularTypeIconHooker : IconRenderer() {
         Preferences.iconConfig().boolean(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA)
     }
 
+    private val settingTypeMarginStart by hookSetting(StackedSpacing.DEFAULT_TYPE_MARGIN_DP) {
+        Preferences.iconConfig().cellular.typeMarginStart
+    }
+    private val settingTypeMarginEnd by hookSetting(StackedSpacing.DEFAULT_TYPE_MARGIN_DP) {
+        Preferences.iconConfig().cellular.typeMarginEnd
+    }
+
     private val typography = NativeMobileTypeTypography(this)
-    init { generationCleanup { HostAccess.onMain { typography.retire() } } }
+    private val margins = NativeTypeMargins(this)
+    init { generationCleanup { HostAccess.onMain { typography.retire(); margins.retire() } } }
     init {
         hostRecovery(HostRecoveryPhase.SOURCES, icons = true) {
             it.component?.let(::recoverOperatorConfig)
             typography.recover(it.views)
+            margins.recover(it.views)
         }
         hostRecovery(HostRecoveryPhase.ICONS, icons = true) {
             if (orderMode != 0) it.views.filterIsInstance<ViewGroup>()
@@ -114,6 +124,7 @@ internal object CellularTypeIconHooker : IconRenderer() {
 
         HostAccess.onMain {
             typography.retire()
+            margins.retire()
             val drawables = synchronized(modifiedDrawables) {
                 modifiedDrawables.keys.toList().also { modifiedDrawables.clear() }
             }
@@ -131,6 +142,7 @@ internal object CellularTypeIconHooker : IconRenderer() {
         small5GaEnabled = settingIconCellularTypeSmall5ga
 
         typography.install()
+        margins.install(StackedSpacing.typeMargin(settingTypeMarginStart), StackedSpacing.typeMargin(settingTypeMarginEnd))
         val configEnabled = forceSingle || useCustom
         if (!configEnabled && orderMode == 0 && !small5GaEnabled) {
             DebugLog.hookSkippedDebug(TAG, "CellularTypeIcon", "disabled")

@@ -1947,6 +1947,11 @@
     <string name="icon_stacked_type_label_style_per_row">Per SIM row</string>
     <string name="icon_stacked_bar_gap">Bar spacing</string>
     <string name="icon_stacked_type_gap">Type label spacing</string>
+    <string name="icon_stacked_size">Signal icon size</string>
+    <string name="icon_stacked_margin_start">Signal icon left margin</string>
+    <string name="icon_stacked_margin_end">Signal icon right margin</string>
+    <string name="icon_type_margin_start">Type label left margin</string>
+    <string name="icon_type_margin_end">Type label right margin</string>
     <string name="back_gesture_upstream_detection_disabled_title">Disable upstream detection</string>
     <string name="back_gesture_upstream_detection_disabled_summary">Skip upstream module detection and allow HyperTweak back gestures. If upstream is already running, disable it in LSPosed and restart the affected apps before switching.</string>
     <string name="shortcuts_pin_lsposed">Add LSPosed to home screen</string>

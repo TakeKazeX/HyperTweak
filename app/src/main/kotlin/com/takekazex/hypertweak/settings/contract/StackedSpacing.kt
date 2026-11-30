@@ -11,6 +11,26 @@ object StackedSpacing {
     const val DEFAULT_TYPE_GAP_DP = 2f
     val TYPE_GAP_RANGE_DP = 0f..5f
 
+    /** Stacked icon height as a percent of the host's status-bar icon height. */
+    const val DEFAULT_SIZE_PERCENT = 100
+    val SIZE_RANGE_PERCENT = 60..130
+
+    /** Transparent space beside the stacked icon; the host lays icons out with no margins. */
+    const val DEFAULT_MARGIN_DP = 0f
+    val MARGIN_RANGE_DP = 0f..8f
+
+    /** Layout margins of the standalone type label; negative pulls it towards its neighbours. */
+    const val DEFAULT_TYPE_MARGIN_DP = 0f
+    val TYPE_MARGIN_RANGE_DP = -4f..8f
+
+    fun size(value: Int): Int = value.coerceIn(SIZE_RANGE_PERCENT)
+
+    fun margin(value: Float): Float =
+        value.takeIf(Float::isFinite)?.coerceIn(MARGIN_RANGE_DP) ?: DEFAULT_MARGIN_DP
+
+    fun typeMargin(value: Float): Float =
+        value.takeIf(Float::isFinite)?.coerceIn(TYPE_MARGIN_RANGE_DP) ?: DEFAULT_TYPE_MARGIN_DP
+
     fun barGap(value: Float): Float =
         value.takeIf(Float::isFinite)?.coerceIn(BAR_GAP_RANGE_DP) ?: DEFAULT_BAR_GAP_DP
 

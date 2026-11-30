@@ -73,6 +73,8 @@ data class CellularIconConfig internal constructor(val values: Map<String, Any>)
     val cellularTypeSmall5ga: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA) as Boolean
     val stackedTypeHideDisconnect: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_DISCONNECT) as Boolean
     val cellularTypeKeepOnWifi: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_KEEP_ON_WIFI) as Boolean
+    val typeMarginStart: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START) as Float
+    val typeMarginEnd: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END) as Float
 }
 
 @ConsistentCopyVisibility
@@ -121,6 +123,9 @@ data class StackedIconConfig internal constructor(val values: Map<String, Any>) 
     val typeLabelStyle: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE) as Int
     val barGap: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP) as Float
     val typeGap: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP) as Float
+    val sizePercent: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_SIZE) as Int
+    val marginStart: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START) as Float
+    val marginEnd: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END) as Float
 }
 
 @ConsistentCopyVisibility
@@ -300,7 +305,9 @@ internal object IconConfigReload {
             IconSettingsPreferencePolicy.stackedTypeLeading(oldCell.cellularTypeOrder) !=
             IconSettingsPreferencePolicy.stackedTypeLeading(newCell.cellularTypeOrder)) return null
         if (oldCell.cellularTypeOrder != newCell.cellularTypeOrder || oldCell.cellularTypeCustom != newCell.cellularTypeCustom ||
-            oldCell.cellularTypeCustomVal != newCell.cellularTypeCustomVal) effects += IndependentIconDomain.CELLULAR_TYPE
+            oldCell.cellularTypeCustomVal != newCell.cellularTypeCustomVal ||
+            oldCell.typeMarginStart != newCell.typeMarginStart || oldCell.typeMarginEnd != newCell.typeMarginEnd)
+            effects += IndependentIconDomain.CELLULAR_TYPE
         if (oldCell.cellularTypeSmall5ga != newCell.cellularTypeSmall5ga || oldCell.typeTypography != newCell.typeTypography ||
             oldCell.typeSizePercent != newCell.typeSizePercent || oldCell.typeWeight != newCell.typeWeight)
             effects += setOf(IndependentIconDomain.CELLULAR_TYPE, IndependentIconDomain.DUO, IndependentIconDomain.CONTROL_CENTER_HEADER)
@@ -398,6 +405,8 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA, false)
         put(IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_DISCONNECT, false)
         put(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_KEEP_ON_WIFI, false)
+        put(IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START, 0f) // StackedSpacing.DEFAULT_TYPE_MARGIN_DP
+        put(IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END, 0f)
         put(IconSettingsKeys.KEY_ICON_HIDE_WIFI_ACTIVITY, false)
         put(IconSettingsKeys.KEY_ICON_HIDE_WIFI_UNAVAILABLE, false)
         put(IconSettingsKeys.KEY_ICON_WIFI_ACTIVITY_RIGHT, false)
@@ -416,6 +425,9 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, 0)
         put(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, 0f) // StackedSpacing.DEFAULT_BAR_GAP_DP
         put(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, 2f) // StackedSpacing.DEFAULT_TYPE_GAP_DP
+        put(IconSettingsKeys.KEY_ICON_STACKED_SIZE, 100) // StackedSpacing.DEFAULT_SIZE_PERCENT
+        put(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START, 0f) // StackedSpacing.DEFAULT_MARGIN_DP
+        put(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END, 0f)
         put(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT, 0f)
         put(IconSettingsKeys.KEY_ICON_DUO_TOP_PERCENT, false)
         put(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_DOTS, false)
@@ -494,6 +506,11 @@ object IconConfigDecoder {
                     key == IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE -> SignalSvgStyle.fromStored(value as Int).storedValue
                     key == IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP -> StackedSpacing.barGap(value as Float)
                     key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP -> StackedSpacing.typeGap(value as Float)
+                    key == IconSettingsKeys.KEY_ICON_STACKED_SIZE -> StackedSpacing.size(value as Int)
+                    key == IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START ||
+                        key == IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END -> StackedSpacing.margin(value as Float)
+                    key == IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START ||
+                        key == IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END -> StackedSpacing.typeMargin(value as Float)
                     key == IconSettingsKeys.KEY_ICON_CC_CARRIER_HIDING -> CarrierRowVisibility.normalize(value as Int)
                     key == IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE ||
                         key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE -> (value as Int).takeIf { it in 0..1 } ?: 0
@@ -558,6 +575,8 @@ object IconConfigDecoder {
         IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA,
         IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_DISCONNECT,
         IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_KEEP_ON_WIFI,
+        IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START,
+        IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END,
     )
     private val wifiKeys: Set<String> = setOf(
         IconSettingsKeys.KEY_ICON_HIDE_WIFI_ACTIVITY,
@@ -584,6 +603,9 @@ object IconConfigDecoder {
         IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE,
         IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP,
         IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP,
+        IconSettingsKeys.KEY_ICON_STACKED_SIZE,
+        IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START,
+        IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END,
         IconSettingsKeys.KEY_ICON_STACKED_WEIGHT,
     )
     private val duoKeys: Set<String> = setOf(
