@@ -104,11 +104,12 @@ internal class LeftPanelMotion(private val onFrameStateChanged: () -> Unit) {
     /**
      * [sourcePicture]/[targetPicture] replace a view capture for a glyph drawn inside that view, in
      * the view's own coordinates; [targetAlpha] then replaces the target view's `alpha`.
+     * [sourceCrop] limits a live view capture of [source] to one part of it, in its local pixels.
      */
     fun update(root: ViewGroup, source: View, target: View, progress: Float,
                parkedTargetAlpha: Float? = null, sameArtwork: Boolean = false, sourcePicture: Picture? = null,
                targetPicture: Picture? = null, targetAlpha: EndpointAlpha? = null,
-               retainTargetUntilReady: Boolean = false): Boolean {
+               retainTargetUntilReady: Boolean = false, sourceCrop: RectF? = null): Boolean {
         if (!root.isAttachedToWindow || !source.isAttachedToWindow || !target.isAttachedToWindow ||
             root.width <= 0 || root.height <= 0 || source.width <= 0 || source.height <= 0 ||
             !signalEndpointVisible(target, root) || !progress.isFinite()) { clear(); return false }
@@ -134,7 +135,7 @@ internal class LeftPanelMotion(private val onFrameStateChanged: () -> Unit) {
         }
         if (abs(readTargetAlpha() - appliedTargetAlpha) > .001f) savedTargetAlpha = readTargetAlpha()
         val sourceReady = when {
-            sourcePicture == null -> sourceFrame.captureView(source)
+            sourcePicture == null -> sourceFrame.captureView(source, sourceCrop)
             this.sourcePicture === sourcePicture -> true
             else -> sourceFrame.capture(sourcePicture.width, sourcePicture.height) { it.drawPicture(sourcePicture) }
         }

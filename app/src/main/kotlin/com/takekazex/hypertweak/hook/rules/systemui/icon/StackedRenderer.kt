@@ -185,7 +185,6 @@ internal object StackedRenderer : IconRenderer() {
     private data class PublishedSignalPicture(val picture: Picture, val splitFraction: Float,
         val morphs: List<SignalBarMorph>, val barsSpan: ClosedFloatingPointRange<Float>? = null,
         val labeled: StackedTypeLabels.Labeled? = null)
-    private var labelSourceCache: Pair<List<Any>, PictureSource>? by generationState { null }
 
     private data class SignalAssets(
         val bindingGeneration: Long,
@@ -544,29 +543,23 @@ internal object StackedRenderer : IconRenderer() {
 
     /**
      * The per-row label of [subId] in the stacked holder under [row] (the fake control-center row
-     * during a pull), as a picture in that holder's pixels. The holder itself is masked by
-     * [StackedPanelMotion]; the carrier hand-over only borrows this geometry.
+     * during a pull): that holder cropped to the label's ink box, so the hand-over captures it with
+     * the host's live tint every frame. The holder itself is masked by [StackedPanelMotion]; the
+     * carrier hand-over only replays it.
      */
-    internal fun typeLabelSource(row: ViewGroup, subId: Int): PictureSource? {
+    internal fun typeLabelSource(row: ViewGroup, subId: Int): CroppedSource? {
         val labeled = publishedSignalPicture?.labeled ?: return null
         val index = publishedSignalRows.indexOfFirst { it.subId == subId }
-        val label = labeled.labels.getOrNull(index) ?: return null
+        val label = labeled.labelBounds.getOrNull(index) ?: return null
         val view = findSlot(row) ?: return null
         val drawable = view.drawable ?: return null
         val bounds = android.graphics.RectF(drawable.bounds)
         view.imageMatrix.mapRect(bounds)
         bounds.offset(view.paddingLeft.toFloat(), view.paddingTop.toFloat())
         if (bounds.isEmpty || view.width <= 0 || view.height <= 0) return null
-        val key = listOf(view, label, bounds, view.width, view.height)
-        labelSourceCache?.takeIf { it.first == key }?.let { return it.second }
-        val picture = Picture()
-        val canvas = picture.beginRecording(view.width, view.height)
-        try {
-            canvas.translate(bounds.left, bounds.top)
-            canvas.scale(bounds.width() / label.width, bounds.height() / label.height)
-            canvas.drawPicture(label)
-        } finally { picture.endRecording() }
-        return PictureSource(view, picture).also { labelSourceCache = key to it }
+        val crop = android.graphics.RectF(bounds.left + bounds.width() * label.left, bounds.top + bounds.height() * label.top,
+            bounds.left + bounds.width() * label.right, bounds.top + bounds.height() * label.bottom)
+        return CroppedSource(view, crop)
     }
 
     private fun findSlot(view: View): ImageView? {

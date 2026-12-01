@@ -134,7 +134,7 @@ internal class CarrierHandoverController(private val host: Host) {
                         ?.let { IconHostPorts.stackedTypeLabel(fakeRow, it) } else null
                     if (stacked != null) {
                         move(parts, parts.type, stacked.view, clamped, used, sources,
-                            sourcePicture = stacked.picture, suppressSource = false)
+                            sourceCrop = stacked.crop, suppressSource = false)
                     } else move(parts, parts.type, native, clamped, used, sources)
                 }
             }
@@ -147,7 +147,8 @@ internal class CarrierHandoverController(private val host: Host) {
     private fun move(
         parts: CarrierRowParts, target: ImageView, source: View?, value: Float,
         used: MutableSet<View>, sources: MutableSet<View>, composite: CarrierNativeGlyph? = null,
-        sourcePicture: android.graphics.Picture? = composite?.picture, suppressSource: Boolean = true
+        sourcePicture: android.graphics.Picture? = composite?.picture, sourceCrop: android.graphics.RectF? = null,
+        suppressSource: Boolean = true
     ) {
         if (source == null || !isUsable(source) || target in duoTargets ||
             target.visibility != View.VISIBLE || !isUsable(target)) return
@@ -159,7 +160,7 @@ internal class CarrierHandoverController(private val host: Host) {
             root, source, target, value,
             // The cellular endpoint is recolored for the carrier row even if it replays this view.
             sameArtwork = target.colorFilter == null && (target.drawable as? CarrierNativeGlyph)?.source === source,
-            sourcePicture = sourcePicture
+            sourcePicture = sourcePicture, sourceCrop = sourceCrop
         )
         val components = composite?.children
         if (!suppressSource) return

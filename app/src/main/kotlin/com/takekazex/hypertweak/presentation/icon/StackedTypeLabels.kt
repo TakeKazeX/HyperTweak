@@ -28,17 +28,18 @@ internal object StackedTypeLabels {
     private const val MAX_LABEL_LENGTH = 8
     /** Picture units per artwork height; text replays as vector commands at any bitmap size. */
     private const val PICTURE_HEIGHT = 100f
+    /** Anti-aliasing margin around a label's ink box, in picture units. */
+    private const val INK_PAD = 1.5f
     private val stackedBar = Regex("signal_([12])_[1-4]")
     private val singleBar = Regex("signal_[1-4]")
 
     /**
      * The composed artwork; the bars-only picture fills [barsStart]..[barsEnd] (fractions of the
-     * width), so the panel handover can morph the bars alone. [labels] holds each row's label alone,
-     * recorded on the same canvas as [picture], so it can travel to its carrier type label.
-     * [labelBounds] are each label's line box as fractions of [picture]'s width and height.
+     * width), so the panel handover can morph the bars alone. [labelBounds] are each label's ink box
+     * as fractions of [picture]'s width and height. Boxes of different rows never overlap, so a crop
+     * of the tinted holder to one box shows that row's label alone.
      */
-    class Labeled(val picture: Picture, val barsStart: Float, val barsEnd: Float, val labels: List<Picture?>,
-                  val labelBounds: List<RectF?>)
+    class Labeled(val picture: Picture, val barsStart: Float, val barsEnd: Float, val labelBounds: List<RectF?>)
 
     data class Style(
         val hideType: Boolean,
@@ -159,22 +160,38 @@ internal object StackedTypeLabels {
                 endRecording()
             }
         }
-        val labelPictures = parts.indices.map { index ->
-            if (parts[index].first == null) null else Picture().apply {
-                val canvas = beginRecording(width, PICTURE_HEIGHT.toInt())
-                try { drawLabel(canvas, index) } finally { endRecording() }
-            }
+        // Each row owns the band up to the midpoint of the gap to its neighbour; the font's line box
+        // (ascent/descent) would reach into the other row's glyphs.
+        val bands = rows.indices.map { index ->
+            val top = if (index == 0) 0f else (rows[index - 1].bottom + rows[index].top) / 2f
+            val bottom = if (index == rows.lastIndex) PICTURE_HEIGHT else (rows[index].bottom + rows[index + 1].top) / 2f
+            top to bottom
         }
+        val columnStart = if (rtl) barsEnd + gap / 2f else 0f
+        val columnEnd = if (rtl) width.toFloat() else column + gap / 2f
         val labelBounds = parts.indices.map { index ->
-            if (parts[index].first == null) null else {
-                val metrics = paints[index].fontMetrics
+            val (base, suffix) = parts[index]
+            if (base == null) null else {
+                val paint = paints[index]
                 val x = if (rtl) barsEnd + gap else column - widths[index]
                 val baseline = rows[index].bottom
-                RectF(x / width, (baseline + metrics.ascent) / PICTURE_HEIGHT,
-                    (x + widths[index]) / width, (baseline + metrics.descent) / PICTURE_HEIGHT)
+                val ink = Rect().also { paint.getTextBounds(base, 0, base.length, it) }
+                val box = RectF(ink).apply { offset(x, baseline) }
+                if (suffix != null) {
+                    val suffixPaint = TextPaint(paint).apply { textSize *= MobileTypeLabelStyle.SMALL_5GA_SUFFIX_SCALE }
+                    val suffixInk = Rect().also { suffixPaint.getTextBounds(suffix, 0, suffix.length, it) }
+                    box.union(RectF(suffixInk).apply { offset(x + paint.measureText(base), baseline) })
+                }
+                val (bandTop, bandBottom) = bands[index]
+                RectF(
+                    (box.left - INK_PAD).coerceAtLeast(columnStart) / width,
+                    (box.top - INK_PAD).coerceAtLeast(bandTop) / PICTURE_HEIGHT,
+                    (box.right + INK_PAD).coerceAtMost(columnEnd) / width,
+                    (box.bottom + INK_PAD).coerceAtMost(bandBottom) / PICTURE_HEIGHT
+                )
             }
         }
-        return Labeled(composed, barsLeft / width, (barsLeft + barsWidth) / width, labelPictures, labelBounds)
+        return Labeled(composed, barsLeft / width, (barsLeft + barsWidth) / width, labelBounds)
     }
 
     private fun drawBars(canvas: Canvas, bars: Picture, left: Float, width: Float) {

@@ -5,8 +5,8 @@ import android.view.ViewGroup
 import android.view.View
 import android.content.Context
 
-/** A hand-over source drawn by [picture] in [view]'s local pixel coordinates. */
-internal class PictureSource(val view: View, val picture: android.graphics.Picture)
+/** A hand-over source: [view] as it draws itself (host tint included), clipped to [crop] in its local pixels. */
+internal class CroppedSource(val view: View, val crop: android.graphics.RectF)
 
 /** Cross-feature host capabilities, wired by the SystemUI composition root before attachment. */
 internal class IconHostServices {
@@ -62,7 +62,7 @@ internal class IconHostServices {
         /** The type-only row became unusable; the stacked takeover must re-evaluate. */
         val stackedTypeOnlyLost: () -> Unit = {},
         /** A per-row type label of the stacked holder under this row root, for that SIM. */
-        val stackedTypeLabel: (ViewGroup, Int) -> PictureSource? = { _, _ -> null }
+        val stackedTypeLabel: (ViewGroup, Int) -> CroppedSource? = { _, _ -> null }
     )
     private data class Owned(val owner: Any?, val binding: Binding)
     @Volatile private var current = Owned(null, Binding())
