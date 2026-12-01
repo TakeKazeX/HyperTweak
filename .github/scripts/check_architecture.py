@@ -138,6 +138,26 @@ def executor_violations(source):
     return [code.count("\n", 0, match.start()) + 1 for match in EXECUTOR_FACTORY.finditer(code)]
 
 
+# The module bundles its own kotlin/kotlinx/androidx copies and R8 renames them. A literal naming
+# one of those classes that meets Class.forName, ClassLoader.loadClass or a Class#getName comparison
+# is rewritten to the renamed copy, and the host-loader lookup then misses. Such names go through
+# HostClass, which proguard-rules.pro keeps out of inlining; so do one-line `type(name)` wrappers,
+# which R8 may inline.
+BUNDLED_CLASS_NAME = r'"(?:kotlin|kotlinx|androidx)\.[\w.$]*?[A-Z][\w$]*"'
+HOST_NAME_REWRITE = re.compile(
+    r'(?:\bClass\s*\.\s*forName|\.\s*loadClass)\s*\(\s*' + BUNDLED_CLASS_NAME
+    + r'|(?:\bgetName\(\)|\.\s*name)\s*(?:\.\s*equals\(\s*|[!=]=\s*)' + BUNDLED_CLASS_NAME
+    + r'|' + BUNDLED_CLASS_NAME + r'\s*(?:\.\s*equals\(|[!=]=)'
+    + r'|\bfun\s+\w+\(\s*(\w+)\s*:\s*String\s*\)[^=\n{]*=\s*Class\s*\.\s*forName\(\s*\1\s*,'
+    + r'|\bClass<\?>\s+\w+\(\s*String\s+(\w+)\s*\)[^{]*\{\s*return\s+Class\s*\.\s*forName\(\s*\2\s*,')
+
+
+def host_name_violations(source):
+    """Literals survive here on purpose; only comments are blanked."""
+    code = NON_CODE.sub(lambda match: match[0] if match[0][0] in "\"'" else " " * len(match[0]), source)
+    return [code.count("\n", 0, match.start()) + 1 for match in HOST_NAME_REWRITE.finditer(code)]
+
+
 # `firstOrNull` over declared members silently takes whichever match the runtime lists first.
 # New host member selection goes through HostSelect (exactly one match, ambiguity logged).
 # Remaining uses are hierarchy-walking/shared helpers or unverified host contracts; counts may only fall.
@@ -226,6 +246,9 @@ def main():
                 failures.extend(f"{path.relative_to(ROOT)}:{line}: Executors factory in hook code; "
                                 "use HookExecutors or generationWorker"
                                 for line in executor_violations(source))
+                failures.extend(f"{path.relative_to(ROOT)}:{line}: bundled-library class name reaches reflection "
+                                "directly; R8 rewrites it, so pass it through HostClass"
+                                for line in host_name_violations(source))
                 failures.extend(f"{path.relative_to(ROOT)}:{line}: kotlinx global dispatcher in hook code; "
                                 "use HookDispatchers.IO"
                                 for line in dispatcher_violations(source))

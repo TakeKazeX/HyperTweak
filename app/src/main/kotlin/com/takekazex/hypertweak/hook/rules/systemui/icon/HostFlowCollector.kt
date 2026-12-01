@@ -116,11 +116,7 @@ object HostFlowCollector {
             val secondLook = cachedCollectMethod
             if (secondLook != null && cachedLoader === loader) return secondLook
             val adapterClass = runCatching {
-                Class.forName(
-                    IconTunerFlows.hostClassName("com.android.systemui.util", "kotlin.JavaAdapter"),
-                    false,
-                    loader
-                )
+                Class.forName("com.android.systemui.util.kotlin.JavaAdapter", false, loader)
             }.getOrNull() ?: run {
                 DebugLog.hookSkipped(TAG, "SystemUI JavaAdapter", "class not found")
                 return null

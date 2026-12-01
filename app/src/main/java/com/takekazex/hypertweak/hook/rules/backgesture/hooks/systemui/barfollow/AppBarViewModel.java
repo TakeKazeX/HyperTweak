@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import java.lang.reflect.Constructor;
 
 import static com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow.AppBarContentPreparation.call;
@@ -19,8 +20,8 @@ final class AppBarViewModel {
         for (Constructor<?> candidate : type.getDeclaredConstructors()) {
             Class<?>[] p = candidate.getParameterTypes();
             if (p.length != 25 || p[0] != int.class
-                    || !p[21].getName().equals("kotlinx.coroutines.CoroutineScope")
-                    || !p[22].getName().equals("kotlinx.coroutines.CoroutineDispatcher")) continue;
+                    || !HostClass.isNamed(p[21], "kotlinx.coroutines.CoroutineScope")
+                    || !HostClass.isNamed(p[22], "kotlinx.coroutines.CoroutineDispatcher")) continue;
             if (contract != null) throw new NoSuchMethodException("Ambiguous native App ViewModel contract");
             contract = candidate;
         }
@@ -56,8 +57,8 @@ final class AppBarViewModel {
         for (Constructor<?> candidate : type.getDeclaredConstructors()) {
             Class<?>[] parameters = candidate.getParameterTypes();
             if (parameters.length != args.length || parameters[0] != int.class
-                    || !parameters[21].getName().equals("kotlinx.coroutines.CoroutineScope")
-                    || !parameters[22].getName().equals("kotlinx.coroutines.CoroutineDispatcher")) continue;
+                    || !HostClass.isNamed(parameters[21], "kotlinx.coroutines.CoroutineScope")
+                    || !HostClass.isNamed(parameters[22], "kotlinx.coroutines.CoroutineDispatcher")) continue;
             boolean matches = true;
             for (int i = 1; i < parameters.length; i++) matches &= parameters[i].isInstance(args[i]);
             if (!matches) continue;

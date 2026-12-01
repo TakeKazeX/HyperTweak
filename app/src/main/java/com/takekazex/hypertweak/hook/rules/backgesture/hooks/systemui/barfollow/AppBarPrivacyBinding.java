@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -207,7 +208,7 @@ final class AppBarPrivacyBinding implements AutoCloseable {
     private Map<Object, Object> prompts() throws ReflectiveOperationException {
         return (Map<Object, Object>) read(shared, "mPromptContainers");
     }
-    private Class<?> type(String name) throws ClassNotFoundException { return Class.forName(name, false, loader); }
+    private Class<?> type(String name) throws ClassNotFoundException { return HostClass.forName(name, loader); }
     private interface Cleanup { void run() throws ReflectiveOperationException; }
     private static void attempt(List<Throwable> failures, Cleanup cleanup) {
         try { cleanup.run(); }

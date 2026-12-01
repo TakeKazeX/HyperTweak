@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.aicr
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.hook.base.HostAccess
 import android.content.Context
 import android.graphics.drawable.Drawable
@@ -82,7 +83,7 @@ object AicrBrowserWhitelistHooker : StaticHooker() {
         val loadStates = vm.declaredMethods.single { candidate ->
             candidate.returnType == Any::class.java && candidate.parameterCount == 3 &&
                 candidate.parameterTypes[0] == String::class.java && candidate.parameterTypes[1] == List::class.java &&
-                candidate.parameterTypes[2].name == "kotlin.coroutines.jvm.internal.ContinuationImpl"
+                HostClass.isNamed(candidate.parameterTypes[2], "kotlin.coroutines.jvm.internal.ContinuationImpl")
         }.apply { isAccessible = true }
         val contextField = vm.declaredFields.single { Context::class.java.isAssignableFrom(it.type) }.apply { isAccessible = true }
         deoptimize(loadStates)
@@ -118,7 +119,7 @@ object AicrBrowserWhitelistHooker : StaticHooker() {
                     browsers.forEach { browser ->
                         val preference = preferences["$KEY#${browser.packageName}"] ?: return@forEach
                         val methods = preferenceMethods.computeIfAbsent(preference.javaClass) { type ->
-                            val base = generateSequence(type) { it.superclass }.single { it.name == "androidx.preference.Preference" }
+                            val base = generateSequence(type) { it.superclass }.single { HostClass.isNamed(it, "androidx.preference.Preference") }
                             val icon = base.declaredMethods.single {
                                 it.parameterTypes.contentEquals(arrayOf(Drawable::class.java)) && it.returnType == Void.TYPE
                             }.apply { isAccessible = true }

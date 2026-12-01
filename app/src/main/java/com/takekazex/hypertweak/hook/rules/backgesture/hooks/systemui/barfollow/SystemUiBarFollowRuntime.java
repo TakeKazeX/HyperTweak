@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.os.Build;
 import android.content.SharedPreferences;
 import android.os.IBinder;
@@ -932,8 +933,8 @@ return Boolean.TRUE;
         Method bind = binder.getDeclaredMethod("bind",
                 Class.forName("com.android.systemui.statusbar.phone.PhoneStatusBarView", false, loader),
                 Class.forName("com.android.systemui.statusbar.pipeline.shared.ui.viewmodel.HomeStatusBarViewModel", false, loader),
-                Class.forName("kotlin.jvm.functions.Function1", false, loader),
-                Class.forName("kotlin.jvm.functions.Function1", false, loader));
+                HostClass.forName("kotlin.jvm.functions.Function1", loader),
+                HostClass.forName("kotlin.jvm.functions.Function1", loader));
         if (bind.getReturnType() != void.class || !binder.getDeclaredField("mInjector").getType()
                 .getName().equals("com.android.systemui.statusbar.pipeline.shared.ui.binder.HomeStatusBarViewBinderInjector"))
             throw new NoSuchMethodException("Native Home status-bar bind contract changed");
@@ -991,7 +992,7 @@ return Boolean.TRUE;
             registerHook(factory, BAR_VIEW_FACTORY, this::configureAppBarViewFactory);
         Method darkState = Class.forName("com.android.systemui.statusbar.phone.data.repository.DarkIconRepositoryImpl", false, loader)
                 .getDeclaredMethod("darkState", int.class);
-        if (!darkState.getReturnType().getName().equals("kotlinx.coroutines.flow.StateFlow"))
+        if (!HostClass.isNamed(darkState.getReturnType(), "kotlinx.coroutines.flow.StateFlow"))
             throw new NoSuchMethodException("Native dark-state contract changed");
         if (!present.contains(BAR_DARK_STATE))
             registerHook(darkState, BAR_DARK_STATE, this::provideAppBarDarkState);

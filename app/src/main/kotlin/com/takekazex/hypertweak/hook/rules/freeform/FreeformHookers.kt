@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.freeform
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.PendingIntent
@@ -37,7 +38,7 @@ private val VOID = Void.TYPE
 internal abstract class FreeformHooker : StaticHooker() {
     protected val forceAllow by hookSetting(false) { Preferences.getBoolean(FreeformSettingsKeys.KEY_FORCE_ALLOW, false) }
 
-    protected fun host(name: String): Class<*> = Class.forName(name, false, classLoader)
+    protected fun host(name: String): Class<*> = HostClass.forName(name, classLoader)
 
     protected fun target(
         owner: String,

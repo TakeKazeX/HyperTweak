@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.app.Activity
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -38,7 +39,7 @@ internal object SecurityCenterPageRefresh {
         val listMethod = HostAccess.cached(manager.javaClass, "security-center:fragment-list", java.lang.reflect.Method::class.java) {
             SecurityCenterFragmentListContract.resolve(manager.javaClass)
         } ?: return false
-        val fragmentClass = Class.forName("androidx.fragment.app.Fragment", false, manager.javaClass.classLoader)
+        val fragmentClass = HostClass.forName("androidx.fragment.app.Fragment", manager.javaClass.classLoader)
         val fragments = SecurityCenterFragmentListContract.validate(listMethod.invoke(manager), fragmentClass) ?: return false
         return fragments.any { fragment ->
             if (fragment.javaClass.name in names) true

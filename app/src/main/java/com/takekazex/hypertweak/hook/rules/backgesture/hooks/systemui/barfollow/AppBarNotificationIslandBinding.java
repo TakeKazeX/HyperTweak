@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.os.Looper;
 import android.view.View;
 
@@ -79,14 +80,14 @@ final class AppBarNotificationIslandBinding implements AutoCloseable {
         listener = constructor.newInstance(1); // Native notification branch.
         write(listener, "this$0", monitor);
         write(monitor, "stateListener", listener);
-        Class<?> function = Class.forName("kotlin.jvm.functions.Function0", false, loader);
+        Class<?> function = HostClass.forName("kotlin.jvm.functions.Function0", loader);
         Object arrayFactory = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
             if (method.getName().equals("invoke")) return new int[2];
             if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
             if (method.getName().equals("equals")) return proxy == args[0];
             return "AppNotificationIslandLocation";
         });
-        Method lazy = Class.forName("kotlin.LazyKt__LazyJVMKt", false, loader).getMethod("lazy", function);
+        Method lazy = HostClass.forName("kotlin.LazyKt__LazyJVMKt", loader).getMethod("lazy", function);
         lazy.setAccessible(true);
         write(monitor, "locationArray$delegate", lazy.invoke(null, arrayFactory));
         attachment = new View.OnAttachStateChangeListener() {

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.content.Context
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -300,7 +301,7 @@ internal class NativeMediaIslandContract(private val owner: Class<*>) {
     }
 
     private fun provided(provider: Any?): Any? = provider?.let { providerGet.invoke(it) }
-    private fun type(name: String) = Class.forName(name, false, loader)
+    private fun type(name: String) = HostClass.forName(name, loader)
     private fun field(type: Class<*>, name: String) =
         HostAccess.requireInheritedField(type, name).apply { isAccessible = true }
     private fun method(type: Class<*>, name: String, vararg parameters: Class<*>) =

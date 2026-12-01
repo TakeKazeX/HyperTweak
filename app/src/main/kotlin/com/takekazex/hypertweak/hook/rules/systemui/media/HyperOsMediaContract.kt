@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.animation.Animator
 import android.content.Context
 import android.graphics.Outline
@@ -287,7 +288,7 @@ internal class HyperOsMediaContract private constructor(
 
     private fun resource(context: Context, name: String, type: String): Int =
         ResourceLookup.identifier(context.resources, name, type, "com.android.systemui").also { check(it != 0) }
-    private fun type(name: String): Class<*> = Class.forName(name, false, loader)
+    private fun type(name: String): Class<*> = HostClass.forName(name, loader)
     private fun field(type: Class<*>, name: String) =
         checkNotNull(HostAccess.field(type, name)) { "${type.name}.$name" }
     private fun method(type: Class<*>, name: String, vararg args: Class<*>) =

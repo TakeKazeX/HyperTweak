@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.TimeInterpolator
@@ -28,7 +29,7 @@ internal class HyperOsMediaModalEffects(
     private val loader: ClassLoader?,
     private val manager: Class<*>,
 ) {
-    private fun type(name: String) = Class.forName(name, false, loader)
+    private fun type(name: String) = HostClass.forName(name, loader)
 
     private val root = checkNotNull(HostAccess.field(manager, "mWindowView"))
     private val background = checkNotNull(HostAccess.field(manager, "mBlurBackground"))

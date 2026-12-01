@@ -13,7 +13,7 @@ import java.lang.reflect.Modifier
  * - [callMethodOrNull] walks the receiver's class chain (superclass private methods excluded,
  *   instance methods only), keeps the single most specific applicable overload, and returns null
  *   when none or several remain. Exceptions thrown by the invoked method propagate.
- * - [loadHostClassOrNull] uses `Class.forName(name, false, loader)`, then retries with the last
+ * - [loadHostClassOrNull] uses [HostClass.forName], then retries with the last
  *   `.` replaced by `$` for nested classes.
  */
 /** All declared constructors, made accessible. */
@@ -29,7 +29,7 @@ fun loadHostClass(name: String, loader: ClassLoader?): Class<*> =
     loadHostClassOrNull(name, loader) ?: throw ClassNotFoundException(name)
 
 private fun tryLoad(name: String, loader: ClassLoader?): Class<*>? = try {
-    Class.forName(name, false, loader)
+    HostClass.forName(name, loader)
 } catch (_: ClassNotFoundException) {
     null
 } catch (_: NoClassDefFoundError) {

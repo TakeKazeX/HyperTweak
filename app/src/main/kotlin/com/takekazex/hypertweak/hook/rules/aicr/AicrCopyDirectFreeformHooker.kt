@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.aicr
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -44,8 +45,8 @@ internal object AicrCopyDirectFreeformHooker : StaticHooker() {
             if (Modifier.isStatic(method.modifiers)) return false
             return if (cognition) {
                 method.returnType == Any::class.java &&
-                    method.parameterTypes.map { it.name } == listOf(
-                        AicrDefaultBrowserCache.TOOL_REQUEST, "kotlin.coroutines.Continuation",
+                    HostClass.namesMatch(
+                        method.parameterTypes, AicrDefaultBrowserCache.TOOL_REQUEST, "kotlin.coroutines.Continuation",
                     )
             } else {
                 method.returnType == Bundle::class.java &&

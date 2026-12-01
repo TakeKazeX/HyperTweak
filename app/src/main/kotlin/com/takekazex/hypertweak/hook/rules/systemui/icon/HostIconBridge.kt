@@ -206,11 +206,7 @@ class HostIconBridge(
     }.getOrDefault(false)
 
     private fun createStatusIcon(icon: Icon, description: CharSequence?): Any? = runCatching {
-        val statusIconClass = Class.forName(
-            IconTunerFlows.hostClassName("com.android.internal", "statusbar.StatusBarIcon"),
-            false,
-            hostClassLoader
-        )
+        val statusIconClass = Class.forName("com.android.internal.statusbar.StatusBarIcon", false, hostClassLoader)
         val typeClass = statusIconClass.declaredClasses.firstOrNull { it.simpleName == "Type" }
             ?: error("StatusBarIcon.Type not found")
         val shapeClass = statusIconClass.declaredClasses.firstOrNull { it.simpleName == "Shape" }
@@ -250,9 +246,7 @@ class HostIconBridge(
 
     private fun createHolder(): Any? = runCatching {
         val clazz = holderClass ?: Class.forName(
-            IconTunerFlows.hostClassName("com.android.systemui.statusbar.phone", "StatusBarIconHolder"),
-            false,
-            hostClassLoader
+            "com.android.systemui.statusbar.phone.StatusBarIconHolder", false, hostClassLoader
         ).also { holderClass = it }
         val constructor = holderCtor ?: runCatching {
             clazz.getDeclaredConstructor().apply { isAccessible = true }

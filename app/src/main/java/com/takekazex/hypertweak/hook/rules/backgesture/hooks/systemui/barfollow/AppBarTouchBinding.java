@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.graphics.Rect;
 import android.graphics.Region;
 import android.view.View;
@@ -68,7 +69,7 @@ final class AppBarTouchBinding implements AutoCloseable {
         }
         // SnapshotViewBinding releases its observer in the native detach callback.
     }
-    private Class<?> type(String name) throws ClassNotFoundException { return Class.forName(name, false, loader); }
+    private Class<?> type(String name) throws ClassNotFoundException { return HostClass.forName(name, loader); }
     static Object captured(Class<?> type, String[] fields, Object[] values) throws ReflectiveOperationException {
         Class<?>[] parameters = new Class<?>[fields.length];
         for (int i = 0; i < fields.length; i++) parameters[i] = type.getDeclaredField(fields[i]).getType();

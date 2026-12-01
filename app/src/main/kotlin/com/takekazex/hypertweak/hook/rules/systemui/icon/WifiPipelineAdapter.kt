@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.hook.base.HostSelect
 import android.annotation.SuppressLint
 import android.content.Context
@@ -195,7 +196,7 @@ object WifiPipelineAdapter : StaticHooker() {
                 DebugLog.hookSkipped(TAG, "$VM_CLASS#$name", "not found on host")
                 return
             }
-            if (getter.returnType.name != IconTunerFlows.hostClassName("kotlinx.coroutines.flow", returnType)) return
+            if (!HostClass.isNamed(getter.returnType, "kotlinx.coroutines.flow.$returnType")) return
             deoptimize(getter)
             VM_CLASS.replace("WifiViewModel", "LocationBasedWifiViewModel").toClassOrNull()
                 ?.let { HostAccess.method(it, name) }
@@ -215,7 +216,7 @@ object WifiPipelineAdapter : StaticHooker() {
         vmClass.declaredConstructors.singleOrNull { constructor ->
             constructor.parameterCount == 6 &&
                 constructor.parameterTypes[3].name.endsWith(".WifiInteractorImpl") &&
-                constructor.parameterTypes[4].name == IconTunerFlows.hostClassName("kotlinx.coroutines", "CoroutineScope")
+                HostClass.isNamed(constructor.parameterTypes[4], "kotlinx.coroutines.CoroutineScope")
         }?.hook {
             after { param ->
                 val interactor = param.args.getOrNull(3) ?: return@after

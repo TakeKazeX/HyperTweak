@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -76,7 +77,7 @@ object AonGestureSettingsHooker : StaticHooker() {
         val findPreference =
             HostAccess.requirePublicMethod(screenClass, "findPreference", CharSequence::class.java, accessible = false)
         val addPreference =
-            HostAccess.requirePublicMethod(screenClass, "addPreference", loader.loadClass("androidx.preference.Preference"), accessible = false)
+            HostAccess.requirePublicMethod(screenClass, "addPreference", HostClass.forName("androidx.preference.Preference", loader), accessible = false)
         // A Landing row 上下滑动屏幕 lives inside a (key-less) PreferenceCategory; add ours to the
         // first category if present so they render in the same group, otherwise to the screen root.
         val category = firstCategory(screenClass, loader, screen)
@@ -87,7 +88,7 @@ object AonGestureSettingsHooker : StaticHooker() {
                 setStatusSummary(existing, ctx, row)
                 continue
             }
-            val preference = loader.loadClass("androidx.preference.Preference")
+            val preference = HostClass.forName("androidx.preference.Preference", loader)
                 .getConstructor(Context::class.java)
                 .newInstance(ctx)
             val prefClass = preference.javaClass
@@ -104,7 +105,7 @@ object AonGestureSettingsHooker : StaticHooker() {
     }
 
     private fun firstCategory(screenClass: Class<*>, loader: ClassLoader, screen: Any): Any? {
-        val categoryClass = runCatching { loader.loadClass("androidx.preference.PreferenceCategory") }.getOrNull()
+        val categoryClass = runCatching { HostClass.forName("androidx.preference.PreferenceCategory", loader) }.getOrNull()
             ?: return null
         val count = HostAccess.requirePublicMethod(screenClass, "getPreferenceCount", accessible = false).invoke(screen) as Int
         val getPreference = HostAccess.requirePublicMethod(screenClass, "getPreference", Int::class.javaPrimitiveType, accessible = false)

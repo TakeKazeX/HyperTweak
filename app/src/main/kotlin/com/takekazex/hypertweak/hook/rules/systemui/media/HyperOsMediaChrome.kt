@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.content.Context
 import android.view.Gravity
 import android.view.View
@@ -18,7 +19,7 @@ internal class HyperOsMediaChrome(
     modalManagerType: Class<*>,
 ) {
     private val modal = HyperOsMediaModalEffects(loader, modalManagerType)
-    private fun type(name: String) = Class.forName(name, false, loader)
+    private fun type(name: String) = HostClass.forName(name, loader)
     private val indicator = type("miuix.miuixbasewidget.widget.PageIndicator")
     private val newIndicator = indicator.getConstructor(Context::class.java)
     private val int = Int::class.javaPrimitiveType!!

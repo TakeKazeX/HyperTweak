@@ -41,9 +41,8 @@ Trigger-height/position controls were removed at user request; saved values are
 ignored. SystemUI uses the native full-height region, and installation/reload asks
 WMS to recompute native exclusion once to clear strips from earlier generations.
 Graph queries borrow DexRuntime on its preparation worker; helper reflection uses
-HostAccess. Keep the narrow shared Kotlin/coroutine/Compose interface names in
-`app/proguard-rules.pro`: R8 otherwise rewrites host-loader reflection strings
-to module-private names (observed for Function1 in the first release smoke test).
+HostAccess. Kotlin/coroutine/Compose host classes load through `HostClass`
+(the `type()` wrappers included); see the architecture reference's R8 note.
 Retire window leases before reload, revoke Recents identities, detach
 connection/settings listeners, and recover the current WMS owner only on reload
 (never force the singleton during bootstrap). The optional windows and blur have

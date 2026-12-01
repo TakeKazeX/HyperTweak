@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.aicr
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
@@ -113,7 +114,7 @@ object AicrDefaultBrowserHooker : StaticHooker() {
             ) && method.returnType == Bundle::class.java
 
     internal fun isPanelDispatchShape(method: Method): Boolean =
-        method.parameterTypes.map { it.name } == listOf(AicrDefaultBrowserCache.TOOL_REQUEST, "kotlin.coroutines.Continuation") &&
+        HostClass.namesMatch(method.parameterTypes, AicrDefaultBrowserCache.TOOL_REQUEST, "kotlin.coroutines.Continuation") &&
             method.returnType == Any::class.java &&
             !java.lang.reflect.Modifier.isStatic(method.modifiers)
 

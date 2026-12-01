@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.content.Context;
 import android.os.Looper;
 import android.service.notification.StatusBarNotification;
@@ -103,7 +104,7 @@ final class AppBarNotificationIcons implements AutoCloseable {
     }
 
     private void install(ClassLoader loader) throws ReflectiveOperationException {
-        Class<?> function = Class.forName("kotlin.jvm.functions.Function1", false, loader);
+        Class<?> function = HostClass.forName("kotlin.jvm.functions.Function1", loader);
         Object block = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 switch (method.getName()) {
@@ -170,15 +171,15 @@ final class AppBarNotificationIcons implements AutoCloseable {
             throw new IllegalStateException("Notification view lifecycle already active");
         Class<?> container = Class.forName("com.android.systemui.statusbar.phone.NotificationIconContainer", false, loader);
         if (!container.isInstance(view)) throw new IllegalStateException("Unknown App notification container");
-        Class<?> continuation = Class.forName("kotlin.coroutines.Continuation", false, loader);
+        Class<?> continuation = HostClass.forName("kotlin.coroutines.Continuation", loader);
         Class<?> blockType = Class.forName("com.android.systemui.statusbar.notification.icon.ui.viewbinder."
                 + "NotificationIconContainerStatusBarViewBinder$bindWhileAttached$1$1", false, loader);
         Constructor<?> constructor = blockType.getDeclaredConstructor(int.class, binder.getClass(), container, continuation);
         constructor.setAccessible(true);
         Object block = constructor.newInstance(0, binder, view, null);
-        Class<?> function = Class.forName("kotlin.jvm.functions.Function3", false, loader);
+        Class<?> function = HostClass.forName("kotlin.jvm.functions.Function3", loader);
         Method invoke = function.getMethod("invoke", Object.class, Object.class, Object.class);
-        Object unit = Class.forName("kotlin.Unit", false, loader).getField("INSTANCE").get(null);
+        Object unit = HostClass.forName("kotlin.Unit", loader).getField("INSTANCE").get(null);
         Object ownedBlock = Proxy.newProxyInstance(loader, new Class<?>[]{function}, (proxy, method, args) -> {
             if (method.getDeclaringClass() == Object.class) {
                 if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
@@ -190,13 +191,13 @@ final class AppBarNotificationIcons implements AutoCloseable {
             try { return invoke.invoke(block, args); }
             catch (java.lang.reflect.InvocationTargetException failure) { throw failure.getCause(); }
         });
-        disposeBinding = Class.forName("kotlinx.coroutines.DisposableHandle", false, loader).getMethod("dispose");
+        disposeBinding = HostClass.forName("kotlinx.coroutines.DisposableHandle", loader).getMethod("dispose");
         // Invoke the same block as native bindWhileAttached, but retain its
         // attachment handle. Display 0 selects our private defaultDisplayViewStore.
         viewBinding = Class.forName("com.android.systemui.lifecycle.RepeatWhenAttachedKt", false, loader)
                 .getMethod("repeatWhenAttached$default", View.class,
-                        Class.forName("kotlin.coroutines.CoroutineContext", false, loader),
-                        Class.forName("kotlin.jvm.functions.Function3", false, loader), int.class)
+                        HostClass.forName("kotlin.coroutines.CoroutineContext", loader),
+                        HostClass.forName("kotlin.jvm.functions.Function3", loader), int.class)
                 .invoke(null, view, null, ownedBlock, 3);
     }
 
@@ -217,7 +218,7 @@ final class AppBarNotificationIcons implements AutoCloseable {
         Object island = call(read(component, "dynamicIslandPluginControllerProvider"), "get");
         Object icons = call(display, "statusBarNotificationIconsInteractor");
         Constructor<?> constructor = originalModel.getClass().getConstructor(
-                Class.forName("kotlin.coroutines.CoroutineContext", false, loader), originalInteractor.getClass(),
+                HostClass.forName("kotlin.coroutines.CoroutineContext", loader), originalInteractor.getClass(),
                 Class.forName("com.android.systemui.dump.DumpManager", false, loader), icons.getClass(), keyguard.getClass(),
                 observer.getClass(), Class.forName("com.android.systemui.shade.domain.interactor.ShadeInteractor", false, loader),
                 island.getClass());

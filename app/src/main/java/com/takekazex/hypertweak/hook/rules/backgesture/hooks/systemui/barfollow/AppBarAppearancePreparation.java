@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.animation.ValueAnimator;
 import android.os.Handler;
 import android.os.Looper;
@@ -204,7 +205,7 @@ final class AppBarAppearancePreparation implements AutoCloseable {
         catch (ReflectiveOperationException | RuntimeException failure) { failures.add(failure); }
     }
 
-    private Class<?> type(String name) throws ClassNotFoundException { return Class.forName(name, false, loader); }
+    private Class<?> type(String name) throws ClassNotFoundException { return HostClass.forName(name, loader); }
     private static Object read(Object owner, String name) throws ReflectiveOperationException {
         return AppBarContentPreparation.read(owner, name);
     }

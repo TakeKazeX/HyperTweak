@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.os.Looper;
 import android.view.View;
 
@@ -185,7 +186,7 @@ final class AppBarVisibilityBinding implements AutoCloseable {
         if (id == 0) throw new IllegalStateException("Missing native App visibility view " + name);
         return view.requireViewById(id);
     }
-    private Class<?> type(String name) throws ClassNotFoundException { return Class.forName(name, false, loader); }
+    private Class<?> type(String name) throws ClassNotFoundException { return HostClass.forName(name, loader); }
     private static void requireMain() {
         if (Looper.myLooper() != Looper.getMainLooper()) throw new IllegalStateException("Visibility requires main Looper");
     }

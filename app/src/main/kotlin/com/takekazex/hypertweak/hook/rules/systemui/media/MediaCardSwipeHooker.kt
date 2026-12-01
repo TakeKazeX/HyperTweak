@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import android.content.Context
 import android.graphics.Rect
 import android.view.MotionEvent
@@ -449,7 +450,7 @@ internal object MediaCardSwipeHooker : StaticHooker() {
                 }
             }
 
-        private fun type(name: String): Class<*> = Class.forName(name, false, loader)
+        private fun type(name: String): Class<*> = HostClass.forName(name, loader)
         private fun field(owner: Class<*>, name: String) = checkNotNull(HostAccess.field(owner, name))
         private fun method(owner: Class<*>, name: String, vararg args: Class<*>): Method =
             checkNotNull(HostAccess.method(owner, name, *args))

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.camera
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.hook.preferences.CameraMomentPrefs
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.cachedPublicMethod
@@ -933,7 +934,7 @@ object CameraImpersonationHooker : StaticHooker() {
             val groupClass = "androidx.preference.PreferenceGroup".toClassOrNull() ?: return
             val find = groupClass.methods.firstOrNull {
                 it.parameterTypes.contentEquals(arrayOf(CharSequence::class.java)) &&
-                    it.returnType.name == "androidx.preference.Preference"
+                    HostClass.isNamed(it.returnType, "androidx.preference.Preference")
             } ?: return
             val category = find.invoke(screen, "category_photo_setting") ?: return
             if (find.invoke(screen, SMART_COMPOSITION_PREF_KEY) != null) return

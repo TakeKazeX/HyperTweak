@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.camera
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.settings.contract.CameraSettingsKeys
 
@@ -87,7 +88,7 @@ object CameraUltraQualityHooker : StaticHooker() {
             .firstOrNull { it.name == "mPreferenceGroup" }?.apply { isAccessible = true } ?: return
         val add = clazz.methods.singleOrNull {
             it.name == "addCheckBoxPreference" && it.parameterCount == 5 &&
-                it.parameterTypes[0].name == "androidx.preference.PreferenceGroup"
+                HostClass.isNamed(it.parameterTypes[0], "androidx.preference.PreferenceGroup")
         }?.apply { isAccessible = true } ?: return
         deoptimize(method)
         method.hook("cam_selfie_mirror_preference") {
@@ -109,14 +110,14 @@ object CameraUltraQualityHooker : StaticHooker() {
         ) ?: return
         val method = HostSelect.method(clazz) { name("addCommonPreferences1"); noParams() } ?: return
         val semantics = CameraSemantics.create(CameraResolver.Ctx(classLoader, hookParam.appInfo), TAG) ?: return
-        val groupClass = classLoader.loadClass("androidx.preference.PreferenceGroup")
+        val groupClass = HostClass.forName("androidx.preference.PreferenceGroup", classLoader)
         val groupField = generateSequence(clazz) { it.superclass }.flatMap { it.declaredFields.asSequence() }
             .firstOrNull { it.name == "mPreferenceGroup" }?.apply { isAccessible = true } ?: return
         val find = groupClass.methods.singleOrNull {
             it.parameterTypes.contentEquals(arrayOf(CharSequence::class.java)) &&
-                it.returnType.name == "androidx.preference.Preference"
+                HostClass.isNamed(it.returnType, "androidx.preference.Preference")
         } ?: return
-        val preference = classLoader.loadClass("androidx.preference.Preference")
+        val preference = HostClass.forName("androidx.preference.Preference", classLoader)
         val remove = semantics.cachedUnique("preference removal", validate = {
             it.declaringClass == groupClass && it.returnType == java.lang.Boolean.TYPE &&
                 it.parameterTypes.contentEquals(arrayOf(preference))

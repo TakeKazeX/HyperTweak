@@ -70,9 +70,7 @@ internal object IconSlotTintHooker : IconRenderer() {
     ): Int? {
         val method = tintMethod ?: runCatching {
             val darkClass = Class.forName(
-                IconTunerFlows.hostClassName("com.android.systemui.statusbar", "DarkIconDispatcherExt"),
-                false,
-                loader ?: classLoader
+                "com.android.systemui.statusbar.DarkIconDispatcherExt", false, loader ?: classLoader
             )
             darkClass.methods.firstOrNull {
                 Modifier.isStatic(it.modifiers) && it.name == "getTint" &&

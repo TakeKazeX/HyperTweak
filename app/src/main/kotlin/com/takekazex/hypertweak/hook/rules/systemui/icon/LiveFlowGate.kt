@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.ref.WeakReference
 import java.lang.reflect.InvocationTargetException
@@ -104,13 +105,12 @@ internal class LiveFlowGate(
                 val previous = if (allowOs3Combine) cachedOs3 else cached
                 previous?.takeIf { it.loader === loader }?.let { return it }
                 return runCatching {
-                    fun type(pkg: String, simple: String) =
-                        Class.forName(IconTunerFlows.hostClassName(pkg, simple), false, loader)
-                    val flow = type("kotlinx.coroutines.flow", "Flow")
-                    val flowKt = type("kotlinx.coroutines.flow", "FlowKt")
-                    val function3 = type("kotlin.jvm.functions", "Function3")
-                    val collect = flow.getMethod("collect", type("kotlinx.coroutines.flow", "FlowCollector"),
-                        type("kotlin.coroutines", "Continuation"))
+                    fun type(name: String) = HostClass.forName(name, loader)
+                    val flow = type("kotlinx.coroutines.flow.Flow")
+                    val flowKt = type("kotlinx.coroutines.flow.FlowKt")
+                    val function3 = type("kotlin.jvm.functions.Function3")
+                    val collect = flow.getMethod("collect", type("kotlinx.coroutines.flow.FlowCollector"),
+                        type("kotlin.coroutines.Continuation"))
                     val distinct = flowKt.getMethod("distinctUntilChanged", flow)
                     val combine = try {
                         val method = flowKt.getMethod("flowCombine", flow, flow, function3)
@@ -124,7 +124,7 @@ internal class LiveFlowGate(
                         // The two myron OS3 hosts inline combine at call sites. This Flow captures
                         // the original, gate and transform and connects them to combineInternal.
                         val implementation = type(
-                            "kotlinx.coroutines.flow", "FlowKt__ZipKt\$combine\$\$inlined\$unsafeFlow\$1"
+                            "kotlinx.coroutines.flow.FlowKt__ZipKt\$combine\$\$inlined\$unsafeFlow\$1"
                         )
                         check(flow.isAssignableFrom(implementation))
                         check(implementation.getDeclaredMethod(collect.name, *collect.parameterTypes)
@@ -136,7 +136,7 @@ internal class LiveFlowGate(
                         DebugLog.d(TAG, "using verified OS3 VoLTE Flow combine constructor")
                         call
                     }
-                    HostFlows(loader, function3, type("kotlinx.coroutines.flow", "StateFlow"), combine, distinct, collect)
+                    HostFlows(loader, function3, type("kotlinx.coroutines.flow.StateFlow"), combine, distinct, collect)
                 }.onFailure { DebugLog.w(TAG, "host flowCombine contract unavailable", it) }
                     .getOrNull()?.also { if (allowOs3Combine) cachedOs3 = it else cached = it }
             }

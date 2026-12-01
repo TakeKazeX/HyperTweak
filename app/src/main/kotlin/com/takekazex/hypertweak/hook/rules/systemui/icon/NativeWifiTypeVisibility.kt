@@ -21,9 +21,9 @@ internal class NativeWifiTypeVisibility(owner: BaseHooker) : HookComponent(owner
         val installed = runCatching {
             val vm = VM.toClass()
             val interactor = INTERACTOR.toClass()
-            val flow = IconTunerFlows.hostClassName("kotlinx.coroutines.flow", "Flow").toClass()
-            val transform = IconTunerFlows.hostClassName("kotlin.jvm.functions", "Function3").toClass()
-            val flowKt = IconTunerFlows.hostClassName("kotlinx.coroutines.flow", "FlowKt").toClass()
+            val flow = "kotlinx.coroutines.flow.Flow".toClass()
+            val transform = "kotlin.jvm.functions.Function3".toClass()
+            val flowKt = "kotlinx.coroutines.flow.FlowKt".toClass()
             val single = HostAccess.requirePublicMethod(vm, "getMobileTypeSingleVisible", accessible = false)
             val origin = HostAccess.requirePublicMethod(vm, "getOriginIconInteractor", accessible = false)
             val subId = HostAccess.requirePublicMethod(interactor, "getSubscriptionId", accessible = false)

@@ -1,6 +1,6 @@
 import unittest
 from check_architecture import (discarded_run_catching, dispatcher_violations, executor_violations, first_match_violation, hook_unit,
-                                hook_violations, renderer_violations, violations)
+                                hook_violations, host_name_violations, renderer_violations, violations)
 
 
 class ArchitectureGuardTest(unittest.TestCase):
@@ -114,3 +114,19 @@ class HotReloadGuardTest(unittest.TestCase):
     def test_global_kotlinx_dispatchers_are_rejected_but_main_is_allowed(self):
         source = 'scope(Dispatchers.IO)\n/* Dispatchers.Default */\nwithContext(Dispatchers.Main)\nDispatchers . Default\n'
         self.assertEqual([1, 4], dispatcher_violations(source))
+
+    def test_bundled_class_names_reach_reflection_only_through_host_class(self):
+        rejected = ('Class.forName("kotlin.Unit", false, loader)\n'
+                    'loader.loadClass("androidx.preference.Preference")\n'
+                    'if (!p[2].getName().equals("kotlinx.coroutines.CoroutineScope")) return\n'
+                    'it.returnType.name == "kotlinx.coroutines.flow.StateFlow"\n'
+                    'private fun type(name: String) = Class.forName(name, false, loader)\n'
+                    'private Class<?> type(String name) throws Exception { return Class.forName(name, false, loader); }\n')
+        self.assertEqual([1, 2, 3, 4, 5, 6], host_name_violations(rejected))
+        allowed = ('HostClass.forName("kotlin.Unit", loader)\n'
+                   'HostClass.isNamed(type, "kotlinx.coroutines.flow.StateFlow")\n'
+                   'Class.forName("com.android.systemui.Dependency", false, loader)\n'
+                   'private fun type(name: String) = HostClass.forName(name, loader)\n'
+                   '// Class.forName("kotlin.Unit", false, loader)\n'
+                   'it.name.startsWith("kotlin.")\n')
+        self.assertEqual([], host_name_violations(allowed))

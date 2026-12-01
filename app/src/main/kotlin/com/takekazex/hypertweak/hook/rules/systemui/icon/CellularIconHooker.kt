@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.IconSettingsPreferencePolicy
@@ -72,7 +73,6 @@ internal object CellularIconHooker : IconRenderer() {
 
     private var gates: Gates? by generationState { null }
 
-    private val pairName by lazy { IconTunerFlows.hostClassName("kotlin", "Pair") }
     private val hiddenPair by lazy { IconTunerFlows.createPair(false, false) }
 
     override fun onHook() {
@@ -144,7 +144,7 @@ internal object CellularIconHooker : IconRenderer() {
     private fun hiddenValue(value: Any?): Any? = when {
         value is Boolean -> false
         // The international VoLTE binder casts emissions to Pair and uses the second flag.
-        value?.javaClass?.name == pairName && MobileSignalVisibility.pairValueOf(value) != null -> hiddenPair ?: value
+        value != null && HostClass.isNamed(value.javaClass, "kotlin.Pair") && MobileSignalVisibility.pairValueOf(value) != null -> hiddenPair ?: value
         else -> value
     }
 

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
@@ -87,5 +88,5 @@ final class AppBarChipBinding implements AutoCloseable {
         legacy.setVisibility(originalVisibility);
         closed = true;
     }
-    private Class<?> type(String name) throws ClassNotFoundException { return Class.forName(name, false, loader); }
+    private Class<?> type(String name) throws ClassNotFoundException { return HostClass.forName(name, loader); }
 }

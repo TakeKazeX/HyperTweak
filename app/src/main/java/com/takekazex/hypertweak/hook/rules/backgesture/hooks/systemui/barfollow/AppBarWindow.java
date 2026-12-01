@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.barfollow;
 
+import com.takekazex.hypertweak.hook.base.HostClass;
 import android.content.Context;
 import android.os.Binder;
 import android.os.Looper;
@@ -361,7 +362,7 @@ final class AppBarWindow implements AutoCloseable {
         if (id == 0) throw new IllegalStateException("Missing native window resource " + kind + "/" + name);
         return id;
     }
-    private Class<?> type(String name) throws ClassNotFoundException { return Class.forName(name, false, loader); }
+    private Class<?> type(String name) throws ClassNotFoundException { return HostClass.forName(name, loader); }
     private Object fresh(String name) throws ReflectiveOperationException {
         Class<?> target = type(name);
         // A17 R8 removes these trivial constructors entirely (the native
