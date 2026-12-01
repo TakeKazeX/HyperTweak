@@ -1,0 +1,181 @@
+package com.takekazex.hypertweak.presentation.icon
+
+import com.takekazex.hypertweak.settings.contract.REFERENCE_BAR_GAP
+import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
+import java.util.Locale
+
+/**
+ * Signal artwork for every [SignalSvgStyle], generated from per-family bar geometry on a
+ * 20-unit-high canvas. Each row holds four bottom-aligned rounded bars, [REFERENCE_BAR_GAP] plus
+ * the user's spacing apart. HyperOS and iOS reproduce the measured contours of the artwork they
+ * replaced (bar width, corner, tops and bottoms per level); HarmonyOS (Capsule) grows linearly
+ * from a dot. Every bar of every family has the topology `M CCC H CCC V CCC H CCC V Z`, which
+ * `DuoSignalBars` requires to morph Duo's circular dots into bars.
+ */
+object SignalBarArtwork {
+    const val HEIGHT = 20f
+
+    /** One row of four bars: shared [bottom] and the top edge per level 1..4. */
+    private class Row(val bottom: Float, val tops: List<Float>)
+
+    private class Layout(val barWidth: Float, val rows: List<Row>)
+
+    private class Family(
+        val name: String,
+        val left: Float,
+        val right: Float,
+        /** Corner radius; null means fully rounded ends (half the bar width). */
+        val radius: Float?,
+        val corner: Corner,
+        val single: Layout,
+        /** Upper row first. */
+        val stacked: Layout
+    )
+
+    /**
+     * A corner from the left edge (0, r) to the top edge (r, 0), as cubic control points
+     * (c1, c2, end) in units of r, with the sharp corner at the origin, x right and y down.
+     */
+    private enum class Corner(val cubics: List<FloatArray>) {
+        /** A quarter circle as three 30-degree cubics, the segmentation of `DuoSignalBars.circle`. */
+        CIRCULAR(circularCorner()),
+
+        /** HyperOS's measured corner: three cubics, tighter than a circle at 45°. */
+        HYPEROS(listOf(
+            floatArrayOf(0f, .64997f, 0f, .47495f, .06809f, .34125f),
+            floatArrayOf(.12803f, .22366f, .22362f, .12804f, .34121f, .06812f),
+            floatArrayOf(.47493f, 0f, .64990f, 0f, 1f, 0f)
+        ))
+    }
+
+    private fun circularCorner(): List<FloatArray> {
+        val step = Math.PI / 6.0
+        val k = 4.0 / 3.0 * kotlin.math.tan(step / 4.0)
+        // Centre (1, 1); from angle pi (the left edge) to 3pi/2 (the top edge), y down.
+        return (0 until 3).map { segment ->
+            val a = Math.PI + segment * step
+            val b = a + step
+            doubleArrayOf(
+                1 + cos(a) - k * sin(a), 1 + sin(a) + k * cos(a),
+                1 + cos(b) + k * sin(b), 1 + sin(b) - k * cos(b),
+                1 + cos(b), 1 + sin(b)
+            ).map { it.toFloat() }.toFloatArray()
+        }
+    }
+
+    private fun cos(value: Double) = kotlin.math.cos(value)
+    private fun sin(value: Double) = kotlin.math.sin(value)
+
+    private fun linear(bottom: Float, width: Float, tallest: Float) =
+        Row(bottom, (1..4).map { level -> bottom - (width + (tallest - width) * (level - 1) / 3f) })
+
+    private fun flat(bottom: Float, top: Float) = Row(bottom, List(4) { top })
+
+    private val HYPEROS = Family(
+        name = "hyperos",
+        left = 2.16016f,
+        // Keeps the canvas 20 units wide at the reference gap, as the measured artwork.
+        right = HEIGHT - 2.16016f - 4 * 2.48f - 3 * REFERENCE_BAR_GAP,
+        radius = 1.05447f,
+        corner = Corner.HYPEROS,
+        single = Layout(2.48f, listOf(Row(16.0266f, listOf(12.0305f, 9.76379f, 6.66663f, 3.97327f)))),
+        stacked = Layout(2.48f, listOf(
+            Row(11.9695f, listOf(9.27002f, 7.8147f, 5.76013f, 3.97327f)),
+            flat(16.0267f, 13.3219f)
+        ))
+    )
+
+    private val IOS = Family(
+        name = "ios",
+        left = 2.333f,
+        right = 2.335f,
+        radius = null,
+        corner = Corner.CIRCULAR,
+        single = Layout(3.29f, listOf(Row(16.165f, listOf(11.4149f, 9.19495f, 6.625f, 3.83496f)))),
+        stacked = Layout(3.29f, listOf(
+            Row(11.34f, listOf(7.39343f, 6.40344f, 4.72668f, 3.05005f)),
+            flat(16.6958f, 13.0768f)
+        ))
+    )
+
+    private val CAPSULE = Family(
+        name = "capsule",
+        left = 2.3f,
+        right = 2.3f,
+        radius = null,
+        corner = Corner.CIRCULAR,
+        single = Layout(3f, listOf(linear(16.2f, 3f, 12.4f))),
+        stacked = Layout(2.2f, listOf(linear(9.2f, 2.2f, 6f), linear(16.8f, 2.2f, 6f)))
+    )
+
+    private fun family(style: SignalSvgStyle) = when (style) {
+        SignalSvgStyle.HYPEROS3 -> HYPEROS
+        SignalSvgStyle.IOS27 -> IOS
+        SignalSvgStyle.CAPSULE -> CAPSULE
+    }
+
+    /** [extraGap] widens every gap between bars, in canvas units; non-finite counts as 0. */
+    fun single(style: SignalSvgStyle, extraGap: Float = 0f): String =
+        document(family(style), stacked = false, extraGap)
+
+    fun stacked(style: SignalSvgStyle, extraGap: Float = 0f): String =
+        document(family(style), stacked = true, extraGap)
+
+    private fun document(family: Family, stacked: Boolean, extraGap: Float): String {
+        val layout = if (stacked) family.stacked else family.single
+        val gap = (REFERENCE_BAR_GAP + extraGap.takeIf(Float::isFinite).orZero()).coerceAtLeast(0f)
+        val width = family.left + 4 * layout.barWidth + 3 * gap + family.right
+        val paths = buildString {
+            // Lower row first and level 4 first, the order of the measured artwork.
+            for (rowIndex in layout.rows.indices.reversed()) {
+                val row = layout.rows[rowIndex]
+                for (level in 4 downTo 1) {
+                    val id = if (stacked) "signal_${rowIndex + 1}_$level" else "signal_$level"
+                    val x = family.left + (level - 1) * (layout.barWidth + gap)
+                    append(bar(id, x, row.tops[level - 1], layout.barWidth, row.bottom, family))
+                }
+            }
+        }
+        val kind = if (stacked) "stacked" else "single"
+        val w = format(width)
+        val h = format(HEIGHT)
+        return "<svg width=\"$w\" height=\"$h\" viewBox=\"0 0 $w $h\" fill=\"none\" " +
+            "xmlns=\"http://www.w3.org/2000/svg\"><g id=\"stat_sys_signal_${kind}_${family.name}\">$paths</g></svg>"
+    }
+
+    private fun bar(id: String, x: Float, top: Float, width: Float, bottom: Float, family: Family): String {
+        val height = bottom - top
+        val r = minOf(family.radius ?: (width / 2), width / 2, height / 2)
+        val right = x + width
+        // Maps a corner-template point (a, b) to each corner, clockwise from the top-left.
+        val corners: List<(Float, Float) -> Pair<Float, Float>> = listOf(
+            { a, b -> x + a to top + b },
+            { a, b -> right - b to top + a },
+            { a, b -> right - a to bottom - b },
+            { a, b -> x + b to bottom - a }
+        )
+        val d = StringBuilder("M${p(x, top + r)}")
+        corners.forEachIndexed { index, map ->
+            for (c in family.corner.cubics) {
+                val (x1, y1) = map(c[0] * r, c[1] * r)
+                val (x2, y2) = map(c[2] * r, c[3] * r)
+                val (x3, y3) = map(c[4] * r, c[5] * r)
+                d.append("C${p(x1, y1, x2, y2, x3, y3)}")
+            }
+            when (index) {
+                0 -> d.append("H${format(right - r)}")
+                1 -> d.append("V${format(bottom - r)}")
+                2 -> d.append("H${format(x + r)}")
+                3 -> d.append("V${format(top + r)}Z")
+            }
+        }
+        return "<path id=\"$id\" d=\"$d\" fill=\"white\"/>"
+    }
+
+    private fun Float?.orZero() = this ?: 0f
+
+    private fun p(vararg v: Float) = v.joinToString(" ") { format(it) }
+
+    private fun format(value: Float): String =
+        String.format(Locale.US, "%.4f", value).trimEnd('0').trimEnd('.').let { if (it == "-0") "0" else it }
+}

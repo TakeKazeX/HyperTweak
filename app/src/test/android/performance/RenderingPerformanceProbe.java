@@ -51,16 +51,14 @@ public final class RenderingPerformanceProbe {
         String p = "com.takekazex.hypertweak.";
         Class<?> repository = loader.loadClass(p+"presentation.icon.IconSvgRepository");
         Object repo = repository.getConstructor(Context.class).newInstance(moduleContext);
-        Class<?> assets = loader.loadClass(p+"presentation.icon.IconSvgAsset");
-        Object asset = assets.getEnumConstants()[2];
-        Method load = method(repository, "loadBuiltIn", 1);
-        Object first = load.invoke(repo, asset), second = load.invoke(repo, asset);
-        check(first.getClass().getName().endsWith("IconSvgSnapshot"), "actual bundled SVG must load");
+        Object[] styles = loader.loadClass(p+"settings.contract.SignalSvgStyle").getEnumConstants();
+        Method load = method(repository, "loadSignalStacked", 2);
+        Object first = load.invoke(repo, styles[0], 0f), second = load.invoke(repo, styles[0], 0f);
+        check(first.getClass().getName().endsWith("IconSvgSnapshot"), "generated signal SVG must load");
         System.out.println("META svg_snapshot_reused="+(first == second)+" fingerprint="+android.os.Build.FINGERPRINT);
         System.out.println("case,round,iterations,wall_ns_op,cpu_ns_op,allocated_bytes_op");
-        measure("svg_repeated_load", 50, i -> load.invoke(repo, asset));
-        Object[] all = assets.getEnumConstants();
-        measure("svg_style_roundtrip", 100, i -> load.invoke(repo, all[i % 4]));
+        measure("svg_repeated_load", 50, i -> load.invoke(repo, styles[0], 0f));
+        measure("svg_style_roundtrip", 100, i -> load.invoke(repo, styles[i % styles.length], 0f));
 
         Class<?> frameType = loader.loadClass(p+"hook.rules.systemui.icon.PanelGlyphFrame");
         Method capture = frameType.getMethod("captureView", android.view.View.class, RectF.class);

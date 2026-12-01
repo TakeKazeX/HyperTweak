@@ -4,9 +4,8 @@ import com.takekazex.hypertweak.settings.contract.SignalWeight
 
 import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
 import com.takekazex.hypertweak.settings.contract.StackedSpacing
-import com.takekazex.hypertweak.settings.contract.SignalSpacing
 import com.takekazex.hypertweak.settings.contract.REFERENCE_BAR_GAP
-import com.takekazex.hypertweak.presentation.icon.CapsuleSignalArtwork
+import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
@@ -15,7 +14,7 @@ import kotlin.math.sqrt
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Independent bounds from the real bundled contours, including cubic derivative extrema. */
+/** Independent bounds from the generated contours, including cubic derivative extrema. */
 class SignalArtworkGeometryTest {
     private data class Bounds(val left: Double, val top: Double, val right: Double, val bottom: Double)
     private val tokens = Regex("[A-Za-z]|[-+]?(?:[0-9]*[.][0-9]+|[0-9]+)(?:[eE][-+]?[0-9]+)?")
@@ -60,16 +59,11 @@ class SignalArtworkGeometryTest {
 
     @Test fun realArtworkRemainsInsideCanvasAndEachHandoffCropAtEveryWeight() {
         val artwork = SignalSvgStyle.entries.flatMap { style ->
-            val base = when (style) {
-                SignalSvgStyle.HYPEROS3 -> File("src/main/assets/svg/Signal-HyperOS3-Stacked.svg").readText()
-                SignalSvgStyle.IOS27 -> File("src/main/assets/svg/Signal-iOS27-Stacked.svg").readText()
-                SignalSvgStyle.CAPSULE -> CapsuleSignalArtwork.stacked()
-            }
-            // Every spacing the settings accept keeps the same guarantees; 1 dp = 1/20 of the
-            // icon height is the common 20 dp status-bar icon.
+            // Every spacing the settings accept keeps the same guarantees; 1 dp = 1 unit of the
+            // 20-unit canvas on the common 20 dp status-bar icon.
             listOf(StackedSpacing.BAR_GAP_RANGE_DP.start, StackedSpacing.DEFAULT_BAR_GAP_DP,
                 StackedSpacing.BAR_GAP_RANGE_DP.endInclusive).map { dp ->
-                Triple(style, "${style.name} spacing $dp dp", SignalSpacing.apply(base, dp / 20f, style.barGapAdjust))
+                Triple(style, "${style.name} spacing $dp dp", SignalBarArtwork.stacked(style, dp))
             }
         }
         for ((style, family, source) in artwork) {
@@ -111,6 +105,49 @@ class SignalArtworkGeometryTest {
                 assertTrue(rows.getValue(2).minOf { it.top } - rows.getValue(1).maxOf { it.bottom } - weight*.9 > .45)
             }
             for (bad in listOf(-1f, Float.NaN, Float.POSITIVE_INFINITY)) assertEquals(source, SignalWeight.apply(source, bad))
+        }
+    }
+
+    private fun barBounds(source: String): Map<String, Bounds> {
+        val paths = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(source.byteInputStream())
+            .getElementsByTagName("path")
+        return (0 until paths.length).associate { i ->
+            val attrs = paths.item(i).attributes
+            attrs.getNamedItem("id").nodeValue to bounds(attrs.getNamedItem("d").nodeValue)
+        }
+    }
+
+    /**
+     * The generated HyperOS and iOS bars match the measured artwork they replaced (kept as test
+     * resources): same width, top and bottom per bar, and the same left edges once the iOS gap
+     * (2.06) is brought to the reference gap.
+     */
+    @Test fun generatedHyperOsAndIosMatchTheReplacedArtwork() {
+        for ((style, name, measuredGap) in listOf(
+            Triple(SignalSvgStyle.HYPEROS3, "HyperOS3", REFERENCE_BAR_GAP.toDouble()),
+            Triple(SignalSvgStyle.IOS27, "iOS27", 2.06)
+        )) for (stacked in listOf(false, true)) {
+            val golden = barBounds(File("src/test/resources/signal-golden/Signal-$name-${if (stacked) "Stacked" else "Single"}.svg").readText())
+            val generated = barBounds(if (stacked) SignalBarArtwork.stacked(style) else SignalBarArtwork.single(style))
+            assertEquals("$name stacked=$stacked ids", golden.keys, generated.keys)
+            for ((id, old) in golden) {
+                val new = generated.getValue(id)
+                val level = id.last().digitToInt()
+                val label = "$name stacked=$stacked $id"
+                assertEquals("$label top", old.top, new.top, .012)
+                assertEquals("$label bottom", old.bottom, new.bottom, .012)
+                assertEquals("$label width", old.right - old.left, new.right - new.left, .012)
+                assertEquals("$label left", old.left + (level - 1) * (REFERENCE_BAR_GAP - measuredGap), new.left, .012)
+            }
+        }
+    }
+
+    /** Duo morphs its circular dots into the bars of every family through this exact topology. */
+    @Test fun everyFamilyKeepsDuoTopology() {
+        for (style in SignalSvgStyle.entries) for (source in listOf(SignalBarArtwork.single(style), SignalBarArtwork.stacked(style))) {
+            val d = Regex("""\sd="([^"]*)"""").findAll(source).map { it.groupValues[1] }.toList()
+            assertTrue(d.size == 4 || d.size == 8)
+            for (path in d) assertEquals("$style", "MCCCHCCCVCCCHCCCVZ", path.filter { it.isLetter() })
         }
     }
 }

@@ -2,24 +2,24 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon
 
 import com.takekazex.hypertweak.settings.contract.SignalWeight
 
-import java.io.File
+import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
+import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.*
 import org.junit.Test
 
 class SignalWeightTest {
-    private fun asset(name: String): String = File("src/main/assets/svg/$name.svg").readText()
 
     @Test fun defaultAndInvalidValuesKeepOriginalArtwork() {
-        val source = asset("Signal-HyperOS3-Stacked")
+        val source = SignalBarArtwork.stacked(SignalSvgStyle.HYPEROS3)
         for (value in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) {
             assertEquals(source, SignalWeight.apply(source, value))
         }
         assertEquals(1f, SignalWeight.normalize(2f))
     }
 
-    @Test fun fractionalWeightsExpandAllEightContoursWithoutChangingPathsOrBadge() {
-        val source = asset("Signal-HyperOS3-Stacked")
+    @Test fun fractionalWeightsExpandAllEightContoursWithoutChangingPaths() {
+        val source = SignalBarArtwork.stacked(SignalSvgStyle.HYPEROS3)
         fun parse(xml: String) = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(xml.byteInputStream())
         val original = parse(source)
@@ -36,12 +36,11 @@ class SignalWeightTest {
                 assertTrue(1.35f - width >= .45f - .00001f)
             }
             assertEquals("0 0 20 20", result.documentElement.getAttribute("viewBox"))
-            assertNull(result.getElementsByTagName("rect").item(0).attributes.getNamedItem("stroke"))
         }
     }
 
     @Test fun singleSignalAndWifiAreUnaffected() {
-        val single = asset("Signal-HyperOS3-Single")
+        val single = SignalBarArtwork.single(SignalSvgStyle.HYPEROS3)
         assertEquals(single, SignalWeight.apply(single, 1f))
         val wifi = "<svg><path id=\"wifi_1\" d=\"M0 0Z\" fill=\"white\"/></svg>"
         assertEquals(wifi, SignalWeight.apply(wifi, 1f))

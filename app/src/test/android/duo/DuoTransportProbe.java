@@ -32,8 +32,8 @@ public final class DuoTransportProbe {
         Class<?> renderer=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer");Object rendering=renderer.getField("INSTANCE").get(null);
         Method parse=Arrays.stream(renderer.getMethods()).filter(m->m.getName().startsWith("parse-")&&m.getParameterCount()==1).findFirst().get();
         Class<?> doc=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer$Document");
-        Object single=parse.invoke(rendering,new String(context.getAssets().open("svg/Signal-HyperOS3-Single.svg").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
-        Object stacked=parse.invoke(rendering,new String(context.getAssets().open("svg/Signal-HyperOS3-Stacked.svg").readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));
+        Object single=parse.invoke(rendering,DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Single.svg"));
+        Object stacked=parse.invoke(rendering,DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Stacked.svg"));
         Class<?> barsType=cl.loadClass(P+"DuoSignalBars");Object barsCompanion=barsType.getField("Companion").get(null);
         Object bars=barsCompanion.getClass().getMethod("fromDocument",doc).invoke(barsCompanion,single);
         Class<?> morphType=cl.loadClass(P+"SignalBarMorph");Object companion=morphType.getField("Companion").get(null);

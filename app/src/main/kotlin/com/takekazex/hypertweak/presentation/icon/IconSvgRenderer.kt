@@ -129,7 +129,6 @@ object IconSvgRenderer {
                 (1..3).forEach { segment -> requireGraphic(ids, "wifi_$segment") }
             }
         }
-        ids["type_container"]?.let { require(it == "rect") { "type_container must be a rect" } }
     }
 
     fun renderSingle(document: Document, level: Int, config: IconSvgRenderConfig): Bitmap =
@@ -243,8 +242,6 @@ object IconSvgRenderer {
                 result["wifi_$segment"] = segmentOpacity(levels[0], segment, config)
             }
         }
-        // Bundled HyperOS SVGs retain an invisible template marker, never a visible square.
-        document.metadata.ids["type_container"]?.let { result["type_container"] = 0f }
         return result
     }
 

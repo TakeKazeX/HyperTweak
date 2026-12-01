@@ -75,5 +75,5 @@ public final class DuoStackedEndpointProbe {
         try(FileOutputStream stream=new FileOutputStream(output)){sheet.compress(Bitmap.CompressFormat.PNG,100,stream);}
         System.out.println("PASS whole_stacked_target_scenarios="+scenario+" whole_stacked_target_frames="+frames+" hidden_holder_tint_lease_cases="+scenario);
     }
-    static Object load(Context c,Object renderer,Method parse,String file)throws Exception{return parse.invoke(renderer,new String(c.getAssets().open("svg/"+file).readAllBytes(),java.nio.charset.StandardCharsets.UTF_8));}
+    static Object load(Context c,Object renderer,Method parse,String file)throws Exception{return parse.invoke(renderer,DuoNetworkProbe.artwork(renderer.getClass().getClassLoader(),file));}
 }
