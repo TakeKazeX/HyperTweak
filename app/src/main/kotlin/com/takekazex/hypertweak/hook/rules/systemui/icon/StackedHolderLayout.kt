@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import android.graphics.Matrix
 import android.view.View
 import android.widget.ImageView
 import com.takekazex.hypertweak.hook.base.BaseHooker
@@ -12,20 +13,27 @@ import kotlin.math.roundToInt
 /**
  * Box of the stacked signal holder in every icon manager.
  *
- * Margins are view padding: the host never pads `StatusBarIconView`, and every hand-over reads the
- * drawable through `imageMatrix` plus padding, so the motion geometry stays exact. IconManager pins
- * the holder's height to `status_bar_icon_height` and re-creates that layout on dimension changes;
- * an enlarged icon instead reports its own height from `onMeasure`, which `StatusIconContainer`
- * centres by measured height.
+ * Margins must not be view padding: `MiuiStatusIconContainer` reserves `paddingStart + paddingEnd +
+ * width` per child, but `ImageView` already measures padding into `width`, so a start margin would
+ * also open the same gap after the icon. The holder instead measures `intrinsic + start + end`
+ * wide with zero horizontal padding and draws its drawable through a whole-pixel `MATRIX`
+ * translate. Every hand-over maps the drawable through `imageMatrix` plus padding, so motion
+ * geometry stays exact. The host's `set()` re-applies `FIT_CENTER` to fixed-space icons; that
+ * forces a relayout, so the measure hook restores the matrix before the next draw.
+ *
+ * IconManager pins the holder's height to `status_bar_icon_height` and re-creates that layout on
+ * dimension changes; an enlarged icon instead reports its own height from `onMeasure`, which
+ * `StatusIconContainer` centres by measured height.
  */
 internal class StackedHolderLayout(owner: BaseHooker, private val slot: String) : IconRenderComponent(owner) {
-    private class Saved(val start: Int, val end: Int)
+    private class Saved(val start: Int, val end: Int, val scaleType: ImageView.ScaleType)
 
     private val holders = WeakHashMap<ImageView, Saved>()
     private var active = false
     private var startDp = 0f
     private var endDp = 0f
     private var setMeasured: Method? = null
+    private val offset = Matrix()
 
     fun install() {
         val type = "com.android.systemui.statusbar.StatusBarIconView".toClassOrNull() ?: run {
@@ -42,12 +50,12 @@ internal class StackedHolderLayout(owner: BaseHooker, private val slot: String) 
                 Int::class.javaPrimitiveType).apply { isAccessible = true }
         }.getOrNull()
         measure.observe {
-            before { param -> guarded { (param.thisObject as? ImageView)?.takeIf(::owned)?.let(::pad) } }
-            after { param -> guarded { (param.thisObject as? ImageView)?.takeIf(::owned)?.let(::fitHeight) } }
+            before { param -> guarded { (param.thisObject as? ImageView)?.takeIf(::owned)?.let(::prepare) } }
+            after { param -> guarded { (param.thisObject as? ImageView)?.takeIf(::owned)?.let(::fit) } }
         }
     }
 
-    /** Applies new margins to every holder seen so far; the next measure re-pads each one. */
+    /** Applies new margins to every holder seen so far; the next measure re-fits each one. */
     fun update(active: Boolean, startDp: Float, endDp: Float) {
         val changed = this.active != active || this.startDp != startDp || this.endDp != endDp
         this.active = active; this.startDp = startDp; this.endDp = endDp
@@ -66,27 +74,39 @@ internal class StackedHolderLayout(owner: BaseHooker, private val slot: String) 
 
     private fun owned(view: ImageView): Boolean = HostAccess.read(view, "mSlot") == slot
 
-    private fun pad(view: ImageView) {
-        if (!active) { restore(view); return }
-        val saved = holders.getOrPut(view) { Saved(view.paddingStart, view.paddingEnd) }
-        val density = view.resources.displayMetrics.density
-        val start = saved.start + (startDp * density).roundToInt()
-        val end = saved.end + (endDp * density).roundToInt()
-        if (view.paddingStart != start || view.paddingEnd != end) {
-            view.setPaddingRelative(start, view.paddingTop, end, view.paddingBottom)
+    /** Before the host measures: drops horizontal padding the container would count twice. */
+    private fun prepare(view: ImageView) {
+        // Without setMeasuredDimension the holder could not widen to fit the offset drawable.
+        if (!active || setMeasured == null) { restore(view); return }
+        if (view !in holders) holders[view] = Saved(view.paddingStart, view.paddingEnd, view.scaleType)
+        if (view.paddingStart != 0 || view.paddingEnd != 0) {
+            view.setPaddingRelative(0, view.paddingTop, 0, view.paddingBottom)
         }
+        if (view.scaleType != ImageView.ScaleType.MATRIX) view.scaleType = ImageView.ScaleType.MATRIX
     }
 
-    private fun fitHeight(view: ImageView) {
-        if (!active) return
+    private fun fit(view: ImageView) {
+        if (!active || view !in holders) return
         val drawable = view.drawable ?: return
-        val height = drawable.intrinsicHeight + view.paddingTop + view.paddingBottom
-        if (height > view.measuredHeight) setMeasured?.invoke(view, view.measuredWidth, height)
+        val density = view.resources.displayMetrics.density
+        val start = (startDp * density).roundToInt()
+        val end = (endDp * density).roundToInt()
+        val width = drawable.intrinsicWidth + start + end
+        val height = maxOf(view.measuredHeight, drawable.intrinsicHeight + view.paddingTop + view.paddingBottom)
+        if (width != view.measuredWidth || height != view.measuredHeight) {
+            setMeasured?.invoke(view, width, height)
+        }
+        val left = if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) end else start
+        val top = ((height - view.paddingTop - view.paddingBottom - drawable.intrinsicHeight) / 2f).roundToInt()
+        offset.setTranslate(left.toFloat(), top.toFloat())
+        if (view.imageMatrix != offset) view.imageMatrix = offset
     }
 
     private fun restore(view: ImageView) {
         val saved = holders.remove(view) ?: return
         view.setPaddingRelative(saved.start, view.paddingTop, saved.end, view.paddingBottom)
+        view.imageMatrix = null
+        view.scaleType = saved.scaleType
     }
 
     private fun guarded(action: () -> Unit) {
