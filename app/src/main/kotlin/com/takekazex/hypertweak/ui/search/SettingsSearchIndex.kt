@@ -407,6 +407,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.tweaks_control_center_title, R.string.cc_tile_message_duration_title, R.string.cc_tile_message_duration_summary),
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.tweaks_control_center_title, R.string.cc_device_center_single_row_title, R.string.cc_device_center_single_row_summary),
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.tweaks_control_center_title, R.string.cc_hide_edit_button_title, R.string.cc_hide_edit_button_summary),
+    SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.tweaks_control_center_title, R.string.cc_hide_security_footer_title, R.string.cc_hide_security_footer_summary),
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.tweaks_control_center_title, R.string.cc_cellular_5g_toggle_title, R.string.cc_cellular_5g_toggle_summary),
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.volume_panel_section, R.string.app_volume_title, 0),
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.volume_panel_section, R.string.app_volume_auto_expand_title, R.string.app_volume_auto_expand_summary),

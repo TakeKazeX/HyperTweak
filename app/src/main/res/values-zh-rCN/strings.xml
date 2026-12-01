@@ -1670,6 +1670,8 @@
     <string name="cc_device_center_single_row_title">融合设备中心单行显示</string>
     <string name="cc_device_center_single_row_summary">仅显示一行，最多 3 个设备，第四个位置为“更多”</string>
     <string name="cc_hide_edit_button_title">隐藏编辑按钮</string>
+    <string name="cc_hide_security_footer_title">隐藏安全提示</string>
+    <string name="cc_hide_security_footer_summary">移除控制中心底部的安全提示，例如安装用户 CA 证书后显示的“网络可能会受到监控”，以及 VPN、设备管理等提示</string>
     <string name="cc_cellular_5g_toggle_title">移动数据详情显示 5G 开关</string>
     <string name="cc_cellular_5g_toggle_summary">长按控制中心的移动数据，在“其他设置”中为每张 SIM 卡显示“启用5G网络”开关，排在智能双卡之前。是否显示由系统 5G 设置决定</string>
     <string name="cc_hide_edit_button_summary">移除控制中心的“编辑”按钮。隐藏后无法进入编辑模式，卡片编辑也随之不可用</string>

@@ -3,6 +3,7 @@ package com.takekazex.hypertweak.hook.rules.systemui
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterLayoutHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterEditButtonHooker
+import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterSecurityFooterHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterSuperIslandHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterVolumeKeyHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.DeviceCenterSingleRowHooker
@@ -59,6 +60,7 @@ object SystemUIPluginHooker : StaticHooker() {
         val volumeKeyHooker: ControlCenterVolumeKeyHooker,
         val tileMessageHooker: TileStateMessageHooker,
         val editButtonHooker: ControlCenterEditButtonHooker,
+        val securityFooterHooker: ControlCenterSecurityFooterHooker,
         val superIslandHooker: ControlCenterSuperIslandHooker,
         val threeIslandHooker: ThreeIslandHooker,
         val liveUpdateIconHooker: LiveUpdateIconHooker,
@@ -129,6 +131,7 @@ object SystemUIPluginHooker : StaticHooker() {
                 session.cornerHooker.refreshSettings()
                 session.tileMessageHooker.refreshSettings()
                 session.editButtonHooker.refreshSettings()
+                session.securityFooterHooker.refreshSettings()
             }.onFailure { DebugLog.w("SystemUIPlugin", "control-center settings refresh failed", it) }
             // Optional sub-hookers are attached on the first enable, then refresh in place. The
             // attach happens before the refresh so a freshly attached hooker also sees the
@@ -195,7 +198,7 @@ object SystemUIPluginHooker : StaticHooker() {
             session.tileMessageHooker.snapshotSlots(), session.layoutHooker?.saveHotReloadState(),
             session.cardResizeHooker?.saveHotReloadState(), session.flashlightHooker.snapshotController(),
             session.deviceCenterSingleRowHooker?.saveHotReloadState(), session.appVolumeHooker?.let { true },
-            session.editButtonHooker.saveHotReloadState())
+            session.editButtonHooker.saveHotReloadState(), session.securityFooterHooker.saveHotReloadState())
     }
 
     override fun restoreHotReloadState(state: Any?) {
@@ -229,6 +232,7 @@ object SystemUIPluginHooker : StaticHooker() {
             }
             session.deviceCenterSingleRowHooker?.restoreHotReloadState(entry.getOrNull(9))
             session.editButtonHooker.restoreHotReloadState(entry.getOrNull(11))
+            session.securityFooterHooker.restoreHotReloadState(entry.getOrNull(12))
             if (entry.getOrNull(10) == true && session.appVolumeHooker == null) {
                 val hooker = AppVolumeHooker()
                 attach(hooker, session.classLoader)
@@ -330,6 +334,9 @@ object SystemUIPluginHooker : StaticHooker() {
                             detach(session.tileMessageHooker)
                             ignoreFailure { session.editButtonHooker.prepareForHotReload() }
                             detach(session.editButtonHooker)
+                            runCatching { session.securityFooterHooker.prepareForHotReload() }
+                                .onFailure { DebugLog.w("SystemUIPlugin", "security-footer retirement failed", it) }
+                            detach(session.securityFooterHooker)
                             detach(session.sliderPercentHooker)
                             detach(session.cornerHooker)
                         }
@@ -441,6 +448,7 @@ object SystemUIPluginHooker : StaticHooker() {
                 volumeKeyHooker = volumeKeyHooker,
                 tileMessageHooker = TileStateMessageHooker(),
                 editButtonHooker = ControlCenterEditButtonHooker(),
+                securityFooterHooker = ControlCenterSecurityFooterHooker(),
                 superIslandHooker = superIslandHooker,
                 threeIslandHooker = threeIslandHooker,
                 liveUpdateIconHooker = liveUpdateIconHooker,
@@ -521,6 +529,8 @@ object SystemUIPluginHooker : StaticHooker() {
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach tile-message duration", it) }
             runCatching { attach(session.editButtonHooker, state.classLoader) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach edit-button visibility", it) }
+            runCatching { attach(session.securityFooterHooker, state.classLoader) }
+                .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach security-footer visibility", it) }
             runCatching { attach(volumeKeyHooker, state.classLoader) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach volume-key plugin hook", it) }
             if (layoutHooker != null) {
