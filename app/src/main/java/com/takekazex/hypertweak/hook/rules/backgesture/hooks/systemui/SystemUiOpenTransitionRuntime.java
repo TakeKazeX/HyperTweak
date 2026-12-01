@@ -41,29 +41,22 @@ public abstract class SystemUiOpenTransitionRuntime extends SystemUiInputRuntime
                     classLoader);
             resolveDefaultTransitionSnapshotReflection(handlerClass);
             SystemUiPlatformImpl implementation = requireSystemUiPlatformImpl();
-            if (implementation.captureOpenFromTransitionsOwner()) {
-                Class<?> playerClass = Class.forName(
-                        "com.android.wm.shell.transition.Transitions$TransitionPlayerImpl",
-                        false, classLoader);
-                Method onTransitionReady = playerClass.getDeclaredMethod(
-                        "onTransitionReady", IBinder.class, TransitionInfo.class,
-                        SurfaceControl.Transaction.class, SurfaceControl.Transaction.class);
-                onTransitionReady.setAccessible(true);
-                registerHook(onTransitionReady, implementation.defaultTransitionOpenCaptureHookId(), this::capturePostedDefaultOpenTransition);
-                moduleLog(Log.INFO, TAG,
-                        "Hooked Android 17 TransitionPlayerImpl.onTransitionReady OPEN capture");
+            if (!implementation.captureOpenFromTransitionsOwner()) {
+                // The pre-Android 17 DefaultTransitionHandler.startAnimation capture was removed
+                // with the Android 16 implementation.
+                moduleLog(Log.WARN, TAG, "OPEN capture unavailable, impl=" + implementation.name());
                 return;
             }
-            Class<?> finishCallbackClass = Class.forName(
-                    "com.android.wm.shell.transition.Transitions$TransitionFinishCallback",
+            Class<?> playerClass = Class.forName(
+                    "com.android.wm.shell.transition.Transitions$TransitionPlayerImpl",
                     false, classLoader);
-            Method startAnimation = handlerClass.getDeclaredMethod("startAnimation",
-                    IBinder.class, TransitionInfo.class, SurfaceControl.Transaction.class,
-                    SurfaceControl.Transaction.class, finishCallbackClass);
-            startAnimation.setAccessible(true);
-            registerHook(startAnimation, implementation.defaultTransitionOpenCaptureHookId(), this::registerDefaultTransitionHandler);
-            moduleLog(Log.INFO, TAG, "Hooked exact DefaultTransitionHandler.startAnimation"
-                    + ", impl=" + implementation.name());
+            Method onTransitionReady = playerClass.getDeclaredMethod(
+                    "onTransitionReady", IBinder.class, TransitionInfo.class,
+                    SurfaceControl.Transaction.class, SurfaceControl.Transaction.class);
+            onTransitionReady.setAccessible(true);
+            registerHook(onTransitionReady, implementation.defaultTransitionOpenCaptureHookId(), this::capturePostedDefaultOpenTransition);
+            moduleLog(Log.INFO, TAG,
+                    "Hooked Android 17 TransitionPlayerImpl.onTransitionReady OPEN capture");
         } catch (Throwable throwable) {
             moduleLog(Log.ERROR, TAG, "Failed to hook DefaultTransitionHandler", throwable);
         }
@@ -94,27 +87,6 @@ public abstract class SystemUiOpenTransitionRuntime extends SystemUiInputRuntime
         defaultTransitionAnimationSizeField = animationSizeField;
         defaultTransitionAnimExecutorField = animExecutorField;
         animatorCanReverseMethod = canReverseMethod;
-    }
-
-    protected Object registerDefaultTransitionHandler(XposedInterface.Chain chain)
-            throws Throwable {
-        Object result = chain.proceed();
-        if (!Boolean.TRUE.equals(result)) {
-            return result;
-        }
-        if (requireSystemUiPlatformImpl().captureOpenFromTransitionsOwner()) {
-            // Neutralize an Android 16-style handle left behind by hot reload. Android 17
-            // captures from the non-inlined Transitions owner after handler selection.
-            return result;
-        }
-        try {
-            captureRunningOpenTransition(chain.getThisObject(), chain.getArg(0),
-                    chain.getArg(1));
-        } catch (Throwable throwable) {
-            moduleLog(Log.WARN, TAG, "Failed to capture Xiaomi OPEN transition snapshot",
-                    throwable);
-        }
-        return result;
     }
 
     protected Object capturePostedDefaultOpenTransition(XposedInterface.Chain chain)
@@ -495,11 +467,6 @@ public abstract class SystemUiOpenTransitionRuntime extends SystemUiInputRuntime
                         throwable);
             }
         }
-    }
-
-    protected void captureRunningOpenTransition(Object handler, Object token, Object info)
-            throws Exception {
-        captureRunningOpenTransition(handler, token, info, null);
     }
 
     protected void captureRunningOpenTransition(
