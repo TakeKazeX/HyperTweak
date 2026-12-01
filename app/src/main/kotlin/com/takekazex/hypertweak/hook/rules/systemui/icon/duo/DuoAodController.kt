@@ -184,9 +184,7 @@ internal class DuoAodController(owner: BaseHooker, private val host: Host) : Ico
         val icon = read(battery, "mBatteryDigitalView") as? View ?: return
         val percent = read(battery, "mBatteryPercentContainer") as? View ?: return
         if (binding.fullAodNativeState == null) {
-            val charging = read(battery, "mBatteryChargingView") as? View
-            binding.fullAodNativeState = FullAodNativeState(icon, percent,
-                charging, icon.visibility, percent.visibility, charging?.visibility)
+            binding.fullAodNativeState = FullAodNativeState(icon, percent)
         }
         if (binding.active) {
             if (host.batteryLayoutField?.get(binding.parent) === binding.view) {
@@ -207,52 +205,81 @@ internal class DuoAodController(owner: BaseHooker, private val host: Host) : Ico
         binding.aodNativeSuppressed = true
     }
 
+    /**
+     * The host shows the icon beside the percentage only in its AOD style: `toggleAodMode(true)`
+     * switches `mBatteryStyle` to 3, and its Folme `showView`/`hideView` own the children's
+     * visibility and alpha. Before that switch (and after the switch back) style 1/2 still owns
+     * them, and its `onMeasure` skips the percentage container. Writing VISIBLE there left the
+     * container laid out from stale measurements, so the module never forces a child visible.
+     */
+    private fun hostInAodStyle(battery: View): Boolean =
+        (batteryAodMode?.getBoolean(battery) ?: read(battery, "mToAod")) == true &&
+            read(battery, "mBatteryStyle") == 3
+
+    /**
+     * Style 3 is what guards the children (it is the only style that measures the pair), so the
+     * AOD options stay applied through the wake fade until the host switches back on its own.
+     * The state exists only between [showNativeFullAod] and [restoreNativeFullAod].
+     */
+    private fun ownsNativeChildren(binding: DuoBinding): Boolean =
+        binding.surface == DuoSurface.KEYGUARD && binding.fullAodNativeState != null &&
+            !AodIconSettings.current().duo && hostInAodStyle(binding.battery)
+
+    /** Hides only what the AOD options turned off, and hands back only what the module hid. */
     fun applyFullAodNativeChildren(binding: DuoBinding) {
         val state = binding.fullAodNativeState ?: return
-        if (binding.surface != DuoSurface.KEYGUARD || binding.rowPhase == AodHostPhase.LIT) return
-        if (binding.keyguardRoot?.let { read(it, "mToLockScreen") } != false) return
+        if (!ownsNativeChildren(binding)) return
         val settings = AodIconSettings.current()
-        if (settings.duo) return
-        val iconVisibility = if (settings.batteryIcon) View.VISIBLE else View.GONE
-        val percentVisibility = if (settings.percent) View.VISIBLE else View.GONE
-        if (state.iconContainer.visibility != iconVisibility)
-            state.iconContainer.visibility = iconVisibility
-        if (state.percentContainer.visibility != percentVisibility)
-            state.percentContainer.visibility = percentVisibility
-        if (!settings.batteryIcon) {
-            state.chargingView?.visibility = View.GONE
-        }
+        state.iconHidden = setModuleHidden(state.iconContainer, !settings.batteryIcon, state.iconHidden)
+        state.percentHidden = setModuleHidden(state.percentContainer, !settings.percent, state.percentHidden)
     }
 
+    /** In the AOD style the host wants both children VISIBLE; only the module's GONE is undone. */
+    private fun setModuleHidden(view: View, hide: Boolean, wasHidden: Boolean): Boolean {
+        if (hide) {
+            if (view.visibility != View.GONE) view.visibility = View.GONE
+            return true
+        }
+        if (wasHidden && view.visibility == View.GONE) view.visibility = View.VISIBLE
+        return false
+    }
+
+    /** The host lays the percentage after the icon; only the left option reorders the pair. */
     fun positionNativeFullAod(binding: DuoBinding) {
         val state = binding.fullAodNativeState ?: return
         val battery = binding.battery
         val icon = state.iconContainer.takeIf { it.isVisible }
         val percent = state.percentContainer.takeIf { it.isVisible }
-        if (icon == null || percent == null || battery.width <= 0) return
-        val charging = (read(battery, "mBatteryChargingView") as? View)
-            ?.takeIf { it.isVisible }
-        val left = battery.paddingLeft
-        val percentLeft = if (AodIconSettings.current().percentPosition ==
-            AodSettingsKeys.AOD_PERCENT_POSITION_LEFT) left else
-            left + icon.measuredWidth + (charging?.measuredWidth ?: 0)
-        val iconLeft = if (percentLeft == left) left + percent.measuredWidth else left
-        icon.layout(iconLeft, icon.top, iconLeft + icon.measuredWidth, icon.bottom)
-        charging?.layout(iconLeft + icon.measuredWidth, charging.top,
-            iconLeft + icon.measuredWidth + charging.measuredWidth, charging.bottom)
-        percent.layout(percentLeft, percent.top,
-            percentLeft + percent.measuredWidth, percent.bottom)
+        val left = AodIconSettings.current().percentPosition == AodSettingsKeys.AOD_PERCENT_POSITION_LEFT
+        if (left && icon != null && percent != null && battery.width > 0 && ownsNativeChildren(binding)) {
+            // Style 3 measures icon + percentage only; a charging view still fading out is not
+            // part of the measured width and must not shift the pair.
+            val start = battery.paddingLeft
+            val iconLeft = start + percent.measuredWidth
+            percent.layout(start, percent.top, start + percent.measuredWidth, percent.bottom)
+            icon.layout(iconLeft, icon.top, iconLeft + icon.measuredWidth, icon.bottom)
+            state.reordered = true
+        }
     }
 
     fun restoreNativeFullAod(binding: DuoBinding) {
         val state = binding.fullAodNativeState ?: return
+        // Cleared first: the host calls below re-enter the battery hooks, which must see no state.
         binding.fullAodNativeState = null
         val battery = binding.battery as? ViewGroup ?: return
-        state.iconContainer.visibility = state.iconVisibility
-        state.percentContainer.visibility = state.percentVisibility
-        state.chargingVisibility?.let { state.chargingView?.visibility = it }
+        if (state.iconHidden && state.iconContainer.visibility == View.GONE &&
+            read(battery, "mBatteryStyle") != 2) {
+            state.iconContainer.visibility = View.VISIBLE
+        }
+        if (state.percentHidden) {
+            // The host's own writer re-derives the percentage and charging views for its current
+            // style, including their Folme alpha, instead of replaying a stale visibility.
+            runCatching { HostAccess.method(battery, "updateChargeAndText")?.invoke(battery) }
+                .onFailure { DebugLog.w(TAG, "native battery text refresh failed", it) }
+        }
+        if (state.reordered) battery.requestLayout()
         host.visibilityMethod?.invoke(battery)
         binding.aodNativeSuppressed = false
+        DebugLog.d(TAG) { "full-AOD row released iconHidden=${state.iconHidden} percentHidden=${state.percentHidden}" }
     }
-
 }

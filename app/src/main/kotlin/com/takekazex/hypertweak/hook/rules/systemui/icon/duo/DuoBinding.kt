@@ -105,11 +105,16 @@ internal class DuoBinding(val battery: View, val parent: ViewGroup, val icons: V
     var wifiArtworkRevision = -1
 }
 
-internal data class FullAodNativeState(
+/**
+ * Native keyguard battery children the full-AOD row borrows. The host owns their visibility and
+ * Folme alpha; the module only records which ones it hid so it can hand exactly those back.
+ */
+internal class FullAodNativeState(
     val iconContainer: View,
-    val percentContainer: View,
-    val chargingView: View?,
-    val iconVisibility: Int,
-    val percentVisibility: Int,
-    val chargingVisibility: Int?
-)
+    val percentContainer: View
+) {
+    var iconHidden = false
+    var percentHidden = false
+    /** The percentage was moved before the icon; the host's next layout puts it back. */
+    var reordered = false
+}
