@@ -110,7 +110,8 @@ internal fun DuoRenderer.updateAodDuoViewImpl(
         duoView.submit(
             content,
             settingIconCellularTypeSmall5ga,
-            signalArtwork.renderCellularSignal(context, content)
+            signalArtwork.renderCellularSignal(context, content),
+            signalArtwork.centerSplit
         )
     }
 

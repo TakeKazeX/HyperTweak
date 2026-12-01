@@ -121,7 +121,7 @@ internal class DuoIconView(context: Context) : View(context) {
     fun settingsState() = settingsState(icon.sizes, iconSizeDp)
 
     private fun settingsState(sizes: DuoSizes, dp: Float) = SettingsState(icon.showTopPercent,
-        icon.cellularDots, icon.dualSignalDots, icon.mirrorAirplane, icon.batteryOnly,
+        icon.dualCenterDots, icon.dualSignalDots, icon.mirrorAirplane, icon.batteryOnly,
         percentText + percentMark, percentBelow, sizes, dp)
 
     private var settingsSnapshot: Picture? = null
@@ -345,17 +345,20 @@ internal class DuoIconView(context: Context) : View(context) {
         if (changed) invalidate()
     }
 
-    fun submit(content: DuoContent, small5GaEnabled: Boolean, cellularSignal: Picture?) {
+    fun submit(content: DuoContent, small5GaEnabled: Boolean, cellularSignal: Picture?,
+               cellularSignalSplit: Float = DuoDrawable.DEFAULT_SIGNAL_SPLIT) {
         if (icon.content == content && icon.cellularSignalPicture === cellularSignal &&
-            icon.small5GaEnabled == small5GaEnabled) return
+            icon.cellularSignalSplit == cellularSignalSplit && icon.small5GaEnabled == small5GaEnabled) return
         if (content.wifiLevel != null && icon.nativeWifi != null) retainedWifi = icon.nativeWifi
         icon.small5GaEnabled = small5GaEnabled
         icon.content = content
         icon.cellularSignalPicture = cellularSignal
+        icon.cellularSignalSplit = cellularSignalSplit
         val key = DuoRepresentation.of(content)
         contentLayers.getOrPut(key) { DuoDrawable(context) }.apply {
             this.content = content
             cellularSignalPicture = cellularSignal
+            this.cellularSignalSplit = cellularSignalSplit
         }
         if (transition.submit(key, ValueAnimator.areAnimatorsEnabled())) {
             animator?.cancel()
@@ -465,7 +468,7 @@ internal class DuoIconView(context: Context) : View(context) {
                     topIndicatorsEnabled = icon.topIndicatorsEnabled
                     showTopPercent = icon.showTopPercent
                     dualSignalDots = icon.dualSignalDots
-                    cellularDots = icon.cellularDots
+                    dualCenterDots = icon.dualCenterDots
                     batteryOnly = icon.batteryOnly
                     chargingBoltOnTop = icon.chargingBoltOnTop
                     innerBatteryDrawable = icon.innerBatteryDrawable

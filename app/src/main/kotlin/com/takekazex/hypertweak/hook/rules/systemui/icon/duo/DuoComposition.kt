@@ -285,7 +285,8 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
             binding.rowPhase = decision.phase
             binding.view.icon.topIndicatorsEnabled = aod == null
             binding.view.icon.showTopPercent = aod == null && settingDuoTopPercent
-            binding.view.icon.cellularDots = aod == null && settingDuoCellularDots
+            // AOD keeps stacked bars in the centre and the data SIM's four dots on Wi-Fi.
+            binding.view.icon.dualCenterDots = aod == null && settingDuoCellularDots
             binding.view.icon.dualSignalDots = aod == null && settingDuoDualDots
             binding.view.setSizes(componentSizes)
             binding.view.icon.foreground = foreground(binding)
@@ -331,7 +332,7 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
                     signalArtwork.rowMorph(battery.context, it, cellular.cellularSignalLevels.size.coerceAtMost(2))
                 }
                 binding.view.submit(content, small5GaEnabled,
-                    signalArtwork.renderCellularSignal(battery.context, cellular))
+                    signalArtwork.renderCellularSignal(battery.context, cellular), signalArtwork.centerSplit)
                 binding.publishKeyguardAirplane()
             }
             binding.view.contentDescription = buildString {

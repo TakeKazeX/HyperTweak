@@ -351,6 +351,7 @@ fun IconTunerPage(
                         topPercent = pref(IconSettingsKeys.KEY_ICON_DUO_TOP_PERCENT, false),
                         cellularDots = pref(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_DOTS, false),
                         dualDots = pref(IconSettingsKeys.KEY_ICON_DUO_DUAL_DOTS, false),
+                        artworkStyle = pref(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, 0),
                         clickExpand = pref(IconSettingsKeys.KEY_ICON_DUO_CLICK_EXPAND, true),
                         small5GaEnabled = pref(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA, false),
                         onChange = onChange

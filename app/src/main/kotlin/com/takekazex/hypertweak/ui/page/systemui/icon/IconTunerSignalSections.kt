@@ -94,9 +94,11 @@ internal fun SignalStyleSection(
             selectedIndex = mobileRowStyle.coerceIn(0, 1),
             onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE, it) }
         )
-        MiuixExpandableContent(visible = stackedArtwork) {
+        // Every module-drawn bar uses this family: stacked holders, Duo's centre and its expanded slot.
+        MiuixExpandableContent(visible = style != SignalStyle.NORMAL) {
             OverlayDropdownPreference(
                 title = stringResource(R.string.icon_stacked_signal_artwork),
+                summary = if (style == SignalStyle.DUO) stringResource(R.string.icon_stacked_signal_artwork_duo_summary) else null,
                 items = listOf(
                     stringResource(R.string.icon_stacked_signal_artwork_hyperos3),
                     stringResource(R.string.icon_stacked_signal_artwork_ios27),
@@ -577,6 +579,7 @@ internal fun DuoSignalSection(
     topPercent: Boolean,
     dualDots: Boolean,
     cellularDots: Boolean,
+    artworkStyle: Int,
     clickExpand: Boolean,
     small5GaEnabled: Boolean,
     onChange: (String, Any) -> Unit
@@ -584,8 +587,25 @@ internal fun DuoSignalSection(
     SmallTitle(stringResource(R.string.icon_duo_title))
     val componentPercents = componentSliders.map { it.value.roundToInt() }
     val sizes = duoSizes(componentPercents)
-    DuoSignalPreview(small5GaEnabled, sizes, mirrorAirplane, topPercent, dualDots, cellularDots, typography)
+    DuoSignalPreview(small5GaEnabled, sizes, mirrorAirplane, topPercent, dualDots, cellularDots,
+        SignalSvgStyle.fromStored(artworkStyle), typography)
     AppSection {
+        // A single SIM always shows bars in the centre and four dots on Wi-Fi; these choose
+        // what two SIMs show in each place.
+        OverlayDropdownPreference(
+            title = stringResource(R.string.icon_duo_cellular_style),
+            summary = stringResource(R.string.icon_duo_cellular_style_summary),
+            items = listOf(stringResource(R.string.icon_duo_cellular_bars), stringResource(R.string.icon_duo_cellular_dots)),
+            selectedIndex = if (cellularDots) 1 else 0,
+            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_DOTS, it == 1) }
+        )
+        OverlayDropdownPreference(
+            title = stringResource(R.string.icon_duo_dual_dots),
+            summary = stringResource(R.string.icon_duo_dual_dots_summary),
+            items = listOf(stringResource(R.string.icon_duo_dual_dots_data), stringResource(R.string.icon_duo_dual_dots_both)),
+            selectedIndex = if (dualDots) 1 else 0,
+            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_DUO_DUAL_DOTS, it == 1) }
+        )
         OverlayDropdownPreference(
             title = stringResource(R.string.icon_duo_expanded),
             items = listOf(stringResource(R.string.icon_duo_keep), stringResource(R.string.icon_duo_native)),
@@ -602,16 +622,8 @@ internal fun DuoSignalSection(
             selectedIndex = expandedSignalStyle.coerceIn(0, 1),
             onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE, it) }
         )
-        OverlayDropdownPreference(
-            title = stringResource(R.string.icon_duo_cellular_style),
-            items = listOf(stringResource(R.string.icon_duo_cellular_bars), stringResource(R.string.icon_duo_cellular_dots)),
-            selectedIndex = if (cellularDots) 1 else 0,
-            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_DOTS, it == 1) }
-        )
         TunerSwitch(topPercent, stringResource(R.string.icon_duo_top_percent),
             stringResource(R.string.icon_duo_top_percent_summary)) { onChange(IconSettingsKeys.KEY_ICON_DUO_TOP_PERCENT, it) }
-        TunerSwitch(dualDots, stringResource(R.string.icon_duo_dual_dots),
-            stringResource(R.string.icon_duo_dual_dots_summary)) { onChange(IconSettingsKeys.KEY_ICON_DUO_DUAL_DOTS, it) }
         TunerSwitch(clickExpand, stringResource(R.string.icon_duo_click_expand),
             stringResource(R.string.icon_duo_click_expand_summary)) { onChange(IconSettingsKeys.KEY_ICON_DUO_CLICK_EXPAND, it) }
         DuoSizeRow(sizeSlider) { onChange(IconSettingsKeys.KEY_ICON_DUO_SIZE, it) }

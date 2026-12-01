@@ -45,8 +45,11 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     var hideTopIndicators = false
     var topGapProgress = 0f
     var topGapEndHalfDegrees: Float? = null
-    var cellularDots = false
+    /** Setting: two SIMs show eight centre dots instead of stacked bars. */
+    var dualCenterDots = false
         set(value) { if (field != value) { field = value; invalidateSelf() } }
+    /** Centre dots in effect: a single SIM always keeps its bars. */
+    val cellularDots: Boolean get() = dualCenterDots && (content?.cellularSignalLevels?.size ?: 0) > 1
     var dualSignalDots = false
         set(value) { if (field != value) { field = value; invalidateSelf() } }
     var hiddenDotRows: Set<Int> = emptySet()
@@ -96,6 +99,9 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         set(value) { if (field != value) { field = value; invalidateSelf() } }
     var cellularSignalPicture: Picture? = null
         set(value) { if (field !== value) { field = value; invalidateSelf() } }
+    /** Height fraction between the two rows of [cellularSignalPicture]'s artwork family. */
+    var cellularSignalSplit = DEFAULT_SIGNAL_SPLIT
+        set(value) { if (field != value) { field = value; invalidateSelf() } }
     var innerBatteryDrawable: Drawable? = null
         set(value) { if (field !== value) { field = value; invalidateSelf() } }
 
@@ -501,22 +507,26 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         val commands = cellularSignalPicture ?: return false
         val rows = content?.cellularSignalLevels?.size ?: return false
         if (row !in 0 until rows || bounds.isEmpty) return false
-        val top = if (rows > 1 && row == 1) .632f else 0f
-        val bottom = if (rows > 1 && row == 0) .632f else 1f
+        val top = if (rows > 1 && row == 1) cellularSignalSplit else 0f
+        val bottom = if (rows > 1 && row == 0) cellularSignalSplit else 1f
         pictureCrop.set(0f, top * commands.height, commands.width.toFloat(), bottom * commands.height)
         val side = min(bounds.width(), bounds.height()).toFloat()
         val scale = side / VIEWPORT
         val left = bounds.left + (bounds.width() - side) / 2f
         val y = bounds.top + (bounds.height() - side) / 2f
         val signalSize = CELL_SIGNAL_SIZE * sizes.cellular
+        val signalWidth = signalSize * signalAspect(commands)
         val signalTop = CELL_SIGNAL_CENTER_Y - signalSize / 2f
         localBounds.set(
-            left + (CENTER - signalSize / 2f * COMPACT_RING_SCALE) * scale,
+            left + (CENTER - signalWidth / 2f * COMPACT_RING_SCALE) * scale,
             y + (COMPACT_RING_CENTER_Y + (signalTop + signalSize * top - CENTER) * COMPACT_RING_SCALE) * scale,
-            left + (CENTER + signalSize / 2f * COMPACT_RING_SCALE) * scale,
+            left + (CENTER + signalWidth / 2f * COMPACT_RING_SCALE) * scale,
             y + (COMPACT_RING_CENTER_Y + (signalTop + signalSize * bottom - CENTER) * COMPACT_RING_SCALE) * scale)
         return true
     }
+
+    private fun signalAspect(picture: Picture): Float =
+        if (picture.height > 0) picture.width.toFloat() / picture.height else 1f
 
     /** Reuse the module's single/stacked SVG when available; the compact fallback keeps previews useful. */
     private fun drawCellularSignal(canvas: Canvas, state: DuoContent) = canvas.withSave {
@@ -533,8 +543,10 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
             }
             signalPaint.colorFilter = signalColorFilter
             signalPaint.alpha = opacity
-            signalBounds.set(CENTER - CELL_SIGNAL_SIZE / 2f, CELL_SIGNAL_CENTER_Y - CELL_SIGNAL_SIZE / 2f,
-                CENTER + CELL_SIGNAL_SIZE / 2f, CELL_SIGNAL_CENTER_Y + CELL_SIGNAL_SIZE / 2f)
+            // Families differ in width (iOS is wider than HyperOS's square canvas); keep the height.
+            val halfWidth = CELL_SIGNAL_SIZE * signalAspect(picture) / 2f
+            signalBounds.set(CENTER - halfWidth, CELL_SIGNAL_CENTER_Y - CELL_SIGNAL_SIZE / 2f,
+                CENTER + halfWidth, CELL_SIGNAL_CENTER_Y + CELL_SIGNAL_SIZE / 2f)
             val count = canvas.saveLayer(signalBounds, signalPaint)
             try {
                 val rows = state.cellularSignalLevels.size.coerceAtMost(2)
@@ -542,7 +554,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
                     if (row in hiddenSignalRows) continue
                     canvas.withSave {
                         if (rows == 2) {
-                            val divider = signalBounds.top + signalBounds.height() * .632f
+                            val divider = signalBounds.top + signalBounds.height() * cellularSignalSplit
                             clipRect(signalBounds.left, if (row == 0) signalBounds.top else divider,
                                 signalBounds.right, if (row == 0) divider else signalBounds.bottom)
                         }
@@ -683,6 +695,8 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         const val COMPACT_RING_SCALE = 0.86f
         const val COMPACT_RING_CENTER_Y = 16f
         const val CELL_SIGNAL_SIZE = 18f
+        /** HyperOS's row split; the fallback before an artwork reports its own. */
+        const val DEFAULT_SIGNAL_SPLIT = .632f
         const val CELL_SIGNAL_CENTER_Y = 15.0f
 
         const val SIGNAL_BAR_LEFT = 8.1f

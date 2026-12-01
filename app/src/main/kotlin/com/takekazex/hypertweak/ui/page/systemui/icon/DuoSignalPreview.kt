@@ -31,13 +31,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes = DuoSizes(), mirrorAirplane: Boolean = false,
     topPercent: Boolean = false, dualDots: Boolean = false, cellularDots: Boolean = false,
+    artworkStyle: SignalSvgStyle = SignalSvgStyle.HYPEROS3,
     typography: com.takekazex.hypertweak.settings.contract.MobileTypeTypography = com.takekazex.hypertweak.settings.contract.MobileTypeTypography()) {
     val foreground = MiuixTheme.colorScheme.onSurface.toArgb()
     val description = stringResource(R.string.icon_duo_preview)
     val context = LocalContext.current
-    val artwork = remember(context) {
+    val artwork = remember(context, artworkStyle) {
         val repository = IconSvgRepository(context)
-        repository.loadSignalSingle(SignalSvgStyle.HYPEROS3).getOrNull()?.document to repository.loadSignalStacked(SignalSvgStyle.HYPEROS3).getOrNull()?.document
+        repository.loadSignalSingle(artworkStyle).getOrNull()?.document to repository.loadSignalStacked(artworkStyle).getOrNull()?.document
     }
     val icons = remember(context, small5GaEnabled, artwork, sizes, mirrorAirplane, topPercent, dualDots, cellularDots, typography) {
         listOf(
@@ -51,13 +52,14 @@ internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes 
             DuoDrawable(context).apply {
                 showTopPercent = topPercent
                 dualSignalDots = dualDots
-                this.cellularDots = cellularDots
+                dualCenterDots = cellularDots
                 this.mirrorAirplane = mirrorAirplane
                 this.sizes = sizes
                 this.small5GaEnabled = small5GaEnabled
                 content = state.copy(typography = typography)
                 val document = if (state.cellularSignalLevels.size > 1) artwork.second else artwork.first
                 cellularSignalPicture = document?.let { IconSvgRenderer.signalPicture(it, state.cellularSignalLevels) }
+                cellularSignalSplit = artworkStyle.stackedSplitFraction
             }
         }
     }
