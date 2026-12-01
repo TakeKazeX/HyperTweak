@@ -48,13 +48,11 @@ import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
 import com.takekazex.hypertweak.ui.theme.StatusTone
 import com.takekazex.hypertweak.ui.theme.statusColors
 import com.takekazex.hypertweak.util.logging.DebugLog
+import com.takekazex.hypertweak.util.logging.LogExportFiles
 import com.takekazex.hypertweak.util.logging.LogRecord
 import com.takekazex.hypertweak.util.logging.LogRepository
 import com.takekazex.hypertweak.util.logging.LsposedLogReader
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -151,11 +149,7 @@ fun LogsPage(
             }
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
-                    val dir = File(context.filesDir, "logs").apply { check(exists() || mkdirs()) }
-                    val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-                    val file = File(dir, "hypertweak-logs-$stamp.txt").also { it.writeText(exportText) }
-                    File(dir, "latest.txt").writeText(exportText)
-                    file.absolutePath
+                    LogExportFiles.write(context, exportText).absolutePath
                 }.onFailure { DebugLog.e("LogPage", "log export failed", it) }
             }
             exportStatus = saved.fold(

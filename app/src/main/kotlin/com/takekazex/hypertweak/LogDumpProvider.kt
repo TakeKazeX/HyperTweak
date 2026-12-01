@@ -9,11 +9,9 @@ import android.os.Binder
 import android.os.Process
 import com.takekazex.hypertweak.util.logging.LogRepository
 import com.takekazex.hypertweak.util.logging.DebugLog
+import com.takekazex.hypertweak.util.logging.LogExportFiles
 import com.takekazex.hypertweak.util.logging.LogDumpChannel
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * AI/automation-readable debug-log export.
@@ -55,19 +53,15 @@ class LogDumpProvider : ContentProvider() {
 
     private fun dump(filename: String?): Bundle {
         val text = exportText()
-        val dir = File(requireNotNull(context).filesDir, "logs").apply { mkdirs() }
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val stamped = File(dir, filename?.takeIf { it.isNotBlank() && !it.contains('/') } ?: "hypertweak-logs-$stamp.txt")
-        val latest = File(dir, "latest.txt")
-        try {
-            stamped.writeText(text)
-            latest.writeText(text)
+        val context = requireNotNull(context)
+        val stamped = try {
+            LogExportFiles.write(context, text, filename)
         } catch (t: Exception) {
             DebugLog.e("LogDump", "diagnostic export failed", t)
             return Bundle().apply { putString("error", t.javaClass.simpleName) }
         }
         return Bundle().apply {
-            putString(LogDumpChannel.KEY_PATH, latest.absolutePath)
+            putString(LogDumpChannel.KEY_PATH, File(LogExportFiles.dir(context), "latest.txt").absolutePath)
             putString(LogDumpChannel.KEY_FILE, stamped.absolutePath)
             putInt(LogDumpChannel.KEY_LENGTH, text.length)
             putString(LogDumpChannel.KEY_PREVIEW, text.take(400))

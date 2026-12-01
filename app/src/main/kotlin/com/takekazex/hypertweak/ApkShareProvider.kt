@@ -8,9 +8,11 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.util.share.LauncherApkShare
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.TimeUnit
 
 /**
  * Read-only APK source for the launcher share page. Not exported: a receiver reads only the one
@@ -25,7 +27,22 @@ class ApkShareProvider : ContentProvider() {
         private const val BUNDLE_DIR = "apk_share"
         const val BUNDLE_MIME = "application/octet-stream"
 
+        /** A receiver reads the bundle right after the chooser; nothing needs it longer. */
+        val BUNDLE_LIFETIME_MS = TimeUnit.MINUTES.toMillis(5)
+
         fun bundleDir(context: Context) = File(context.cacheDir, BUNDLE_DIR)
+
+        /**
+         * Deletes bundles and interrupted `.partial` staging files older than [BUNDLE_LIFETIME_MS].
+         * Runs before each pack and on app start, so a bundle never outlives its share.
+         */
+        fun pruneBundles(context: Context, now: Long = System.currentTimeMillis()) {
+            bundleDir(context).listFiles()?.forEach {
+                if (now - it.lastModified() > BUNDLE_LIFETIME_MS && !it.delete()) {
+                    DebugLog.w("ApkShare", "cannot delete stale bundle ${it.name}")
+                }
+            }
+        }
 
         fun apkUri(packageName: String, name: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY)
             .appendPath("apk").appendPath(packageName).appendPath(name).build()

@@ -14,7 +14,6 @@ import com.takekazex.hypertweak.util.share.LauncherApkShare
 import com.takekazex.hypertweak.util.share.apkShareFileName
 import java.io.File
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -28,7 +27,6 @@ class ApkShareActivity : Activity() {
     private companion object {
         const val TAG = "ApkShare"
         val packer = Executors.newSingleThreadExecutor { Thread(it, "HyperTweak-ApkShare").apply { isDaemon = true } }
-        val bundleLifetimeMs = TimeUnit.HOURS.toMillis(6)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -69,10 +67,9 @@ class ApkShareActivity : Activity() {
     }
 
     private fun pack(app: ApplicationInfo, name: String): File {
-        val dir = ApkShareProvider.bundleDir(this).apply { mkdirs() }
-        val now = System.currentTimeMillis()
         // A receiver may still be reading a recent bundle; only stale ones are removed.
-        dir.listFiles()?.forEach { if (it.name != name && now - it.lastModified() > bundleLifetimeMs) it.delete() }
+        ApkShareProvider.pruneBundles(this)
+        val dir = ApkShareProvider.bundleDir(this).apply { mkdirs() }
         val output = File(dir, name)
         val staging = File(dir, ".$name.partial")
         val sources = listOf(File(app.sourceDir) to "base.apk") +

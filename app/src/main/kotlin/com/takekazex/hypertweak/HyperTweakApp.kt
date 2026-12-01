@@ -46,6 +46,8 @@ class HyperTweakApp : Application() {
         Thread({
             com.takekazex.hypertweak.app.SystemHelperStateReceiver.syncWakeReceiver(this)
             com.takekazex.hypertweak.util.platform.AdbTcpPort.syncWakeReceiver(this)
+            // Packed share bundles are large; drop any the last share left behind.
+            ApkShareProvider.pruneBundles(this)
         }, "HyperTweak-WakeReceivers").start()
     }
 }
