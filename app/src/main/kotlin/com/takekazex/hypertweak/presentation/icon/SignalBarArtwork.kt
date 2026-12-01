@@ -9,16 +9,23 @@ import java.util.Locale
  * 20-unit-high canvas. Each row holds four bottom-aligned rounded bars, [REFERENCE_BAR_GAP] plus
  * the user's spacing apart. HyperOS and iOS reproduce the measured contours of the artwork they
  * replaced (bar width, corner, tops and bottoms per level); HarmonyOS (Capsule) grows linearly
- * from a dot. Every bar of every family has the topology `M CCC H CCC V CCC H CCC V Z`, which
+ * from a dot. iOS keeps its measured shape but is scaled uniformly (bars, corners and margins, not
+ * the shared gap) so each layout's ink spans HyperOS's rows top to bottom; otherwise its thicker,
+ * taller bars read a size larger than HyperOS and the native Wi-Fi beside them. Every bar of every family has the topology `M CCC H CCC V CCC H CCC V Z`, which
  * `DuoSignalBars` requires to morph Duo's circular dots into bars.
  */
 object SignalBarArtwork {
     const val HEIGHT = 20f
 
     /** One row of four bars: shared [bottom] and the top edge per level 1..4. */
-    private class Row(val bottom: Float, val tops: List<Float>)
+    private class Row(val bottom: Float, val tops: List<Float>) {
+        fun scaled(map: (Float) -> Float) = Row(map(bottom), tops.map(map))
+    }
 
-    private class Layout(val barWidth: Float, val rows: List<Row>)
+    private class Layout(val barWidth: Float, val rows: List<Row>) {
+        val inkTop: Float get() = rows.minOf { it.tops.min() }
+        val inkBottom: Float get() = rows.maxOf { it.bottom }
+    }
 
     private class Family(
         val name: String,
@@ -29,7 +36,9 @@ object SignalBarArtwork {
         val corner: Corner,
         val single: Layout,
         /** Upper row first. */
-        val stacked: Layout
+        val stacked: Layout,
+        /** Scale each layout so its ink spans HyperOS's matching layout vertically. */
+        val matchHyperOsHeight: Boolean = false
     )
 
     /**
@@ -95,7 +104,8 @@ object SignalBarArtwork {
         stacked = Layout(3.29f, listOf(
             Row(11.34f, listOf(7.39343f, 6.40344f, 4.72668f, 3.05005f)),
             flat(16.6958f, 13.0768f)
-        ))
+        )),
+        matchHyperOsHeight = true
     )
 
     private val CAPSULE = Family(
@@ -121,18 +131,32 @@ object SignalBarArtwork {
     fun stacked(style: SignalSvgStyle, extraGap: Float = 0f): String =
         document(family(style), stacked = true, extraGap)
 
-    private fun document(family: Family, stacked: Boolean, extraGap: Float): String {
+    /** [family] at the requested layout, scaled when it matches HyperOS's height. */
+    private class Sized(val left: Float, val right: Float, val radius: Float?, val layout: Layout)
+
+    private fun sized(family: Family, stacked: Boolean): Sized {
         val layout = if (stacked) family.stacked else family.single
+        if (!family.matchHyperOsHeight) return Sized(family.left, family.right, family.radius, layout)
+        val reference = if (stacked) HYPEROS.stacked else HYPEROS.single
+        val scale = (reference.inkBottom - reference.inkTop) / (layout.inkBottom - layout.inkTop)
+        val y = { value: Float -> reference.inkTop + (value - layout.inkTop) * scale }
+        return Sized(family.left * scale, family.right * scale, family.radius?.times(scale),
+            Layout(layout.barWidth * scale, layout.rows.map { it.scaled(y) }))
+    }
+
+    private fun document(family: Family, stacked: Boolean, extraGap: Float): String {
+        val sized = sized(family, stacked)
+        val layout = sized.layout
         val gap = (REFERENCE_BAR_GAP + extraGap.takeIf(Float::isFinite).orZero()).coerceAtLeast(0f)
-        val width = family.left + 4 * layout.barWidth + 3 * gap + family.right
+        val width = sized.left + 4 * layout.barWidth + 3 * gap + sized.right
         val paths = buildString {
             // Lower row first and level 4 first, the order of the measured artwork.
             for (rowIndex in layout.rows.indices.reversed()) {
                 val row = layout.rows[rowIndex]
                 for (level in 4 downTo 1) {
                     val id = if (stacked) "signal_${rowIndex + 1}_$level" else "signal_$level"
-                    val x = family.left + (level - 1) * (layout.barWidth + gap)
-                    append(bar(id, x, row.tops[level - 1], layout.barWidth, row.bottom, family))
+                    val x = sized.left + (level - 1) * (layout.barWidth + gap)
+                    append(bar(id, x, row.tops[level - 1], layout.barWidth, row.bottom, sized.radius, family.corner))
                 }
             }
         }
@@ -143,9 +167,10 @@ object SignalBarArtwork {
             "xmlns=\"http://www.w3.org/2000/svg\"><g id=\"stat_sys_signal_${kind}_${family.name}\">$paths</g></svg>"
     }
 
-    private fun bar(id: String, x: Float, top: Float, width: Float, bottom: Float, family: Family): String {
+    private fun bar(id: String, x: Float, top: Float, width: Float, bottom: Float, radius: Float?,
+                    corner: Corner): String {
         val height = bottom - top
-        val r = minOf(family.radius ?: (width / 2), width / 2, height / 2)
+        val r = minOf(radius ?: (width / 2), width / 2, height / 2)
         val right = x + width
         // Maps a corner-template point (a, b) to each corner, clockwise from the top-left.
         val corners: List<(Float, Float) -> Pair<Float, Float>> = listOf(
@@ -156,7 +181,7 @@ object SignalBarArtwork {
         )
         val d = StringBuilder("M${p(x, top + r)}")
         corners.forEachIndexed { index, map ->
-            for (c in family.corner.cubics) {
+            for (c in corner.cubics) {
                 val (x1, y1) = map(c[0] * r, c[1] * r)
                 val (x2, y2) = map(c[2] * r, c[3] * r)
                 val (x3, y3) = map(c[4] * r, c[5] * r)

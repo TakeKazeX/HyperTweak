@@ -120,7 +120,8 @@ class SignalArtworkGeometryTest {
     /**
      * The generated HyperOS and iOS bars match the measured artwork they replaced (kept as test
      * resources): same width, top and bottom per bar, and the same left edges once the iOS gap
-     * (2.06) is brought to the reference gap.
+     * (2.06) is brought to the reference gap. iOS is additionally scaled uniformly so its ink
+     * spans HyperOS's: the golden is mapped by that one factor, anchored at HyperOS's ink top.
      */
     @Test fun generatedHyperOsAndIosMatchTheReplacedArtwork() {
         for ((style, name, measuredGap) in listOf(
@@ -129,15 +130,19 @@ class SignalArtworkGeometryTest {
         )) for (stacked in listOf(false, true)) {
             val golden = barBounds(File("src/test/resources/signal-golden/Signal-$name-${if (stacked) "Stacked" else "Single"}.svg").readText())
             val generated = barBounds(if (stacked) SignalBarArtwork.stacked(style) else SignalBarArtwork.single(style))
+            val hyperOs = barBounds(File("src/test/resources/signal-golden/Signal-HyperOS3-${if (stacked) "Stacked" else "Single"}.svg").readText()).values
+            val inkTop = golden.values.minOf { it.top }
+            val scale = (hyperOs.maxOf { it.bottom } - hyperOs.minOf { it.top }) / (golden.values.maxOf { it.bottom } - inkTop)
+            val top = hyperOs.minOf { it.top }
             assertEquals("$name stacked=$stacked ids", golden.keys, generated.keys)
             for ((id, old) in golden) {
                 val new = generated.getValue(id)
                 val level = id.last().digitToInt()
                 val label = "$name stacked=$stacked $id"
-                assertEquals("$label top", old.top, new.top, .012)
-                assertEquals("$label bottom", old.bottom, new.bottom, .012)
-                assertEquals("$label width", old.right - old.left, new.right - new.left, .012)
-                assertEquals("$label left", old.left + (level - 1) * (REFERENCE_BAR_GAP - measuredGap), new.left, .012)
+                assertEquals("$label top", top + (old.top - inkTop) * scale, new.top, .012)
+                assertEquals("$label bottom", top + (old.bottom - inkTop) * scale, new.bottom, .012)
+                assertEquals("$label width", (old.right - old.left) * scale, new.right - new.left, .012)
+                assertEquals("$label left", old.left * scale + (level - 1) * (REFERENCE_BAR_GAP - measuredGap * scale), new.left, .012)
             }
         }
     }

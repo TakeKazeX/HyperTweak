@@ -9,7 +9,8 @@ enum class SignalSvgStyle(
     val stackedSplitFraction: Float
 ) {
     HYPEROS3(0, .632f),
-    IOS27(1, .610455f),
+    /** Midway between its rows once scaled to HyperOS's height. */
+    IOS27(1, .603146f),
     /** Two equal graduated capsule rows; the row gap is centred on y=10 of 20. */
     CAPSULE(2, .5f);
 
