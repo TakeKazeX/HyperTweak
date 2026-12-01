@@ -56,7 +56,8 @@ import org.luckypray.dexkit.result.MethodData
  * the same visibility registrations whether or not the stacked bars are enabled. The stacked slot
  * draws the bars only; the 5G text is the host's standalone label in the active data row, which
  * [NativeTypeOnlyMask] reduces to that label, so typography, 5GA, custom names and the keep-on-Wi-Fi
- * rule are the native ones. With per-row type labels ([StackedTypeLabels]) the slot draws every SIM's
+ * rule are the native ones. Custom names reach the per-row labels the same way: they rewrite the
+ * host's type table, which `getShowName` reads. With per-row type labels ([StackedTypeLabels]) the slot draws every SIM's
  * label beside its own bars instead and the whole native row is masked.
  */
 internal object StackedRenderer : IconRenderer() {
@@ -80,7 +81,6 @@ internal object StackedRenderer : IconRenderer() {
         val cellular = config.cellular
         StackedTypeLabels.Style(
             hideType = cellular.hideCellularType,
-            customText = cellular.cellularTypeCustomVal.trim().takeIf { cellular.cellularTypeCustom && it.isNotEmpty() },
             small5Ga = cellular.cellularTypeSmall5ga
         )
     }

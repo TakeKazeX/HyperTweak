@@ -7,12 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.icon.duo.DuoLayout
 import com.takekazex.hypertweak.presentation.icon.duo.DuoSizes
 import com.takekazex.hypertweak.settings.contract.CarrierRowVisibility
+import com.takekazex.hypertweak.settings.contract.CellularTypeNames
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.MobileTypeTypography
 import com.takekazex.hypertweak.settings.contract.SignalStyle
@@ -340,6 +342,7 @@ internal fun CellularTypeSection(
     hideOnWifi: Boolean,
     useCustom: Boolean,
     customValue: String,
+    onNavigateToTypeNames: () -> Unit,
     typeOrder: Int,
     hideWhenDisconnected: Boolean,
     small5GaEnabled: Boolean,
@@ -403,18 +406,18 @@ internal fun CellularTypeSection(
             stringResource(R.string.icon_stacked_type_hide_disconnect_summary),
             enabled = separate
         ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_DISCONNECT, it) }
-        TunerSwitch(
-            useCustom,
-            stringResource(R.string.icon_cellular_type_custom),
-            stringResource(R.string.icon_cellular_type_custom_summary)
-        ) { onChange(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_CUSTOM, it) }
-        MiuixExpandableContent(visible = useCustom) {
-            IconTextPreference(
-                title = stringResource(R.string.icon_cellular_type_custom_val),
-                value = customValue,
-                enabled = useCustom
-            ) { onChange(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_CUSTOM_VAL, it) }
-        }
+        val customCount = CellularTypeNames.parse(customValue)?.let { overrides ->
+            CellularTypeNames.types.count { overrides[it.index] != null }
+        } ?: 0
+        ArrowPreference(
+            title = stringResource(R.string.icon_cellular_type_custom),
+            summary = when {
+                !useCustom -> stringResource(R.string.icon_cellular_type_custom_summary)
+                customCount == 0 -> stringResource(R.string.icon_cellular_type_custom_none)
+                else -> pluralStringResource(R.plurals.icon_cellular_type_custom_count, customCount, customCount)
+            },
+            onClick = onNavigateToTypeNames
+        )
         TunerSwitch(
             small5GaEnabled,
             stringResource(R.string.icon_cellular_type_small_5ga),

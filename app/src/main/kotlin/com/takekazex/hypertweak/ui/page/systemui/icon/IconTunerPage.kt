@@ -108,13 +108,15 @@ internal fun IconTextPreference(
     value: String,
     enabled: Boolean,
     hint: String? = null,
+    /** Summary while [value] is empty, e.g. the host text an empty value falls back to. */
+    placeholder: String? = null,
     onConfirm: (String) -> Unit
 ) {
     val epoch = LocalAppSettingsStore.current.backup.settingsEpochForUi()
     key(epoch, value) {
         var editing by rememberSaveable { mutableStateOf(false) }
         val draft = rememberTextFieldState(value)
-        ArrowPreference(title = title, summary = value.ifEmpty { null }, enabled = enabled, onClick = {
+        ArrowPreference(title = title, summary = value.ifEmpty { placeholder }, enabled = enabled, onClick = {
             draft.setTextAndPlaceCursorAtEnd(value)
             editing = true
         })
@@ -153,7 +155,12 @@ internal fun IconTextPreference(
 }
 
 @Composable
-fun IconTunerPage(onBack: () -> Unit, onNavigateToIconOrder: () -> Unit, onNavigateToIconRows: () -> Unit) {
+fun IconTunerPage(
+    onBack: () -> Unit,
+    onNavigateToIconOrder: () -> Unit,
+    onNavigateToIconRows: () -> Unit,
+    onNavigateToTypeNames: () -> Unit
+) {
     val settingsStore = LocalAppSettingsStore.current
     // Search results can ask for a tab; otherwise the saved tab is restored.
     var selectedCategory by rememberSearchLandingTab(Route.IconTuner)
@@ -366,6 +373,7 @@ fun IconTunerPage(onBack: () -> Unit, onNavigateToIconOrder: () -> Unit, onNavig
                     hideOnWifi = pref(IconSettingsKeys.KEY_ICON_HIDE_MOBILE_ON_WIFI, false),
                     useCustom = pref(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_CUSTOM, false),
                     customValue = pref(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_CUSTOM_VAL, ""),
+                    onNavigateToTypeNames = onNavigateToTypeNames,
                     typeOrder = typeOrder,
                     hideWhenDisconnected = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_DISCONNECT, false),
                     small5GaEnabled = pref(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA, false),

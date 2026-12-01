@@ -567,8 +567,19 @@
     <string name="icon_back">Back</string>
     <string name="icon_cellular_title">Cellular</string>
     <string name="icon_cellular_type_custom">Custom Type Text</string>
-    <string name="icon_cellular_type_custom_summary">Use custom 4G/5G type text</string>
-    <string name="icon_cellular_type_custom_val">Type text</string>
+    <string name="icon_cellular_type_custom_summary">Rewrite the label of each network type</string>
+    <string name="icon_cellular_type_custom_none">On, no type rewritten yet</string>
+    <plurals name="icon_cellular_type_custom_count">
+        <item quantity="one">%d type rewritten</item>
+        <item quantity="other">%d types rewritten</item>
+    </plurals>
+    <string name="icon_cellular_type_custom_enable">Enable custom type text</string>
+    <string name="icon_cellular_type_custom_enable_summary">Only the types filled in below change; the rest keep the system text</string>
+    <string name="icon_cellular_type_custom_types">Network types</string>
+    <string name="icon_cellular_type_custom_hint">Leave empty to use the system text</string>
+    <string name="icon_cellular_type_custom_follow">System (%1$s)</string>
+    <string name="icon_cellular_type_custom_host_blank">hidden</string>
+    <string name="icon_cellular_type_custom_reset">Restore all to system text</string>
     <string name="icon_cellular_type_small_5ga">Smaller A in 5GA</string>
     <string name="icon_cellular_type_small_5ga_summary">Make the A in 5GA smaller</string>
     <string name="icon_cellular_type_single">Use Separate Network Type Text</string>

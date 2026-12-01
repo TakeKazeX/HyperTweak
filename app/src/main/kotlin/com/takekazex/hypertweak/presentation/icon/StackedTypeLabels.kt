@@ -43,7 +43,6 @@ internal object StackedTypeLabels {
 
     data class Style(
         val hideType: Boolean,
-        val customText: String?,
         val small5Ga: Boolean
     )
 
@@ -56,7 +55,7 @@ internal object StackedTypeLabels {
             if (!shown || sub == null || sub.kind != MobileSignalKind.CELLULAR || sub.inService == false) {
                 null
             } else {
-                (style.customText ?: sub.networkType)?.trim()?.takeIf {
+                sub.networkType?.trim()?.takeIf {
                     it.isNotEmpty() && it.length <= MAX_LABEL_LENGTH && it.none(Char::isISOControl)
                 }
             }

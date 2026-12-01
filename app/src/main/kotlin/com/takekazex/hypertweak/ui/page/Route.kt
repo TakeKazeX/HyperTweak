@@ -42,6 +42,7 @@ sealed interface Route : NavKey {
     data object PrivacyIndicator : Route
     data object IconTuner : Route
     data object IconOrder : Route
+    data object CellularTypeNames : Route
     data object ControlCenterIconRows : Route
     data object GlassTuner : Route
     data object DesktopIconSize : Route
@@ -110,6 +111,7 @@ val Route.saveKey: String
         Route.IconTuner -> "IconTuner"
         Route.IconOrder -> "IconOrder"
         Route.ControlCenterIconRows -> "ControlCenterIconRows"
+        Route.CellularTypeNames -> "CellularTypeNames"
         Route.GlassTuner -> "GlassTuner"
         Route.DesktopIconSize -> "DesktopIconSize"
         Route.DockBackground -> "DockBackground"
@@ -172,6 +174,7 @@ fun routeFromSaveKey(key: String): Route? = when (key) {
     "IconTuner" -> Route.IconTuner
     "IconOrder" -> Route.IconOrder
     "ControlCenterIconRows" -> Route.ControlCenterIconRows
+    "CellularTypeNames" -> Route.CellularTypeNames
     "GlassTuner" -> Route.GlassTuner
     "DesktopIconSize" -> Route.DesktopIconSize
     "DockBackground" -> Route.DockBackground

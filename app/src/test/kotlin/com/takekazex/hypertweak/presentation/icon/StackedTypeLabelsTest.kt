@@ -15,7 +15,7 @@ class StackedTypeLabelsTest {
         .reduce(MobileSignalEvent.NetworkType(11, "4G"))
         .reduce(MobileSignalEvent.NetworkType(22, "5GA"))
         .reduce(MobileSignalEvent.TypeSingleVisible(22, true))
-    private val style = StackedTypeLabels.Style(hideType = false, customText = null, small5Ga = false)
+    private val style = StackedTypeLabels.Style(hideType = false, small5Ga = false)
 
     @Test fun everyRowShowsItsOwnLabelWhileTheHostShowsTheDataLabel() {
         assertEquals(listOf("4G", "5GA"), StackedTypeLabels.labels(state, listOf(11, 22), style))
@@ -30,10 +30,9 @@ class StackedTypeLabelsTest {
         assertEquals(listOf(null, null), StackedTypeLabels.labels(airplane, listOf(11, 22), style))
     }
 
-    @Test fun rowsWithoutServiceOrLabelStayBlankAndCustomTextApplies() {
+    @Test fun rowsWithoutServiceOrLabelStayBlank() {
         val noService = state.reduce(MobileSignalEvent.InService(11, false))
         assertEquals(listOf(null, "5GA"), StackedTypeLabels.labels(noService, listOf(11, 22), style))
-        assertEquals(listOf("X", "X"), StackedTypeLabels.labels(state, listOf(11, 22), style.copy(customText = "X")))
     }
 
     @Test fun wholeRowClaimHidesTheNativeRowInsteadOfKeepingTheTypeLabel() {

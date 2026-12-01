@@ -564,8 +564,18 @@
     <string name="icon_back">返回</string>
     <string name="icon_cellular_title">蜂窝网络</string>
     <string name="icon_cellular_type_custom">自定义类型文字</string>
-    <string name="icon_cellular_type_custom_summary">自定义 4G/5G 类型文字</string>
-    <string name="icon_cellular_type_custom_val">类型文字</string>
+    <string name="icon_cellular_type_custom_summary">分别改写各网络类型的显示文字</string>
+    <string name="icon_cellular_type_custom_none">已开启，尚未改写任何类型</string>
+    <plurals name="icon_cellular_type_custom_count">
+        <item quantity="other">已改写 %d 种类型</item>
+    </plurals>
+    <string name="icon_cellular_type_custom_enable">启用自定义类型文字</string>
+    <string name="icon_cellular_type_custom_enable_summary">只替换下方已填写的类型，其余保持系统文字</string>
+    <string name="icon_cellular_type_custom_types">网络类型</string>
+    <string name="icon_cellular_type_custom_hint">留空则使用系统文字</string>
+    <string name="icon_cellular_type_custom_follow">跟随系统（%1$s）</string>
+    <string name="icon_cellular_type_custom_host_blank">不显示</string>
+    <string name="icon_cellular_type_custom_reset">全部恢复系统文字</string>
     <string name="icon_cellular_type_small_5ga">5GA 使用小号 A</string>
     <string name="icon_cellular_type_small_5ga_summary">缩小 5GA 中的字母 A</string>
     <string name="icon_cellular_type_single">使用独立网络类型文字</string>

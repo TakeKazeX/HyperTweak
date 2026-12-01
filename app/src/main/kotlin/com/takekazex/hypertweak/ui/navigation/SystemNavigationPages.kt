@@ -9,6 +9,7 @@ import com.takekazex.hypertweak.ui.page.systemui.SuperIslandPage
 import com.takekazex.hypertweak.ui.page.systemui.SystemUIPage
 import com.takekazex.hypertweak.ui.page.systemui.controlcenter.ControlCenterIconRowsPage
 import com.takekazex.hypertweak.ui.page.systemui.controlcenter.PrivacyIndicatorPage
+import com.takekazex.hypertweak.ui.page.systemui.icon.CellularTypeNamesPage
 import com.takekazex.hypertweak.ui.page.systemui.icon.IconOrderPage
 import com.takekazex.hypertweak.ui.page.systemui.icon.IconTunerPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.MediaCardPage
@@ -25,8 +26,12 @@ internal fun NavEntryBuilder.systemPages(settings: NavigationSettings, navContro
             IconTunerPage(
                 onBack = { navController.pop() },
                 onNavigateToIconOrder = { navController.navigateTo(Route.IconOrder) },
-                onNavigateToIconRows = { navController.navigateTo(Route.ControlCenterIconRows) }
+                onNavigateToIconRows = { navController.navigateTo(Route.ControlCenterIconRows) },
+                onNavigateToTypeNames = { navController.navigateTo(Route.CellularTypeNames) }
             )
+        }
+        entry<Route.CellularTypeNames> {
+            CellularTypeNamesPage(onBack = { navController.pop() })
         }
         entry<Route.ControlCenterIconRows> {
             ControlCenterIconRowsPage(onBack = { navController.pop() })

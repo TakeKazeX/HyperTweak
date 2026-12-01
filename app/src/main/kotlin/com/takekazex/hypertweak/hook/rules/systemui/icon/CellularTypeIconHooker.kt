@@ -17,6 +17,7 @@ import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
+import com.takekazex.hypertweak.settings.contract.CellularTypeNames
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.settings.contract.IconSettingsPreferencePolicy
@@ -92,7 +93,7 @@ internal object CellularTypeIconHooker : IconRenderer() {
 
     private var forceSingle by generationState { false }
     private var orderMode by generationState { 0 }
-    private var customType by generationState { "" }
+    private var customNames: List<String?>? by generationState { null }
     private var useCustom by generationState { false }
     private var small5GaEnabled by generationState { false }
     private var mobileTypeSingleViewId by generationState { 0 }
@@ -138,7 +139,7 @@ internal object CellularTypeIconHooker : IconRenderer() {
         forceSingle = settingIconCellularTypeSingle
         orderMode = settingTypeOrder
         useCustom = settingIconCellularTypeCustom
-        customType = settingIconCellularTypeCustomVal.trim()
+        customNames = CellularTypeNames.parse(settingIconCellularTypeCustomVal)
         small5GaEnabled = settingIconCellularTypeSmall5ga
 
         typography.install()
@@ -355,18 +356,18 @@ internal object CellularTypeIconHooker : IconRenderer() {
                     runCatching { singleField.setBoolean(config, true) }
                         .onFailure { DebugLog.w(TAG, "showMobileDataTypeSingle write failed", it) }
                 }
-                if (useCustom && nameField != null && customType.isNotEmpty()) {
-                    // A single value fills all 15 entries; exactly 15 values map one-to-one.
-                    val parts = customType.split(',').map(String::trim)
-                    val names = when {
-                        parts.size == 1 && parts[0].isNotEmpty() -> List(15) { parts[0] }
-                        parts.size == 15 -> parts
-                        else -> null
-                    }
-                    if (names != null) {
-                        runCatching { nameField.set(config, names) }
-                            .onFailure { DebugLog.w(TAG, "mobileTypeName write failed", it) }
-                    }
+                val overrides = customNames
+                if (useCustom && nameField != null && overrides != null) {
+                    // Overrides land on the host's own table, so unset types keep their stock
+                    // (or operator) text. An unexpected table shape leaves the host untouched.
+                    runCatching {
+                        val host = nameField.get(config) as? List<*> ?: return@runCatching
+                        val names = CellularTypeNames.apply(host, overrides) ?: run {
+                            DebugLog.d(TAG, "mobileTypeName shape rejected: size=${host.size}")
+                            return@runCatching
+                        }
+                        nameField.set(config, names)
+                    }.onFailure { DebugLog.w(TAG, "mobileTypeName write failed", it) }
                 }
             }
         }
