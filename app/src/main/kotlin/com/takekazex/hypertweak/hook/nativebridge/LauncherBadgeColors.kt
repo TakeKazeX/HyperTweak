@@ -23,11 +23,12 @@ internal class LauncherBadgeColors(private val context: Context) {
     private val queued = AtomicBoolean(false)
     @Volatile private var request: Request? = null
     @Volatile private var closed = false
-    // Worker-confined: package -> (lastUpdateTime, sampled colour).
-    private val cache = HashMap<String, Pair<Long, Int?>>()
+    // Worker-confined: package -> launcher component, lastUpdateTime and sampled colour.
+    private val cache = HashMap<String, Sampled>()
     private var sent: LongArray? = null
 
     private data class Request(val enabled: Boolean, val tint: Int?)
+    private data class Sampled(val component: String, val updated: Long, val color: Int?)
 
     private val packages = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -82,21 +83,26 @@ internal class LauncherBadgeColors(private val context: Context) {
 
     private fun table(tint: Int?): LongArray {
         val manager = context.packageManager
+        // The launcher draws the launcher activity's icon. An app that switches icons through
+        // activity aliases (Telegram forks, for example) declares a different one per alias.
         val launchable = manager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-            PackageManager.ResolveInfoFlags.of(0)).mapNotNull { it.activityInfo?.applicationInfo }
+            PackageManager.ResolveInfoFlags.of(0)).mapNotNull { it.activityInfo }
             .distinctBy { it.packageName }
         val live = launchable.mapTo(HashSet()) { it.packageName }
         cache.keys.retainAll(live)
         val byHash = HashMap<Int, Long>()
         val collided = HashSet<Int>()
-        for (info in launchable) {
+        for (activity in launchable) {
+            val info = activity.applicationInfo
             val color = if (tint != null) tint else {
+                val component = activity.name
                 val updated = runCatching { manager.getPackageInfo(info.packageName, 0).lastUpdateTime }.getOrDefault(0L)
                 val cached = cache[info.packageName]
-                if (cached != null && cached.first == updated) cached.second else {
-                    val icon = runCatching { info.loadIcon(manager) }.getOrNull()
-                    AppIconColor.application(manager, info, icon, TAG).also { cache[info.packageName] = updated to it }
+                if (cached != null && cached.updated == updated && cached.component == component) cached.color else {
+                    val icon = runCatching { activity.loadIcon(manager) }.getOrNull()
+                    AppIconColor.application(manager, info, icon, TAG, activity.iconResource)
+                        .also { cache[info.packageName] = Sampled(component, updated, it) }
                 }
             } ?: continue
             val hash = fnv1a32(info.packageName)

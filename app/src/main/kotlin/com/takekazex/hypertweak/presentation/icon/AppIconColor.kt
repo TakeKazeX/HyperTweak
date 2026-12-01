@@ -67,11 +67,18 @@ internal object AppIconColor {
     /**
      * The colour shown for [info]: the accent of [icon] (what PackageManager displays), else
      * of the declared icon when the displayed one is a themed monochrome, else a tone.
+     * [declaredIcon] is the resource behind [icon]: a launcher activity alias declares its own.
      */
-    fun application(packages: PackageManager, info: ApplicationInfo, icon: Drawable?, tag: String): Int? {
+    fun application(
+        packages: PackageManager,
+        info: ApplicationInfo,
+        icon: Drawable?,
+        tag: String,
+        declaredIcon: Int = info.icon,
+    ): Int? {
         val displayed = icon?.let { sampleOrNull(it, tag) }
-        val declared = if (displayed?.accent == null) info.takeIf { it.icon != 0 }?.let {
-            runCatching { packages.getDrawable(it.packageName, it.icon, it) }
+        val declared = if (displayed?.accent == null) info.takeIf { declaredIcon != 0 }?.let {
+            runCatching { packages.getDrawable(it.packageName, declaredIcon, it) }
                 .onFailure { error -> DebugLog.d(tag, "Cannot load declared app icon: ${error.javaClass.simpleName}") }
                 .getOrNull()?.let { drawable -> sampleOrNull(drawable, tag) }
         } else null

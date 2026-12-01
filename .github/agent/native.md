@@ -611,6 +611,11 @@ every hop with `process_vm_readv` and checking each class.
 Color source:
 - The launcher has no Java hooks, so SystemUI's `LauncherBadgeColors` samples every launchable
   app with `presentation/icon/AppIconColor`. This is the same sampler that app-volume colors use.
+  It samples the launcher activity's icon, not the application icon: apps that switch icons
+  through activity aliases declare a different icon per alias. The cache is keyed by that
+  component, and `PACKAGE_CHANGED` (alias enable/disable) drops the package's entry.
+- A multicolor logo has no single accent; the heaviest saturated hue bin wins (Play Store's
+  yellow, blue and red bins are close).
 - Each color is darkened until white text reaches 3:1 contrast. In icon tint modes (>= 2) every
   app gets the applied tint instead.
 - The table is sent after each settings publication on the same carrier action, marked by
