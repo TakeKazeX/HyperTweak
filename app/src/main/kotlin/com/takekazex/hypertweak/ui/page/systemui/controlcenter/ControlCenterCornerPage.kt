@@ -12,6 +12,7 @@ import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry
 import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry.Span
 import com.takekazex.hypertweak.settings.contract.AppSettingsStore
+import com.takekazex.hypertweak.settings.contract.ControlCenterSizes
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
 import com.takekazex.hypertweak.ui.app.rememberStoredSetting
@@ -244,22 +245,19 @@ private fun readCornerLayout(store: AppSettingsStore): CornerLayout {
     if (!store.getBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, false)) {
         return CornerLayout(g.STOCK_CARD, g.STOCK_CARD, listOf(g.STOCK_CARD), g.STOCK_SLIDER, g.STOCK_SLIDER, g.STOCK_MEDIA, g.STOCK_DEVICE)
     }
-    val cards = store.getString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, "")
-        .split(',')
-        .mapNotNull { entry ->
-            val idx = entry.indexOf('=')
-            if (idx <= 0) null
-            else entry.substring(0, idx).trim().lowercase() to (g.parseSpan(entry.substring(idx + 1)) ?: return@mapNotNull null)
-        }
-        .toMap()
-    fun token(key: String, stock: Span) = g.parseSpan(store.getString(key, "")) ?: stock
+    // The same presets the resize hook applies, so the preview never shows a size it skips.
+    fun span(size: ControlCenterSizes.Size) = Span(size.cols, size.rows)
+    val cards = ControlCenterSizes.parseCardSizes(store.getString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, ""))
+        .mapValues { (_, size) -> span(size) }
+    fun token(key: String, element: ControlCenterSizes.Element, stock: Span) =
+        ControlCenterSizes.resolve(element, store.getString(key, ""))?.let(::span) ?: stock
     return CornerLayout(
         wifiCard = cards["wifi"] ?: g.STOCK_CARD,
         cellCard = cards["cell"] ?: g.STOCK_CARD,
         allCards = listOf(g.STOCK_CARD) + cards.values,
-        brightness = token(SystemUiSettingsKeys.KEY_CC_SIZE_BRIGHTNESS, g.STOCK_SLIDER),
-        volume = token(SystemUiSettingsKeys.KEY_CC_SIZE_VOLUME, g.STOCK_SLIDER),
-        media = token(SystemUiSettingsKeys.KEY_CC_SIZE_MEDIA, g.STOCK_MEDIA),
-        device = token(SystemUiSettingsKeys.KEY_CC_SIZE_DEVICE, g.STOCK_DEVICE)
+        brightness = token(SystemUiSettingsKeys.KEY_CC_SIZE_BRIGHTNESS, ControlCenterSizes.Element.SLIDER, g.STOCK_SLIDER),
+        volume = token(SystemUiSettingsKeys.KEY_CC_SIZE_VOLUME, ControlCenterSizes.Element.SLIDER, g.STOCK_SLIDER),
+        media = token(SystemUiSettingsKeys.KEY_CC_SIZE_MEDIA, ControlCenterSizes.Element.MEDIA, g.STOCK_MEDIA),
+        device = token(SystemUiSettingsKeys.KEY_CC_SIZE_DEVICE, ControlCenterSizes.Element.DEVICE, g.STOCK_DEVICE)
     )
 }

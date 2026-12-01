@@ -115,7 +115,7 @@ internal object SystemUiHookPlan {
                 hook { FreeformBlurTransitionHooker }
                 if (processName == "com.android.systemui") hook { MotionCuesFreeformHooker }
                 if (processName == "com.android.systemui") hook { RecentsStatusBarHooker }
-                // ControlCenterCardsEditHooker and ControlCenterCardResizeHooker attach only
+                // ControlCenterLayoutHooker and ControlCenterCardResizeHooker attach only
                 // through SystemUIPluginHooker: their target classes live in
                 // the miui.systemui.plugin APK, whose PathClassLoader only exists after
                 // PluginInstance.loadPlugin() runs — SystemUIPluginHooker attaches it with that

@@ -425,7 +425,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, R.string.cc_size_section_sliders, R.string.cc_size_volume, R.string.cc_size_volume_summary),
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, R.string.cc_size_section_other, R.string.cc_size_media, R.string.cc_size_media_summary),
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, R.string.cc_size_section_other, R.string.cc_size_device, R.string.cc_size_device_summary),
-    SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, 0, R.string.cc_tile_custom_title, R.string.cc_tile_custom_summary),
+    SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, 0, R.string.cc_tile_custom_title, 0),
     SearchEntry(Route.PrivacyIndicator, -1, R.string.settings_privacy_indicator, R.string.icon_cc_privacy_title, R.string.icon_cc_privacy_reset, R.string.icon_cc_privacy_reset_summary),
     SearchEntry(Route.IconOrder, -1, R.string.icon_position_title, R.string.icon_order_mode_title, R.string.icon_order_mode_title, R.string.icon_position_summary),
     SearchEntry(Route.IconOrder, -1, R.string.icon_position_title, R.string.icon_order_mode_title, R.string.icon_position_reorder_hidden, R.string.icon_position_reorder_hidden_summary),

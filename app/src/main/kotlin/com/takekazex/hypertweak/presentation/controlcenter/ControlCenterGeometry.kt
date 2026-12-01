@@ -22,24 +22,13 @@ object ControlCenterGeometry {
     const val STOCK_RADIUS_DP = 24f
     const val COLUMNS = 4
 
-    /** Columns × rows, the same `CxR` token the resize page stores. */
+    /** Columns × rows, as in `settings.contract.ControlCenterSizes.Size`. */
     data class Span(val cols: Int, val rows: Int)
 
     val STOCK_CARD = Span(2, 1)
     val STOCK_SLIDER = Span(1, 2)
     val STOCK_MEDIA = Span(2, 2)
     val STOCK_DEVICE = Span(4, 1)
-
-    /** Parses `CxR` exactly like the resize hook; null when blank or malformed. */
-    fun parseSpan(raw: String?): Span? {
-        if (raw.isNullOrBlank()) return null
-        val parts = raw.trim().lowercase().split("x")
-        if (parts.size != 2) return null
-        val cols = parts[0].trim().toIntOrNull() ?: return null
-        val rows = parts[1].trim().toIntOrNull() ?: return null
-        if (cols !in 1..COLUMNS || rows !in 1..4) return null
-        return Span(cols, rows)
-    }
 
     /** Length in dp of [cells] adjacent cells including the gaps between them. */
     fun extentDp(cells: Int): Float = cells * CELL_DP + (cells - 1) * GAP_DP

@@ -48,6 +48,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="file" android:mimeType="*/*" />
         </intent>
+        <!-- Labels of third-party quick switches listed on the Control Center Sizes page. -->
+        <intent>
+            <action android:name="android.service.quicksettings.action.QS_TILE" />
+        </intent>
         <package android:name="dev.codex.miuibackgesturehook" />
         <package android:name="com.android.systemui" />
         <!-- Read the stock MIUI glass/color tokens for the native preview surface. -->

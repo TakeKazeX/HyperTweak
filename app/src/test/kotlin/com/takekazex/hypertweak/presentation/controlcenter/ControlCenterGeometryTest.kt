@@ -2,7 +2,6 @@ package com.takekazex.hypertweak.presentation.controlcenter
 
 import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry.Span
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ControlCenterGeometryTest {
@@ -20,12 +19,5 @@ class ControlCenterGeometryTest {
         assertEquals(36, ControlCenterGeometry.sliderLimitDp(ControlCenterGeometry.capsuleRadiusDp(Span(4, 1))))
         assertEquals(79, ControlCenterGeometry.sliderLimitDp(ControlCenterGeometry.capsuleRadiusDp(Span(2, 2))))
         assertEquals(34, ControlCenterGeometry.sliderLimitDp(ControlCenterGeometry.TILE_CAPSULE_RADIUS_DP))
-    }
-
-    @Test fun parsesResizeTokensLikeTheHook() {
-        assertEquals(Span(3, 1), ControlCenterGeometry.parseSpan(" 3X1 "))
-        assertNull(ControlCenterGeometry.parseSpan(""))
-        assertNull(ControlCenterGeometry.parseSpan("5x1"))
-        assertNull(ControlCenterGeometry.parseSpan("2x"))
     }
 }

@@ -64,7 +64,7 @@ internal class ControlCenterEditorAccess(private val resolveClass: (String) -> C
             type = type.superclass
         }
         if (paths.isEmpty()) {
-            Log.w(TAG, "ControlCenterCardsEdit: no mode reader on ${cls.name}")
+            Log.w(TAG, "ControlCenterLayout: no mode reader on ${cls.name}")
         }
         return { controller ->
             paths.any { (field, unwrap) ->
@@ -153,7 +153,7 @@ internal class ControlCenterEditorAccess(private val resolveClass: (String) -> C
                     if (holder != null) block(holder)
                 }
             }
-        }.onFailure { t -> Log.e(TAG, "ControlCenterCardsEdit: attached holders", t) }
+        }.onFailure { t -> Log.e(TAG, "ControlCenterLayout: attached holders", t) }
     }
 
     /**
@@ -165,7 +165,7 @@ internal class ControlCenterEditorAccess(private val resolveClass: (String) -> C
         if (endAnimationMethod == null) return
         forEachAttachedHolder(adapter) { holder ->
             runCatching { endAnimationMethod?.invoke(holder) }
-                .onFailure { t -> Log.e(TAG, "ControlCenterCardsEdit: clear transforms", t) }
+                .onFailure { t -> Log.e(TAG, "ControlCenterLayout: clear transforms", t) }
         }
     }
 
@@ -193,7 +193,7 @@ internal class ControlCenterEditorAccess(private val resolveClass: (String) -> C
                 val rv = rvField.get(adapter) ?: return@runCatching
                 val animator = getItemAnimator?.invoke(rv) ?: return@runCatching
                 setter.invoke(animator, suppress)
-            }.onFailure { t -> Log.e(TAG, "ControlCenterCardsEdit: animator suppress", t) }
+            }.onFailure { t -> Log.e(TAG, "ControlCenterLayout: animator suppress", t) }
         }
     }
 
@@ -204,7 +204,7 @@ internal class ControlCenterEditorAccess(private val resolveClass: (String) -> C
                 val itemView = itemViewField.get(holder) as? View ?: return@runCatching
                 val saved = originalTouchListeners.remove(itemView) ?: return@runCatching
                 itemView.setOnTouchListener(saved as? View.OnTouchListener)
-            }.onFailure { t -> Log.e(TAG, "ControlCenterCardsEdit: restore touch listeners", t) }
+            }.onFailure { t -> Log.e(TAG, "ControlCenterLayout: restore touch listeners", t) }
         }
     }
 
@@ -244,17 +244,4 @@ internal class ControlCenterEditorAccess(private val resolveClass: (String) -> C
             }
             null
         }.getOrNull()
-
-    fun contentKey(content: Any): String {
-        val name = content.javaClass.simpleName.lowercase()
-        return when {
-            name.contains("qscards") -> "qscards"
-            name.contains("mediaplayer") -> "media"
-            name.contains("brightness") -> "brightness"
-            name.contains("volume") -> "volume"
-            name.contains("devicecenter") -> "devicecenter"
-            name.contains("qslist") -> "qslist"
-            else -> name.replace("controller", "").replace("content", "")
-        }
-    }
 }

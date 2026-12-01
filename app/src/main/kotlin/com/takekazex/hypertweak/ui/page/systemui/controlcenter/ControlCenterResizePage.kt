@@ -1,6 +1,6 @@
 package com.takekazex.hypertweak.ui.page.systemui.controlcenter
 
-import com.takekazex.hypertweak.ui.chrome.AppTextField
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -9,24 +9,42 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.byValue
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.AppSettingsStore
+import com.takekazex.hypertweak.settings.contract.ControlCenterSizes
+import com.takekazex.hypertweak.settings.contract.ControlCenterSizes.Element
+import com.takekazex.hypertweak.settings.contract.ControlCenterSizes.Size
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
-import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdownPreference
-import com.takekazex.hypertweak.ui.chrome.AppOverlayDialog as OverlayDialog
+import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference
+import com.takekazex.hypertweak.ui.chrome.AppOverlayDialog
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
-import com.takekazex.hypertweak.ui.chrome.AppTextButton as TextButton
+import com.takekazex.hypertweak.ui.chrome.AppTextButton
+import com.takekazex.hypertweak.ui.chrome.AppTextField
+import com.takekazex.hypertweak.util.logging.DebugLog
+import com.takekazex.hypertweak.util.platform.NativeRootCommand
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -34,242 +52,169 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Control Center element sizes (Settings → Experimental → 控制中心尺寸).
+ * Control Center Sizes (Settings → Experimental → 控制中心尺寸).
  *
- * Self-contained state like [ControlCenterCornerPage]: every control reads/writes [AppSettingsStore]
- * directly and the hooker re-reads the keys live on each bind. The master switch installs the
- * hooks through the shared live-settings dispatcher; size changes refresh existing plugin hosts.
- *
- * Sizes are stored as `C x R` tokens (columns × rows); empty = follow the system. Big-card sizes
- * share one `spec=CxR` map key; sliders/media/device center have one token each. Dropdown labels
- * spell out 行×列 explicitly so the axis order is never ambiguous.
+ * Every row reads its own key from [AppSettingsStore] and writes it back on change; the plugin
+ * hook applies committed values live. Presets and the token format live in [ControlCenterSizes].
+ * Labels spell out width × height in grid cells, the same order as the stored `CxR` token.
  */
 @Composable
 fun ControlCenterResizePage(onBack: () -> Unit) {
-    val settingsStore = LocalAppSettingsStore.current
-
-    var enabled by remember { mutableStateOf(settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, false)) }
+    val store = LocalAppSettingsStore.current
+    var enabled by remember { mutableStateOf(store.getBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, false)) }
 
     AppScrollPage(
         title = stringResource(R.string.cc_resize_title),
         onBack = onBack,
         backContentDescription = stringResource(R.string.charging_back),
     ) {
-
-        AppSection(title = stringResource(R.string.cc_resize_title)) {
+        AppSection {
             SwitchPreference(
                 checked = enabled,
                 onCheckedChange = { checked ->
                     enabled = checked
-
-                    settingsStore.putBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, checked)
+                    store.putBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, checked)
                 },
                 title = stringResource(R.string.cc_resize_title),
                 summary = stringResource(R.string.cc_resize_enabled_summary)
             )
+            Note(stringResource(R.string.cc_size_row_note))
         }
 
-        // ─── Big cards (WiFi / cellular / BT / VoWiFi) ───
         AppSection(title = stringResource(R.string.cc_size_section_cards)) {
-            CardSpecRow.entries.forEach { entry ->
-                CardSizeRow(
-                    title = stringResource(entry.titleRes),
-                    current = cardSizeFor(settingsStore, entry.spec),
-                    options = CARD_SIZE_OPTIONS,
-                    onSelect = { value ->
-                        setCardSize(settingsStore, entry.spec, value)
-
-                    }
-                )
+            CardRow.entries.forEach { row ->
+                CardSizeRow(store, row.spec, stringResource(row.titleRes), enabled)
             }
         }
 
-        // ─── Sliders ───
         AppSection(title = stringResource(R.string.cc_size_section_sliders)) {
             TokenSizeRow(
+                key = SystemUiSettingsKeys.KEY_CC_SIZE_BRIGHTNESS,
+                element = Element.SLIDER,
                 title = stringResource(R.string.cc_size_brightness),
                 summary = stringResource(R.string.cc_size_brightness_summary),
-                key = SystemUiSettingsKeys.KEY_CC_SIZE_BRIGHTNESS,
-                options = SLIDER_SIZE_OPTIONS,
-                defaults = SizeOption(1, 2),
-                onSelect = {  }
+                enabled = enabled,
             )
             TokenSizeRow(
+                key = SystemUiSettingsKeys.KEY_CC_SIZE_VOLUME,
+                element = Element.SLIDER,
                 title = stringResource(R.string.cc_size_volume),
                 summary = stringResource(R.string.cc_size_volume_summary),
-                key = SystemUiSettingsKeys.KEY_CC_SIZE_VOLUME,
-                options = SLIDER_SIZE_OPTIONS,
-                defaults = SizeOption(1, 2),
-                onSelect = {  }
+                enabled = enabled,
             )
         }
 
-        // ─── Media player / device center ───
         AppSection(title = stringResource(R.string.cc_size_section_other)) {
             TokenSizeRow(
+                key = SystemUiSettingsKeys.KEY_CC_SIZE_MEDIA,
+                element = Element.MEDIA,
                 title = stringResource(R.string.cc_size_media),
                 summary = stringResource(R.string.cc_size_media_summary),
-                key = SystemUiSettingsKeys.KEY_CC_SIZE_MEDIA,
-                options = MEDIA_SIZE_OPTIONS,
-                defaults = SizeOption(2, 2),
-                onSelect = {  }
+                enabled = enabled,
             )
             TokenSizeRow(
+                key = SystemUiSettingsKeys.KEY_CC_SIZE_DEVICE,
+                element = Element.DEVICE,
                 title = stringResource(R.string.cc_size_device),
                 summary = stringResource(R.string.cc_size_device_summary),
-                key = SystemUiSettingsKeys.KEY_CC_SIZE_DEVICE,
-                options = DEVICE_SIZE_OPTIONS,
-                defaults = SizeOption(4, 1),
-                onSelect = {  }
+                enabled = enabled,
             )
         }
 
-        // ─── Quick switches rendered as big cards ───
         AppSection(title = stringResource(R.string.cc_tile_specs_section)) {
-            Text(
-                text = stringResource(R.string.cc_tile_specs_section_summary),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                color = MiuixTheme.colorScheme.onSurfaceVariantActions
-            )
-            KnownTileSpec.entries.forEach { entry ->
-                var checked by remember(entry.spec) {
-                    mutableStateOf(entry.spec in readTileCardSpecs(settingsStore))
+            Note(stringResource(R.string.cc_tile_specs_section_summary))
+            // Rows appear once the list is read, so a slow root answer does not flash the fallback.
+            rememberHostTiles()?.let { read ->
+                val hostTiles = read.getOrNull()
+                if (hostTiles == null) Note(stringResource(R.string.cc_tile_list_unavailable))
+                tileRows(hostTiles).forEach { spec ->
+                    TileSpecSwitch(store, spec, tileLabel(spec), enabled)
                 }
-                SwitchPreference(
-                    checked = checked,
-                    onCheckedChange = { newValue ->
-                        checked = newValue
-                        writeTileCardSpecs(settingsStore, entry.spec, newValue)
-
-                    },
-                    title = stringResource(entry.titleRes)
-                )
+                CustomTileSpecRow(store, enabled, hostTiles)
             }
-            CustomTileSpecRow(onSelect = {  })
         }
     }
 }
 
-// ─── Size model ────────────────────────────────────────────────────────────────
-
-/** One selectable size preset: columns × rows, empty token = follow the system. */
-private data class SizeOption(val cols: Int, val rows: Int) {
-    val token: String get() = "${cols}x${rows}"
+@Composable
+private fun Note(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+        style = MiuixTheme.textStyles.footnote1,
+    )
 }
 
-private val FOLLOW_SYSTEM = SizeOption(0, 0)
+// ─── Size rows ───────────────────────────────────────────────────────────────
 
-// Cards stock at 2 cols × 1 row; single-cell and taller variants cover the requested presets.
-private val CARD_SIZE_OPTIONS = listOf(FOLLOW_SYSTEM, SizeOption(1, 1), SizeOption(2, 1), SizeOption(1, 2), SizeOption(2, 2))
-
-// Sliders stock at 1 col × 2 rows.
-private val SLIDER_SIZE_OPTIONS = listOf(FOLLOW_SYSTEM, SizeOption(1, 1), SizeOption(1, 2), SizeOption(2, 1), SizeOption(2, 2))
-
-// Media player stocks at 2×2; the requested banner/tall/full-width variants.
-private val MEDIA_SIZE_OPTIONS = listOf(FOLLOW_SYSTEM, SizeOption(2, 2), SizeOption(3, 1), SizeOption(3, 2), SizeOption(2, 3), SizeOption(4, 2))
-
-// Device center stocks at full width (4 cols × 1 row).
-private val DEVICE_SIZE_OPTIONS = listOf(FOLLOW_SYSTEM, SizeOption(4, 1), SizeOption(3, 1), SizeOption(2, 1))
-
-/** The per-card size map (`spec=CxR`) kept in memory and mirrored into [AppSettingsStore]. */
-private val cardSizesState = mutableStateMapOf<String, String>()
-
-private fun cardSizeFor(settingsStore: AppSettingsStore, spec: String): String {
-    if (!cardSizesState.containsKey("__loaded__")) {
-        cardSizesState.clear()
-        settingsStore.getString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, "")
-            .split(',')
-            .mapNotNull { entry ->
-                val idx = entry.indexOf('=')
-                if (idx <= 0) null else entry.substring(0, idx).trim().lowercase() to
-                    entry.substring(idx + 1).trim()
-            }
-            .forEach { (spec, value) -> cardSizesState[spec] = value }
-        cardSizesState["__loaded__"] = "1"
-    }
-    return cardSizesState[spec] ?: ""
-}
-
-private fun setCardSize(settingsStore: AppSettingsStore, spec: String, value: String) {
-    cardSizeFor(settingsStore, spec) // ensure loaded
-    if (value.isEmpty()) cardSizesState.remove(spec) else cardSizesState[spec] = value
-    val raw = cardSizesState.entries
-        .filter { it.key != "__loaded__" && it.value.isNotBlank() }
-        .joinToString(",") { "${it.key}=${it.value}" }
-    settingsStore.putString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, raw)
-}
-
-private enum class CardSpecRow(val spec: String, val titleRes: Int) {
+private enum class CardRow(val spec: String, val titleRes: Int) {
     WIFI("wifi", R.string.cc_size_card_wifi),
     CELL("cell", R.string.cc_size_card_cell),
     BT("bt", R.string.cc_size_card_bt),
     VOWIFI1("vowifi1", R.string.cc_size_card_vowifi1),
-    VOWIFI2("vowifi2", R.string.cc_size_card_vowifi2)
+    VOWIFI2("vowifi2", R.string.cc_size_card_vowifi2),
 }
 
-// ─── Rows ──────────────────────────────────────────────────────────────────────
-
-/** Label like 跟随系统 / 默认（2行×1列）/ 2行×1列. */
+/** Dropdown entries: "follow system" first, then the element's presets. */
 @Composable
-private fun sizeLabel(option: SizeOption, isDefault: Boolean): String = when {
-    option.cols == 0 -> stringResource(R.string.cc_size_follow_system)
-    else -> {
-        val base = "${option.rows}${stringResource(R.string.cc_unit_rows)}" +
-            "×${option.cols}${stringResource(R.string.cc_unit_cols)}"
-        if (isDefault) stringResource(R.string.cc_size_default_label, base) else base
+private fun sizeLabels(element: Element): List<String> = buildList {
+    add(stringResource(R.string.cc_size_follow_system))
+    element.presets.forEach { size ->
+        val base = stringResource(R.string.cc_size_option, size.cols, size.rows)
+        add(if (size == element.stock) stringResource(R.string.cc_size_default_label, base) else base)
     }
 }
 
-@Composable
-private fun CardSizeRow(
-    title: String,
-    current: String,
-    options: List<SizeOption>,
-    onSelect: (String) -> Unit
-) {
-    val default = SizeOption(2, 1)
-    OverlayDropdownPreference(
-        title = title,
-        summary = stringResource(R.string.cc_size_card_summary),
-        items = options.map { sizeLabel(it, it == default) },
-        selectedIndex = dropdownIndex(options, current),
-        onSelectedIndexChange = { index -> onSelect(options[index].token) }
-    )
-}
+private fun indexOf(element: Element, size: Size?): Int =
+    size?.let { element.presets.indexOf(it) + 1 }?.takeIf { it > 0 } ?: 0
+
+private fun sizeAt(element: Element, index: Int): Size? = element.presets.getOrNull(index - 1)
 
 @Composable
-private fun TokenSizeRow(
-    title: String,
-    summary: String,
-    key: String,
-    options: List<SizeOption>,
-    defaults: SizeOption,
-    onSelect: () -> Unit
-) {
-    val settingsStore = LocalAppSettingsStore.current
-    var current by remember(key) { mutableStateOf(settingsStore.getString(key, "")) }
-    OverlayDropdownPreference(
+private fun CardSizeRow(store: AppSettingsStore, spec: String, title: String, enabled: Boolean) {
+    var selected by remember(spec) {
+        mutableStateOf(ControlCenterSizes.parseCardSizes(store.getString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, ""))[spec])
+    }
+    AppDropdownPreference(
+        items = sizeLabels(Element.CARD),
+        selectedIndex = indexOf(Element.CARD, selected),
         title = title,
-        summary = summary,
-        items = options.map { sizeLabel(it, it == defaults) },
-        selectedIndex = dropdownIndex(options, current),
+        summary = stringResource(R.string.cc_size_card_summary),
+        enabled = enabled,
         onSelectedIndexChange = { index ->
-            val value = options[index].token
-            current = value
-            settingsStore.putString(key, value)
-            onSelect()
+            val size = sizeAt(Element.CARD, index)
+            selected = size
+            // Read the stored map again so rows never overwrite each other's entries.
+            val raw = store.getString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, "")
+            store.putString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, ControlCenterSizes.withCardSize(raw, spec, size))
         }
     )
 }
 
-private fun dropdownIndex(options: List<SizeOption>, current: String): Int =
-    options.indexOfFirst { it.token == current }.takeIf { it >= 0 }
-        ?: options.indexOfFirst { it == FOLLOW_SYSTEM }
+@Composable
+private fun TokenSizeRow(key: String, element: Element, title: String, summary: String, enabled: Boolean) {
+    val store = LocalAppSettingsStore.current
+    var selected by remember(key) { mutableStateOf(ControlCenterSizes.resolve(element, store.getString(key, ""))) }
+    AppDropdownPreference(
+        items = sizeLabels(element),
+        selectedIndex = indexOf(element, selected),
+        title = title,
+        summary = summary,
+        enabled = enabled,
+        onSelectedIndexChange = { index ->
+            val size = sizeAt(element, index)
+            selected = size
+            store.putString(key, size?.token.orEmpty())
+        }
+    )
+}
 
-// ─── Quick-switch tile specs ───────────────────────────────────────────────────
+// ─── Quick switches as cards ─────────────────────────────────────────────────
+
+private const val TAG = "ControlCenterResizePage"
 
 private enum class KnownTileSpec(val spec: String, val titleRes: Int) {
-    BT("bt", R.string.cc_tile_bt),
     FLASHLIGHT("flashlight", R.string.cc_tile_flashlight),
     MUTE("mute", R.string.cc_tile_mute),
     AIRPLANE("airplane", R.string.cc_tile_airplane),
@@ -282,67 +227,137 @@ private enum class KnownTileSpec(val spec: String, val titleRes: Int) {
     QUIET_MODE("quietmode", R.string.cc_tile_quietmode),
     AUTO_BRIGHTNESS("autobrightness", R.string.cc_tile_autobrightness),
     COOLING_FAN("coolingfan", R.string.cc_tile_coolingfan),
-    VOWIFI1("vowifi1", R.string.cc_size_card_vowifi1),
-    VOWIFI2("vowifi2", R.string.cc_size_card_vowifi2)
 }
 
-private val knownSpecTokens = KnownTileSpec.entries.map { it.spec }.toSet()
+private val knownLabels = KnownTileSpec.entries.associate { it.spec to it.titleRes }
 
-private fun readTileCardSpecs(settingsStore: AppSettingsStore): Set<String> =
-    settingsStore.getString(SystemUiSettingsKeys.KEY_CC_TILE_CARD_SPECS, "")
-        .split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+private fun readSpecs(store: AppSettingsStore): Set<String> =
+    ControlCenterSizes.parseSpecs(store.getString(SystemUiSettingsKeys.KEY_CC_TILE_CARD_SPECS, ""))
 
-/** Rewrites the spec key keeping unknown (hand-typed) specs intact. */
-private fun writeTileCardSpecs(settingsStore: AppSettingsStore, spec: String, add: Boolean) {
-    val known = readTileCardSpecs(settingsStore).toMutableSet()
-    if (add) known += spec else known -= spec
-    val customs = readTileCardSpecs(settingsStore).filterNot { it in knownSpecTokens }
-    settingsStore.putString(SystemUiSettingsKeys.KEY_CC_TILE_CARD_SPECS, (known + customs).joinToString(","))
+/**
+ * The host's added quick switches, refreshed while the page is shown. Null until the first read;
+ * a failed result when the list cannot be read, in which case the page falls back to the built-in
+ * list. The setting is readable only to apps targeting SDK 33 or lower, so the read goes through
+ * root (`settings get`); the change notification itself reaches every app.
+ */
+@Composable
+private fun rememberHostTiles(): Result<List<String>>? {
+    val context = LocalContext.current
+    var tiles by remember { mutableStateOf<Result<List<String>>?>(null) }
+    var generation by remember { mutableIntStateOf(0) }
+    LaunchedEffect(generation) {
+        tiles = withContext(Dispatchers.IO) { readHostTiles(context) }
+    }
+    DisposableEffect(context) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                generation++
+            }
+        }
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(ControlCenterSizes.HOST_TILES_KEY), false, observer
+        )
+        onDispose { context.contentResolver.unregisterContentObserver(observer) }
+    }
+    return tiles
+}
+
+private fun readHostTiles(context: Context): Result<List<String>> {
+    val raw = try {
+        Settings.Secure.getString(context.contentResolver, ControlCenterSizes.HOST_TILES_KEY)
+    } catch (_: SecurityException) {
+        try {
+            NativeRootCommand.run("settings get secure ${ControlCenterSizes.HOST_TILES_KEY}", maxBytes = 16 * 1024)
+                .decodeToString().trim().takeIf { it != "null" }
+        } catch (e: Exception) {
+            DebugLog.w(TAG, "quick switch list unreadable", e)
+            return Result.failure(e)
+        }
+    }
+    return Result.success(ControlCenterSizes.parseHostTiles(raw))
+}
+
+/** Rows with a switch: the host's quick switches, or the built-in list when they are unknown. */
+private fun tileRows(hostTiles: List<String>?): List<String> =
+    hostTiles ?: KnownTileSpec.entries.map { it.spec }
+
+@Composable
+private fun tileLabel(spec: String): String {
+    knownLabels[spec.lowercase()]?.let { return stringResource(it) }
+    val context = LocalContext.current
+    return remember(spec) {
+        ControlCenterSizes.customTileComponent(spec)?.let { flat ->
+            ComponentName.unflattenFromString(flat)?.let { component ->
+                try {
+                    context.packageManager.getServiceInfo(component, 0).loadLabel(context.packageManager).toString()
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null
+                }
+            }
+        } ?: spec
+    }
 }
 
 @Composable
-private fun CustomTileSpecRow(onSelect: () -> Unit) {
-    val settingsStore = LocalAppSettingsStore.current
+private fun TileSpecSwitch(store: AppSettingsStore, spec: String, title: String, enabled: Boolean) {
+    val key = spec.lowercase()
+    var checked by remember(key) { mutableStateOf(key in readSpecs(store)) }
+    SwitchPreference(
+        checked = checked,
+        enabled = enabled,
+        onCheckedChange = { value ->
+            checked = value
+            val specs = readSpecs(store).toMutableList()
+            if (value) specs += key else specs -= key
+            store.putString(SystemUiSettingsKeys.KEY_CC_TILE_CARD_SPECS, ControlCenterSizes.writeSpecs(specs))
+        },
+        title = title
+    )
+}
+
+/** Hand-typed specs: every selected spec without a row, such as a switch removed from the panel. */
+@Composable
+private fun CustomTileSpecRow(store: AppSettingsStore, enabled: Boolean, hostTiles: List<String>?) {
+    val listed = remember(hostTiles) { tileRows(hostTiles).map { it.lowercase() }.toSet() }
     var expanded by remember { mutableStateOf(false) }
+    var customs by remember(listed) { mutableStateOf(readSpecs(store).filterNot { it in listed }) }
     ArrowPreference(
         title = stringResource(R.string.cc_tile_custom_title),
-        summary = stringResource(R.string.cc_tile_custom_summary),
+        summary = customs.joinToString(", ").ifEmpty { stringResource(R.string.cc_tile_custom_summary) },
+        enabled = enabled,
         onClick = { expanded = true }
     )
-    OverlayDialog(
+    AppOverlayDialog(
         show = expanded,
         title = stringResource(R.string.cc_tile_custom_title),
         summary = stringResource(R.string.cc_tile_custom_dialog_summary),
         onDismissRequest = { expanded = false },
         content = {
-            val input = remember(expanded) {
-                TextFieldState(
-                    readTileCardSpecs(settingsStore).filterNot { it in knownSpecTokens }.joinToString(",")
-                )
-            }
+            val input = remember(expanded) { TextFieldState(customs.joinToString(",")) }
             AppTextField(
                 modifier = Modifier.padding(bottom = 16.dp),
                 state = input,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 inputTransformation = InputTransformation.byValue { _, proposed -> proposed.filterNot(Char::isWhitespace) },
             )
-            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
-                TextButton(
+            Row(horizontalArrangement = Arrangement.SpaceBetween) {
+                AppTextButton(
                     text = stringResource(R.string.scale_cancel),
                     onClick = { expanded = false },
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(20.dp))
-                TextButton(
+                AppTextButton(
                     text = stringResource(R.string.scale_ok),
                     onClick = {
-                        val known = readTileCardSpecs(settingsStore).filter { it in knownSpecTokens }.toSet()
-                        val customs = input.text.split(',').map { it.trim().lowercase() }
-                            .filter { it.isNotEmpty() }
-                        settingsStore.putString(
-                            SystemUiSettingsKeys.KEY_CC_TILE_CARD_SPECS, (known + customs).joinToString(",")
+                        // Keep the listed switches; the dialog owns only the hand-typed specs.
+                        val kept = readSpecs(store).filter { it in listed }
+                        val typed = ControlCenterSizes.parseSpecs(input.text.toString())
+                        store.putString(
+                            SystemUiSettingsKeys.KEY_CC_TILE_CARD_SPECS,
+                            ControlCenterSizes.writeSpecs(kept + typed)
                         )
-                        onSelect()
+                        customs = typed.filterNot { it in listed }
                         expanded = false
                     },
                     modifier = Modifier.weight(1f),

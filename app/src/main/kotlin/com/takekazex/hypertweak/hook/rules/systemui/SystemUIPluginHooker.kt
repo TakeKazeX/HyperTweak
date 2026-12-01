@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.systemui
 
 import com.takekazex.hypertweak.hook.base.HostAccess
-import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterCardsEditHooker
+import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterLayoutHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterEditButtonHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterSuperIslandHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterVolumeKeyHooker
@@ -66,7 +66,7 @@ object SystemUIPluginHooker : StaticHooker() {
         val pullDownHooker: IslandPullDownHooker,
         val lottieResumeHooker: IslandLottieResumeHooker,
         val flashlightHooker: IslandFlashlightHooker,
-        var cardsEditHooker: ControlCenterCardsEditHooker? = null,
+        var layoutHooker: ControlCenterLayoutHooker? = null,
         var cardResizeHooker: ControlCenterCardResizeHooker? = null,
         var mediaDeviceIconHooker: MediaPlayerDeviceIconHooker? = null,
         var deviceCenterSingleRowHooker: DeviceCenterSingleRowHooker? = null,
@@ -75,7 +75,7 @@ object SystemUIPluginHooker : StaticHooker() {
         /** The plugin's own loader; optional sub-hookers attach with the same one. */
         val classLoader: ClassLoader
     ) {
-        fun attachCardsEdit(hooker: ControlCenterCardsEditHooker?) { cardsEditHooker = hooker }
+        fun attachLayout(hooker: ControlCenterLayoutHooker?) { layoutHooker = hooker }
         fun attachCardResize(hooker: ControlCenterCardResizeHooker?) { cardResizeHooker = hooker }
         fun attachMediaDeviceIcon(hooker: MediaPlayerDeviceIconHooker?) { mediaDeviceIconHooker = hooker }
         fun attachDeviceCenterSingleRow(hooker: DeviceCenterSingleRowHooker?) { deviceCenterSingleRowHooker = hooker }
@@ -135,13 +135,13 @@ object SystemUIPluginHooker : StaticHooker() {
             // committed value for the surfaces that are already on screen.
             runCatching { ensureOptionalHookers(session) }
                 .onFailure { DebugLog.w("SystemUIPlugin", "optional plugin hooks attach failed", it) }
-            listOf(session.cardsEditHooker, session.cardResizeHooker, session.mediaDeviceIconHooker,
+            listOf(session.layoutHooker, session.cardResizeHooker, session.mediaDeviceIconHooker,
                 session.deviceCenterSingleRowHooker, session.appVolumeHooker)
                 .filterNotNull()
                 .forEach { hooker ->
                     runCatching {
                         when (hooker) {
-                            is ControlCenterCardsEditHooker -> hooker.refreshSettings()
+                            is ControlCenterLayoutHooker -> hooker.refreshSettings()
                             is ControlCenterCardResizeHooker -> hooker.refreshSettings()
                             is MediaPlayerDeviceIconHooker -> hooker.refreshSettings()
                             is DeviceCenterSingleRowHooker -> hooker.refreshSettings()
@@ -161,10 +161,11 @@ object SystemUIPluginHooker : StaticHooker() {
         val deviceRow = settingDeviceCenterSingleRow
         val appVolume = settingAppVolume
         val loader = session.classLoader
-        if (edit && session.cardsEditHooker == null) {
-            val hooker = ControlCenterCardsEditHooker()
-            runCatching { attach(hooker, loader) }.onSuccess { session.attachCardsEdit(hooker) }
-                .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach cards-edit plugin hook", it) }
+        // The panel layout serves both the editor order and the sizes.
+        if ((edit || resize) && session.layoutHooker == null) {
+            val hooker = ControlCenterLayoutHooker()
+            runCatching { attach(hooker, loader) }.onSuccess { session.attachLayout(hooker) }
+                .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach control-center layout hook", it) }
         }
         if (resize && session.cardResizeHooker == null) {
             val hooker = ControlCenterCardResizeHooker()
@@ -191,7 +192,7 @@ object SystemUIPluginHooker : StaticHooker() {
     override fun saveHotReloadState(): Any = activeSessions.bindings().map { (owner, session) ->
         listOf(owner, session.threeIslandHooker.snapshotOwners(), session.superIslandHooker.snapshotControllers(),
             session.liveUpdateIconHooker.snapshotHolders(), session.timeFontHooker.snapshotHolders(),
-            session.tileMessageHooker.snapshotSlots(), session.cardsEditHooker?.saveHotReloadState(),
+            session.tileMessageHooker.snapshotSlots(), session.layoutHooker?.saveHotReloadState(),
             session.cardResizeHooker?.saveHotReloadState(), session.flashlightHooker.snapshotController(),
             session.deviceCenterSingleRowHooker?.saveHotReloadState(), session.appVolumeHooker?.let { true },
             session.editButtonHooker.saveHotReloadState())
@@ -211,7 +212,13 @@ object SystemUIPluginHooker : StaticHooker() {
                 attach(hooker, session.classLoader)
                 session.attachCardResize(hooker)
             }
-            session.cardsEditHooker?.restoreHotReloadState(entry.getOrNull(6))
+            // An older build saved no layout state when only the sizes were on.
+            if ((entry.getOrNull(6) != null || settingCcEditEnabled || settingCcResizeEnabled) && session.layoutHooker == null) {
+                val hooker = ControlCenterLayoutHooker()
+                attach(hooker, session.classLoader)
+                session.attachLayout(hooker)
+            }
+            session.layoutHooker?.restoreHotReloadState(entry.getOrNull(6))
             session.cardResizeHooker?.restoreHotReloadState(entry.getOrNull(7))
             session.timeFontHooker.restoreIslandOwners((entry.getOrNull(1) as? List<*>)?.filterNotNull().orEmpty())
             session.flashlightHooker.restoreController((entry.getOrNull(8) as? List<*>)?.filterNotNull().orEmpty())
@@ -279,9 +286,9 @@ object SystemUIPluginHooker : StaticHooker() {
                         if (session != null) {
                             ignoreFailure { session.sliderPercentHooker.prepareForHotReload() }
                             ignoreFailure { session.cornerHooker.prepareForHotReload() }
-                            session.cardsEditHooker?.let { cardsEdit ->
-                                ignoreFailure { cardsEdit.prepareForHotReload() }
-                                detach(cardsEdit)
+                            session.layoutHooker?.let { layout ->
+                                ignoreFailure { layout.prepareForHotReload() }
+                                detach(layout)
                             }
                             session.cardResizeHooker?.let { resize ->
                                 ignoreFailure { resize.prepareForHotReload() }
@@ -444,8 +451,8 @@ object SystemUIPluginHooker : StaticHooker() {
                 mediaSuperIslandWhitelistHooker = mediaSuperIslandWhitelistHooker,
                 classLoader = state.classLoader
             ).also { session ->
-                if (settingCcEditEnabled) {
-                    session.cardsEditHooker = ControlCenterCardsEditHooker()
+                if (settingCcEditEnabled || settingCcResizeEnabled) {
+                    session.layoutHooker = ControlCenterLayoutHooker()
                 }
                 if (settingCcResizeEnabled) {
                     session.cardResizeHooker = ControlCenterCardResizeHooker()
@@ -477,7 +484,7 @@ object SystemUIPluginHooker : StaticHooker() {
         val threeIslandHooker = session.threeIslandHooker
         val liveUpdateIconHooker = session.liveUpdateIconHooker
         val timeFontHooker = session.timeFontHooker
-        val cardsEditHooker = session.cardsEditHooker
+        val layoutHooker = session.layoutHooker
         val cardResizeHooker = session.cardResizeHooker
         val mediaDeviceIconHooker = session.mediaDeviceIconHooker
         val deviceCenterSingleRowHooker = session.deviceCenterSingleRowHooker
@@ -516,10 +523,10 @@ object SystemUIPluginHooker : StaticHooker() {
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach edit-button visibility", it) }
             runCatching { attach(volumeKeyHooker, state.classLoader) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach volume-key plugin hook", it) }
-            if (cardsEditHooker != null) {
-                runCatching { attach(cardsEditHooker, state.classLoader) }
+            if (layoutHooker != null) {
+                runCatching { attach(layoutHooker, state.classLoader) }
                     .onFailure { t ->
-                        DebugLog.e("SystemUIPlugin", "failed to attach cards-edit plugin hook", t)
+                        DebugLog.e("SystemUIPlugin", "failed to attach control-center layout hook", t)
                     }
             }
             if (cardResizeHooker != null) {

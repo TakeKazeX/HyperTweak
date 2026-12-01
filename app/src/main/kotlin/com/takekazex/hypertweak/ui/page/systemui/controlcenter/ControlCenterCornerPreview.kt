@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry
+import com.takekazex.hypertweak.settings.contract.ControlCenterLayout
 import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry.Span
 import com.takekazex.hypertweak.presentation.slider.SliderPercentageColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -39,8 +40,8 @@ private val PANEL_SURFACE = Color(0x26FFFFFF)
 
 /**
  * A control center laid out in the host's stock order (big cards, media, brightness/volume,
- * device center, one row of quick tiles) at the sizes in [layout], packed first-fit into the
- * 4-column grid. Tiles only go below the device center, never into a gap above it. Each element is drawn at [radiusDp] for its [CornerKind]; the
+ * device center, one row of quick tiles) at the sizes in [layout], packed into the 4-column grid
+ * the way the host lays it out (see [packPreview]). Each element is drawn at [radiusDp] for its [CornerKind]; the
  * shape clamps to half the short side exactly like the host drawable, so what the preview shows
  * at the slider's end is what the device shows. [highlighted] outlines the row being edited.
  */
@@ -122,7 +123,10 @@ private data class PlacedElement(val kind: CornerKind, val span: Span, val col: 
 
 private fun firstTileIndex(placed: List<PlacedElement>) = placed.indexOfFirst { it.kind == CornerKind.TILE }
 
-/** First-fit packing into [ControlCenterGeometry.COLUMNS] columns, row-major. */
+/**
+ * Packs with the same two-dimensional grid as the plugin hook ([ControlCenterLayout.pack]) in
+ * the stock element order, so short elements stack beside a taller one.
+ */
 private fun packPreview(layout: CornerLayout): List<PlacedElement> {
     val tile = Span(1, 1)
     val order = buildList {
@@ -134,27 +138,11 @@ private fun packPreview(layout: CornerLayout): List<PlacedElement> {
         add(CornerKind.DEVICE to layout.device)
         repeat(ControlCenterGeometry.COLUMNS * TILE_ROWS_BELOW_DEVICE) { add(CornerKind.TILE to tile) }
     }
-    val columns = ControlCenterGeometry.COLUMNS
-    val occupied = mutableListOf<BooleanArray>()
-    fun free(col: Int, row: Int, span: Span): Boolean {
-        if (col + span.cols > columns) return false
-        for (r in row until row + span.rows) {
-            while (occupied.size <= r) occupied += BooleanArray(columns)
-            for (c in col until col + span.cols) if (occupied[r][c]) return false
-        }
-        return true
-    }
-    var tilesFromRow = 0
-    return order.map { (kind, span) ->
-        var row = if (kind == CornerKind.TILE) tilesFromRow else 0
-        var spot: Pair<Int, Int>? = null
-        while (spot == null) {
-            for (col in 0 until columns) if (free(col, row, span)) { spot = col to row; break }
-            row++
-        }
-        val (col, r) = spot
-        for (rr in r until r + span.rows) for (c in col until col + span.cols) occupied[rr][c] = true
-        if (kind == CornerKind.DEVICE) tilesFromRow = r + span.rows
-        PlacedElement(kind, span, col, r)
+    val cells = ControlCenterLayout.pack(
+        order.map { (_, span) -> ControlCenterLayout.Box(span.cols, span.rows) },
+        ControlCenterGeometry.COLUMNS,
+    )
+    return order.mapIndexed { index, (kind, span) ->
+        PlacedElement(kind, span, cells[index].col, cells[index].row)
     }
 }
