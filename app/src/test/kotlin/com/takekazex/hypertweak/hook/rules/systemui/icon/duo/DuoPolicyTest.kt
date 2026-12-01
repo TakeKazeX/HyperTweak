@@ -191,17 +191,25 @@ class DuoPolicyTest {
         assertEquals(listOf(11, 22), after.cellularSignalRows.map { it.subId })
     }
 
-    @Test fun wifiGlyphCanBeHiddenWithoutChangingTheRouteOrShowingAHiddenSim() {
+    @Test fun hiddenWifiGlyphLeavesTheCentreToTheVisibleCellularSignal() {
         val wifi = DuoPolicy.content(battery, mobile(), DuoNetwork(DuoTransport.WIFI, true, 4))!!
         val remaining = DuoPolicy.applyVisibility(wifi, setOf(11), hideWifi = true)
-        assertEquals(4, remaining.wifiLevel)
-        assertNull(remaining.wifiLevelToDraw)
-        assertFalse(remaining.hasCellularSignal)
-        assertEquals(listOf(22), DuoPolicy.dotRows(remaining, false).map { it.subId })
+        assertNull(remaining.wifiLevel)
+        assertTrue(remaining.hasCellularSignal)
+        assertEquals(listOf(22), remaining.cellularSignalRows.map { it.subId })
+        assertTrue(DuoPolicy.dotRows(remaining, true).isEmpty())
 
+        // Without a visible SIM the hidden Wi-Fi keeps the route and leaves the centre blank.
         val hidden = DuoPolicy.applyVisibility(wifi, setOf(11, 22), hideWifi = true)
-        assertEquals(wifi.battery, hidden.battery)
+        assertEquals(4, hidden.wifiLevel)
+        assertNull(hidden.wifiLevelToDraw)
+        assertFalse(hidden.hasCellularSignal)
         assertTrue(DuoPolicy.dotRows(hidden, true).isEmpty())
+
+        // Airplane mode keeps its empty centre with the aircraft below.
+        val airplane = DuoPolicy.content(battery, mobile().reduce(MobileSignalEvent.AirplaneMode(true)),
+            DuoNetwork(DuoTransport.WIFI, true, 4))
+        assertEquals(4, DuoPolicy.applyVisibility(airplane!!, emptySet(), hideWifi = true).wifiLevel)
     }
 
     @Test fun unknownWifiOrDefaultTransportRestoresNativeInsteadOfGuessing() {

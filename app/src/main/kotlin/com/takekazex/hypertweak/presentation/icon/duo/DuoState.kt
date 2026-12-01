@@ -65,13 +65,18 @@ object DuoPolicy {
 
     internal fun applyVisibility(content: DuoContent, hiddenSimIds: Set<Int>, hideWifi: Boolean): DuoContent {
         val rows = content.cellularSignalRows.filterNot { it.subId in hiddenSimIds }
+        val levels = if (content.cellularSignalRows.isEmpty()) {
+            content.cellularSignalLevels.takeUnless { content.activeDataSubId in hiddenSimIds }.orEmpty()
+        } else rows.map { it.level }
+        // A hidden connected Wi-Fi leaves the centre to the cellular signal it shows off Wi-Fi.
+        // Airplane mode keeps its empty centre, and without a visible SIM the centre stays blank.
+        val wifiAsCellular = hideWifi && content.wifiLevel != null && !content.airplaneMode && levels.isNotEmpty()
         return content.copy(
-            wifiGlyphVisible = !hideWifi,
+            wifiLevel = content.wifiLevel.takeUnless { wifiAsCellular },
+            wifiGlyphVisible = !hideWifi || wifiAsCellular,
             networkLabel = content.networkLabel.takeUnless { content.activeDataSubId in hiddenSimIds },
             cellularSignalRows = rows,
-            cellularSignalLevels = if (content.cellularSignalRows.isEmpty()) {
-                content.cellularSignalLevels.takeUnless { content.activeDataSubId in hiddenSimIds }.orEmpty()
-            } else rows.map { it.level }
+            cellularSignalLevels = levels
         )
     }
 
