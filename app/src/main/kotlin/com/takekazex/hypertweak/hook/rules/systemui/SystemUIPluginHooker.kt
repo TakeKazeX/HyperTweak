@@ -262,7 +262,7 @@ object SystemUIPluginHooker : StaticHooker() {
                         val pluginInstance = param.thisObject
                         // OS4 renamed the PluginInstance fields from m-prefixed private to public
                         // short names; accept both so one hooker covers both plugin generations.
-                        val componentName = readPluginField(pluginInstance, "mComponentName", "componentName") as? ComponentName
+                        val componentName = readPluginField(pluginInstance, "componentName") as? ComponentName
 
                         DebugLog.d("SystemUIPlugin", "loadPlugin component=$componentName")
                         if (componentName != null &&
@@ -367,19 +367,16 @@ object SystemUIPluginHooker : StaticHooker() {
     }
 
     private fun attachPluginHooker(pluginInstance: Any, componentName: ComponentName) {
-        // OS3 exposes mPluginFactory/mPlugin/mAppContext on PluginInstance; OS4 replaces them
-        // with public componentName/pluginFactory/pluginData{plugin, context} fields.
+        // OS4 PluginInstance exposes public componentName/pluginFactory/pluginData{plugin, context}
+        // fields. OS3 names differ; there the lookup fails closed and the plugin stays native.
         val pluginData = readPluginField(pluginInstance, "pluginData")
-        val plugin = readPluginField(pluginInstance, "mPlugin", "mLoadedPlugin")
-            ?: pluginData?.let { readPluginField(it, "plugin") }
-        val appContext = readPluginField(pluginInstance, "mAppContext") as? Context
-            ?: pluginData?.let { readPluginField(it, "context") as? Context }
+        val plugin = pluginData?.let { readPluginField(it, "plugin") }
+        val appContext = pluginData?.let { readPluginField(it, "context") as? Context }
         // The loaded plugin object can be a host-side proxy on OS4. Prefer the plugin context's
         // PathClassLoader, which is the loader that actually owns MainPanelAdapter and its nested
         // ItemTouchHelper callback classes.
         val classLoader = (appContext as? ContextWrapper)?.classLoader
             ?: plugin?.javaClass?.classLoader
-            ?: readPluginField(pluginInstance, "mClassLoader") as? ClassLoader
         DebugLog.d(
             "SystemUIPlugin",
             "SystemUIPluginHooker: loaded component=$componentName " +
@@ -401,8 +398,8 @@ object SystemUIPluginHooker : StaticHooker() {
             }
         }
 
-        val pluginFactory = readPluginField(pluginInstance, "mPluginFactory", "pluginFactory")
-        val mAppInfo = pluginFactory?.let { readPluginField(it, "mAppInfo", "pluginAppInfo") as? ApplicationInfo }
+        val pluginFactory = readPluginField(pluginInstance, "pluginFactory")
+        val mAppInfo = pluginFactory?.let { readPluginField(it, "pluginAppInfo") as? ApplicationInfo }
         val state = HotReloadPluginState(
             pluginInstance = pluginInstance,
             componentPackage = componentName.packageName,
@@ -415,16 +412,10 @@ object SystemUIPluginHooker : StaticHooker() {
         else attachPluginHooker(state)
     }
 
-    /** Reads the first non-null field value among the candidate names, tolerating renamed fields across plugin generations. */
-    private fun readPluginField(obj: Any, vararg names: String): Any? {
-        for (name in names) {
-            val value = runCatching {
-                HostAccess.requireDeclaredField(obj.javaClass, name, accessible = true).get(obj)
-            }.getOrNull()
-            if (value != null) return value
-        }
-        return null
-    }
+    /** The declared field [name] of [obj], or null when the host shape differs. */
+    private fun readPluginField(obj: Any, name: String): Any? = runCatching {
+        HostAccess.requireDeclaredField(obj.javaClass, name, accessible = true).get(obj)
+    }.getOrNull()
 
     private fun createPluginSession(state: HotReloadPluginState): PluginHookSession {
         val hooker = SliderPercentageHooker()

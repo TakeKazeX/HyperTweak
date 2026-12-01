@@ -24,8 +24,7 @@ import java.util.WeakHashMap
  */
 internal class LiveFlowGate(
     private val name: String,
-    initial: Boolean,
-    private val allowOs3Combine: Boolean = false
+    initial: Boolean
 ) {
     private val state: Any? = IconTunerFlows.createMutableStateFlow(initial)
 
@@ -49,7 +48,7 @@ internal class LiveFlowGate(
     fun wrap(original: Any, returnType: Class<*>, hiddenValue: (Any?) -> Any?): Any? {
         wrapped[original]?.get()?.let { return it }
         val gate = state ?: return null
-        val host = HostFlows.resolve(original.javaClass.classLoader, allowOs3Combine) ?: return null
+        val host = HostFlows.resolve(original.javaClass.classLoader) ?: return null
         return runCatching {
             val transform = Proxy.newProxyInstance(host.loader, arrayOf(host.function3)) { proxy, method, args ->
                 when (method.name) {
@@ -98,12 +97,10 @@ internal class LiveFlowGate(
     ) {
         companion object {
             @Volatile private var cached: HostFlows? = null
-            @Volatile private var cachedOs3: HostFlows? = null
 
-            fun resolve(loader: ClassLoader?, allowOs3Combine: Boolean): HostFlows? {
+            fun resolve(loader: ClassLoader?): HostFlows? {
                 loader ?: return null
-                val previous = if (allowOs3Combine) cachedOs3 else cached
-                previous?.takeIf { it.loader === loader }?.let { return it }
+                cached?.takeIf { it.loader === loader }?.let { return it }
                 return runCatching {
                     fun type(name: String) = HostClass.forName(name, loader)
                     val flow = type("kotlinx.coroutines.flow.Flow")
@@ -112,33 +109,16 @@ internal class LiveFlowGate(
                     val collect = flow.getMethod("collect", type("kotlinx.coroutines.flow.FlowCollector"),
                         type("kotlin.coroutines.Continuation"))
                     val distinct = flowKt.getMethod("distinctUntilChanged", flow)
-                    val combine = try {
-                        val method = flowKt.getMethod("flowCombine", flow, flow, function3)
-                        check(Modifier.isStatic(method.modifiers) && flow.isAssignableFrom(method.returnType))
-                        val call: (Any, Any, Any) -> Any? = { first, second, transform ->
-                            method.invoke(null, first, second, transform)
-                        }
-                        call
-                    } catch (missing: NoSuchMethodException) {
-                        if (!allowOs3Combine) throw missing
-                        // The two myron OS3 hosts inline combine at call sites. This Flow captures
-                        // the original, gate and transform and connects them to combineInternal.
-                        val implementation = type(
-                            "kotlinx.coroutines.flow.FlowKt__ZipKt\$combine\$\$inlined\$unsafeFlow\$1"
-                        )
-                        check(flow.isAssignableFrom(implementation))
-                        check(implementation.getDeclaredMethod(collect.name, *collect.parameterTypes)
-                            .returnType == collect.returnType)
-                        val constructor = implementation.getConstructor(flow, flow, function3)
-                        val call: (Any, Any, Any) -> Any = { first, second, transform ->
-                            constructor.newInstance(first, second, transform)
-                        }
-                        DebugLog.d(TAG, "using verified OS3 VoLTE Flow combine constructor")
-                        call
+                    // OS3 hosts inline combine at call sites and have no flowCombine; the gate then
+                    // fails closed and the native flow stays.
+                    val method = flowKt.getMethod("flowCombine", flow, flow, function3)
+                    check(Modifier.isStatic(method.modifiers) && flow.isAssignableFrom(method.returnType))
+                    val combine: (Any, Any, Any) -> Any? = { first, second, transform ->
+                        method.invoke(null, first, second, transform)
                     }
                     HostFlows(loader, function3, type("kotlinx.coroutines.flow.StateFlow"), combine, distinct, collect)
                 }.onFailure { DebugLog.w(TAG, "host flowCombine contract unavailable", it) }
-                    .getOrNull()?.also { if (allowOs3Combine) cachedOs3 = it else cached = it }
+                    .getOrNull()?.also { cached = it }
             }
         }
     }
