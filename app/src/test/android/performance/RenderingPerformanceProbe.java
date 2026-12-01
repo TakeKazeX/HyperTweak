@@ -49,16 +49,21 @@ public final class RenderingPerformanceProbe {
         Context moduleContext = system.createPackageContext("com.takekazex.hypertweak", Context.CONTEXT_IGNORE_SECURITY);
         ClassLoader loader = new PathClassLoader(args[0], ClassLoader.getSystemClassLoader());
         String p = "com.takekazex.hypertweak.";
-        Class<?> repository = loader.loadClass(p+"presentation.icon.IconSvgRepository");
-        Object repo = repository.getConstructor(Context.class).newInstance(moduleContext);
-        Object[] styles = loader.loadClass(p+"settings.contract.SignalSvgStyle").getEnumConstants();
-        Method load = method(repository, "loadSignalStacked", 2);
-        Object first = load.invoke(repo, styles[0], 0f), second = load.invoke(repo, styles[0], 0f);
-        check(first.getClass().getName().endsWith("IconSvgSnapshot"), "generated signal SVG must load");
-        System.out.println("META svg_snapshot_reused="+(first == second)+" fingerprint="+android.os.Build.FINGERPRINT);
+        Class<?> generator = loader.loadClass(p+"presentation.icon.SignalBarArtwork");
+        Object artworks = generator.getField("INSTANCE").get(null);
+        Object[] styles = loader.loadClass(p+"settings.contract.SignalArtworkStyle").getEnumConstants();
+        Method stacked = method(generator, "stacked", 2);
+        Class<?> rendererType = loader.loadClass(p+"presentation.icon.SignalArtworkRenderer");
+        Object renderer = rendererType.getField("INSTANCE").get(null);
+        Method picture = method(rendererType, "signalPicture", 5);
+        Object artwork = stacked.invoke(artworks, styles[0], 0f);
+        check(picture.invoke(renderer, artwork, java.util.Arrays.asList(4, 2), .4f, .2f, 0f)
+            == picture.invoke(renderer, artwork, java.util.Arrays.asList(4, 2), .4f, .2f, 0f), "cached signal recording");
+        System.out.println("META fingerprint="+android.os.Build.FINGERPRINT);
         System.out.println("case,round,iterations,wall_ns_op,cpu_ns_op,allocated_bytes_op");
-        measure("svg_repeated_load", 50, i -> load.invoke(repo, styles[0], 0f));
-        measure("svg_style_roundtrip", 100, i -> load.invoke(repo, styles[i % styles.length], 0f));
+        // A style or spacing switch regenerates the artwork and records its first picture.
+        measure("signal_artwork_switch", 100, i -> picture.invoke(renderer,
+            stacked.invoke(artworks, styles[i % styles.length], (i % 3) * .5f), java.util.Arrays.asList(4, 2), .4f, .2f, 0f));
 
         Class<?> frameType = loader.loadClass(p+"hook.rules.systemui.icon.PanelGlyphFrame");
         Method capture = frameType.getMethod("captureView", android.view.View.class, RectF.class);
@@ -84,24 +89,6 @@ public final class RenderingPerformanceProbe {
         text.layout(0,0,192,64);
         int old = (Integer)revision.invoke(textFrame); capture.invoke(textFrame,text,null);
         check((Integer)revision.invoke(textFrame)>old,"text content mutation");
-        Method parse = method(repository, "parseSnapshot", 3); parse.setAccessible(true);
-        Object kind = first.getClass().getMethod("getKind").invoke(first);
-        String source = (String)first.getClass().getMethod("getSource").invoke(first);
-        Object changed = parse.invoke(repo, kind, source+"\n<!-- changed source identity -->", "changed.svg");
-        check(changed.getClass().getName().endsWith("IconSvgSnapshot"), "changed SVG must validate");
-        check(!first.getClass().getMethod("getSourceHash").invoke(first).equals(
-            changed.getClass().getMethod("getSourceHash").invoke(changed)), "changed bytes invalidate identity");
-        Object renamed = parse.invoke(repo, kind, source, "renamed.svg");
-        check("renamed.svg".equals(first.getClass().getMethod("getDisplayName").invoke(renamed)), "display name retained");
-        if (first == second) {
-            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
-            try {
-                java.util.List<java.util.concurrent.Future<Object>> pending = new ArrayList<>();
-                for(int i=0;i<32;i++) pending.add(pool.submit(()->load.invoke(repo,asset)));
-                for(var result:pending) check(result.get()==first,"concurrent cached document");
-            } finally {pool.shutdownNow();}
-        }
-        System.out.println("PASS svg_source_invalidation display_name concurrent_cache_identity");
         System.out.println("PASS unchanged_dirty_revision tint_mutation text_mutation");
     }
 }

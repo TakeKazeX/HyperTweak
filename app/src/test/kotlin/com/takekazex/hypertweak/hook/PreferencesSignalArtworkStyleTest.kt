@@ -11,7 +11,7 @@ import java.lang.reflect.Proxy
 import org.junit.Assert.*
 import org.junit.Test
 
-class PreferencesSignalSvgStyleTest {
+class PreferencesSignalArtworkStyleTest {
     private val key = IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE
     private val legacy = "icon_tuner_stacked_icon_svg_stacked"
 

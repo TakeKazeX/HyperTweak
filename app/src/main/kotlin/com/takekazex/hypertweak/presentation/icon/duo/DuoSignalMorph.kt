@@ -1,17 +1,14 @@
 package com.takekazex.hypertweak.presentation.icon.duo
 
-import android.util.Xml
 import androidx.core.graphics.PathParser
-import com.takekazex.hypertweak.presentation.icon.IconSvgRenderer
-import org.xmlpull.v1.XmlPullParser
-import java.io.StringReader
+import com.takekazex.hypertweak.presentation.icon.SignalArtwork
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
 
 data class DuoMorphDot(val x: Float, val y: Float, val radius: Float, val alpha: Float)
 
-/** An exact, validated four-bar SVG endpoint, paired with circles of the same path topology. */
+/** An exact, validated four-bar signal endpoint, paired with circles of the same path topology. */
 class DuoSignalBars private constructor(val left: Float, val top: Float, val width: Float, val height: Float,
                                        val bars: List<Array<PathParser.PathDataNode>>) {
     companion object {
@@ -34,31 +31,20 @@ class DuoSignalBars private constructor(val left: Float, val top: Float, val wid
             add(floatArrayOf())
         }
 
-        fun fromDocument(document: IconSvgRenderer.Document): DuoSignalBars {
-            val parser = Xml.newPullParser().apply { setInput(StringReader(document.source)) }
-            val found = HashMap<Int, Array<PathParser.PathDataNode>>()
-            var event = parser.eventType
-            while (event != XmlPullParser.END_DOCUMENT) {
-                if (event == XmlPullParser.START_TAG && parser.name == "path") {
-                    val id = parser.getAttributeValue(null, "id")
-                    val index = id?.removePrefix("signal_")?.toIntOrNull()
-                    if (index in 1..4) {
-                        val nodes = PathParser.createNodesFromPathData(parser.getAttributeValue(null, "d"))
-                        require(nodes.size == TYPES.length) { "Signal bar topology changed: $id" }
-                        nodes.forEachIndexed { i, node ->
-                            require(node.type == TYPES[i] && node.params.size == circle[i].size && node.params.all { it.isFinite() }) {
-                                "Signal bar commands changed: $id"
-                            }
-                        }
-                        require(found.put(index!!, nodes) == null) { "Duplicate signal bar: $id" }
+        fun fromArtwork(artwork: SignalArtwork): DuoSignalBars {
+            require(artwork.rows.size == 1) { "Four independent signal paths required" }
+            val bars = artwork.rows[0].mapIndexed { index, data ->
+                val nodes = PathParser.createNodesFromPathData(data)
+                require(nodes.size == TYPES.length) { "Signal bar topology changed: ${index + 1}" }
+                nodes.forEachIndexed { i, node ->
+                    require(node.type == TYPES[i] && node.params.size == circle[i].size && node.params.all { it.isFinite() }) {
+                        "Signal bar commands changed: ${index + 1}"
                     }
                 }
-                event = parser.next()
+                nodes
             }
-            require(found.size == 4) { "Four independent signal paths required" }
-            val box = document.metadata.viewBox
-            require(box.width() > 0f && box.height() > 0f)
-            return DuoSignalBars(box.left, box.top, box.width(), box.height(), (1..4).map { found.getValue(it) })
+            val box = artwork.viewBox
+            return DuoSignalBars(box.left, box.top, box.width(), box.height(), bars)
         }
     }
 }

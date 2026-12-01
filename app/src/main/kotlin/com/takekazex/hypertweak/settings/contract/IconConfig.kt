@@ -235,7 +235,7 @@ data class IconConfig internal constructor(
      * stacked destination keeps its bars-only artwork.
      */
     val stackedRowTypeLabels: Boolean get() = signalStyle == SignalStyle.STACKED && stacked.typeLabelStyle == 1 &&
-        SignalSvgStyle.fromStored(stacked.stackedSignalStyle) == SignalSvgStyle.CAPSULE
+        SignalArtworkStyle.fromStored(stacked.stackedSignalStyle) == SignalArtworkStyle.CAPSULE
     val separateCellularType: Boolean get() =
         hasStackedSignal || cellular.boolean(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SINGLE)
     val keepCellularTypeOnWifi: Boolean get() = cellular.boolean(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_KEEP_ON_WIFI)
@@ -503,7 +503,7 @@ object IconConfigDecoder {
                         ?: IconTunerContract.LEFT_KEYGUARD_CARRIER_REPLACE
                     key == IconSettingsKeys.KEY_ICON_CELLULAR_ROAM_MODE ||
                         key == IconSettingsKeys.KEY_ICON_WIFI_STANDARD_MODE -> (value as Int).coerceIn(0, 3)
-                    key == IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE -> SignalSvgStyle.fromStored(value as Int).storedValue
+                    key == IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE -> SignalArtworkStyle.fromStored(value as Int).storedValue
                     key == IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP -> StackedSpacing.barGap(value as Float)
                     key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP -> StackedSpacing.typeGap(value as Float)
                     key == IconSettingsKeys.KEY_ICON_STACKED_SIZE -> StackedSpacing.size(value as Int)

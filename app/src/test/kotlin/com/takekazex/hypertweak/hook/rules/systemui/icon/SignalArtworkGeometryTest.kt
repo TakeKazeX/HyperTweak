@@ -2,9 +2,10 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon
 
 import com.takekazex.hypertweak.settings.contract.SignalWeight
 
-import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
+import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
 import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.settings.contract.REFERENCE_BAR_GAP
+import com.takekazex.hypertweak.presentation.icon.SignalArtwork
 import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
 
 import java.io.File
@@ -57,8 +58,17 @@ class SignalArtworkGeometryTest {
         return Bounds(xs.min(),ys.min(),xs.max(),ys.max())
     }
 
+    /** Each bar's path data by its artwork id: `signal_{level}`, or `signal_{row}_{level}` with row 1 upper. */
+    private fun ids(artwork: SignalArtwork): Map<String, String> = buildMap {
+        artwork.rows.forEachIndexed { row, bars ->
+            bars.forEachIndexed { index, d ->
+                put(if (artwork.rows.size > 1) "signal_${row + 1}_${index + 1}" else "signal_${index + 1}", d)
+            }
+        }
+    }
+
     @Test fun realArtworkRemainsInsideCanvasAndEachHandoffCropAtEveryWeight() {
-        val artwork = SignalSvgStyle.entries.flatMap { style ->
+        val artwork = SignalArtworkStyle.entries.flatMap { style ->
             // Every spacing the settings accept keeps the same guarantees; 1 dp = 1 unit of the
             // 20-unit canvas on the common 20 dp status-bar icon.
             listOf(StackedSpacing.BAR_GAP_RANGE_DP.start, StackedSpacing.DEFAULT_BAR_GAP_DP,
@@ -67,30 +77,26 @@ class SignalArtworkGeometryTest {
             }
         }
         for ((style, family, source) in artwork) {
-            val original = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(source.byteInputStream())
+            val width = source.width.toDouble()
+            val height = source.height.toDouble()
+            assertEquals(20.0, height, 0.0)
+            val split = style.stackedSplitFraction * height
+            val paths = ids(source)
+            assertEquals(8, paths.size)
             for (weight in listOf(0f, .5f, 1f)) {
-                val result = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                    .parse(SignalWeight.apply(source, weight).byteInputStream())
-                val box = result.documentElement.getAttribute("viewBox").split(" ").map { it.toDouble() }
-                val split = style.stackedSplitFraction * box[3]
-                val paths = result.getElementsByTagName("path")
-                assertEquals(8, paths.length)
+                val stroke = SignalWeight.strokeWidth(weight).toDouble()
+                assertEquals(weight * .9, stroke, .00001)
+                val half = stroke / 2
                 val rows = mutableMapOf<Int, MutableList<Bounds>>()
-                for (i in 0 until paths.length) {
-                    val attrs = paths.item(i).attributes
-                    val old = original.getElementsByTagName("path").item(i).attributes
-                    assertEquals(old.getNamedItem("d").nodeValue, attrs.getNamedItem("d").nodeValue)
-                    val width = attrs.getNamedItem("stroke-width")?.nodeValue?.toDouble() ?: 0.0
-                    assertEquals(weight*.9, width, .00001)
-                    val half = width/2
-                    val b = bounds(attrs.getNamedItem("d").nodeValue)
-                    val row = attrs.getNamedItem("id").nodeValue.split("_")[1].toInt()
-                    assertTrue(b.left-half > 0 && b.right+half < box[2])
-                    assertTrue(b.top-half > 0 && b.bottom+half < box[3])
+                for ((id, d) in paths) {
+                    val b = bounds(d)
+                    val row = id.split("_")[1].toInt()
+                    assertTrue(b.left-half > 0 && b.right+half < width)
+                    assertTrue(b.top-half > 0 && b.bottom+half < height)
                     // Production now renders at 1.2x inside a CENTER-aligned native slot.
                     // Even the maximum weight must leave both vertical edges unclipped.
-                    assertTrue((b.top - half - box[3] / 2) * 1.2 + box[3] / 2 > 0)
-                    assertTrue((b.bottom + half - box[3] / 2) * 1.2 + box[3] / 2 < box[3])
+                    assertTrue((b.top - half - height / 2) * 1.2 + height / 2 > 0)
+                    assertTrue((b.bottom + half - height / 2) * 1.2 + height / 2 < height)
                     if (row == 1) assertTrue("$family top row crosses crop", b.bottom+half < split)
                     else assertTrue("$family bottom row crosses crop", b.top-half > split)
                     rows.getOrPut(row) { mutableListOf() } += b
@@ -102,12 +108,13 @@ class SignalArtworkGeometryTest {
                     for (i in 0 until 3) assertEquals("$family bar gap", REFERENCE_BAR_GAP.toDouble(),
                         sorted[i + 1].left - sorted[i].right, .02)
                 }
-                assertTrue(rows.getValue(2).minOf { it.top } - rows.getValue(1).maxOf { it.bottom } - weight*.9 > .45)
+                assertTrue(rows.getValue(2).minOf { it.top } - rows.getValue(1).maxOf { it.bottom } - stroke > .45)
             }
-            for (bad in listOf(-1f, Float.NaN, Float.POSITIVE_INFINITY)) assertEquals(source, SignalWeight.apply(source, bad))
         }
+        for (bad in listOf(-1f, Float.NaN, Float.POSITIVE_INFINITY)) assertEquals(0f, SignalWeight.strokeWidth(bad))
     }
 
+    /** Bounds of each `<path id d>` in a measured golden SVG. */
     private fun barBounds(source: String): Map<String, Bounds> {
         val paths = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(source.byteInputStream())
             .getElementsByTagName("path")
@@ -117,6 +124,8 @@ class SignalArtworkGeometryTest {
         }
     }
 
+    private fun barBounds(artwork: SignalArtwork): Map<String, Bounds> = ids(artwork).mapValues { bounds(it.value) }
+
     /**
      * The generated HyperOS and iOS bars match the measured artwork they replaced (kept as test
      * resources): same width, top and bottom per bar, and the same left edges once the iOS gap
@@ -125,8 +134,8 @@ class SignalArtworkGeometryTest {
      */
     @Test fun generatedHyperOsAndIosMatchTheReplacedArtwork() {
         for ((style, name, measuredGap) in listOf(
-            Triple(SignalSvgStyle.HYPEROS3, "HyperOS3", REFERENCE_BAR_GAP.toDouble()),
-            Triple(SignalSvgStyle.IOS27, "iOS27", 2.06)
+            Triple(SignalArtworkStyle.HYPEROS3, "HyperOS3", REFERENCE_BAR_GAP.toDouble()),
+            Triple(SignalArtworkStyle.IOS27, "iOS27", 2.06)
         )) for (stacked in listOf(false, true)) {
             val golden = barBounds(File("src/test/resources/signal-golden/Signal-$name-${if (stacked) "Stacked" else "Single"}.svg").readText())
             val generated = barBounds(if (stacked) SignalBarArtwork.stacked(style) else SignalBarArtwork.single(style))
@@ -149,8 +158,8 @@ class SignalArtworkGeometryTest {
 
     /** Duo morphs its circular dots into the bars of every family through this exact topology. */
     @Test fun everyFamilyKeepsDuoTopology() {
-        for (style in SignalSvgStyle.entries) for (source in listOf(SignalBarArtwork.single(style), SignalBarArtwork.stacked(style))) {
-            val d = Regex("""\sd="([^"]*)"""").findAll(source).map { it.groupValues[1] }.toList()
+        for (style in SignalArtworkStyle.entries) for (source in listOf(SignalBarArtwork.single(style), SignalBarArtwork.stacked(style))) {
+            val d = source.rows.flatten()
             assertTrue(d.size == 4 || d.size == 8)
             for (path in d) assertEquals("$style", "MCCCHCCCVCCCHCCCVZ", path.filter { it.isLetter() })
         }

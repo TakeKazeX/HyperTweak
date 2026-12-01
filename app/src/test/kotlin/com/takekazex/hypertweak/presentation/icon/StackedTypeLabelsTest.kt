@@ -41,7 +41,7 @@ class StackedTypeLabelsTest {
         for (rowLabels in listOf(false, true)) {
             val config = IconConfigDecoder.decode(mapOf<String, Any>(
                 IconSettingsKeys.KEY_ICON_SIGNAL_STYLE to SignalStyle.STACKED.ordinal,
-                IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE to SignalSvgStyle.CAPSULE.storedValue,
+                IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE to SignalArtworkStyle.CAPSULE.storedValue,
                 IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE to if (rowLabels) 1 else 0)::get)
             assertEquals(rowLabels, config.stackedRowTypeLabels)
             val claims = PlanSurface.entries.map { surface ->
@@ -56,7 +56,7 @@ class StackedTypeLabelsTest {
     }
 
     @Test fun perRowLabelsAreHomeStackedOnlyAndTogglingReplansPolicy() {
-        fun decode(style: SignalStyle, labels: Int, artwork: SignalSvgStyle = SignalSvgStyle.CAPSULE) =
+        fun decode(style: SignalStyle, labels: Int, artwork: SignalArtworkStyle = SignalArtworkStyle.CAPSULE) =
             IconConfigDecoder.decode(mapOf<String, Any>(
             IconSettingsKeys.KEY_ICON_SIGNAL_STYLE to style.ordinal,
             IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE to artwork.storedValue,
@@ -64,8 +64,8 @@ class StackedTypeLabelsTest {
             IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE to labels)::get)
         assertFalse(decode(SignalStyle.DUO, 1).stackedRowTypeLabels)
         assertTrue(decode(SignalStyle.STACKED, 1).stackedRowTypeLabels)
-        assertFalse(decode(SignalStyle.STACKED, 1, SignalSvgStyle.HYPEROS3).stackedRowTypeLabels)
-        assertFalse(decode(SignalStyle.STACKED, 1, SignalSvgStyle.IOS27).stackedRowTypeLabels)
+        assertFalse(decode(SignalStyle.STACKED, 1, SignalArtworkStyle.HYPEROS3).stackedRowTypeLabels)
+        assertFalse(decode(SignalStyle.STACKED, 1, SignalArtworkStyle.IOS27).stackedRowTypeLabels)
         assertEquals(0, IconConfigDecoder.decode(mapOf<String, Any>(
             IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE to 7)::get).stacked.typeLabelStyle)
         val gaps = IconConfigDecoder.decode(mapOf<String, Any>(

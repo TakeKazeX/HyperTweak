@@ -112,10 +112,10 @@ internal object DuoRenderer : IconRenderer() {
         override fun bindings(): Collection<DuoBinding> = bindings.values
         override fun owns(binding: DuoBinding) = bindings[binding.battery] === binding
         override fun slotIndex(subId: Int) = slotIndices[subId]
-        override fun rowMorph(context: Context, row: Int, rows: Int) = signalArtwork.rowMorph(context, row, rows)
-        override fun signalBars(context: Context) = signalArtwork.signalBars(context)
+        override fun rowMorph(context: Context, row: Int, rows: Int) = signalArtwork.rowMorph(row, rows)
+        override fun signalBars(context: Context) = signalArtwork.signalBars()
         override fun destinationSignal(context: Context, level: Int): Picture? =
-            signalArtwork.destinationSignal(context, level)
+            signalArtwork.destinationSignal(level)
     })
     internal val aodController = DuoAodController(this, object : DuoAodController.Host {
         override val enabled get() = DuoRenderer.enabled

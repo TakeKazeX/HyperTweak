@@ -77,7 +77,7 @@ internal object IconConfigMigration {
                 }
             key == IconSettingsKeys.KEY_ICON_SIGNAL_STYLE -> legacySignalStyle(read)
             key == IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE ->
-                if (read(LEGACY_STACKED_SVG_STYLE) == 3) SignalSvgStyle.IOS27.storedValue else null
+                if (read(LEGACY_STACKED_SVG_STYLE) == 3) SignalArtworkStyle.IOS27.storedValue else null
             key == IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_ORDER ->
                 TYPE_ORDER_RIGHT.takeIf { read(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SINGLE_SWAP) == true }
             // The retired switch meant the opposite and defaulted to showing the type, so an

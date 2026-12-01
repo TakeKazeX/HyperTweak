@@ -317,9 +317,6 @@ dependencies {
     // 16 KB page-size standalone rebuild; the AAR is vendored in app/libs so CI
     // and local builds link the exact same binary.
     implementation(files("libs/lsplt-standalone-2.1-16kb.aar"))
-
-    // Full SVG 1.1/Tiny parser and renderer for imported signal artwork.
-    implementation("com.caverock:androidsvg-aar:1.4")
 }
 
 // Credits follow the same declarations that feed compilation; translations contain no versions.

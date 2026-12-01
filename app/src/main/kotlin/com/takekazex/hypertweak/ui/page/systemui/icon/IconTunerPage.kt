@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.icon.duo.DuoLayout
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
-import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
+import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
 import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicyConfig
@@ -379,7 +379,7 @@ fun IconTunerPage(
                     hideWhenDisconnected = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_DISCONNECT, false),
                     small5GaEnabled = pref(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA, false),
                     labelStyleAvailable = signalStyle == SignalStyle.STACKED &&
-                        SignalSvgStyle.fromStored(pref(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, 0)) == SignalSvgStyle.CAPSULE,
+                        SignalArtworkStyle.fromStored(pref(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, 0)) == SignalArtworkStyle.CAPSULE,
                     typeLabelStyle = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, 0),
                     typeGap = pref(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, StackedSpacing.DEFAULT_TYPE_GAP_DP),
                     marginStart = pref(IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START, StackedSpacing.DEFAULT_TYPE_MARGIN_DP),

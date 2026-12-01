@@ -1,48 +1,23 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
 import com.takekazex.hypertweak.settings.contract.SignalWeight
-
-import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
-import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.*
 import org.junit.Test
 
 class SignalWeightTest {
-
-    @Test fun defaultAndInvalidValuesKeepOriginalArtwork() {
-        val source = SignalBarArtwork.stacked(SignalSvgStyle.HYPEROS3)
+    @Test fun invalidValuesDrawNoStroke() {
         for (value in listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY)) {
-            assertEquals(source, SignalWeight.apply(source, value))
+            assertEquals(0f, SignalWeight.strokeWidth(value))
         }
         assertEquals(1f, SignalWeight.normalize(2f))
     }
 
-    @Test fun fractionalWeightsExpandAllEightContoursWithoutChangingPaths() {
-        val source = SignalBarArtwork.stacked(SignalSvgStyle.HYPEROS3)
-        fun parse(xml: String) = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-            .parse(xml.byteInputStream())
-        val original = parse(source)
-        for (weight in listOf(.12345f, .5f, 1f)) {
-            val result = parse(SignalWeight.apply(source, weight))
-            val paths = result.getElementsByTagName("path")
-            assertEquals(8, paths.length)
-            for (i in 0 until paths.length) {
-                val attributes = paths.item(i).attributes
-                assertEquals(original.getElementsByTagName("path").item(i).attributes.getNamedItem("d").nodeValue,
-                    attributes.getNamedItem("d").nodeValue)
-                val width = attributes.getNamedItem("stroke-width").nodeValue.toFloat()
-                assertEquals(weight * .9f, width, .00001f)
-                assertTrue(1.35f - width >= .45f - .00001f)
-            }
-            assertEquals("0 0 20 20", result.documentElement.getAttribute("viewBox"))
+    /** The built-in stacked art has a 1.35-unit row gap; the maximum stroke must leave 0.45. */
+    @Test fun maximumStrokeKeepsTheRowGap() {
+        for (weight in listOf(.12345f, .5f, 1f, 2f)) {
+            val width = SignalWeight.strokeWidth(weight)
+            assertEquals(weight.coerceAtMost(1f) * .9f, width, .00001f)
+            assertTrue(1.35f - width >= .45f - .00001f)
         }
-    }
-
-    @Test fun singleSignalAndWifiAreUnaffected() {
-        val single = SignalBarArtwork.single(SignalSvgStyle.HYPEROS3)
-        assertEquals(single, SignalWeight.apply(single, 1f))
-        val wifi = "<svg><path id=\"wifi_1\" d=\"M0 0Z\" fill=\"white\"/></svg>"
-        assertEquals(wifi, SignalWeight.apply(wifi, 1f))
     }
 }

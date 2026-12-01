@@ -13,11 +13,10 @@ public final class DuoStackedEndpointProbe {
     static int[] pixels(Bitmap b){int[] out=new int[b.getWidth()*b.getHeight()];b.getPixels(out,0,b.getWidth(),0,0,b.getWidth(),b.getHeight());return out;}
     static Bitmap draw(View root){Bitmap b=Bitmap.createBitmap(192,224,Bitmap.Config.ARGB_8888);root.draw(new Canvas(b));return b;}
     static void run(Context context,ClassLoader cl,String output)throws Exception{
-        Class<?> renderer=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer");Object rendering=renderer.getField("INSTANCE").get(null);
-        Method parse=Arrays.stream(renderer.getMethods()).filter(m->m.getName().startsWith("parse-")&&m.getParameterCount()==1).findFirst().get();
-        Class<?> doc=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer$Document");
-        Object single=load(context,rendering,parse,"Signal-HyperOS3-Single.svg"),stacked=load(context,rendering,parse,"Signal-HyperOS3-Stacked.svg");
-        Class<?> barsType=cl.loadClass(P+"DuoSignalBars");Object bc=barsType.getField("Companion").get(null);Object bars=bc.getClass().getMethod("fromDocument",doc).invoke(bc,single);
+        Class<?> renderer=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer");Object rendering=renderer.getField("INSTANCE").get(null);
+        Class<?> doc=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtwork");
+        Object single=load(cl,"Signal-HyperOS3-Single.svg"),stacked=load(cl,"Signal-HyperOS3-Stacked.svg");
+        Class<?> barsType=cl.loadClass(P+"DuoSignalBars");Object bc=barsType.getField("Companion").get(null);Object bars=bc.getClass().getMethod("fromArtwork",doc).invoke(bc,single);
         Class<?> morph=cl.loadClass(P+"SignalBarMorph");Object mc=morph.getField("Companion").get(null);Method make=mc.getClass().getMethod("create",doc,doc,int.class,int.class,float.class,float.class);
         Method picture=Arrays.stream(renderer.getMethods()).filter(m->m.getName().equals("signalPicture")&&m.getParameterCount()==5).findFirst().get();
         Class<?> drawable=cl.loadClass(P+"DuoDrawable"),layer=cl.loadClass(P+"DuoRenderLayer"),contentType=cl.loadClass(P+"DuoContent"),targetType=cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.StackedSignalTarget"),ownershipType=cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.EndpointOwnership"),motionType=cl.loadClass(H+"DuoStackedSignalMotion");
@@ -33,7 +32,7 @@ public final class DuoStackedEndpointProbe {
             Picture sourcePicture=(Picture)picture.invoke(rendering,count==1?single:stacked,sourceLevels,.28f,.28f,weight);
             drawable.getMethod("setCellularSignalPicture",Picture.class).invoke(icon,sourcePicture);
             List<Object> sourceMorphs=new ArrayList<>();for(int row=0;row<count;row++)sourceMorphs.add(make.invoke(mc,count==1?single:stacked,single,row,count,.632f,weight));
-            Object targetDoc=load(context,rendering,parse,"Signal-"+style+(count==1?"-Single.svg":"-Stacked.svg"));float split=style.equals("HyperOS3")?.632f:.610455f;
+            Object targetDoc=load(cl,"Signal-"+style+(count==1?"-Single.svg":"-Stacked.svg"));float split=style.equals("HyperOS3")?.632f:.610455f;
             List<Object> targetRows=new ArrayList<>((List)contentType.getMethod("getCellularSignalRows").invoke(state));if(reverse)Collections.reverse(targetRows);
             List<Integer> levels=new ArrayList<>();List<Object> contours=new ArrayList<>();
             for(int row=0;row<count;row++){levels.add((Integer)targetRows.get(row).getClass().getMethod("getLevel").invoke(targetRows.get(row)));Object m=make.invoke(mc,targetDoc,single,row,count,split,weight);contours.add(morph.getMethod("getSource").invoke(m));}
@@ -75,5 +74,5 @@ public final class DuoStackedEndpointProbe {
         try(FileOutputStream stream=new FileOutputStream(output)){sheet.compress(Bitmap.CompressFormat.PNG,100,stream);}
         System.out.println("PASS whole_stacked_target_scenarios="+scenario+" whole_stacked_target_frames="+frames+" hidden_holder_tint_lease_cases="+scenario);
     }
-    static Object load(Context c,Object renderer,Method parse,String file)throws Exception{return parse.invoke(renderer,DuoNetworkProbe.artwork(renderer.getClass().getClassLoader(),file));}
+    static Object load(ClassLoader cl,String file)throws Exception{return DuoNetworkProbe.artwork(cl,file);}
 }

@@ -5,11 +5,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.RectF
-import android.util.Xml
-import androidx.core.graphics.PathParser
-import com.takekazex.hypertweak.presentation.icon.IconSvgRenderer
-import org.xmlpull.v1.XmlPullParser
-import java.io.StringReader
+import com.takekazex.hypertweak.presentation.icon.SignalArtwork
 
 /** Geometry alone; source/target paints are sampled from their actual bound views. */
 class SignalBarMorph(val source: List<Contour>, val target: List<Contour>) {
@@ -17,46 +13,34 @@ class SignalBarMorph(val source: List<Contour>, val target: List<Contour>) {
 
     companion object {
         const val SAMPLES = 128
-        fun create(source: IconSvgRenderer.Document, target: IconSvgRenderer.Document,
+        fun create(source: SignalArtwork, target: SignalArtwork,
                    row: Int, rows: Int, split: Float, weight: Float = 0f): SignalBarMorph {
-            return SignalBarMorph(parse(source, row, rows, split, weight), parse(target, 0, 1, 1f, 0f))
+            return SignalBarMorph(contours(source, row, rows, split, weight), contours(target, 0, 1, 1f, 0f))
         }
-        private fun parse(document: IconSvgRenderer.Document, row: Int, rows: Int, split: Float,
+        private fun contours(artwork: SignalArtwork, row: Int, rows: Int, split: Float,
                           weight: Float): List<Contour> {
-            val xml = Xml.newPullParser().apply { setInput(StringReader(document.source)) }
-            val box = document.metadata.viewBox
+            require(artwork.rows.size == rows && row in 0 until rows) { "signal artwork has ${artwork.rows.size} rows, not $rows" }
+            val box = artwork.viewBox
             val top = if (rows > 1 && row == 1) split else 0f
             val bottom = if (rows > 1 && row == 0) split else 1f
             val viewport = RectF(box.left, box.top + box.height() * top, box.right, box.top + box.height() * bottom)
             val transform = Matrix().apply { setRectToRect(viewport, RectF(0f, 0f, 1f, 1f), Matrix.ScaleToFit.FILL) }
-            val result = HashMap<Int, Contour>()
-            val prefix = if (rows > 1) "signal_${row + 1}_" else "signal_"
-            var event = xml.eventType
-            while (event != XmlPullParser.END_DOCUMENT) {
-                if (event == XmlPullParser.START_TAG && xml.name == "path") {
-                    val id = xml.getAttributeValue(null, "id").orEmpty()
-                    val index = id.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.toIntOrNull()
-                    if (index in 1..4) {
-                        var path = PathParser.createPathFromPathData(requireNotNull(xml.getAttributeValue(null, "d")))
-                        if (rows > 1 && weight > 0f) {
-                            val expanded = Path()
-                            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                style = Paint.Style.STROKE
-                                strokeWidth = weight.coerceIn(0f, 1f) * .9f
-                                strokeJoin = Paint.Join.ROUND
-                            }.getFillPath(path, expanded)
-                            path = Path().apply { op(path, expanded, Path.Op.UNION) }
-                        }
-                        path.transform(transform)
-                        val bounds = RectF().also { path.computeBounds(it, true) }
-                        require(!bounds.isEmpty)
-                        result[index!!] = Contour(path, bounds, sample(path, bounds))
-                    }
+            return (1..4).map { level ->
+                var path = artwork.path(row, level)
+                if (rows > 1 && weight > 0f) {
+                    val expanded = Path()
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE
+                        strokeWidth = weight.coerceIn(0f, 1f) * .9f
+                        strokeJoin = Paint.Join.ROUND
+                    }.getFillPath(path, expanded)
+                    path = Path().apply { op(path, expanded, Path.Op.UNION) }
                 }
-                event = xml.next()
+                path.transform(transform)
+                val bounds = RectF().also { path.computeBounds(it, true) }
+                require(!bounds.isEmpty)
+                Contour(path, bounds, sample(path, bounds))
             }
-            require(result.size == 4) { "Four SVG bar contours required" }
-            return (1..4).map { result.getValue(it) }
         }
         private fun sample(path: Path, bounds: RectF): FloatArray {
             val measure = PathMeasure(path, true)

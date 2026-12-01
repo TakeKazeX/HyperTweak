@@ -20,7 +20,7 @@ import com.takekazex.hypertweak.settings.contract.MobileTypeTypography
 import com.takekazex.hypertweak.settings.contract.SignalStyle
 import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import java.util.Locale
-import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
+import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
 import com.takekazex.hypertweak.settings.contract.SignalWeight
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdownPreference
@@ -104,7 +104,7 @@ internal fun SignalStyleSection(
                     stringResource(R.string.icon_stacked_signal_artwork_ios27),
                     stringResource(R.string.icon_stacked_signal_artwork_capsule)
                 ),
-                selectedIndex = SignalSvgStyle.fromStored(artworkStyle).storedValue,
+                selectedIndex = SignalArtworkStyle.fromStored(artworkStyle).storedValue,
                 onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, it) }
             )
         }
@@ -588,7 +588,7 @@ internal fun DuoSignalSection(
     val componentPercents = componentSliders.map { it.value.roundToInt() }
     val sizes = duoSizes(componentPercents)
     DuoSignalPreview(small5GaEnabled, sizes, mirrorAirplane, topPercent, dualDots, cellularDots,
-        SignalSvgStyle.fromStored(artworkStyle), typography)
+        SignalArtworkStyle.fromStored(artworkStyle), typography)
     AppSection {
         // A single SIM always shows bars in the centre and four dots on Wi-Fi; these choose
         // what two SIMs show in each place.

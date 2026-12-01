@@ -4,22 +4,20 @@ import android.content.Context
 import android.graphics.Picture
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.telephony.SubscriptionManager
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HostAccess
-import com.takekazex.hypertweak.hook.base.RetiringWorker
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
-import com.takekazex.hypertweak.presentation.icon.IconSvgRenderConfig
-import com.takekazex.hypertweak.presentation.icon.IconSvgRenderer
-import com.takekazex.hypertweak.presentation.icon.IconSvgRepository
-import com.takekazex.hypertweak.presentation.icon.IconSvgSnapshot
+import com.takekazex.hypertweak.presentation.icon.SignalArtwork
+import com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer
+import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
+import com.takekazex.hypertweak.presentation.icon.SignalRenderConfig
 import com.takekazex.hypertweak.presentation.icon.MobileSignalState
 import com.takekazex.hypertweak.presentation.icon.NativeMobileMask
 import com.takekazex.hypertweak.presentation.icon.NetworkIconVisibility
@@ -30,7 +28,7 @@ import com.takekazex.hypertweak.presentation.icon.duo.SignalBarMorph
 import com.takekazex.hypertweak.settings.contract.SignalStyle
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
 import com.takekazex.hypertweak.settings.contract.IconSurface
-import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
+import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
 import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.util.platform.ResourceLookup
@@ -95,23 +93,14 @@ internal object StackedRenderer : IconRenderer() {
     private val RETIRED_SLOTS = listOf(IconSlotPolicy.LEGACY_STACKED_SIGNAL,
         "stacked_mobile_type", "single_mobile_sim1", "single_mobile_sim2")
 
-    /** Bounded backoff before re-reading signal artwork that failed to load. */
-    private const val ASSET_LOAD_RETRY_BACKOFF_MS = 5_000L
-
     // Signal appearance is fixed. The settings page no longer exposes opacity, scale or start/end
     // padding, so the renderer always uses these built-in values instead of a stored preference.
     private const val SIGNAL_ALPHA_FG = 1f
     private const val SIGNAL_ALPHA_BG = 0.4f
     private const val SIGNAL_ALPHA_ERROR = 0.2f
-    private const val SIGNAL_PADDING_START_PX = 0
-    private const val SIGNAL_PADDING_END_PX = 0
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    /** SVG parsing must not delay SystemUI application startup. */
-    private var assetExecutor = RetiringWorker("HyperTweak-StackedSignalAssets")
-    @Volatile private var assetsRetired = false
     private val generation = AtomicLong(0L)
-    private val assetLoads = SignalAssetLoadState<SignalAssets>(generation, ASSET_LOAD_RETRY_BACKOFF_MS)
     private val installed = generationResource(AtomicBoolean(false)) { it.set(false) }
     private var bridgeController: WeakReference<Any>? by generationState { null }
 
@@ -124,19 +113,12 @@ internal object StackedRenderer : IconRenderer() {
         }
         if (controller != null && bridgeController?.get() !== controller) {
             hostContext = hostContext ?: (runCatching { HostAccess.read(controller, "mContext") }.getOrNull() as? Context)
-            if (svgRepository == null) {
-                val moduleContext = hostContext?.let { context ->
-                    runCatching { context.createPackageContext(HostIconBridge.MODULE_PACKAGE, Context.CONTEXT_IGNORE_SECURITY) }.getOrNull()
-                }
-                svgRepository = moduleContext?.let(::IconSvgRepository)
-            }
             bridgeController = WeakReference(controller)
             iconBridge = HostIconBridge(controller, classLoader)
             retiredSlotsCleared = false
             // Independent of the stacked setting and of asset readiness: the retired holder is
             // outside every current mask, so it must go even when this generation stays native.
             clearRetiredSlots()
-            scheduleSignalAssetsLoad(generation.get())
         }
         scheduleRender(generation.get())
     }
@@ -154,9 +136,9 @@ internal object StackedRenderer : IconRenderer() {
     private var publishedSignalRows: List<DuoSignalRow> by generationState { emptyList() }
     private var publishedSignalPicture: PublishedSignalPicture? by generationState { null }
     private data class SignalRenderKey(
-        val artworkHash: String,
+        val artwork: SignalArtwork,
         val levels: List<Int>,
-        val config: IconSvgRenderConfig,
+        val config: SignalRenderConfig,
         /** Per-row labels and the font they were drawn with; null for bars-only artwork. */
         val labels: List<String?>? = null,
         val labelFont: Any? = null
@@ -169,8 +151,6 @@ internal object StackedRenderer : IconRenderer() {
     private enum class StackedOutcome { NATIVE, PUBLISHED, SUPPRESSED, KEEP }
 
     private var hostContext: Context? by generationState { null }
-
-    private var svgRepository: IconSvgRepository? by generationState { null }
 
     private var iconBridge: HostIconBridge? by generationState { null }
     /** True once the controller was read back without any retired module holders. */
@@ -186,23 +166,23 @@ internal object StackedRenderer : IconRenderer() {
         val morphs: List<SignalBarMorph>, val barsSpan: ClosedFloatingPointRange<Float>? = null,
         val labeled: StackedTypeLabels.Labeled? = null)
 
-    private data class SignalAssets(
-        val bindingGeneration: Long,
-        val style: SignalSvgStyle,
-        val single: IconSvgSnapshot,
-        val stacked: IconSvgSnapshot,
-        val destination: IconSvgSnapshot?
+    /** The selected family at the current spacing; [destination] is the native HyperOS single. */
+    private class SignalAssets(
+        val style: SignalArtworkStyle,
+        val extraGap: Float,
+        val single: SignalArtwork,
+        val stacked: SignalArtwork,
+        val destination: SignalArtwork
     ) {
         var morphKey: Pair<Int, Float>? = null
         var morphs: List<SignalBarMorph> = emptyList()
         fun morphs(rows: Int, weight: Float): List<SignalBarMorph> {
-            val destination = destination ?: return emptyList()
             val key = rows to weight
             if (morphKey != key) {
                 morphKey = key
                 morphs = runCatching { (0 until rows).map { row ->
                     SignalBarMorph.create(
-                        if (rows > 1) stacked.document else single.document, destination.document,
+                        if (rows > 1) stacked else single, destination,
                         row, rows, style.stackedSplitFraction, weight)
                 } }.getOrDefault(emptyList())
             }
@@ -213,22 +193,12 @@ internal object StackedRenderer : IconRenderer() {
     /** Called by HookEntry once SystemUI's application context is available. */
     fun onPackageReady(context: Context) {
         hostContext = context
-        val moduleContext = runCatching {
-            context.createPackageContext(
-                HostIconBridge.MODULE_PACKAGE,
-                Context.CONTEXT_IGNORE_SECURITY
-            )
-        }.getOrNull()
-        svgRepository = moduleContext?.let(::IconSvgRepository)
-        if (enabled) {
-            scheduleSignalAssetsLoad(generation.get())
-        }
+        if (enabled) scheduleRender(generation.get())
     }
 
     override fun onPrepareHotReload() {
-        assetsRetired = true
-        val retiredGeneration = assetLoads.advance()
-        assetExecutor.close()
+        val retiredGeneration = generation.incrementAndGet()
+        signalAssets = null
         val retiringBridge = iconBridge
 
 
@@ -246,10 +216,6 @@ internal object StackedRenderer : IconRenderer() {
     private var dataFirst by generationState { false }
 
     override fun onHook() {
-        if (assetsRetired) {
-            assetExecutor = RetiringWorker("HyperTweak-StackedSignalAssets")
-            assetsRetired = false
-        }
         dataFirst = settingIconMobileRowStyle == 1
         IconTunerFlows.init(classLoader)
         options = IconTunerOptions.snapshot()
@@ -263,7 +229,8 @@ internal object StackedRenderer : IconRenderer() {
         if (!installed.compareAndSet(false, true)) return
         // Invalidate any cleanup runnable posted by the retiring generation before it can touch a
         // holder published by this generation.
-        assetLoads.advance(SignalSvgStyle.fromStored(settingIconStackedSignalStyle))
+        generation.incrementAndGet()
+        signalAssets = null
         // Without the type-only row the stacked bars would stand alone, losing the 5G text.
         if (renderStacked && !SlotMaskApplier.typeOnlyInstalled) renderStacked = false
         hookPanelMotion()
@@ -271,14 +238,13 @@ internal object StackedRenderer : IconRenderer() {
         updateHolderLayout()
         HandoverCoordinator.registerStacked(this, ::duoSignalTarget)
         MobileSignalHub.subscribe(this, ::onMobileState)
-        hostContext?.let { scheduleSignalAssetsLoad(generation.get()) }
         DebugLog.hookRegistered(TAG, "stacked signal renderer enabled=$renderStacked")
     }
 
     /**
      * Re-applies changed weight, row-order and SIM/Wi-Fi hiding options in place. The module slot
      * keeps its holder, so only its drawable changes, and the native rows are re-masked. The
-     * loaded artwork identity is part of the bitmap key, so SVG switches republish in place.
+     * artwork instance is part of the bitmap key, so style and spacing switches republish in place.
      */
     fun refreshSettings() {
         HostAccess.onMain {
@@ -286,15 +252,15 @@ internal object StackedRenderer : IconRenderer() {
             dataFirst = settingIconMobileRowStyle == 1
             options = IconTunerOptions.snapshot()
             renderStacked = settingIconStackedEnabled && SlotMaskApplier.typeOnlyInstalled
-            // Bar spacing rewrites the artwork source in units of the icon height, so a spacing or
-            // size change reloads it.
+            // Bar spacing is generated in units of the icon height, so a spacing or size change
+            // regenerates the artwork on the next render.
             if (currentStyle != settingIconStackedSignalStyle || currentBarGap != settingBarGap ||
                 currentSize != settingSize) {
                 currentStyle = settingIconStackedSignalStyle
                 currentBarGap = settingBarGap
                 currentSize = settingSize
-                assetLoads.advance(SignalSvgStyle.fromStored(currentStyle))
-                scheduleSignalAssetsLoad(generation.get())
+                generation.incrementAndGet()
+                signalAssets = null
             }
             if (!renderStacked) restoreNative()
             updateHolderLayout()
@@ -430,28 +396,25 @@ internal object StackedRenderer : IconRenderer() {
             return StackedOutcome.NATIVE
         }
 
-        val assets = assetLoads.current(generation.get())?.takeIf { it.bindingGeneration == generation.get() } ?: run {
-            scheduleSignalAssetsLoad(generation.get())
-            return keepOrRestore()
-        }
+        val assets = signalAssets() ?: return keepOrRestore()
         val renderRows = orderedSignalRows(state, hiddenSimIds)
         val bridge = iconBridge ?: run {
             restoreNative()
             return StackedOutcome.NATIVE
         }
         val config = renderConfig()
-        // Key the bitmap by the loaded source, not just levels/geometry: a live SVG switch
-        // must republish even while every SIM stays at the same strength.
+        // Key the bitmap by the artwork, not just levels/geometry: a live style switch must
+        // republish even while every SIM stays at the same strength.
         val artwork = if (renderRows.size == 1) assets.single else assets.stacked
         val labels = settingRowTypeLabels?.let { style ->
             StackedTypeLabels.labels(state, renderRows.map { it.subId }, style).takeIf { it.any { label -> label != null } }
         }
         val labelFont = labels?.let { listOf(hostContext?.let(MobileTypeHostMetrics::font), MobileTypeTypographySettings.current,
             settingRowTypeLabels?.small5Ga, typeGapFraction()) }
-        val renderKey = SignalRenderKey(artwork.sourceHash, renderRows.map { it.level }, config, labels, labelFont)
+        val renderKey = SignalRenderKey(artwork, renderRows.map { it.level }, config, labels, labelFont)
         val labeled = labels?.let {
             labeledCache?.takeIf { cached -> cached.first == renderKey }?.second
-                ?: runCatching { labeledPicture(artwork.document, renderRows, it) }
+                ?: runCatching { labeledPicture(artwork, renderRows, it) }
                     .onFailure { DebugLog.w(TAG, "stacked type labels unavailable", it) }.getOrNull()
                     ?.also { composed -> labeledCache = renderKey to composed }
                 ?: return keepOrRestore()
@@ -461,18 +424,18 @@ internal object StackedRenderer : IconRenderer() {
         if (renderKey != publishedSignalKey || !bridge.owns(SLOT_STACKED)) {
             val bitmap = runCatching {
                 if (labeled != null) {
-                    IconSvgRenderer.renderPicture(labeled.picture, config)
+                    SignalArtworkRenderer.renderPicture(labeled.picture, config)
                 } else if (renderRows.size == 1) {
-                    IconSvgRenderer.renderSingle(assets.single.document, renderRows[0].level, config)
+                    SignalArtworkRenderer.renderSingle(assets.single, renderRows[0].level, config)
                 } else {
-                    IconSvgRenderer.renderStacked(
-                        assets.stacked.document, renderRows[0].level, renderRows[1].level, config
+                    SignalArtworkRenderer.renderStacked(
+                        assets.stacked, renderRows[0].level, renderRows[1].level, config
                     )
                 }
-            }.onFailure { DebugLog.w(TAG, "cellular signal SVG render failed", it) }.getOrNull()
+            }.onFailure { DebugLog.w(TAG, "cellular signal render failed", it) }.getOrNull()
                 ?: return keepOrRestore()
 
-            if (!enabled || generation.get() != assets.bindingGeneration) return StackedOutcome.KEEP
+            if (!enabled) return StackedOutcome.KEEP
             // HostIconBridge restores an already-owned holder on update failure. Keeping the
             // native mask would be unsafe on a first publish, but is correct when the previous
             // module holder is still intact.
@@ -492,8 +455,8 @@ internal object StackedRenderer : IconRenderer() {
         publishedSignalRows = renderRows
         // The handover always morphs the bars alone; with labels it reads them from their span of
         // the holder, and the labels leave with the home icons.
-        publishedSignalPicture = if (replacementVisible) PublishedSignalPicture(IconSvgRenderer.signalPicture(
-            if (renderRows.size > 1) assets.stacked.document else assets.single.document,
+        publishedSignalPicture = if (replacementVisible) PublishedSignalPicture(SignalArtworkRenderer.signalPicture(
+            if (renderRows.size > 1) assets.stacked else assets.single,
             renderRows.map { it.level }, SIGNAL_ALPHA_BG, SIGNAL_ALPHA_ERROR,
             weight = settingIconStackedWeight),
             assets.style.stackedSplitFraction, assets.morphs(renderRows.size, settingIconStackedWeight),
@@ -585,12 +548,12 @@ internal object StackedRenderer : IconRenderer() {
 
     private fun typeGapFraction(): Float = dpFraction(settingTypeGap)
 
-    private fun labeledPicture(document: IconSvgRenderer.Document, rows: List<DuoSignalRow>,
+    private fun labeledPicture(artwork: SignalArtwork, rows: List<DuoSignalRow>,
                                labels: List<String?>): StackedTypeLabels.Labeled? {
         val font = hostContext?.let(MobileTypeHostMetrics::font)
-        val bars = IconSvgRenderer.signalPicture(document, rows.map { it.level }, SIGNAL_ALPHA_BG, SIGNAL_ALPHA_ERROR,
+        val bars = SignalArtworkRenderer.signalPicture(artwork, rows.map { it.level }, SIGNAL_ALPHA_BG, SIGNAL_ALPHA_ERROR,
             weight = settingIconStackedWeight)
-        return StackedTypeLabels.picture(document, bars, labels, font?.typeface, font?.variationSettings,
+        return StackedTypeLabels.picture(artwork, bars, labels, font?.typeface, font?.variationSettings,
             MobileTypeTypographySettings.current, settingRowTypeLabels?.small5Ga == true, rtl = false,
             gapFraction = typeGapFraction())
     }
@@ -625,55 +588,32 @@ internal object StackedRenderer : IconRenderer() {
         !IconSlotPolicy.blocksSlot(slot, IconSurface.STATUS_BAR, options.policy) ||
             !IconSlotPolicy.blocksSlot(slot, IconSurface.CONTROL_CENTER, options.policy)
 
-    private fun scheduleSignalAssetsLoad(bindingGeneration: Long) {
-        if (assetsRetired || !enabled || !renderStacked) return
-        val repository = svgRepository ?: return
-        val ticket = assetLoads.begin(bindingGeneration, SystemClock.elapsedRealtime()) ?: return
-        val barGap = dpFraction(settingBarGap)
-        val accepted = assetExecutor.execute {
-            if (assetsRetired || generation.get() != ticket.generation) return@execute
-            val assets = runCatching { loadSignalAssets(repository, ticket, barGap) }
-                .onFailure { DebugLog.w(TAG, "asynchronous signal SVG load failed", it) }
-                .getOrNull()
-            if (assetsRetired || generation.get() != ticket.generation) return@execute
-            mainHandler.post {
-                if (!assetLoads.complete(ticket, assets, SystemClock.elapsedRealtime())) return@post
-                if (assets != null) {
-                    DebugLog.d(TAG, "signal SVG assets ready style=${ticket.style.name} generation=${ticket.generation}")
-                }
-                if (enabled && generation.get() == ticket.generation) renderCurrent()
-            }
-        }
-        if (!accepted) assetLoads.complete(ticket, null, SystemClock.elapsedRealtime())
+    private var signalAssets: SignalAssets? by generationState { null }
+
+    /** Generated on the main thread when style or spacing changes; generation is pure arithmetic. */
+    private fun signalAssets(): SignalAssets? {
+        val style = SignalArtworkStyle.fromStored(currentStyle)
+        val extraGap = dpFraction(settingBarGap) * SignalBarArtwork.HEIGHT
+        signalAssets?.takeIf { it.style == style && it.extraGap == extraGap }?.let { return it }
+        return runCatching {
+            SignalAssets(style, extraGap, SignalBarArtwork.single(style, extraGap),
+                SignalBarArtwork.stacked(style, extraGap), SignalBarArtwork.single(SignalArtworkStyle.HYPEROS3))
+        }.onFailure { DebugLog.w(TAG, "signal artwork unavailable style=${style.name}", it) }
+            .getOrNull()?.also { signalAssets = it }
     }
 
-    private fun loadSignalAssets(repository: IconSvgRepository, ticket: SignalAssetLoadState.Ticket,
-                                 barGap: Float): SignalAssets? {
-        val single = repository.loadSignalSingle(ticket.style, barGap)
-            .onFailure { DebugLog.w(TAG, "single signal SVG unavailable", it) }.getOrNull()
-            ?: return null
-        val stacked = repository.loadSignalStacked(ticket.style, barGap)
-            .onFailure { DebugLog.w(TAG, "stacked signal SVG unavailable", it) }.getOrNull()
-            ?: return null
-        return SignalAssets(ticket.generation, ticket.style, single, stacked,
-            repository.loadSignalSingle(SignalSvgStyle.HYPEROS3).getOrNull())
-    }
-
-    private fun renderConfig(): IconSvgRenderConfig {
+    private fun renderConfig(): SignalRenderConfig {
         val context = hostContext
         val height = renderIconHeight(context)
-        return IconSvgRenderConfig(
+        return SignalRenderConfig(
             iconHeightPx = height.coerceIn(1, 512),
             scale = sizeScale(),
             alphaFg = SIGNAL_ALPHA_FG,
             alphaBg = SIGNAL_ALPHA_BG,
             alphaError = SIGNAL_ALPHA_ERROR,
-            paddingStartPx = SIGNAL_PADDING_START_PX,
-            paddingEndPx = SIGNAL_PADDING_END_PX,
             densityDpi = context?.resources?.displayMetrics?.densityDpi ?: 0,
             fontScale = context?.resources?.configuration?.fontScale ?: 1f,
-            signalWeight = settingIconStackedWeight,
-            configVersion = 3
+            signalWeight = settingIconStackedWeight
         )
     }
 

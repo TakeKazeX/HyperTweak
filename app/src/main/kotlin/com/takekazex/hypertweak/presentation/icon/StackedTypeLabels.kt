@@ -7,12 +7,8 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
-import android.util.Xml
-import androidx.core.graphics.PathParser
 import com.takekazex.hypertweak.settings.contract.MobileTypeLabelStyle
 import com.takekazex.hypertweak.settings.contract.MobileTypeTypography
-import org.xmlpull.v1.XmlPullParser
-import java.io.StringReader
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -30,8 +26,6 @@ internal object StackedTypeLabels {
     private const val PICTURE_HEIGHT = 100f
     /** Anti-aliasing margin around a label's ink box, in picture units. */
     private const val INK_PAD = 1.5f
-    private val stackedBar = Regex("signal_([12])_[1-4]")
-    private val singleBar = Regex("signal_[1-4]")
 
     /**
      * The composed artwork; the bars-only picture fills [barsStart]..[barsEnd] (fractions of the
@@ -63,27 +57,16 @@ internal object StackedTypeLabels {
     }
 
     /** The union of each row's bar contours, in viewBox units. */
-    fun rowBarBounds(document: IconSvgRenderer.Document, rows: Int): List<RectF> {
-        val xml = Xml.newPullParser().apply { setInput(StringReader(document.source)) }
-        val bounds = List(rows) { RectF() }
-        val found = BooleanArray(rows)
-        var event = xml.eventType
-        while (event != XmlPullParser.END_DOCUMENT) {
-            if (event == XmlPullParser.START_TAG && xml.name == "path") {
-                val id = xml.getAttributeValue(null, "id").orEmpty()
-                val row = if (rows > 1) stackedBar.matchEntire(id)?.groupValues?.get(1)?.toInt()?.minus(1)
-                else 0.takeIf { singleBar.matches(id) }
-                if (row != null && row in 0 until rows) {
-                    val path = PathParser.createPathFromPathData(requireNotNull(xml.getAttributeValue(null, "d")))
-                    val part = RectF().also { path.computeBounds(it, true) }
-                    if (found[row]) bounds[row].union(part) else bounds[row].set(part)
-                    found[row] = true
+    fun rowBarBounds(artwork: SignalArtwork, rows: Int): List<RectF> {
+        require(artwork.rows.size == rows) { "every row needs bar contours" }
+        return (0 until rows).map { row ->
+            RectF().also { union ->
+                for (level in 1..4) {
+                    val part = RectF().also { artwork.path(row, level).computeBounds(it, true) }
+                    if (level == 1) union.set(part) else union.union(part)
                 }
             }
-            event = xml.next()
         }
-        require(found.all { it }) { "every row needs bar contours" }
-        return bounds
     }
 
     /**
@@ -92,7 +75,7 @@ internal object StackedTypeLabels {
      * Returns null when no row has a label, so the caller keeps the bars-only artwork.
      */
     fun picture(
-        document: IconSvgRenderer.Document,
+        artwork: SignalArtwork,
         bars: Picture,
         labels: List<String?>,
         typeface: Typeface?,
@@ -104,9 +87,9 @@ internal object StackedTypeLabels {
         gapFraction: Float
     ): Labeled? {
         if (labels.all { it == null }) return null
-        val box = document.metadata.viewBox
+        val box = artwork.viewBox
         val unit = PICTURE_HEIGHT / box.height()
-        val rows = rowBarBounds(document, labels.size).map {
+        val rows = rowBarBounds(artwork, labels.size).map {
             RectF((it.left - box.left) * unit, (it.top - box.top) * unit,
                 (it.right - box.left) * unit, (it.bottom - box.top) * unit)
         }

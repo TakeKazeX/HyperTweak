@@ -13,9 +13,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
-import com.takekazex.hypertweak.settings.contract.SignalSvgStyle
-import com.takekazex.hypertweak.presentation.icon.IconSvgRepository
-import com.takekazex.hypertweak.presentation.icon.IconSvgRenderer
+import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
+import com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer
+import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -31,14 +31,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes = DuoSizes(), mirrorAirplane: Boolean = false,
     topPercent: Boolean = false, dualDots: Boolean = false, cellularDots: Boolean = false,
-    artworkStyle: SignalSvgStyle = SignalSvgStyle.HYPEROS3,
+    artworkStyle: SignalArtworkStyle = SignalArtworkStyle.HYPEROS3,
     typography: com.takekazex.hypertweak.settings.contract.MobileTypeTypography = com.takekazex.hypertweak.settings.contract.MobileTypeTypography()) {
     val foreground = MiuixTheme.colorScheme.onSurface.toArgb()
     val description = stringResource(R.string.icon_duo_preview)
     val context = LocalContext.current
-    val artwork = remember(context, artworkStyle) {
-        val repository = IconSvgRepository(context)
-        repository.loadSignalSingle(artworkStyle).getOrNull()?.document to repository.loadSignalStacked(artworkStyle).getOrNull()?.document
+    val artwork = remember(artworkStyle) {
+        SignalBarArtwork.single(artworkStyle) to SignalBarArtwork.stacked(artworkStyle)
     }
     val icons = remember(context, small5GaEnabled, artwork, sizes, mirrorAirplane, topPercent, dualDots, cellularDots, typography) {
         listOf(
@@ -57,8 +56,8 @@ internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes 
                 this.sizes = sizes
                 this.small5GaEnabled = small5GaEnabled
                 content = state.copy(typography = typography)
-                val document = if (state.cellularSignalLevels.size > 1) artwork.second else artwork.first
-                cellularSignalPicture = document?.let { IconSvgRenderer.signalPicture(it, state.cellularSignalLevels) }
+                val signal = if (state.cellularSignalLevels.size > 1) artwork.second else artwork.first
+                cellularSignalPicture = SignalArtworkRenderer.signalPicture(signal, state.cellularSignalLevels)
                 cellularSignalSplit = artworkStyle.stackedSplitFraction
             }
         }

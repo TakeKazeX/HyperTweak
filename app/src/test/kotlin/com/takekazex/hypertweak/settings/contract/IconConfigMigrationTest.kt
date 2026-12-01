@@ -77,7 +77,7 @@ class IconConfigMigrationTest {
         assertEquals(1, config.value(IconSettingsKeys.KEY_ICON_WIFI_STANDARD_MODE))
         assertEquals(CcBatteryPercentStyle.OUTSIDE_TRAILING.ordinal, config.controlCenter.batteryPercentStyle)
         assertEquals(2, config.cellular.cellularRoamMode)
-        assertEquals(SignalSvgStyle.IOS27.storedValue, config.value(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE))
+        assertEquals(SignalArtworkStyle.IOS27.storedValue, config.value(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE))
         assertEquals(IconTunerContract.LEFT_MODE_HOME, config.slots.int(IconTunerContract.KEY_LEFT_MODE))
         assertEquals(
             CcBatteryPercentStyle.OUTSIDE_LEADING.ordinal,

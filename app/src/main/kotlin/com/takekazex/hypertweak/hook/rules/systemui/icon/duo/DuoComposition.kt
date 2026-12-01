@@ -327,12 +327,12 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
             if (aod == null) {
                 // Keep the same SIM artwork available on either side of a transport switch.
                 val cellular = content.copy(wifiLevel = null)
-                binding.view.transportBars = signalArtwork.signalBars(battery.context)
+                binding.view.transportBars = signalArtwork.signalBars()
                 binding.view.transportRows = cellular.cellularSignalLevels.take(2).indices.mapNotNull {
-                    signalArtwork.rowMorph(battery.context, it, cellular.cellularSignalLevels.size.coerceAtMost(2))
+                    signalArtwork.rowMorph(it, cellular.cellularSignalLevels.size.coerceAtMost(2))
                 }
                 binding.view.submit(content, small5GaEnabled,
-                    signalArtwork.renderCellularSignal(battery.context, cellular), signalArtwork.centerSplit)
+                    signalArtwork.renderCellularSignal(cellular), signalArtwork.centerSplit)
                 binding.publishKeyguardAirplane()
             }
             binding.view.contentDescription = buildString {

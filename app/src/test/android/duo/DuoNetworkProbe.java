@@ -125,34 +125,27 @@ public final class DuoNetworkProbe {
     }
     /** Generated signal artwork by its former bundled file name (Signal-<HyperOS3|iOS27>-<Single|Stacked>.svg). */
     @SuppressWarnings({"unchecked","rawtypes"})
-    static String artwork(ClassLoader cl,String file)throws Exception{
-        Class<?> styleType=cl.loadClass("com.takekazex.hypertweak.settings.contract.SignalSvgStyle");
+    static Object artwork(ClassLoader cl,String file)throws Exception{
+        Class<?> styleType=cl.loadClass("com.takekazex.hypertweak.settings.contract.SignalArtworkStyle");
         Object style=Enum.valueOf((Class)styleType,file.contains("iOS27")?"IOS27":"HYPEROS3");
         Class<?> art=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalBarArtwork");
-        return (String)art.getMethod(file.contains("Stacked")?"stacked":"single",styleType,float.class).invoke(art.getField("INSTANCE").get(null),style,0f);
+        return art.getMethod(file.contains("Stacked")?"stacked":"single",styleType,float.class).invoke(art.getField("INSTANCE").get(null),style,0f);
     }
     static int checkBars(Context context,ClassLoader cl)throws Exception{
-        Class<?> repoType=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRepository");
-        Object repo=repoType.getConstructor(Context.class).newInstance(context);
-        Class<?> styleType=cl.loadClass("com.takekazex.hypertweak.settings.contract.SignalSvgStyle");
-        // Resolve repository Result through its already successful Duo artwork holder for the target;
-        // source documents are parsed directly from the same bundled SVGs via IconSvgRenderer.
-        Class<?> rendererType=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer");
+        Class<?> styleType=cl.loadClass("com.takekazex.hypertweak.settings.contract.SignalArtworkStyle");
+        Class<?> rendererType=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer");
         Object renderer=rendererType.getField("INSTANCE").get(null);
-        Method parse=Arrays.stream(rendererType.getMethods()).filter(m->m.getName().startsWith("parse-")&&m.getParameterCount()==1).findFirst().get();
-        Class<?> document=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer$Document");
+        Class<?> document=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtwork");
         Class<?> morphType=cl.loadClass(P+"SignalBarMorph");Object companion=morphType.getField("Companion").get(null);
         Method create=companion.getClass().getMethod("create",document,document,int.class,int.class,float.class,float.class);
-        String targetXml=artwork(cl,"Signal-HyperOS3-Single.svg");
-        Object target=parse.invoke(renderer,targetXml);
+        Object target=artwork(cl,"Signal-HyperOS3-Single.svg");
         Method signalPicture=Arrays.stream(rendererType.getMethods()).filter(m->m.getName().equals("signalPicture")&&m.getParameterCount()==5).findFirst().get();
         Class<?> motionType=cl.loadClass(H+"SignalRowMotion"), dotsType=cl.loadClass(P+"DuoDotMorph");
         Method update=motionType.getMethod("update",ViewGroup.class,View.class,RectF.class,View.class,Picture.class,
             RectF.class,int.class,float.class,Picture.class,ImageView.class,Float.class,boolean.class,dotsType,morphType);
         int count=0;
         for(String family:new String[]{"HyperOS3","iOS27"})for(float weight:new float[]{0f,1f})for(int row=0;row<2;row++){
-            String xml=artwork(cl,"Signal-"+family+"-Stacked.svg");
-            Object source=parse.invoke(renderer,xml);
+            Object source=artwork(cl,"Signal-"+family+"-Stacked.svg");
             Object morph=create.invoke(companion,source,target,row,2,family.equals("HyperOS3")?.632f:.610455f,weight);
             java.util.List<?> from=(java.util.List<?>)morphType.getMethod("getSource").invoke(morph);
             java.util.List<?> to=(java.util.List<?>)morphType.getMethod("getTarget").invoke(morph);

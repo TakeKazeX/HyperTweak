@@ -355,12 +355,10 @@ public final class DuoRenderProbe {
         Picture dotsSource = (Picture) drawableType.getMethod("signalDotsPicture").invoke(dotsIcon);
         Class<?> artworkType = cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.duo.DuoSignalArtwork");
         Object artwork = artworkType.getConstructor().newInstance();
-        Object assets = artworkType.getMethod("loadCellularSignalAssets", Context.class).invoke(artwork, context);
-        if (assets == null) throw new AssertionError("Signal SVG assets unavailable");
-        Object single = assets.getClass().getMethod("getSingle").invoke(assets);
-        Object signalGeometry = artworkType.getMethod("signalBars", Context.class).invoke(artwork, context);
+        Object single = DuoNetworkProbe.artwork(cl, "Signal-HyperOS3-Single.svg");
+        Object signalGeometry = artworkType.getMethod("signalBars").invoke(artwork);
         if (signalGeometry == null) throw new AssertionError("Independent signal path geometry unavailable");
-        Class<?> svgRendererType = cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer");
+        Class<?> svgRendererType = cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer");
         Object svgRenderer = svgRendererType.getField("INSTANCE").get(null);
         java.lang.reflect.Method makeSignal = Arrays.stream(svgRendererType.getMethods())
             .filter(m -> m.getName().equals("signalPicture") && m.getParameterCount() == 5).findFirst().get();

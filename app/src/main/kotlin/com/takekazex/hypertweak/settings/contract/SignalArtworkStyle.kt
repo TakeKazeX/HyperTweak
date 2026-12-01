@@ -4,7 +4,7 @@ package com.takekazex.hypertweak.settings.contract
  * Persisted artwork families (shown as HyperOS, iOS and HarmonyOS). Their geometry is generated
  * by `SignalBarArtwork`; [stackedSplitFraction] is the height fraction between the two rows.
  */
-enum class SignalSvgStyle(
+enum class SignalArtworkStyle(
     val storedValue: Int,
     val stackedSplitFraction: Float
 ) {
@@ -15,7 +15,7 @@ enum class SignalSvgStyle(
     CAPSULE(2, .5f);
 
     companion object {
-        fun fromStored(value: Int): SignalSvgStyle =
+        fun fromStored(value: Int): SignalArtworkStyle =
             entries.firstOrNull { it.storedValue == value } ?: HYPEROS3
 
 

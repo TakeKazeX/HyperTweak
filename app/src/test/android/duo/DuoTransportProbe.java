@@ -29,13 +29,12 @@ public final class DuoTransportProbe {
         for(int i=0;i<aa.length;i++)error+=Math.abs(Color.alpha(aa[i])-Color.alpha(bb[i]));
         if(error/aa.length>.8)throw new AssertionError(label+" endpoint alpha error="+error/aa.length);}
     static int run(Context context,ClassLoader cl,String output)throws Exception{
-        Class<?> renderer=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer");Object rendering=renderer.getField("INSTANCE").get(null);
-        Method parse=Arrays.stream(renderer.getMethods()).filter(m->m.getName().startsWith("parse-")&&m.getParameterCount()==1).findFirst().get();
-        Class<?> doc=cl.loadClass("com.takekazex.hypertweak.presentation.icon.IconSvgRenderer$Document");
-        Object single=parse.invoke(rendering,DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Single.svg"));
-        Object stacked=parse.invoke(rendering,DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Stacked.svg"));
+        Class<?> renderer=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer");Object rendering=renderer.getField("INSTANCE").get(null);
+        Class<?> doc=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtwork");
+        Object single=DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Single.svg");
+        Object stacked=DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Stacked.svg");
         Class<?> barsType=cl.loadClass(P+"DuoSignalBars");Object barsCompanion=barsType.getField("Companion").get(null);
-        Object bars=barsCompanion.getClass().getMethod("fromDocument",doc).invoke(barsCompanion,single);
+        Object bars=barsCompanion.getClass().getMethod("fromArtwork",doc).invoke(barsCompanion,single);
         Class<?> morphType=cl.loadClass(P+"SignalBarMorph");Object companion=morphType.getField("Companion").get(null);
         Method create=companion.getClass().getMethod("create",doc,doc,int.class,int.class,float.class,float.class);
         Class<?> drawable=cl.loadClass(P+"DuoDrawable"),layerType=cl.loadClass(P+"DuoRenderLayer"),contentType=cl.loadClass(P+"DuoContent");

@@ -110,12 +110,7 @@ public final class StackedArtworkReloadProbe {
         Object options = optionsType.getConstructor(policy.getClass(), boolean.class, boolean.class, boolean.class, int.class, int.class)
             .newInstance(policy, true, false, false, 0, 0);
         privateCall(renderer, "setOptions", new Class<?>[]{optionsType}, options);
-        Context assetsContext = context.createPackageContext("com.takekazex.hypertweak", Context.CONTEXT_IGNORE_SECURITY);
-        Class<?> repositoryType = module.loadClass(P + "IconSvgRepository");
-        Object repository = repositoryType.getConstructor(Context.class).newInstance(assetsContext);
-        Object loads = field(renderer, "assetLoads").get(renderer);
-        Class<?> styleType = module.loadClass(C + "SignalSvgStyle");
-        Class<?> ticketType = module.loadClass(H + "SignalAssetLoadState$Ticket");
+        Class<?> styleType = module.loadClass(C + "SignalArtworkStyle");
         Class<?> stateType = module.loadClass(P + "MobileSignalState"), eventType = module.loadClass(P + "MobileSignalEvent");
         Method reduce = stateType.getMethod("reduce", eventType);
         Object modelFactory = module.loadClass(P + "MobileSignalModel").getField("Companion").get(null);
@@ -133,19 +128,9 @@ public final class StackedArtworkReloadProbe {
             Bitmap first = null;
             for (String name : List.of("HYPEROS3", "IOS27", "HYPEROS3")) {
                 Object style = Enum.valueOf((Class) styleType, name);
-                long generation = (Long) loads.getClass().getMethod("advance", styleType).invoke(loads, style);
+                // The settings dispatcher stores the new style; the next render regenerates the artwork.
+                privateCall(renderer, "setCurrentStyle", new Class<?>[]{int.class}, styleType.getMethod("getStoredValue").invoke(style));
                 int previous = controller.publications;
-                Bitmap retained = controller.bitmap;
-                // Hold the old drawable while the selected artwork is still loading.
-                if (retained != null) {
-                    Object pending = privateCall(renderer, "renderStackedSlot", new Class<?>[]{stateType, boolean.class}, state, true);
-                    check(pending.toString().equals("KEEP") && controller.publications == previous && controller.bitmap == retained,
-                        "loading new artwork retains the published holder");
-                }
-                Object ticket = loads.getClass().getMethod("begin", long.class, long.class).invoke(loads, generation, 0L);
-                Object assets = privateCall(renderer, "loadSignalAssets", new Class<?>[]{repositoryType, ticketType}, repository, ticket);
-                check(assets != null, "bundled selected artwork loads");
-                check((Boolean) loads.getClass().getMethod("complete", ticketType, Object.class, long.class).invoke(loads, ticket, assets, 1L), "selected assets accepted");
                 Object outcome = privateCall(renderer, "renderStackedSlot", new Class<?>[]{stateType, boolean.class}, state, true);
                 check(outcome.toString().equals("PUBLISHED"), "selected artwork is published");
                 check(controller.publications == previous + 1, "artwork switch at unchanged levels must republish " + name + " SIMs=" + ids.size());
@@ -158,20 +143,20 @@ public final class StackedArtworkReloadProbe {
                 cases++;
             }
         }
-        System.out.println("PASS stacked_artwork_reload fixed_levels=6 single_and_dual=true retained_while_loading=true idle_republish=0");
+        System.out.println("PASS stacked_artwork_reload fixed_levels=6 single_and_dual=true idle_republish=0");
     }
 
     private static void checkDuoMorphCache(Context context, ClassLoader module) throws Exception {
         Object artwork = module.loadClass(H + "duo.DuoSignalArtwork").getConstructor().newInstance();
-        Method morph = artwork.getClass().getMethod("rowMorph", Context.class, int.class, int.class);
-        Object single = morph.invoke(artwork, context, 0, 1);
-        Object dual = morph.invoke(artwork, context, 0, 2);
+        Method morph = artwork.getClass().getMethod("rowMorph", int.class, int.class);
+        Object single = morph.invoke(artwork, 0, 1);
+        Object dual = morph.invoke(artwork, 0, 2);
         check(single != null && dual != null, "single and dual signal contours load");
         long start = System.nanoTime();
         boolean reused = true;
         for (int i = 0; i < 100; i++) {
-            reused &= morph.invoke(artwork, context, 0, 1) == single;
-            reused &= morph.invoke(artwork, context, 0, 2) == dual;
+            reused &= morph.invoke(artwork, 0, 1) == single;
+            reused &= morph.invoke(artwork, 0, 2) == dual;
         }
         long elapsed = System.nanoTime() - start;
         System.out.println("DUO_MORPH_ALTERNATION calls=200 reused=" + reused + " elapsed_ns=" + elapsed);
@@ -184,15 +169,15 @@ public final class StackedArtworkReloadProbe {
         Object originalWeight = value.get(setting);
         try {
             value.set(setting, ((Number) originalWeight).floatValue() == .5f ? .75f : .5f);
-            Object weightedSingle = morph.invoke(artwork, context, 0, 1);
-            Object weightedDual = morph.invoke(artwork, context, 0, 2);
+            Object weightedSingle = morph.invoke(artwork, 0, 1);
+            Object weightedDual = morph.invoke(artwork, 0, 2);
             check(weightedSingle != single && weightedDual != dual, "weight changes invalidate both row families");
-            check(morph.invoke(artwork, context, 0, 1) == weightedSingle, "weighted single contours are reused");
-            check(morph.invoke(artwork, context, 0, 2) == weightedDual, "weighted dual contours are reused");
+            check(morph.invoke(artwork, 0, 1) == weightedSingle, "weighted single contours are reused");
+            check(morph.invoke(artwork, 0, 2) == weightedDual, "weighted dual contours are reused");
         } finally { value.set(setting, originalWeight); }
-        single = morph.invoke(artwork, context, 0, 1);
+        single = morph.invoke(artwork, 0, 1);
         artwork.getClass().getMethod("retire").invoke(artwork);
-        check(morph.invoke(artwork, context, 0, 1) != single, "retirement releases cached contours");
+        check(morph.invoke(artwork, 0, 1) != single, "retirement releases cached contours");
         System.out.println("PASS duo_morph_cache single_and_dual=true alternating_frames=100 weight_invalidation=true retirement=true");
     }
 }
