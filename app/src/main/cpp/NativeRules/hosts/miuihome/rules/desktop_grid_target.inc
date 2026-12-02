@@ -6,17 +6,10 @@ namespace {
 GRID_SITE(Create) GRID_SITE(Change)
 GRID_SITE(Fixed) GRID_SITE(Lookup)
 #undef GRID_SITE
-bool FindGridShapes(const Image& image,const BytePattern& first,const BytePattern& second,uintptr_t* at,uint32_t* count) {
- const BytePattern patterns[]={first,second};*count=0;
- for(const auto& pattern:patterns) {
-  uintptr_t offsets[16]{};size_t stored=0;uint32_t total=0;
-  if(!CollectBytes(image,pattern,offsets,16,&stored,&total)||total>16)return false;
-  for(size_t i=0;i<stored;++i){*at=offsets[i];++*count;}
- }
- return *count==1;
-}
-bool FindGridApply(const Image& image,uintptr_t* at,uint32_t* count) {return FindGridShapes(image,kGridApply,kGridInlineApply,at,count);}
-bool FindGridVariable(const Image& image,uintptr_t* at,uint32_t* count) {return FindGridShapes(image,kGridVariable,kGridCompactVariable,at,count);}
+// Launchers before 9209 (October 2026 builds with the out-of-line apply and
+// variable bodies) are not supported: only the inlined/compact shapes match.
+bool FindGridApply(const Image& image,uintptr_t* at,uint32_t* count) {return FindUniqueBytes(image,kGridInlineApply,at,count);}
+bool FindGridVariable(const Image& image,uintptr_t* at,uint32_t* count) {return FindUniqueBytes(image,kGridCompactVariable,at,count);}
 bool GridCall(const Image&,uintptr_t,uintptr_t*);
 bool FindGridTo(const Image& image,uintptr_t* at,uint32_t* count){
  uintptr_t init=0,hide=0,apply=0;
@@ -56,7 +49,7 @@ bool FindGridPrepare(const Image& image,uintptr_t* at,uint32_t* count){
 const SiteSpec kGridSites[]={
  {"to",{},FindGridTo,true,kGridTo,0}, {"prepare",{},FindGridPrepare,true,kGridPrepare,0},
  {"create",{},FindGridCreate,true,kGridCreate,0}, {"change",{},FindGridChange,true,kGridChange,0},
- {"apply",{},FindGridApply,true,{kGridApply.bytes,kGridApply.mask,8},0}, {"variable",{},FindGridVariable,true,{kGridVariable.bytes,kGridVariable.mask,16},0},
+ {"apply",{},FindGridApply,true,{kGridInlineApply.bytes,kGridInlineApply.mask,8},0}, {"variable",{},FindGridVariable,true,kGridVariableSite,0},
  {"fixed",{},FindGridFixed,true,kGridFixed,0}, {"lookup",{},FindGridLookup,true,kGridLookup,0},
 };
 bool GridCall(const Image& image,uintptr_t at,uintptr_t* result){const auto w=InsnAt(image,at);return IsBl(w)&&DecodeBlTarget(at,w,result)&&Contains(image,*result,16,kFlagRead|kFlagExec);}
@@ -211,9 +204,7 @@ bool DecodeDesktopGridLayout(const Image& image,const uintptr_t* sites,DesktopGr
   return FindUniqueBytes(image,search,at,&matches)&&verify(*at,pattern,original,begin);
  };
  for(unsigned i=0;i<8;++i)if(!verify(sites[i],kGridSites[i].verify,i==5?variable:i==6?rows:nullptr,i==6?32:0))return false;
- const bool inline_apply=verify(sites[4],kGridInlineApply);
- if(!inline_apply&&!verify(sites[4],kGridApply))return false;
- if(!verify(sites[5],kGridVariable,variable)&&!verify(sites[5],kGridCompactVariable,variable))return false;
+ if(!verify(sites[4],kGridInlineApply)||!verify(sites[5],kGridCompactVariable,variable))return false;
  DesktopGridLayout v{};uintptr_t call=0,other=0,prepare_current=0,legacy_cal=0,init=0,clamp_begin=0,values=0,copy=0,current=0,caller=0;uint32_t count=0;uint8_t rt=0,rn=0;uint32_t imm=0;
  if(!IsLdrImm(InsnAt(image,sites[0]+16),&rt,&rn,&imm)||rt!=0||rn!=0)return false;
  v.controller_slot=imm*8u;
@@ -225,11 +216,9 @@ bool DecodeDesktopGridLayout(const Image& image,const uintptr_t* sites,DesktopGr
  v.current=Imm9Raw(InsnAt(image,prepare_current+84));v.selected=Imm9Raw(InsnAt(image,prepare_current+376));
  if(v.current!=Imm9Raw(InsnAt(image,prepare_current+100))||v.current!=Imm9Raw(InsnAt(image,sites[4]+68))||v.selected!=Imm9Raw(InsnAt(image,sites[4]+32))||v.selected!=Imm9Raw(InsnAt(image,sites[3]+664)))return false;
  v.grid_x=Imm9Raw(InsnAt(image,prepare_current+200));v.grid_y=Imm9Raw(InsnAt(image,prepare_current+316));
- if(inline_apply) {
-  uintptr_t description=0;
-  if(!FindUniqueBytes(image,kGridDescription,&description,&count)||
-     v.grid_x!=Imm9Raw(InsnAt(image,description+0x104))||v.grid_y!=Imm9Raw(InsnAt(image,description+0x150)))return false;
- } else if(v.grid_x!=Imm9Raw(InsnAt(image,sites[4]+0x2ac))||v.grid_y!=Imm9Raw(InsnAt(image,sites[4]+0x308)))return false;
+ uintptr_t description=0;
+ if(!FindUniqueBytes(image,kGridDescription,&description,&count)||
+    v.grid_x!=Imm9Raw(InsnAt(image,description+0x104))||v.grid_y!=Imm9Raw(InsnAt(image,description+0x150)))return false;
  v.options=Imm9Raw(InsnAt(image,sites[7]));v.list_length=Imm9Raw(InsnAt(image,sites[7]+8));v.list_data=Imm9Raw(InsnAt(image,sites[7]+16));v.array_data=Imm9Raw(InsnAt(image,sites[7]+40));
  v.x=Imm9Raw(InsnAt(image,sites[2]+48));v.y=Imm9Raw(InsnAt(image,sites[2]+40));v.index=Imm9Raw(InsnAt(image,sites[2]+56));v.layout=Imm9Raw(InsnAt(image,sites[2]+64));
  if(v.x!=Imm9Raw(InsnAt(image,sites[4]+96))||v.y!=Imm9Raw(InsnAt(image,sites[4]+112))||v.index!=Imm9Raw(InsnAt(image,sites[7]+52))||v.layout!=Imm9Raw(InsnAt(image,sites[4]+128)))return false;
@@ -254,13 +243,9 @@ bool DecodeDesktopGridLayout(const Image& image,const uintptr_t* sites,DesktopGr
  if(!Contains(image,v.rows_null,4,kFlagRead|kFlagExec)||!IsBl(InsnAt(image,v.rows_null)))return false;
  if(!GridCall(image,sites[2]+248,&v.load)||!GridCall(image,sites[3]+340,&call)||call!=v.load)return false;
  GridLoadShape expanded{};
- const bool expanded_load=inline_apply&&DecodeExpandedGridLoad(image,v.load,&expanded);
- if(!expanded_load&&!verify(v.load,kGridLoad))return false;
- if(inline_apply&&!VerifyGridAsyncReturn(image,sites[4],expanded_load?v.load:0))return false;
- if(expanded_load) v.migrate=expanded.migrate;
- else if(InsnAt(image,v.load+0xa0c)!=0x7100681fu||!GridCall(image,v.load+0xa18,&call)||
-         !GridCall(image,v.load+0x120c,&v.migrate)||!verify(v.migrate,kGridMigrate))return false;
- if(inline_apply) {
+ if(!DecodeExpandedGridLoad(image,v.load,&expanded)||!VerifyGridAsyncReturn(image,sites[4],v.load))return false;
+ v.migrate=expanded.migrate;
+ {
   // The apply body inlines currentConfig: it loads the controller's static
   // slot and then the Rx config field of the returned instance. Recover the
   // separate getter that does the same, rejecting any duplicate consumer.
@@ -280,7 +265,7 @@ bool DecodeDesktopGridLayout(const Image& image,const uintptr_t* sites,DesktopGr
    current=offsets[i];++matched;
   }
   if(matched!=1)return false;
- } else if(!GridCall(image,sites[4]+0x2a8,&current)||!verify(current,kGridCurrent))return false;
+ }
  if(!IsLdrImm(InsnAt(image,current+16),&rt,&rn,&imm)||rt!=0||rn!=0)return false;v.grid_controller_slot=imm*8u;
  if(!FindUniqueBytes(image,kGridLoadCaller,&caller,&count)||!GridCall(image,caller+0x130,&call)||call!=v.load||!IsLdrImm(InsnAt(image,caller+0x12c),&rt,&rn,&imm)||rt!=4||rn!=27)return false;v.load_descriptor=imm*8u;
  // Keep the preference loader from truncating six columns back to five. This
