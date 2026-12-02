@@ -121,6 +121,35 @@ which HyperOS records as an auto-start. Boot/package receivers that only recover
 switched off through `WakeReceiverGate` while their feature is unused. Legacy saved scopes cannot invent defaults for newly migrated
 features. Bulk reset/restore uses the same acknowledgement and rollback path.
 
+### Switch-gated installation (`InstallPolicy.WHEN_ENABLED`)
+
+A hooker whose every effect sits behind a switch declares `installPolicy = WHEN_ENABLED` and
+`isFeatureEnabled()` = the OR of its master switches. It then installs no hook, deopt or DEX
+scan while off. `isFeatureEnabled` runs under the hooker's monitor: read `hookSetting` slots
+only, never storage. A coordinator that reads another object's slots touches that object in
+`onInit`, so its slots initialise outside the monitor.
+
+`SettingsReloadDispatcher.drain` brackets every delivery:
+- **Before the participants**, `ProcessSettings` enables hookers whose switch turned on
+  (`BaseHooker.refreshFeatureStates(ENABLE)`). A live enable runs `recoverGenerationHosts()`, and in
+  SystemUI also runs the feature's `hostRecovery` entries through
+  `StatusIconHotReloadRecovery.scheduleFeature`. DEX-backed hookers must recover living hosts
+  from their install callback, because their targets arrive later.
+- **After the participants**, it retires hookers whose switch turned off. The participant has
+  therefore already re-rendered living hosts natively while the hooks were still attached.
+  Retirement (`retireForDisable`) cancels DEX preparation, releases inputs, runs
+  `onPrepareHotReload()`, unhooks, closes subscriptions and resets generation state. Children of
+  a retired gated parent retire with it.
+
+The same singleton is re-enabled later in the same classloader. `onPrepareHotReload` must
+therefore not destroy anything that only `init` recreates (executors, `retiring` flags);
+`onHook` resets such flags. Do not gate a hooker whose disable path is an asynchronous
+restoration that `onPrepareHotReload` cancels (`SystemServerStartupRetry` users such as
+ForceScreenshot, GestureBarTransition, ForceSplitScreen). Also do not gate one that restores a
+persisted host setting while off (CircleToSearchGesture, DefaultAssistant). A participant must
+return `true` when its gated hooker is not installed and the switch is off, or the dispatcher
+retries it for 30 s.
+
 Hot reload does not exercise cold start. On a cold start `onHook` runs inside `LoadedApk.createAppFactory`, before the Application exists: only look up classes and members there. Do not invoke host or framework singletons, and do not allocate or call host objects. A failed static initializer (for example `miui.telephony.TelephonyManager.getDefault()`, whose `Holder` reads `ActivityThread.currentApplication()`) leaves the class erroneous for the host itself, even when the module catches the error, and caused a SystemUI boot crash loop. Verify a new hooker with one cold start, not only with hot reloads.
 
 `ManagedHookReload` / `BaseHooker.replaceChildren` own hook recreation and host state recovery;

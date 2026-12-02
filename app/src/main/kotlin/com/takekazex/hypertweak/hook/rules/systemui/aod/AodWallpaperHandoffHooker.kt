@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.aod
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 
 import com.takekazex.hypertweak.settings.contract.AodSettingsKeys
@@ -13,6 +14,9 @@ import java.lang.reflect.Field
 
 /** Keeps a visible lockscreen's wallpaper scale for the native lockscreen-to-full-AOD animation. */
 object AodWallpaperHandoffHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAodFullscreen
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAodFullscreen by hookSetting(false) { Preferences.getBoolean(AodSettingsKeys.KEY_AOD_FULLSCREEN, false) }
 

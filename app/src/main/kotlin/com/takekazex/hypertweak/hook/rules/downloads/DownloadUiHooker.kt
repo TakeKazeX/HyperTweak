@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.downloads
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -38,6 +39,10 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Hooks the Download Manager UI features that live next to the provider-side .xlDownload hook. */
 object DownloadUiHooker : StaticHooker() {
+    // Options are chosen at install: adding a second option while one is on still needs a restart.
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingDownloadAlwaysShowFullLink || settingDownloadHideXl || settingDownloadAddNewButton
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingDownloadAlwaysShowFullLink by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_DOWNLOAD_ALWAYS_SHOW_FULL_LINK, false)

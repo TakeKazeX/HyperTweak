@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -52,6 +53,9 @@ private data class UsbInstallVerifyTargets(
 
 /** Skip only the online check before USB install; host account checks and input mode stay intact. */
 object SecurityCenterUsbInstallNetworkVerifyHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingSecurityCenterBypassUsbInstallNetworkVerify
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingSecurityCenterBypassUsbInstallNetworkVerify by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_BYPASS_USB_INSTALL_NETWORK_VERIFY, false)

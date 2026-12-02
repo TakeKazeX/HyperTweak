@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.cachedPublicMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -49,6 +50,9 @@ import java.util.concurrent.ConcurrentHashMap
  * notification loop, so a trust revocation can never read back a stale `true`.
  */
 object ExtendUnlockHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingExtendUnlockFix
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingExtendUnlockFix by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_EXTEND_UNLOCK_FIX, false) }
 

@@ -5,6 +5,7 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.dex.DexFeature
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
@@ -66,6 +67,23 @@ private data class SecurityCenterSafetyTargets(
 
 /** Independent live gates for Security Center's local checks and USB-install configuration. */
 object SecurityCenterSafetyChecksHooker : DynamicHooker() {
+    private val skipLocalSu by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_SKIP_LOCAL_SU_CHECK, false)
+    }
+    private val disableUsbIntercept by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_DISABLE_USB_INSTALL_INTERCEPT, false)
+    }
+    private val disableSafePayScan by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_DISABLE_SAFEPAY_AUTO_SCAN, false)
+    }
+    private val disableRootScan by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_DISABLE_ROOT_SCAN_ITEM, false)
+    }
+
+    // The query resolves every gate at once; any one switch installs them all, each still live.
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = skipLocalSu || disableUsbIntercept || disableSafePayScan || disableRootScan
+
     override fun onHook() {
         if (hookParam.packageName != PACKAGE || hookParam.processName !in PROCESS_NAMES) return
         val apkPath = hookParam.appInfo?.sourceDir?.takeIf(String::isNotBlank) ?: run {
@@ -220,19 +238,15 @@ object SecurityCenterSafetyChecksHooker : DynamicHooker() {
     private fun install(targets: SecurityCenterSafetyTargets) {
         var installed = 0
         targets.localSuPredicates.forEach {
-            installed += installDynamicFalse(it, PlatformSettingsKeys.KEY_SECURITY_CENTER_SKIP_LOCAL_SU_CHECK)
+            installed += installDynamicFalse(it) { skipLocalSu }
         }
-        installed += installDynamicFalse(targets.usbInterceptGetter,
-            PlatformSettingsKeys.KEY_SECURITY_CENTER_DISABLE_USB_INSTALL_INTERCEPT)
-        installed += installDynamicFalse(targets.safePayGetter,
-            PlatformSettingsKeys.KEY_SECURITY_CENTER_DISABLE_SAFEPAY_AUTO_SCAN)
-        installed += installDynamicFalse(targets.rootScanGetter,
-            PlatformSettingsKeys.KEY_SECURITY_CENTER_DISABLE_ROOT_SCAN_ITEM)
+        installed += installDynamicFalse(targets.usbInterceptGetter) { disableUsbIntercept }
+        installed += installDynamicFalse(targets.safePayGetter) { disableSafePayScan }
+        installed += installDynamicFalse(targets.rootScanGetter) { disableRootScan }
         DebugLog.i(TAG, "dynamic gates installed=$installed process=${hookParam.processName}")
     }
 
-    private fun installDynamicFalse(target: GateTarget?, preferenceKey: String): Int {
-        val enabled by hookSetting(false) { Preferences.getBoolean(preferenceKey, false) }
+    private fun installDynamicFalse(target: GateTarget?, enabled: () -> Boolean): Int {
         target ?: return 0
         return runCatching {
             target.callers.forEach(::deoptimize)
@@ -242,7 +256,7 @@ object SecurityCenterSafetyChecksHooker : DynamicHooker() {
             method.hook("security_checks_${MethodDescriptorCodec.descriptor(method)}") {
                 before { param ->
                     HookFailurePolicy.open(TAG, "${method.name}.before", Unit) {
-                        if (enabled) param.result = false
+                        if (enabled()) param.result = false
                     }
                 }
             }

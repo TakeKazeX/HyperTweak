@@ -6,6 +6,7 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.dex.DexFeature
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
@@ -30,6 +31,18 @@ private data class CarrierOfflineTargets(val getter: Method, val callers: List<M
 
 /** Overrides only the carrier offline getter; instance fields and native state remain untouched. */
 object CarrierOfflineConfigHooker : DynamicHooker() {
+    private val networkAssistantIgnore by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_NETWORK_ASSISTANT_IGNORE_OFFLINE, false)
+    }
+    private val businessHallIgnore by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_CONTACTS_BUSINESS_HALL_IGNORE_OFFLINE, false)
+    }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    // Each host owns one switch; the other host's switch must not install this one.
+    override fun isFeatureEnabled() =
+        if (hookParam.packageName == CONTACTS) businessHallIgnore else networkAssistantIgnore
+
     override fun onHook() {
         val (targetClass, key) = when {
             hookParam.packageName == SECURITY_CENTER &&
@@ -105,7 +118,11 @@ object CarrierOfflineConfigHooker : DynamicHooker() {
     }
 
     private fun install(targets: CarrierOfflineTargets, key: String) {
-        val enabled by hookSetting(false) { Preferences.getBoolean(key, false) }
+        val enabled: () -> Boolean = if (key == PlatformSettingsKeys.KEY_CONTACTS_BUSINESS_HALL_IGNORE_OFFLINE) {
+            { businessHallIgnore }
+        } else {
+            { networkAssistantIgnore }
+        }
         val method = targets.getter
         targets.callers.forEach { caller ->
             runCatching { deoptimize(caller) }
@@ -117,7 +134,7 @@ object CarrierOfflineConfigHooker : DynamicHooker() {
             method.hook("carrier_offline_${MethodDescriptorCodec.descriptor(method)}") {
                 before { param ->
                     HookFailurePolicy.open(TAG, "${method.name}.before", Unit) {
-                        if (enabled) param.result = false
+                        if (enabled()) param.result = false
                     }
                 }
             }

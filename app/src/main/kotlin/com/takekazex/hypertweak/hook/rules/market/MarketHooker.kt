@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.market
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -18,6 +19,9 @@ private object MarketFeature : DexFeature {
 }
 
 object MarketHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled.isNotEmpty()
+
     private val enabled by hookSetting(emptySet<String>()) {
         MarketSettingsKeys.keys.filterTo(linkedSetOf()) { Preferences.getBoolean(it, false) }
     }

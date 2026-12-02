@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -21,6 +22,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Hooks the concrete AirPods and MiLink paths found in the shipped APKs. */
 object SpatialAudioBlockerHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingForceAdaptiveAnc || settingDisableSpatialAudio
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingForceAdaptiveAnc by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_FORCE_ADAPTIVE_ANC, false) }
     private val settingDisableSpatialAudio by hookSetting(false) {

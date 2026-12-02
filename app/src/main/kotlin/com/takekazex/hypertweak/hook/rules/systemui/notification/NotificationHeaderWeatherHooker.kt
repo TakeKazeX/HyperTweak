@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.NotificationHeaderModel
@@ -31,6 +32,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Appends Xiaomi Weather provider data to the date in the OS4 notification header. */
 object NotificationHeaderWeatherHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingNotificationHeaderWeatherEnabled
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationHeaderWeatherEnabled by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_ENABLED, false)

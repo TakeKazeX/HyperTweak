@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.misettings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.view.Display
@@ -24,6 +25,9 @@ import kotlin.math.roundToInt
  * changed; search, restore and AI-action readers keep the native list.
  */
 internal object RefreshRateListHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "RefreshRateList"
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(MiSettingsSettingsKeys.KEY_MORE_REFRESH_RATES, false)

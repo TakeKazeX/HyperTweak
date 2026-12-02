@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookDispatchers
 import android.app.Activity
 import android.content.ClipData
@@ -34,6 +35,9 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /** Extends the native App information page using its already user-scoped PackageInfo. */
 object MoreAppInfoHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "MoreAppInfo"
     private const val PACKAGE = "com.miui.securitycenter"
     private const val ACTIVITY = "com.miui.appmanager.AMAppInfomationActivity"

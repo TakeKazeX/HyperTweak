@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
@@ -37,6 +38,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
  * Existing holders are recovered after replacement; retirement restores native visibility.
  */
 object MediaCardHideAppIconHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingMediaCardHideAppIcon
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingMediaCardHideAppIcon by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_MEDIA_CARD_HIDE_APP_ICON, false)

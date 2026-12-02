@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.content.Intent
 import com.takekazex.hypertweak.hook.Preferences
@@ -19,6 +20,9 @@ import java.lang.reflect.Method
  * keep the native default list. Each app's switch still starts off and is written by the host.
  */
 internal object LinkTurboAppsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "LinkTurboApps"
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_LINK_TURBO_ALL_APPS, false)

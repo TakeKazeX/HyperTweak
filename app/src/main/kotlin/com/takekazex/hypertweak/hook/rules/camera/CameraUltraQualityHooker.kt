@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.camera
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.settings.contract.CameraSettingsKeys
@@ -12,6 +13,9 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Modifier
 
 object CameraUltraQualityHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingCameraUltraHdQuality || settingCameraSelfieSettings
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingCameraUltraHdQuality by hookSetting(false) {
         Preferences.getBoolean(CameraSettingsKeys.KEY_CAMERA_ULTRA_HD_QUALITY, false)

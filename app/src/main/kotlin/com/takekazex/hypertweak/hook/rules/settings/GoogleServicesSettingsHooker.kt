@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -28,6 +29,9 @@ import java.lang.reflect.Field
  * leaving the header construction and click routing in Settings untouched.
  */
 object GoogleServicesSettingsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingShowGoogleServicesInSettings
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingShowGoogleServicesInSettings by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SHOW_GOOGLE_SERVICES_IN_SETTINGS, false)
@@ -86,9 +90,12 @@ object GoogleServicesSettingsHooker : StaticHooker() {
         DebugLog.i(TAG, "Settings home Google services header reveal armed")
     }
 
+    /** Also rebuilds for the module entry ([com.takekazex.hypertweak.hook.rules.module.SettingsHooker]), installed or not. */
     fun refreshSettings(): Boolean = HostAccess.onMain {
-        val owner = hostClass ?: return@onMain false
-        val method = rebuild ?: return@onMain false
+        val owner = hostClass ?: SETTINGS_CLASS.toClassOrNull() ?: return@onMain false
+        val method = rebuild ?: HookFailurePolicy.open(TAG, "resolve Settings header rebuild", null as Method?) {
+            HostAccess.requireDeclaredMethod(owner, "updateHeader", accessible = true)
+        } ?: return@onMain false
         HookFailurePolicy.open(TAG, "rebuild living Settings headers", false) {
             val threadClass = Class.forName("android.app.ActivityThread")
             val thread = HostAccess.requirePublicMethod(threadClass, "currentActivityThread", accessible = false).invoke(null)

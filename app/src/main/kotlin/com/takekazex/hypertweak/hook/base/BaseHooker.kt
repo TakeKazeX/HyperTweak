@@ -154,9 +154,9 @@ sealed class BaseHooker {
     /**
      * Whether this hooker's own user-facing switch currently allows installation.
      *
-     * Only consulted when [installPolicy] is [InstallPolicy.WHEN_ENABLED]. Hookers that own a
-     * display-only feature return their preference here so a switch left off costs neither a scan
-     * nor an installed hook, and prepares targets only when enabled.
+     * Only consulted when [installPolicy] is [InstallPolicy.WHEN_ENABLED]. A feature returns the OR
+     * of its master switches here so a switch left off costs neither a scan nor an installed hook.
+     * It runs under this hooker's monitor: read `hookSetting` slots only, never storage.
      */
     open fun isFeatureEnabled(): Boolean = true
 
@@ -169,36 +169,69 @@ sealed class BaseHooker {
     /**
      * Re-reads [isFeatureEnabled] and installs or removes accordingly.
      *
-     * This is the entry point a settings-reload participant calls when the user flips a switch.
-     * A cold cache is prepared by the feature through its managed background task.
+     * The settings dispatcher calls [refreshFeatureStates] around every delivery; participants may
+     * also call this directly when one switch derives from another. A cold cache is prepared by the
+     * feature through its managed background task.
      */
     @Synchronized
-    fun refreshFeatureState() {
-        if (installPolicy == InstallPolicy.ALWAYS) return
-        val oldState = isEffectiveEnabled
-        enabled = isParentEnabled && shouldInstall()
-        handleStateChange(oldState)
-    }
+    fun refreshFeatureState() = refreshFeatureState(null)
 
     @Synchronized
-    fun updateParentState(parentEnabled: Boolean) {
+    private fun refreshFeatureState(only: FeatureTransition?) {
+        if (installPolicy == InstallPolicy.ALWAYS) return
+        val oldState = isEffectiveEnabled
+        val next = isParentEnabled && shouldInstall()
+        if (next == oldState) return
+        if (only == FeatureTransition.ENABLE && !next) return
+        if (only == FeatureTransition.DISABLE && next) return
+        enabled = next
+        handleStateChange(oldState, live = true)
+    }
+
+    /**
+     * Applies one direction of switch changes to this hooker and its children. The dispatcher
+     * enables before its participants run, so they find the new hooks when they re-apply living
+     * hosts, and disables after them, so they restore those hosts while the hooks still exist.
+     */
+    fun refreshFeatureStates(only: FeatureTransition): List<BaseHooker> {
+        val before = isEffectiveEnabled
+        runCatching { refreshFeatureState(only) }.onFailure { DebugLog.w("BaseHooker", "feature refresh failed for $hookerName", it) }
+        val changed = if (!before && isEffectiveEnabled) listOf(this) else emptyList()
+        return changed + childHookers.flatMap { it.refreshFeatureStates(only) }
+    }
+
+    /** Whether this hooker declared living-host surface recovery through [hostRecovery]. */
+    internal val hasHostRecoveries: Boolean get() = hostRecoveries.isNotEmpty()
+
+    @Synchronized
+    fun updateParentState(parentEnabled: Boolean) = updateParentState(parentEnabled, parentRetired = false)
+
+    /** [parentRetired]: a switch-gated parent was turned off, so its children leave with it. */
+    @Synchronized
+    private fun updateParentState(parentEnabled: Boolean, parentRetired: Boolean) {
         val oldState = isEffectiveEnabled
         isParentEnabled = parentEnabled
         enabled = parentEnabled && shouldInstall()
-        handleStateChange(oldState)
+        handleStateChange(oldState, live = false, retire = parentRetired)
     }
 
-    private fun handleStateChange(oldState: Boolean) {
+    private fun handleStateChange(oldState: Boolean, live: Boolean, retire: Boolean = false) {
         val newState = isEffectiveEnabled
         if (oldState != newState) {
             if (newState) {
                 activateGeneration()
                 installIfNeeded()
+                // A switch turned on in a running process meets hosts created without this
+                // feature, exactly like a replacement generation that inherited no state.
+                if (live && installsWhenEnabledOnly) {
+                    runCatching { recoverGenerationHosts() }.onFailure { DebugLog.w("BaseHooker", "late-enable host recovery failed for $hookerName", it) }
+                }
             } else {
                 // A switch-gated hooker must restore the host's own behavior, so it is removed even
                 // when it is static: "static" only means "survives a preference hiccup", not
                 // "survives the user turning the feature off".
-                if (this is DynamicHooker || installsWhenEnabledOnly) {
+                if (installsWhenEnabledOnly || retire) retireForDisable()
+                else if (this is DynamicHooker) {
                     cancelDexPreparations()
                     DebugLog.d("BaseHooker", "unhooking $hookerName")
                     val failures = hooks.unhookAll()
@@ -209,8 +242,28 @@ sealed class BaseHooker {
                     failures.forEach { DebugLog.w("BaseHooker", "unhook failed for $hookerName", it) }
                 }
             }
-            childHookers.forEach { it.updateParentState(newState) }
+            val retired = !newState && (installsWhenEnabledOnly || retire)
+            childHookers.forEach { it.updateParentState(newState, parentRetired = retired) }
         }
+    }
+
+    /**
+     * Turning a gated feature off ends its generation the way a hot reload does: inputs stop, the
+     * feature restores its hosts while its hooks still exist, then the hooks, subscriptions and
+     * generation state go. Turning it on again therefore starts from a fresh generation.
+     */
+    private fun retireForDisable() {
+        cancelDexPreparations()
+        DebugLog.d("BaseHooker", "unhooking $hookerName")
+        runCatching { inputs.releaseAll() }.onFailure { DebugLog.w("BaseHooker", "input release failed for $hookerName", it) }
+        runCatching { onPrepareHotReload() }.onFailure { DebugLog.w("BaseHooker", "host restore failed for $hookerName", it) }
+        val failures = hooks.unhookAll()
+        runCatching { closeSubscriptions() }.exceptionOrNull()?.let { error ->
+            DebugLog.w("BaseHooker", "subscription cleanup failed for $hookerName", error)
+        }
+        runCatching { generationStates.reset() }.onFailure { DebugLog.w("BaseHooker", "generation reset failed for $hookerName", it) }
+        trackedInstances.forEach(HookInstances::clear)
+        failures.forEach { DebugLog.w("BaseHooker", "unhook failed for $hookerName", it) }
     }
 
     /**
@@ -610,4 +663,10 @@ abstract class DynamicHooker : BaseHooker()
 enum class InstallPolicy {
     ALWAYS,
     WHEN_ENABLED,
+}
+
+/** One direction of a dispatcher-driven switch refresh; see [BaseHooker.refreshFeatureStates]. */
+enum class FeatureTransition {
+    ENABLE,
+    DISABLE,
 }

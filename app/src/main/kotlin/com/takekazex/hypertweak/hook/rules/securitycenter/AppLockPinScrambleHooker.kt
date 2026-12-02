@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
@@ -31,6 +32,9 @@ import java.util.WeakHashMap
  * window inspector, which also repairs a pad left shuffled by a build that saved no state.
  */
 object AppLockPinScrambleHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingEnabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_APP_LOCK_SCRAMBLE_PIN, false)

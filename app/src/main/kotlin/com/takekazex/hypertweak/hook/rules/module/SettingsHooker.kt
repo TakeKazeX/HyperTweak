@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.module
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.orSkip
@@ -28,6 +29,9 @@ import android.graphics.Bitmap
 import android.graphics.Path
 
 object SettingsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingShowInSettings
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingShowInSettings by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS, false) }
 

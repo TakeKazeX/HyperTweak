@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.preferences.FingerprintPrefs
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -27,6 +28,9 @@ internal fun prepareHideFingerprintIconSettings() { settingHideFingerprintAodEna
  * fingerprint recognition callbacks continue to work.
  */
 object HideFingerprintIcon : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingHideFingerprintAodEnabled || settingHideFingerprintLockscreenEnabled || settingHideFingerprintAppAuthEnabled
+
     private enum class Surface {
         AOD,
         LOCKSCREEN,

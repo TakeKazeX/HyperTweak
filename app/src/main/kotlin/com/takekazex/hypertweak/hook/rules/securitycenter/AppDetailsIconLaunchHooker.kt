@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.cachedPublicField
 import com.takekazex.hypertweak.settings.contract.AppSettingsKeys
 
@@ -22,6 +23,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** The host title has no stock click listener. Only its icon gains a launcher action. */
 object AppDetailsIconLaunchHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAppDetailsIconLaunch
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAppDetailsIconLaunch by hookSetting(false) {
         Preferences.getBoolean(AppSettingsKeys.KEY_APP_DETAILS_ICON_LAUNCH, false)

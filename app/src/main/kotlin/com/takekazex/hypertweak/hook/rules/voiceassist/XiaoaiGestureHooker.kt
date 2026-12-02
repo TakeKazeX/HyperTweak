@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.voiceassist
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.base.HostAccess
 import android.app.Service
@@ -22,6 +23,9 @@ private object XiaoaiGestureFeature : DexFeature {
 
 /** Let XiaoAI's normal keyboard/recording flows handle the three added native choices. */
 object XiaoaiGestureHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingXiaoaiGestureOptions
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingXiaoaiGestureOptions by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, false) }
 

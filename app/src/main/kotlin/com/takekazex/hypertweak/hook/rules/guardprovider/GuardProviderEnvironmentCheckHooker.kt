@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.guardprovider
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
@@ -32,6 +33,9 @@ private val LOOP_OPS = setOf("aget-object", "add-int/lit8")
 
 /** Dynamically gates only the verified local su predicates; the existing preference key is retained. */
 object GuardProviderEnvironmentCheckHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingGuardProviderDisableEnvironmentCheck
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingGuardProviderDisableEnvironmentCheck by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_GUARD_PROVIDER_DISABLE_ENVIRONMENT_CHECK, false)

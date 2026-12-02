@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.orSkip
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -30,6 +31,9 @@ import java.util.Locale
  * the recorded baseline (`cache/securitycenter-2627ffd76e9d8f79`).
  */
 object AospAppInfoEntryHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAospAppInfoEntry
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAospAppInfoEntry by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_AOSP_APP_INFO_ENTRY, false) }
 

@@ -113,18 +113,11 @@ internal object RuntimeSettingsParticipants {
         registerForProcess(RuntimeSettingsGroups.MODULE_ENTRY) { _ ->
             settingsSideProcess || com.takekazex.hypertweak.hook.rules.module.SettingsHooker.refreshSettings()
         }
+        // Presence of switch-gated hookers is refreshed around every delivery by the dispatcher.
         registerForProcess(RuntimeSettingsGroups.POLICY_FEATURES) { _ ->
-            var applied = true
-            actions.hookers().forEach { hooker ->
-                runCatching { hooker.refreshFeatureState() }.onFailure {
-                    applied = false
-                    DebugLog.w("HookEntry", "policy refresh failed hooker=${hooker.hookerName}", it)
-                }
-            }
             if (processName == "com.android.settings") {
-                applied = com.takekazex.hypertweak.hook.rules.settings.GlobalSettingsInterfaceHooker.refreshSettings() && applied
-            }
-            applied
+                com.takekazex.hypertweak.hook.rules.settings.GlobalSettingsInterfaceHooker.refreshSettings()
+            } else true
         }
         // Callback policies read refreshed slots. Already-created Settings/download/Bluetooth
         // screens must be reopened; snapshot delivery does not recreate user-owned screens.
@@ -242,11 +235,8 @@ internal object RuntimeSettingsParticipants {
         registerForProcess(RuntimeSettingsGroups.GATED_FEATURES) { keys ->
             Preferences.invalidateRuntimeReadCache()
             var applied = true
-            actions.hookers().forEach { hooker ->
-                runCatching {
-                    hooker.refreshFeatureState()
-                    if (hooker is AicrDefaultBrowserHooker) hooker.refreshPresentation()
-                }.onFailure {
+            actions.hookers().filterIsInstance<AicrDefaultBrowserHooker>().forEach { hooker ->
+                runCatching { hooker.refreshPresentation() }.onFailure {
                     applied = false
                     DebugLog.w("HookEntry", "gated refresh failed hooker=${hooker.hookerName}", it)
                 }
@@ -279,10 +269,12 @@ internal object RuntimeSettingsParticipants {
         registerForProcess(RuntimeSettingsGroups.SECURITY_DOCK) { _ ->
             if (processName != SecurityCenterDockHost.PROCESS) true
             else when (SecurityCenterDockHooker.refreshSettings()) {
-                // Keep tracking the asynchronous owner until its main-thread repaint succeeds.
+                // Keep tracking the asynchronous owner until its main-thread repaint settles.
                 SecurityCenterDockHooker.Refresh.PENDING -> false
-                SecurityCenterDockHooker.Refresh.APPLIED -> true
-                SecurityCenterDockHooker.Refresh.UNAVAILABLE -> false
+                // Installation applies the settings itself; a failure is already reported.
+                SecurityCenterDockHooker.Refresh.APPLIED,
+                SecurityCenterDockHooker.Refresh.UNAVAILABLE,
+                SecurityCenterDockHooker.Refresh.FAILED -> true
             }
         }
         registerForProcess(RuntimeSettingsGroups.SECURITY_DOCK_SHORTCUTS) { _ ->
@@ -293,27 +285,10 @@ internal object RuntimeSettingsParticipants {
             com.takekazex.hypertweak.hook.rules.securitycenter.privacy.SecurityCenterPrivacyEntriesHooker.refreshSettings()
             true
         }
-        fun refreshSecurityHookers(matches: (BaseHooker) -> Boolean): Boolean {
-            var applied = true
-            actions.hookers().filter(matches).forEach { hooker ->
-                runCatching { hooker.refreshFeatureState() }.onFailure {
-                    applied = false
-                    DebugLog.w("HookEntry", "security refresh failed hooker=${hooker.hookerName}", it)
-                }
-            }
-            return applied
-        }
-        registerForProcess(RuntimeSettingsGroups.SECURITY_WARNINGS) { _ -> refreshSecurityHookers {
-            it is com.takekazex.hypertweak.hook.rules.securitycenter.WarningCountdownHooker
-        } }
-        registerForProcess(RuntimeSettingsGroups.SECURITY_BUBBLES) { _ -> refreshSecurityHookers {
-            it is com.takekazex.hypertweak.hook.rules.securitycenter.BubbleNotificationWhitelistHooker ||
-                it is com.takekazex.hypertweak.hook.rules.securitycenter.SecurityCoreBubbleAppListHooker ||
-                it is com.takekazex.hypertweak.hook.rules.systemui.notification.SystemUiBubbleNotificationWhitelistHooker
-        } }
-        registerForProcess(RuntimeSettingsGroups.SECURITY_CLIPBOARD) { _ -> refreshSecurityHookers {
-            it is com.takekazex.hypertweak.hook.rules.lbe.LbeClipboardToastHooker
-        } }
+        // Presence-only groups: the dispatcher refreshes switch-gated hookers around delivery.
+        registerForProcess(RuntimeSettingsGroups.SECURITY_WARNINGS) { _ -> true }
+        registerForProcess(RuntimeSettingsGroups.SECURITY_BUBBLES) { _ -> true }
+        registerForProcess(RuntimeSettingsGroups.SECURITY_CLIPBOARD) { _ -> true }
         registerForProcess(RuntimeSettingsGroups.SECURITY_APP_LOCK) { _ ->
             if (processName == "com.miui.securitycenter") {
                 com.takekazex.hypertweak.hook.rules.securitycenter.AppLockPinScrambleHooker.refreshSettings()

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.util.platform.StaticFieldWriter
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -10,6 +11,9 @@ import com.takekazex.hypertweak.hook.base.StaticHooker
 
 /** Updates the native cached PWM capability and restores the vendor value on disable/retirement. */
 object AdaptiveRefreshSettingsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingUnlockAdaptiveRefreshPro
+
     /** Installs no method hook by design: it writes a host static field and deoptimizes its readers. */
     override val expectsHooks = false
 
@@ -37,7 +41,8 @@ object AdaptiveRefreshSettingsHooker : StaticHooker() {
     }
 
     fun refreshSettings(): Boolean = HookFailurePolicy.open(TAG, "refresh PWM capability", false) {
-        val field = supportField ?: return@open false
+        // Absent while the switch is off: there is nothing to restore.
+        val field = supportField ?: return@open !settingUnlockAdaptiveRefreshPro
         val desired = nativeSupport || settingUnlockAdaptiveRefreshPro
         StaticFieldWriter.setBoolean(field, desired)
         field.getBoolean(null) == desired

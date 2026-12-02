@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.freeform
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostClass
 import android.app.ActivityOptions
 import android.app.KeyguardManager
@@ -90,6 +91,10 @@ internal object SystemServerFreeformHooker : FreeformHooker() {
     private val jumpShare by hookSetting(false) { Preferences.getBoolean(FreeformSettingsKeys.KEY_JUMP_SHARE, false) }
     private val jumpLinks by hookSetting(false) { Preferences.getBoolean(FreeformSettingsKeys.KEY_JUMP_CONTENT_LINKS, false) }
     private val foregroundPin by hookSetting(false) { Preferences.getBoolean(FreeformSettingsKeys.KEY_FOREGROUND_PIN, false) }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    // With jump off, the launch hook only strips AICR's private marker; the browser ignores it.
+    override fun isFeatureEnabled() = forceAllow || multipleWindows || jump || jumpShare || jumpLinks || foregroundPin
     private const val STRATEGY = WM + "MiuiFreeFormStackDisplayStrategy"
     private const val STACK = WM + "MiuiFreeFormActivityStack"
     private const val GESTURE = WM + "MiuiFreeFormGestureController"
@@ -399,6 +404,9 @@ internal object SystemUiFreeformHooker : FreeformHooker() {
     private val notificationTap by hookSetting(false) {
         Preferences.getBoolean(FreeformSettingsKeys.KEY_JUMP_NOTIFICATION, false)
     }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = forceAllow || jump || notificationTap
 
     override fun onHook() {
         if (!isMainProcess) return

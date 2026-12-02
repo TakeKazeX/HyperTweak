@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.controlcenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -32,6 +33,9 @@ import java.util.WeakHashMap
  * older build rebuilds on its next `onResume` (every Control Center open).
  */
 class DeviceCenterSingleRowHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingSingleRow
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingSingleRow by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_CC_DEVICE_CENTER_SINGLE_ROW, false)

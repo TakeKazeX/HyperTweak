@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
@@ -20,6 +21,9 @@ class SpatialAudioHooker(
     private val settingDisableSpatialAudio by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_DISABLE_SPATIAL_AUDIO, false)
     }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingDisableSpatialAudio
 
     override fun onHook() {
         Log.d("HyperTweak", "SpatialAudioHooker: onHook() called, pluginApkPath=$pluginApkPath")

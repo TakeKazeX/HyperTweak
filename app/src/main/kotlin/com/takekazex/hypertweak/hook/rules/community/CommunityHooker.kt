@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.community
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -20,6 +21,9 @@ private object CommunityFeature : DexFeature {
 }
 
 object CommunityHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = block || model != null
+
     private val block by hookSetting(false) { Preferences.getBoolean(CommunitySettingsKeys.KEY_COMMUNITY_BLOCK_DETECTION, false) }
     private val model by hookSetting(null as String?) { CommunitySettings.model(
         Preferences.getBoolean(CommunitySettingsKeys.KEY_COMMUNITY_DEVICE_MODIFY, false), Preferences.getString(CommunitySettingsKeys.KEY_COMMUNITY_MODEL, "")) }

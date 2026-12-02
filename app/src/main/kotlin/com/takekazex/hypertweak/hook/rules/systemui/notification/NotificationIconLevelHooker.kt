@@ -14,6 +14,7 @@ import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.hook.base.dex.DexFeature
@@ -33,6 +34,10 @@ object NotificationIconLevelHooker : StaticHooker() {
     private val settingLevel by hookSetting(NotificationIconLevel.NATIVE) {
         NotificationIconLevel.normalize(Preferences.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, NotificationIconLevel.NATIVE))
     }
+
+    // NATIVE leaves the host alone, so nothing is resolved or hooked until a level is chosen.
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingLevel != NotificationIconLevel.NATIVE
 
     init {
         hostRecovery(HostRecoveryPhase.WINDOWS) {
@@ -62,6 +67,9 @@ object NotificationIconLevelHooker : StaticHooker() {
     override fun onPrepareHotReload() {
         retired = true
         calls.remove()
+        // Switching off runs on main: rebuild so the existing models drop the rewritten flag once
+        // the hooks are gone. A hot reload's replacement generation rebuilds on its own.
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) requestRebuild()
     }
 
     override fun onHook() {

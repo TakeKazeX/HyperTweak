@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookDispatchers
 import android.app.Activity
 import android.content.Context
@@ -32,6 +33,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Gives the native Security Center share action an immutable, named copy of its selected APK. */
 object NamedApkShareHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "NamedApkShare"
     private const val PACKAGE = "com.miui.securitycenter"
     private const val FRAGMENT = "com.miui.appmanager.fragment.ApplicationsDetailsFragment"

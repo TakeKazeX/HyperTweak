@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
@@ -41,6 +42,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
  * The switch gates hook installation; hot reload restores and rebinds existing native switch views.
  */
 object MediaCardHideDeviceSwitchHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingMediaCardHideDeviceSwitch
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingMediaCardHideDeviceSwitch by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_MEDIA_CARD_HIDE_DEVICE_SWITCH, false)

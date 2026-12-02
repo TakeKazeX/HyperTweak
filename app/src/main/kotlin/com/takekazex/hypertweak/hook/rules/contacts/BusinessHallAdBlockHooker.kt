@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.contacts
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
 import com.takekazex.hypertweak.hook.base.dex.DexContractMembers
@@ -13,6 +14,12 @@ import java.lang.reflect.Executable
 import java.lang.reflect.Method
 
 object BusinessHallAdBlockHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
+    private val enabled by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_CONTACTS_BUSINESS_HALL_AD_BLOCK, false)
+    }
     private const val TAG = "BusinessHallAdBlock"
     private const val FEATURE = "contacts.business_hall_ads"
     private const val DATA = "com.mobile.businesshall.bean.RecommendResponse\$Data"
@@ -81,9 +88,6 @@ object BusinessHallAdBlockHooker : DynamicHooker() {
     }
 
     private fun install(targets: Targets) = installDexContract {
-        val enabled by hookSetting(false) {
-            Preferences.getBoolean(PlatformSettingsKeys.KEY_CONTACTS_BUSINESS_HALL_AD_BLOCK, false)
-        }
         targets.callers.forEach { caller ->
             check(deoptimize(caller)) { "Could not deoptimize Business Hall consumer ${caller.name}" }
         }

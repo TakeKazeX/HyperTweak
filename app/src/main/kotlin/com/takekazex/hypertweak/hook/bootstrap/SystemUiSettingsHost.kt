@@ -118,6 +118,17 @@ internal class SystemUiSettingsHost(
     }
 
     /** Applies a committed notification-text snapshot to the displayed notifications. */
+    /** Living-host recovery for switch-gated SystemUI features turned on after process start. */
+    fun recoverLateEnabled(hooks: List<BaseHooker>) {
+        if (retired()) return
+        val context = packageState()?.appContext ?: com.takekazex.hypertweak.hook.base.HostContext.appContextOrNull ?: run {
+            DebugLog.w("HostRecovery", "late-enable recovery skipped: no SystemUI context owners=${hooks.size}")
+            return
+        }
+        DebugLog.d("HostRecovery", "late-enable recovery owners=${hooks.joinToString { it.hookerName }}")
+        StatusIconHotReloadRecovery.scheduleFeature(context, hooks)
+    }
+
     fun applyNotificationTextSettings(keys: Set<String>) {
         if (keys.isNotEmpty() && keys.none { it in SystemUiLiveSettings.NOTIFICATION_TEXT_KEYS }) return
         if (keys.isEmpty() || SystemUiSettingsKeys.KEY_NOTIFICATION_MONET_TEXT_COLOR in keys) {

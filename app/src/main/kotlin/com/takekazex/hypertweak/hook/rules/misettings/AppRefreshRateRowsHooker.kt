@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.misettings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.provider.Settings
@@ -39,6 +40,9 @@ import kotlin.math.roundToInt
  * app switched on.
  */
 internal object AppRefreshRateRowsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "AppRefreshRateRows"
     private const val VALUE_TAG = "hypertweak.app_refresh_rate"
     /** PowerKeeper's hard-coded rate for an app whose switch is off. */

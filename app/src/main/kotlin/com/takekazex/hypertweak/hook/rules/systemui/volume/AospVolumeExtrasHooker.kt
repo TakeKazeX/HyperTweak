@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.volume
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.cachedDeclaredMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -51,6 +52,9 @@ import kotlin.math.roundToInt
  * the controller rather than querying AudioManager for a possibly different stream.
  */
 object AospVolumeExtrasHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAospVolumePanel
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAospVolumePanel by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_AOSP_VOLUME_PANEL, false) }
 

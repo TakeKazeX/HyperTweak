@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.powerkeeper
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.StaticHooker
@@ -23,6 +24,10 @@ import java.lang.reflect.Method
  * recorded while the switch is off as well, so enabling it mid-cycle keeps pending restores.
  */
 object PowerKeeperWhitelistRestoreHooker : StaticHooker() {
+    // The FCM exception only matters while blocking. A removal PowerKeeper made before the switch was turned on is not in the ledger, exactly as after a hot reload from a build without state.
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingBlockRestore
+
     private val settingBlockRestore by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_POWERKEEPER_BLOCK_WHITELIST_RESTORE, false)
     }

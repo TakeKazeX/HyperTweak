@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -37,6 +38,9 @@ import java.lang.reflect.Field
  * engine actually emits left/right/double labels is hardware-dependent — see docs/FEATURE_DETAIL.md.
  */
 object AonGestureFeatureHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingUnlockMoreAonGestures
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingUnlockMoreAonGestures by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_UNLOCK_MORE_AON_GESTURES, false) }
 

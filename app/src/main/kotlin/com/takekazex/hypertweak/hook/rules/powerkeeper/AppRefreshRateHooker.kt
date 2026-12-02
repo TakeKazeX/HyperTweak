@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.powerkeeper
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.provider.Settings
 import com.takekazex.hypertweak.hook.Preferences
@@ -24,6 +25,9 @@ import java.lang.reflect.Method
  * PowerKeeper's own cap at the global rate still applies. The map is restored before returning.
  */
 internal object AppRefreshRateHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "AppRefreshRate"
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(MiSettingsSettingsKeys.KEY_PER_APP_REFRESH_RATES, false)

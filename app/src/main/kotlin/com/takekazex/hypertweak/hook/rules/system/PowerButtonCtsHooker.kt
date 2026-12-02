@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.preferences.PowerButtonPrefs
 import com.takekazex.hypertweak.hook.base.cachedPublicMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -66,6 +67,9 @@ import java.util.concurrent.atomic.AtomicLong
  * fires whenever a custom action is bound.
  */
 object PowerButtonCtsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingPowerButtonAction != PlatformSettingsKeys.POWER_BUTTON_ACTION_DISABLED
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingPowerButtonAction by hookSetting(PlatformSettingsKeys.POWER_BUTTON_ACTION_DISABLED) { PowerButtonPrefs.powerButtonAction() }
 

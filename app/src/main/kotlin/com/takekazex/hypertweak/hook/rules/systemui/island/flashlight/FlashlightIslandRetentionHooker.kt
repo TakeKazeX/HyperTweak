@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.island.flashlight
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.os.UserHandle
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -18,6 +19,9 @@ import java.lang.reflect.Modifier
  * replays any pending close.
  */
 object FlashlightIslandRetentionHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     private val settingEnabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_ISLAND_FLASHLIGHT_CONTROL, false)
     }

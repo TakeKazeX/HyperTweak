@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.battery
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.content.ContentResolver
@@ -22,6 +23,9 @@ import java.lang.reflect.Method
  * and the persisted ROM configuration remain untouched.
  */
 object LowBatteryWarningHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = selectedMode() != PlatformSettingsKeys.SECURITY_CENTER_LOW_BATTERY_FOLLOW
+
     private val hasSelectedMode by hookSetting(false) { Preferences.contains(PlatformSettingsKeys.KEY_SECURITY_CENTER_LOW_BATTERY_MODE) }
     private val hasLegacyMode by hookSetting(false) {
         Preferences.contains(PlatformSettingsKeys.KEY_SECURITY_CENTER_HIDE_LOW_BATTERY_WARNING)

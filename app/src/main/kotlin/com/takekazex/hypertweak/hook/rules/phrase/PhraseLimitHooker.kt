@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.phrase
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Activity
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -40,6 +41,9 @@ private object PhraseLimitFeature : DexFeature {
 }
 
 object PhraseLimitHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled || allowIme || customLimits
+
     private const val TAG = "PhraseLimits"
     private const val NATIVE_PHRASE_COUNT = 20
     private const val NATIVE_PHRASE_LENGTH = 256

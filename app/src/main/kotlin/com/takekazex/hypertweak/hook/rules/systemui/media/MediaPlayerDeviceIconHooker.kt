@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 
@@ -33,6 +34,9 @@ import java.lang.reflect.Method
  * SystemUI restart.
  */
 class MediaPlayerDeviceIconHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingMediaCardHideDeviceSwitch
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingMediaCardHideDeviceSwitch by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_MEDIA_CARD_HIDE_DEVICE_SWITCH, false)
@@ -60,6 +64,7 @@ class MediaPlayerDeviceIconHooker : DynamicHooker() {
     private class HostIconState(val view: View, val visibility: Int)
 
     override fun onHook() {
+        retiring = false // A switch re-enable reuses this object after retirement.
         bindingField = null
         getDeviceIcon = null
         val holder = HOLDER_CLASS.toClassOrNull() ?: run {

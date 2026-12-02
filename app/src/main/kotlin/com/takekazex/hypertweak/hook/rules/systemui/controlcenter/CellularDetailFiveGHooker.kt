@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.controlcenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
@@ -34,6 +35,9 @@ import java.lang.reflect.Method
  * row visibility follows the phone-published `fiveg_switch_visible<slot>` (carrier and cloud gates).
  */
 object CellularDetailFiveGHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     private const val TAG = "CellularFiveG"
     private const val ADAPTER = "com.android.systemui.qs.tiles.MiuiCellularTile\$CellularDetailAdapter"
     private const val CONTENT = "com.android.systemui.qs.QSDetailContent"

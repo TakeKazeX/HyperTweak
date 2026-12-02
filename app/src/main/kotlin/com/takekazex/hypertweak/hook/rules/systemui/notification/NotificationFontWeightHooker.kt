@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 
@@ -17,6 +18,9 @@ import java.util.WeakHashMap
 
 /** Restores the framework notification typefaces after MIUI's notification bindings run. */
 object NotificationFontWeightHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingNotificationFontWeight
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationFontWeight by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_FONT_WEIGHT, false)

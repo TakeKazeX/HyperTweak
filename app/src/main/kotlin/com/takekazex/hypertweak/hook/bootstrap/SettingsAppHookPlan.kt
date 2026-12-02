@@ -61,6 +61,7 @@ internal object SettingsAppHookPlan {
                 hook { HyperOsAiEntriesHooker }
                 // Wi-Fi details, saved-network entry, and quick actions.
                 if (main) hook { com.takekazex.hypertweak.hook.rules.settings.WifiDetailsHooker }
+                if (main) hook { com.takekazex.hypertweak.hook.rules.settings.WifiPasswordShareHooker }
                 // Network acceleration lists every launcher app.
                 if (main) hook { com.takekazex.hypertweak.hook.rules.settings.LinkTurboAppsHooker }
                 // The screen timeout keeps "Never" on OLED panels.

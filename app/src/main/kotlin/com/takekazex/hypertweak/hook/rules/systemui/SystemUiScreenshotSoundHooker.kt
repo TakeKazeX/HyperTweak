@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 
@@ -13,6 +14,9 @@ import java.io.File
 
 /** Keeps the HyperOS screenshot sound when the lockscreen status bar is hidden. */
 object SystemUiScreenshotSoundHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingHideLockscreenStatusBar
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingHideLockscreenStatusBar by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_HIDE_LOCKSCREEN_STATUS_BAR, false)

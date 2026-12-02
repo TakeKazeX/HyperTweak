@@ -4,7 +4,11 @@ package com.takekazex.hypertweak.hook.runtime.settings
 internal class SettingsReloadDispatcher(
     private val post: (Runnable, Long) -> Unit,
     private val remove: (Runnable) -> Unit,
-    private val failure: (String, Throwable?) -> Unit
+    private val failure: (String, Throwable?) -> Unit,
+    /** Installs switch-gated features turned on, before participants re-apply living hosts. */
+    private val beforeParticipants: () -> Unit = {},
+    /** Removes switch-gated features turned off, after participants restored living hosts. */
+    private val afterParticipants: () -> Unit = {},
 ) {
     private class Entry(val apply: (Set<String>) -> Boolean, val retryLimit: Int) { var retries = 0 }
     private val entries = linkedMapOf<String, Entry>()
@@ -40,6 +44,8 @@ internal class SettingsReloadDispatcher(
         if (!active) return
         val work = pending.toList()
         pending.clear()
+        if (work.isEmpty()) return
+        runCatching(beforeParticipants).onFailure { failure("feature-enable", it) }
         work.forEach { (id, keys) ->
             val entry = entries.getValue(id)
             try {
@@ -51,6 +57,7 @@ internal class SettingsReloadDispatcher(
                 }
             } catch (error: Throwable) { failure(id, error) }
         }
+        runCatching(afterParticipants).onFailure { failure("feature-disable", it) }
         if (pending.isNotEmpty()) post(task, 250L)
     }
     fun cancel() { active = false; remove(task); pending.clear() }

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Intent
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -20,6 +21,9 @@ import java.lang.reflect.Modifier
  * caller identity and every other start keep their native path.
  */
 object LauncherApkShareRouteHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "LauncherApkShareRoute"
     private const val STUB = "com.android.server.wm.ActivityTaskManagerServiceStub"
     private const val IMPL = "com.android.server.wm.ActivityTaskManagerServiceImpl"

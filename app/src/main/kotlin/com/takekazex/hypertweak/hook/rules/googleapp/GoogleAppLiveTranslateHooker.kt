@@ -33,6 +33,8 @@ object GoogleAppLiveTranslateHooker : StaticHooker() {
     private val settingFullScreenTranslate by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_FULL_SCREEN_TRANSLATE, false)
     }
+    /** Read by [GoogleAppRuntime] to decide whether the coordinator installs at all. */
+    internal val wanted: Boolean get() = settingFullScreenTranslate
 
 
     const val PACKAGE = "com.google.android.googlequicksearchbox"

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.personalassistant
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.base.HookDispatchers
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -42,6 +43,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Existing PA classic-widget entry -> native provider chooser -> PA AppWidgetHost. */
 object AndroidWidgetPickerHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAllowAndroidWidgetsToAssistant
+
     init { generationCleanup { worker.cancel() } }
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAllowAndroidWidgetsToAssistant by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT, false) }
@@ -80,6 +84,8 @@ object AndroidWidgetPickerHooker : StaticHooker() {
     }
 
     override fun onHook() {
+        // Switching the feature off retires the worker; switching it on again reuses this object.
+        if (retired) onInit()
         if (!isMainProcess || !PlatformLevel.isOs4) return
         apkPath = hookParam.appInfo?.sourceDir ?: return
         // Resolve the chooser graph off the startup thread; only detached reflection is published.

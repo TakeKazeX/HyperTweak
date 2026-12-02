@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.pm.FeatureInfo
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -12,6 +13,9 @@ import java.lang.reflect.Method
 
 /** Reversible PM query overlay. Never delete features from the boot-time SystemConfig map. */
 object SystemConfigHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_REMOVE_GMS_RESTRICTION, false)
     }
@@ -53,7 +57,8 @@ object SystemConfigHooker : StaticHooker() {
     }
 
     fun refreshSettings(): Boolean {
-        val method = invalidate ?: return false
+        // Absent while the switch is off: no cache ever held filtered answers.
+        val method = invalidate ?: return !enabled
         return runCatching { method.invoke(null); true }.getOrElse {
             DebugLog.w(hookerName, "feature-query cache invalidation failed", it); false
         }

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -27,6 +28,9 @@ import java.lang.reflect.Modifier
  * Ported from tehcneko's AOSP Package Installer (GPL-3.0).
  */
 object AospPackageInstallerHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAospPackageInstaller
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAospPackageInstaller by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_AOSP_PACKAGE_INSTALLER, false)
@@ -56,7 +60,8 @@ object AospPackageInstallerHooker : StaticHooker() {
         settingAospPackageInstaller
 
     fun refreshSettings(): Boolean = HookFailurePolicy.open(TAG, "refresh installer", false) {
-        val method = switchInstaller ?: return@open false
+        // Absent while the switch is off: the host kept its own installer.
+        val method = switchInstaller ?: return@open !isEnabled()
         val service = getService?.invoke(null) ?: return@open false
         // Before systemReady the vendor has not attached PMS yet. The original boot path will
         // select the installer; runtime publications retry until initialization has completed.

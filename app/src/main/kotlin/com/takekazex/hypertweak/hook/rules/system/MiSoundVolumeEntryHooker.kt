@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -23,6 +24,9 @@ import java.lang.reflect.Modifier
  * With the AOSP volume panel on, the module's entry is unavailable, so MiSound's stays.
  */
 object MiSoundVolumeEntryHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAppVolume && !settingAospVolumePanel
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAppVolume by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME, false)

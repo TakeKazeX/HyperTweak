@@ -105,5 +105,15 @@ class SettingsReloadDispatcherTest {
         assertEquals(listOf("dock"), loop.failures)
         assertTrue(loop.tasks.isEmpty())
     }
-
+    @Test fun featureEnableRunsBeforeAndDisableAfterParticipants() {
+        val order = arrayListOf<String>()
+        val tasks = linkedMapOf<Runnable, Long>()
+        val reload = SettingsReloadDispatcher({ task, delay -> tasks[task] = delay }, { tasks.remove(it) },
+            { _, _ -> }, beforeParticipants = { order += "enable" }, afterParticipants = { order += "disable" })
+        reload.register("a") { order += "a"; true }
+        reload.register("b") { order += "b"; true }
+        reload.request(setOf("a", "b"))
+        tasks.keys.toList().also { tasks.clear() }.forEach(Runnable::run)
+        assertEquals(listOf("enable", "a", "b", "disable"), order)
+    }
 }

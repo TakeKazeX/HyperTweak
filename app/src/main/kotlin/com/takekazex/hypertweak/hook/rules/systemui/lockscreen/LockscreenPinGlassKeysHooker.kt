@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.animation.ValueAnimator
 import android.graphics.Outline
 import android.graphics.Point
@@ -58,6 +59,9 @@ import kotlin.math.min
  * found by tag, so the next generation also removes or reuses discs left by any older build.
  */
 object LockscreenPinGlassKeysHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingEnabled by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_LOCKSCREEN_PIN_GLASS_KEYS, false)

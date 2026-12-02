@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -12,6 +13,9 @@ import java.lang.reflect.Modifier
 
 /** Enables the stock international Settings branches inside com.android.settings only. */
 object GlobalSettingsInterfaceHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingSettingsGlobalInterface
+
     /** Installs no method hook by design: it writes a host static field. */
     override val expectsHooks = false
 
@@ -35,7 +39,8 @@ object GlobalSettingsInterfaceHooker : StaticHooker() {
 
     fun refreshSettings(): Boolean {
         if (hookParam.packageName != SETTINGS_PACKAGE || !isMainProcess) return true
-        val field = buildFlag ?: return false
+        // Absent while the switch is off: there is nothing to restore.
+        val field = buildFlag ?: return !settingSettingsGlobalInterface
         return runCatching {
             val desired = if (settingSettingsGlobalInterface) true else originalFlag ?: return false
             if (field.getBoolean(null) != desired) StaticFieldWriter.setBoolean(field, desired)

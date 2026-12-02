@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.intentresolver
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.pm.ResolveInfo
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
@@ -28,6 +29,9 @@ import java.lang.reflect.Method
  * Edits apply the next time a menu opens; an open menu keeps the list it was built with.
  */
 object ShareMenuEditorHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingShareHidden.isNotEmpty() || settingSharePinned.isNotEmpty() || settingOpenWithHidden.isNotEmpty() || settingOpenWithPinned.isNotEmpty() || settingHideRecommend
+
     private val settingShareHidden by hookSetting(emptySet<String>()) {
         ShareMenuLists.decode(Preferences.getString(PlatformSettingsKeys.KEY_SHARE_MENU_HIDDEN, "")).toHashSet()
     }

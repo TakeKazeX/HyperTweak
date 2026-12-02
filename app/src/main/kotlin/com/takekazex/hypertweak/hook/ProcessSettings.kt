@@ -62,7 +62,9 @@ internal class ProcessSettings(
         SettingsReloadDispatcher(
             post = { task, delay -> settingsHandler.postDelayed(task, delay) },
             remove = { settingsHandler.removeCallbacks(it) },
-            failure = { id, error -> DebugLog.w("RuntimeSettings", "reload failed participant=$id", error) }
+            failure = { id, error -> DebugLog.w("RuntimeSettings", "reload failed participant=$id", error) },
+            beforeParticipants = { refreshFeatureStates(com.takekazex.hypertweak.hook.base.FeatureTransition.ENABLE) },
+            afterParticipants = { refreshFeatureStates(com.takekazex.hypertweak.hook.base.FeatureTransition.DISABLE) },
         ).apply {
             RuntimeSettingsParticipants.install(this, processName, isSystemServer,
                 RuntimeSettingsParticipants.Actions(
@@ -79,6 +81,15 @@ internal class ProcessSettings(
                     ime = { refreshIme() }
                 )
             )
+        }
+    }
+    private fun refreshFeatureStates(direction: com.takekazex.hypertweak.hook.base.FeatureTransition) {
+        if (state.generationRetired) return
+        val enabled = state.rootHookers.toList().flatMap { it.refreshFeatureStates(direction) }
+        // A SystemUI feature turned on meets windows and pipelines created without it; its declared
+        // surface recovery is the same discovery a hot reload uses, scoped to these owners.
+        if (processName == "com.android.systemui") {
+            enabled.filter { it.hasHostRecoveries }.takeIf { it.isNotEmpty() }?.let(systemUiSettings::recoverLateEnabled)
         }
     }
     fun requestReload(groups: Set<String>, keys: Set<String> = emptySet()) {

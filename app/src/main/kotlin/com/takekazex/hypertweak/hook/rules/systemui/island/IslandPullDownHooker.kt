@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.island
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -31,6 +32,9 @@ import java.util.concurrent.TimeUnit
  * hot reload restore the captured native transforms.
  */
 class IslandPullDownHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingIslandPullDownStretch
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingIslandPullDownStretch by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_ISLAND_PULL_DOWN_STRETCH, false)
@@ -59,6 +63,7 @@ class IslandPullDownHooker : DynamicHooker() {
     }
 
     override fun onHook() {
+        retiring = false // A switch re-enable reuses this object after retirement.
         val fake = FAKE_VIEW.toClassOrNull() ?: run {
             DebugLog.hookSkipped(TAG, FAKE_VIEW, "not found on host")
             return

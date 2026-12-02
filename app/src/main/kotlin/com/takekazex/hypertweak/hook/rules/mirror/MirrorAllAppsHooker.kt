@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.mirror
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -22,6 +23,9 @@ import java.lang.reflect.Method
  * an inlinable read; disabling or retiring re-runs the host's initializer to restore its own value.
  */
 internal object MirrorAllAppsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "MirrorAllApps"
     const val PACKAGE = "com.xiaomi.mirror"
 

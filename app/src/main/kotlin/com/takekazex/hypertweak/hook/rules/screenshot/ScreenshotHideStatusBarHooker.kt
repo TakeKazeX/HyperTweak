@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.screenshot
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -27,6 +28,9 @@ import java.lang.reflect.Modifier
  * The switch is read per capture, so it applies live; no host state outlives the hook.
  */
 object ScreenshotHideStatusBarHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingEnabled by hookSetting(false) {
         Preferences.getBoolean(ScreenshotSettingsKeys.KEY_SCREENSHOT_HIDE_STATUS_BAR, false)

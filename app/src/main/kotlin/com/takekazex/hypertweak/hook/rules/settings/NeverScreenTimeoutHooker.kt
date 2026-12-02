@@ -3,6 +3,7 @@ package com.takekazex.hypertweak.hook.rules.settings
 import android.os.Looper
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
@@ -17,11 +18,11 @@ import java.util.WeakHashMap
  * Keeps the resource-provided "never" screen timeout on OLED panels.
  *
  * The filter runs with the panel flag cleared, so it takes the native LCD path: device-admin
- * limits and the admin-disabled state are still applied by the host. Each preference's
- * unfiltered entries are remembered the first time the filter sees them, so turning the switch
- * on restores "never" on a page that was already filtered. Turning it off lets the native filter
- * drop "never" again; the host then rewrites a stored "never" timeout to the longest remaining
- * entry when it refreshes the summary.
+ * limits and the admin-disabled state are still applied by the host. Nothing is resolved or hooked
+ * while the switch is off, so a timeout page that was already filtered before the switch was
+ * turned on shows "never" once it is reopened. Turning it off lets the native filter drop "never"
+ * again; the host then rewrites a stored "never" timeout to the longest remaining entry when it
+ * refreshes the summary.
  */
 internal object NeverScreenTimeoutHooker : StaticHooker() {
     private const val TAG = "NeverScreenTimeout"
@@ -40,6 +41,9 @@ internal object NeverScreenTimeoutHooker : StaticHooker() {
         val setEntries: Method,
         val setValues: Method,
     )
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
 
     override fun onHook() {
         if (!PlatformLevel.isOs4) return

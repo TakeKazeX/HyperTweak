@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.island
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -25,6 +26,9 @@ import java.lang.reflect.Modifier
  * restoration, and keys that were orphaned before enabling are resumed after the next transition.
  */
 class IslandLottieResumeHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingIslandLottieResume
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingIslandLottieResume by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_ISLAND_LOTTIE_RESUME, false)
@@ -33,6 +37,7 @@ class IslandLottieResumeHooker : DynamicHooker() {
     @Volatile private var retiring = false
 
     override fun onHook() {
+        retiring = false // A switch re-enable reuses this object after retirement.
         val coordinator = COORDINATOR.toClassOrNull() ?: run {
             DebugLog.hookSkipped(TAG, COORDINATOR, "not found on host")
             return

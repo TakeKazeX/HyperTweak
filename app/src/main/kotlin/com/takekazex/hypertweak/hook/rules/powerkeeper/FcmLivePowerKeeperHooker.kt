@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.powerkeeper
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -17,6 +18,10 @@ import com.takekazex.hypertweak.util.logging.DebugLog
  * https://github.com/howard20181/HyperOS_FCM_Live
  */
 object FcmLivePowerKeeperHooker : StaticHooker() {
+    // Observers are captured from PowerKeeper's reports, so a live enable applies at its next report.
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingFcmLiveEnabled
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingFcmLiveEnabled by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_FCM_LIVE_ENABLED, false) }
 

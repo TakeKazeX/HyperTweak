@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.controlcenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.rules.systemui.ReadyIslandController
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
@@ -18,6 +19,9 @@ import java.util.concurrent.TimeUnit
 
 /** Uses the plugin's temporary-hide event and per-content gate; never deletes island data. */
 class ControlCenterSuperIslandHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingCcHideSuperIsland
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingCcHideSuperIsland by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_CC_HIDE_SUPER_ISLAND, false)
@@ -48,6 +52,7 @@ class ControlCenterSuperIslandHooker : DynamicHooker() {
     }
 
     override fun onHook() {
+        retiring = false // A switch re-enable reuses this object after retirement.
         val state = "miui.systemui.dynamicisland.window.DynamicIslandWindowState".toClassOrNull()
             ?: return
         val controller = "miui.systemui.dynamicisland.window.DynamicIslandWindowViewController".toClassOrNull()

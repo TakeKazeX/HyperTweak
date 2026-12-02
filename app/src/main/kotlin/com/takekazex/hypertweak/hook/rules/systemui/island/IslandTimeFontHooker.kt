@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.island
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -22,6 +23,9 @@ import java.util.concurrent.TimeUnit
 
 /** Uses the font resource and axes declared by the native narrowFont renderer. */
 class IslandTimeFontHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingIslandNarrowTimeFont
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingIslandNarrowTimeFont by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_ISLAND_NARROW_TIME_FONT, false)
@@ -79,6 +83,7 @@ class IslandTimeFontHooker : DynamicHooker() {
     }
 
     override fun onHook() {
+        retiring = false // A switch re-enable reuses this object after retirement.
         val base = "miui.systemui.dynamicisland.module.BaseIslandModuleViewHolder".toClassOrNull() ?: run { DebugLog.hookSkipped("IslandTimeFontHooker", "miui.systemui.dynamicisland.module.BaseIslandModuleViewHolder", "not found on host"); return }
         val template = classLoader.loadClass("miui.systemui.dynamicisland.model.IslandTemplate")
         val data = classLoader.loadClass("com.android.systemui.plugins.miui.dynamicisland.DynamicIslandData")

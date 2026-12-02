@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -27,6 +28,9 @@ private object SidebarFeature : DexFeature {
 
 /** No drawable, layout, window flags or sampler state is overwritten. */
 object SecurityCenterSidebarHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = mode != 0
+
     private const val TAG = "SecurityCenterSidebar"
     private val mode by hookSetting(0) {
         Preferences.getInt(PlatformSettingsKeys.KEY_SECURITY_CENTER_SIDEBAR_MODE, 0).takeIf { it in 0..2 } ?: 0

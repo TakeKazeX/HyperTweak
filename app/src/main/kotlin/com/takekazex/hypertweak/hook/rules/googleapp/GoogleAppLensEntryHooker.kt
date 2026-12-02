@@ -69,6 +69,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object GoogleAppLensEntryHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingPowerButtonAction by hookSetting(PlatformSettingsKeys.POWER_BUTTON_ACTION_DISABLED) { PowerButtonPrefs.powerButtonAction() }
+    /** Read by [GoogleAppRuntime] to decide whether the coordinator installs at all. */
+    internal val wanted: Boolean get() = settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_GOOGLE_LENS
 
     private const val TAG = "GoogleLensEntry"
 

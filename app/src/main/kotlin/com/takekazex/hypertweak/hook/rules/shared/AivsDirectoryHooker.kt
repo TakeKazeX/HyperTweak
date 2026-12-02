@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.shared
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.os.Environment
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -12,6 +13,9 @@ import java.lang.reflect.Modifier
 
 /** Keep the SDK's native mkdir/return contract and apply current policy at every path consumer. */
 object AivsDirectoryHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_AIVS_REDIRECT, false)
     }

@@ -102,6 +102,7 @@ object SecurityCenterDockHooker : DynamicHooker() {
     private var targets: Targets? by generationState { null }
     private var appliedSettings: SecurityCenterDockSettings? by generationState { null }
     private var pendingSettings: SecurityCenterDockSettings? by generationState { null }
+    private var failedSettings: SecurityCenterDockSettings? by generationState { null }
     private val refreshGeneration = java.util.concurrent.atomic.AtomicLong()
     private class LoadFrame(val settings: SecurityCenterDockSettings) {
         val budget = DockPredictionBudget(settings.budget)
@@ -335,19 +336,25 @@ object SecurityCenterDockHooker : DynamicHooker() {
      * budget and reported a reload failure on every boot even though the rebuild was already
      * queued (observed 2026-10-24 03:13:22.518).
      */
-    enum class Refresh { APPLIED, PENDING, UNAVAILABLE }
+    /**
+     * [PENDING] is the only state worth polling. [UNAVAILABLE] means the targets are not installed
+     * yet; their installation applies the current settings itself. [FAILED] was already reported
+     * and is retried by the next settings change rather than by rebuilding the dock in a loop.
+     */
+    enum class Refresh { APPLIED, PENDING, UNAVAILABLE, FAILED }
 
     /** Rebuild even on default/first install: a preceding generation may have no saved feature state. */
     @Synchronized fun refreshSettings(): Refresh {
         if (retired) return Refresh.APPLIED
         Preferences.invalidateRuntimeReadCache()
         val next = readSettings()
-        if (next != settings) { appliedSettings = null; pendingSettings = null }
+        if (next != settings) { appliedSettings = null; pendingSettings = null; failedSettings = null }
         settings = next
         val t = targets ?: return Refresh.UNAVAILABLE
         val snapshot = settings
         if (appliedSettings == snapshot) return Refresh.APPLIED
         if (pendingSettings == snapshot) return Refresh.PENDING
+        if (failedSettings == snapshot) return Refresh.FAILED
         pendingSettings = snapshot
         val generation = refreshGeneration.incrementAndGet()
         // Serialize native rebuilds off the UI thread.
@@ -369,12 +376,12 @@ object SecurityCenterDockHooker : DynamicHooker() {
                         }
                         appliedSettings = snapshot
                     }.onFailure {
-                        synchronized(this) { if (generation == refreshGeneration.get()) pendingSettings = null }
+                        synchronized(this) { if (generation == refreshGeneration.get()) { pendingSettings = null; failedSettings = snapshot } }
                         DebugLog.w(TAG, "living dock repaint failed", it)
                     }
                 }) { "dock UI queue rejected refresh" }
             }.onFailure {
-                synchronized(this) { if (generation == refreshGeneration.get()) pendingSettings = null }
+                synchronized(this) { if (generation == refreshGeneration.get()) { pendingSettings = null; failedSettings = snapshot } }
                 DebugLog.w(TAG, "dock rebuild failed", it)
             }
         }

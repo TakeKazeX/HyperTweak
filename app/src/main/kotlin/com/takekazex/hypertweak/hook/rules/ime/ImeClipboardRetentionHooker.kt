@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.ime
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.dex.DexContractMembers
@@ -40,6 +41,9 @@ internal object ImeClipboardRetentionResolver : DexFeature {
 
 /** The phrase APK is loaded by MIUI inside the selected keyboard's process. */
 internal class ImeClipboardRetentionHooker(private val phraseApk: String) : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(PhraseSettingsKeys.KEY_CLIPBOARD_LIMITS, false)
     }

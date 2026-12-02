@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.analytics
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.dex.DexContractMembers
@@ -13,6 +14,9 @@ import org.json.JSONObject
 import java.lang.reflect.Method
 
 object AnalyticsTelemetryHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private object Feature : DexFeature {
         override val id = "analytics.block_telemetry"
         override val schema = 1

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.island
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -28,6 +29,9 @@ import java.util.concurrent.TimeUnit
 
 /** Fixes native promoted-notification masks at their existing real/fake icon binding boundary. */
 class LiveUpdateIconHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingIslandLiveUpdateIcon
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingIslandLiveUpdateIcon by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_ISLAND_LIVE_UPDATE_ICON, false)
@@ -60,6 +64,7 @@ class LiveUpdateIconHooker : DynamicHooker() {
     }
 
     override fun onHook() {
+        retiring = false // A switch re-enable reuses this object after retirement.
         val owner = "miui.systemui.dynamicisland.module.IslandIconViewHolder".toClassOrNull() ?: run { DebugLog.hookSkipped("LiveUpdateIconHooker", "miui.systemui.dynamicisland.module.IslandIconViewHolder", "not found on host"); return }
         val data = classLoader.loadClass("com.android.systemui.plugins.miui.dynamicisland.DynamicIslandData")
         val setIcon = HostAccess.requireDeclaredMethod(owner, "setIcon", data, accessible = true)

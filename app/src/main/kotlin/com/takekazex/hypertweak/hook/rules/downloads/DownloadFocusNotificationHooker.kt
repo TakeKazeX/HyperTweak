@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.downloads
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -47,6 +48,9 @@ import androidx.core.net.toUri
  * Native channels, content/delete intents, grouping and failure notifications stay untouched.
  */
 object DownloadFocusNotificationHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_DOWNLOAD_FOCUS_NOTIFICATION, false)
     }

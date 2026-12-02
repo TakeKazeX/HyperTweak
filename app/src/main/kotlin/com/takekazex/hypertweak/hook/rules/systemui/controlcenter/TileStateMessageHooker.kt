@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.controlcenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.TileStateMessageDuration
 
@@ -20,6 +21,9 @@ import java.util.concurrent.TimeUnit
 
 /** Reschedules only the native message slot's runnable, preserving Folme and slot recycling. */
 class TileStateMessageHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingCcTileMessageDurationMs != TileStateMessageDuration.DEFAULT_MS
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingCcTileMessageDurationMs by hookSetting(TileStateMessageDuration.DEFAULT_MS) {
         Preferences.getInt(SystemUiSettingsKeys.KEY_CC_TILE_MESSAGE_DURATION_MS, TileStateMessageDuration.DEFAULT_MS)
@@ -37,6 +41,7 @@ class TileStateMessageHooker : DynamicHooker() {
     @Volatile private var retiring = false
 
     override fun onHook() {
+        retiring = false // A switch re-enable reuses this object after retirement.
         val controller = "miui.systemui.controlcenter.panel.main.header.MessageHeaderController".toClassOrNull() ?: run { DebugLog.hookSkipped("TileStateMessageHooker", "miui.systemui.controlcenter.panel.main.header.MessageHeaderController", "not found on host"); return }
         // Select the slot by its owner/runnable/config relationship, not an anonymous class suffix.
         val slot = controller.declaredFields.map { it.type }.distinct().single { type ->

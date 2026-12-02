@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.base.HostSelect
@@ -26,6 +27,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
  * Gate: 解锁更多隔空手势. Rows appear on the next `onResume` of the 隔空手势 page.
  */
 object AonGestureSettingsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingUnlockMoreAonGestures
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingUnlockMoreAonGestures by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_UNLOCK_MORE_AON_GESTURES, false) }
 

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.animation.ObjectAnimator
 import android.os.Handler
 import android.os.Looper
@@ -36,6 +37,9 @@ import java.util.WeakHashMap
  * launcher reporting bar attributes, the switch turning off and hot reload all restore the bar.
  */
 object RecentsStatusBarHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "RecentsStatusBar"
     private const val HANDLER = "com.android.wm.shell.recents.RecentsTransitionHandler"
     private const val CALLBACK = "android.window.IGestureStateUpdateCallback"

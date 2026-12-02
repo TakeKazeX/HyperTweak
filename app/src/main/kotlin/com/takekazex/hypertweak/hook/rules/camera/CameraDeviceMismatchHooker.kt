@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.camera
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.CameraSettingsKeys
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
@@ -25,6 +26,9 @@ import com.takekazex.hypertweak.util.logging.DebugLog
  * config type, both of which DexKit answers directly. See [CameraHostProfile.resolveGateFacade].
  */
 object CameraDeviceMismatchHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingCameraIgnoreDeviceMismatch
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingCameraIgnoreDeviceMismatch by hookSetting(false) {
         Preferences.getBoolean(CameraSettingsKeys.KEY_CAMERA_IGNORE_DEVICE_MISMATCH, false)

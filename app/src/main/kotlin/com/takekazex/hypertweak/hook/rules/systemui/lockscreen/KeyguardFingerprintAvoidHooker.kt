@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +21,9 @@ import java.util.IdentityHashMap
  * The existing synchronous flow notifies every native layout consumer.
  */
 object KeyguardFingerprintAvoidHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingMode != 0
+
     private const val TAG = "KeyguardFingerprintAvoid"
     private val settingMode by hookSetting(0) {
         Preferences.getInt(SystemUiSettingsKeys.KEY_LOCKSCREEN_FINGERPRINT_AVOID, 0)

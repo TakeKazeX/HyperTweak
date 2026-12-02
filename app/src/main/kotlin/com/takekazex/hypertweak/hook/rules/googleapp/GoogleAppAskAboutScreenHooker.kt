@@ -59,6 +59,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object GoogleAppAskAboutScreenHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAskAboutScreen by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_ASK_ABOUT_SCREEN, false) }
+    /** Read by [GoogleAppRuntime] to decide whether the coordinator installs at all. */
+    internal val wanted: Boolean get() = settingAskAboutScreen
 
 
     const val PACKAGE = "com.google.android.googlequicksearchbox"

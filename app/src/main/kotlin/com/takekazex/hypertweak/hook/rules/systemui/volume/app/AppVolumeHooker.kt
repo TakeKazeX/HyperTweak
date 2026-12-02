@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.volume.app
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
@@ -35,6 +36,9 @@ import java.util.WeakHashMap
  * and otherwise on its next `initPanelView` or show.
  */
 class AppVolumeHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingEnabled by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME, false)

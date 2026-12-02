@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 
@@ -26,6 +27,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Only native notification headers enroll framework DateTimeViews; MIUI/custom bodies are untouched. */
 object NotificationAbsoluteTimeHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingNotificationAbsoluteTime
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationAbsoluteTime by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_ABSOLUTE_TIME, false)

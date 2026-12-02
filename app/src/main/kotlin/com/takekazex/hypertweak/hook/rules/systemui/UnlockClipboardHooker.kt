@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -29,6 +30,9 @@ import java.lang.reflect.Method
  * HyperOS keeps showing its own editor as well; both appear.
  */
 object UnlockClipboardHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAospClipboardEditor
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAospClipboardEditor by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_AOSP_CLIPBOARD_EDITOR, false)

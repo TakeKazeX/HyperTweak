@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.pm.ApplicationInfo
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -14,6 +15,9 @@ import java.lang.reflect.Method
 
 /** Install-time policy overlays in system_server. PMS remains the owner of persisted package state. */
 internal object PackageManagerHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = activePatches.isNotEmpty()
+
     private val activePatches by hookSetting(emptySet<String>()) {
         val selected = PackageManagerSettingsKeys.extendedPatchKeys.filterTo(mutableSetOf()) {
             Preferences.getBoolean(it, false)

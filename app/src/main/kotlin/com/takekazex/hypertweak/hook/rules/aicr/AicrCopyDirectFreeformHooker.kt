@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.aicr
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostClass
 import android.content.Context
 import android.content.ContextWrapper
@@ -19,6 +20,12 @@ import java.lang.reflect.Modifier
 
 /** Carries the native Copy Direct card identity to the activity launch in system_server. */
 internal object AicrCopyDirectFreeformHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = AicrCopyDirectFreeformSettings.anyEnabled()
+
+    /** Initialize the shared slots here, not lazily under this hooker's monitor. */
+    override fun onInit() { AicrCopyDirectFreeformSettings.anyEnabled() }
+
     override val hookerName = "AicrCopyDirectFreeform"
 
     const val COGNITION = "com.xiaomi.aicr:cognitionService"

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.cachedPublicMethod
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -20,11 +21,20 @@ import java.util.WeakHashMap
  * screen, touching AI capability storage, or changing unrelated controllers.
  */
 object HyperOsAiEntriesHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = modelEntry || geminiEntry
+
     private const val TAG = "HyperOsAiEntries"
     private const val PACKAGE = "com.android.settings"
     private const val FRAGMENT = "com.android.settings.XiaomiHyperOSAiFragment"
     private const val MODEL = "com.android.settings.hyperosai.ModelManagementController"
     private const val GEMINI = "com.android.settings.hyperosai.GeminiController"
+    private val modelEntry by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_SETTINGS_ONDEVICE_MODEL_ENTRY, false)
+    }
+    private val geminiEntry by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_SETTINGS_GEMINI_ENTRY, false)
+    }
     private val pages = generationMainResource(WeakHashMap<Any, Boolean>()) { it.clear() }
     private val displays = generationMainResource(HashMap<Class<*>, Method>()) { it.clear() }
     private var nativeLabelDisplay: Method? by generationState { null }

@@ -198,4 +198,94 @@ class InstallPolicyTest {
         assertEquals(2, closed)
     }
 
+    private class Lifecycle(initial: Boolean) : DynamicHooker() {
+        var enabled = initial
+        var hookCalls = 0
+        var restores = 0
+        var recoveries = 0
+        var installedInGeneration: Int by generationState { 0 }
+        override val installPolicy = InstallPolicy.WHEN_ENABLED
+        override fun isFeatureEnabled(): Boolean = enabled
+        override fun onHook() {
+            hookCalls++
+            installedInGeneration++
+            adoptManagedHookHandle(Handle {})
+        }
+        override fun onPrepareHotReload() { restores++ }
+        override fun recoverHotReloadHosts() { recoveries++ }
+    }
+
+    @Test fun `disabling restores hosts and re-enabling starts a fresh generation`() {
+        val hooker = Lifecycle(initial = true)
+        hooker.updateParentState(true)
+        hooker.enabled = false
+        hooker.refreshFeatureState()
+        assertEquals("disable must restore living hosts", 1, hooker.restores)
+        assertEquals("generation state must reset", 0, hooker.installedInGeneration)
+        hooker.enabled = true
+        hooker.refreshFeatureState()
+        assertEquals(2, hooker.hookCalls)
+        assertEquals("re-enable must install exactly once in the new generation", 1, hooker.installedInGeneration)
+    }
+
+    @Test fun `only a live enable recovers existing hosts`() {
+        val started = Lifecycle(initial = true)
+        started.updateParentState(true)
+        assertEquals("process start meets no pre-existing hosts", 0, started.recoveries)
+
+        val late = Lifecycle(initial = false)
+        late.updateParentState(true)
+        late.enabled = true
+        late.refreshFeatureState()
+        assertEquals(1, late.recoveries)
+    }
+
+    @Test fun `directional refresh only applies its own direction`() {
+        val hooker = Lifecycle(initial = false)
+        hooker.updateParentState(true)
+        hooker.enabled = true
+        hooker.refreshFeatureStates(FeatureTransition.DISABLE)
+        assertEquals("a disable pass must not install", 0, hooker.hookCalls)
+        hooker.refreshFeatureStates(FeatureTransition.ENABLE)
+        assertEquals(1, hooker.hookCalls)
+        hooker.enabled = false
+        hooker.refreshFeatureStates(FeatureTransition.ENABLE)
+        assertTrue("an enable pass must not remove", hooker.isHooked)
+        hooker.refreshFeatureStates(FeatureTransition.DISABLE)
+        assertEquals(false, hooker.isHooked)
+    }
+
+    @Test fun `directional refresh reaches children`() {
+        val child = Lifecycle(initial = false)
+        val parent = object : DynamicHooker() {}
+        parent.updateParentState(true)
+        // attach() needs a live XposedModule; register the child the way attach() does.
+        @Suppress("UNCHECKED_CAST")
+        (BaseHooker::class.java.getDeclaredField("childHookers").apply { isAccessible = true }
+            .get(parent) as MutableSet<BaseHooker>).add(child)
+        child.updateParentState(true)
+        child.enabled = true
+        parent.refreshFeatureStates(FeatureTransition.ENABLE)
+        assertEquals(1, child.hookCalls)
+    }
+
+    @Test fun `turning a gated parent off retires its always-installed children`() {
+        var childUnhooks = 0
+        var childRestores = 0
+        val child = object : StaticHooker() {
+            override fun onHook() { adoptManagedHookHandle(Handle { childUnhooks++ }) }
+            override fun onPrepareHotReload() { childRestores++ }
+        }
+        val parent = Lifecycle(initial = true)
+        parent.updateParentState(true)
+        @Suppress("UNCHECKED_CAST")
+        (BaseHooker::class.java.getDeclaredField("childHookers").apply { isAccessible = true }
+            .get(parent) as MutableSet<BaseHooker>).add(child)
+        child.updateParentState(true)
+        parent.enabled = false
+        parent.refreshFeatureState()
+        assertEquals("a static child must not outlive its gated parent", 1, childUnhooks)
+        assertEquals(1, childRestores)
+        assertEquals(false, child.isHooked)
+    }
 }

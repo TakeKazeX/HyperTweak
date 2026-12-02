@@ -3,6 +3,7 @@ package com.takekazex.hypertweak.hook.rules.system
 import android.media.AudioManager
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -18,7 +19,7 @@ import java.lang.reflect.Modifier
  * media is not playing; the caller then turns the direction into ADJUST_SAME and only shows the
  * panel. While enabled, a true result for a non-mute STREAM_MUSIC adjustment becomes false, so the
  * press reaches `adjustStreamVolume` (and the custom step, if on). Other streams keep the native rule.
- * The switch is read on every call, so it applies live.
+ * Nothing is hooked while the switch is off; turning it on installs the hook live.
  */
 object VolumeFirstPressHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
@@ -32,6 +33,9 @@ object VolumeFirstPressHooker : StaticHooker() {
     private const val VOLUME_CONTROLLER = "com.android.server.audio.AudioService\$VolumeController"
 
     @Volatile private var enabled = false
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
 
     override fun onHook() {
         refreshSettings()

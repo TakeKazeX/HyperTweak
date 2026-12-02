@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.googleapp
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 
@@ -18,6 +19,17 @@ import java.util.concurrent.ConcurrentHashMap
  * settings dispatcher refreshes living model state without reinstalling or scanning on main.
  */
 object GoogleAppRuntime : StaticHooker() {
+    // One DexKit session serves all three features; any of them installs the coordinator and its children.
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = GoogleAppLiveTranslateHooker.wanted || GoogleAppAskAboutScreenHooker.wanted || GoogleAppLensEntryHooker.wanted
+
+    /** Initialize the children's slots here, not lazily under this hooker's monitor. */
+    override fun onInit() {
+        GoogleAppLiveTranslateHooker.wanted
+        GoogleAppAskAboutScreenHooker.wanted
+        GoogleAppLensEntryHooker.wanted
+    }
+
     const val PACKAGE = "com.google.android.googlequicksearchbox"
 
     private const val TAG = "GoogleAppRuntime"

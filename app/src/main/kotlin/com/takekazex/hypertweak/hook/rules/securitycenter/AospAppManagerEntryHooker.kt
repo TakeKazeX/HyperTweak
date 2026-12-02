@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.app.Activity
@@ -35,6 +36,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
  * reverse-engineering workspace, so every lookup is null-checked and the hooker fails silently.
  */
 object AospAppManagerEntryHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingAospAppManagerEntry
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingAospAppManagerEntry by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_AOSP_APP_MANAGER_ENTRY, false)

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.sms
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipDescription
@@ -33,6 +34,9 @@ private object SmsCodeFeature : DexFeature {
 
 /** Observe the existing recognition result only during ordinary SMS delivery. */
 object SmsCodeHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "SmsCode"
     private const val SMS_DELIVER = "android.provider.Telephony.SMS_DELIVER"
     private val enabled by hookSetting(false) { Preferences.getBoolean(SmsSettingsKeys.KEY_SMS_AUTO_COPY_CODE, false) }

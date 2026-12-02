@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.freeform
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import android.view.View
 import android.view.ViewTreeObserver
@@ -18,6 +19,9 @@ import java.lang.reflect.Field
 import java.util.WeakHashMap
 
 object MotionCuesFreeformHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "MotionCuesFreeform"
     private const val TYPE_VOLUME_OVERLAY = 2020
     private val enabled by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_MOTION_CUES_FREEFORM_FIX, false) }

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.orSkip
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
@@ -45,6 +46,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
  * while its view is attached.
  */
 object NotificationHeaderClockSecondsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingNotificationHeaderClockSeconds || settingStatusBarClockSeconds
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationHeaderClockSeconds by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_CLOCK_SECONDS, false)

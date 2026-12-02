@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
 import com.takekazex.hypertweak.hook.base.dex.DexFeature
@@ -18,6 +19,9 @@ private enum class GameBoosterFeature(override val id: String) : DexFeature {
 
 /** Only future native decisions are overridden; no host lists, model or service state is written. */
 object SecurityCenterGameBoosterHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = gunsight || macro
+
     private const val TAG = "SecurityCenterGameBooster"
     private val gunsight by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_FORCE_UNLOCK_GUNSIGHT, false)

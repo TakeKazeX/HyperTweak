@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.pm.ApplicationInfo
@@ -26,6 +27,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Adjusts the two native menu items while leaving the host's action dispatch in charge. */
 object AppDetailsActionsHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = hideReport || allowDisable
+
     private const val TAG = "AppDetailsActions"
     private const val PACKAGE = "com.miui.securitycenter"
     private const val ACTIVITY = "com.miui.appmanager.ApplicationsDetailsActivity"

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -30,6 +31,9 @@ import java.util.WeakHashMap
 
 /** Redirects the host's Clear defaults row to the system link-management page. */
 object AppLinkManagementHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "AppLinkManagement"
     private const val PACKAGE = "com.miui.securitycenter"
     private const val ACTIVITY = "com.miui.appmanager.ApplicationsDetailsActivity"

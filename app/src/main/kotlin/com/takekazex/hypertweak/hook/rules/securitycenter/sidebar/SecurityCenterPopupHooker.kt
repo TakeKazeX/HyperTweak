@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -31,6 +32,9 @@ internal data class SidebarPopupPolicy(val dolby: Boolean = false, val game: Boo
 
 /** Stable show hooks consume acknowledged settings, including already queued publication. */
 object SecurityCenterPopupHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingSecurityCenterHideDolbyPopup || settingSecurityCenterHideGamePopup
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingSecurityCenterHideDolbyPopup by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_HIDE_DOLBY_POPUP, false)

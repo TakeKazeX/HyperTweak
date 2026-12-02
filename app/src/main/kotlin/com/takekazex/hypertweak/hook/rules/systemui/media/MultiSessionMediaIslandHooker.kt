@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.os.Handler
 import android.os.Looper
 import com.takekazex.hypertweak.hook.Preferences
@@ -15,6 +16,9 @@ import java.util.WeakHashMap
 
 /** Opt-in handoff from the stock single publisher when multiple cards are playing. */
 internal object MultiSessionMediaIslandHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "MultiSessionMediaIsland"
     private const val OWNER = "com.android.systemui.statusbar.notification.mediaisland.MiuiIslandMediaControllerImpl"
 

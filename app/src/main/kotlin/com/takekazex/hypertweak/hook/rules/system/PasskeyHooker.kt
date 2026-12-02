@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.system
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -36,6 +37,9 @@ internal object PasskeySecurityCenterFeature : DexFeature {
 }
 
 object PasskeyHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingUnlockPasskey
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingUnlockPasskey by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_UNLOCK_PASSKEY, false) }
 

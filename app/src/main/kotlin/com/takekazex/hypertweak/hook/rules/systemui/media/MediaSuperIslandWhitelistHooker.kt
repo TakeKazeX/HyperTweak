@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
@@ -21,6 +22,9 @@ import com.takekazex.hypertweak.util.logging.DebugLog
  * plugin's original whitelist result without requiring another process restart.
  */
 class MediaSuperIslandWhitelistHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingMediaSuperIslandUnlockWhitelist
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingMediaSuperIslandUnlockWhitelist by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_MEDIA_SUPER_ISLAND_UNLOCK_WHITELIST, false)

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Activity
 import android.app.Dialog
 import android.content.ClipData
@@ -40,6 +41,9 @@ import java.net.Inet6Address
 import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 object WifiDetailsHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingWifiDetailIpMultiline || settingWifiSavedNetworkCustomActions || settingWifiSavedNetworksEntryPosition != PlatformSettingsKeys.WIFI_SAVED_NETWORKS_POSITION_DEFAULT
+
     private const val TAG = "WifiDetailsHooker"
 
     private const val TAG_CUSTOM_ACTIONS = "hypertweak_saved_actions"
@@ -76,7 +80,6 @@ object WifiDetailsHooker : StaticHooker() {
     override fun onHook() {
         hookSavedNetworksEntryRelocation()
         hookIpMultiline()
-        hookPasswordShare()
         hookSavedAccessPointButtons()
     }
 
@@ -227,43 +230,6 @@ object WifiDetailsHooker : StaticHooker() {
         }
     }
 
-    private fun hookPasswordShare() {
-        // Intercept WifiShareFloatingActivity.onCreate to unmask preSharedKey (fixing asterisk *)
-        val shareActivityClass = "com.android.settings.wifi.WifiShareFloatingActivity".toClassOrNull()
-        if (shareActivityClass != null) {
-            val onCreateMethod = HostSelect.method(shareActivityClass) { name("onCreate"); params(Bundle::class.java) }
-
-            if (onCreateMethod != null) {
-                deoptimize(onCreateMethod)
-                onCreateMethod.hook("wifi_share_floating_activity_on_create") {
-                    before { param ->
-                        val activity = param.thisObject as? Activity ?: return@before
-                        val intent = activity.intent ?: return@before
-                        val wifiConfig = intent.getParcelableExtra("extra_wifi_config", WifiConfiguration::class.java)
-                        if (wifiConfig != null) {
-                            val unmasked = getUnmaskedWifiConfiguration(activity, wifiConfig)
-                            intent.putExtra("extra_wifi_config", unmasked)
-                        }
-                    }
-                    after { param ->
-                        val activity = param.thisObject as? Activity ?: return@after
-                        val wifiConfigField = HostSelect.field(activity.javaClass, "wifi.share.config") {
-                            name("mWifiConfig")
-                            type(WifiConfiguration::class.java)
-                        }
-                        val current = wifiConfigField?.get(activity) as? WifiConfiguration
-                        if (current != null && (current.preSharedKey == null || current.preSharedKey == "*")) {
-                            val unmasked = getUnmaskedWifiConfiguration(activity, current)
-                            wifiConfigField.set(activity, unmasked)
-                        }
-                    }
-                }
-            } else {
-                DebugLog.hookSkipped(TAG, "WifiShareFloatingActivity#onCreate", "method not found")
-            }
-        }
-
-    }
 
     private fun hookSavedNetworksEntryRelocation() {
         runCatching {
@@ -622,7 +588,7 @@ object WifiDetailsHooker : StaticHooker() {
     }
 
     @Suppress("DEPRECATION")
-    private fun getUnmaskedWifiConfiguration(context: Context, config: WifiConfiguration): WifiConfiguration {
+    internal fun getUnmaskedWifiConfiguration(context: Context, config: WifiConfiguration): WifiConfiguration {
         val curKey = config.preSharedKey
         if (!curKey.isNullOrEmpty() && curKey != "*") {
             return config

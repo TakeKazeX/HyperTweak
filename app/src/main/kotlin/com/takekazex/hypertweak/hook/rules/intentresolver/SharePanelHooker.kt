@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.intentresolver
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.app.Activity
@@ -17,6 +18,9 @@ import java.util.WeakHashMap
 
 /** Bypass only the grouped-channel overflow gate; never mutate the user's native expansion flag. */
 object SharePanelHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingSharePanelShowAll
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingSharePanelShowAll by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SHARE_PANEL_SHOW_ALL, false)

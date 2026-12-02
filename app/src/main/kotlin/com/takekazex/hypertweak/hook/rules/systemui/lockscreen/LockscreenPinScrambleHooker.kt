@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.view.View
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -34,6 +35,9 @@ import java.util.WeakHashMap
  * comes from the keys' digits, so a view left shuffled by a build that saved no state is repaired.
  */
 object LockscreenPinScrambleHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingEnabled by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_LOCKSCREEN_SCRAMBLE_PIN, false)

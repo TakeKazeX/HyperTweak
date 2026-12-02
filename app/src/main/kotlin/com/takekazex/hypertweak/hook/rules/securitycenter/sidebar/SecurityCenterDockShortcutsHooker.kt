@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.ActivityOptions
 import android.annotation.SuppressLint
 import android.content.Context
@@ -62,6 +63,9 @@ internal object DockShortcutSelection {
  * animation from a pre-draw listener.
  */
 object SecurityCenterDockShortcutsHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingEnabled
+
     private val settingEnabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_DOCK_APP_SHORTCUTS, false)
     }

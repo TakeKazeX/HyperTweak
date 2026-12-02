@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.hook.base.cachedDeclaredMethod
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
@@ -27,6 +28,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Neutralize native notification text at palette and final content/color binding boundaries. */
 object NotificationMonetTextColorHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingNotificationMonetTextColor
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationMonetTextColor by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MONET_TEXT_COLOR, false)

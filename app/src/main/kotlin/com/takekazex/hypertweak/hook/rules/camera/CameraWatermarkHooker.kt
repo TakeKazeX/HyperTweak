@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.camera
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -16,6 +17,9 @@ import java.lang.reflect.Modifier
 import java.nio.file.Path
 
 object CameraWatermarkHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingWmCamera
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingWmCamera by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_WM_CAMERA, false) }
 

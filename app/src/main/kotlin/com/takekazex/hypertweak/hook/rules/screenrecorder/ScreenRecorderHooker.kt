@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.screenrecorder
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
@@ -44,6 +45,9 @@ private class RecorderMembers(private val values: Map<String, String>, private v
 }
 
 object ScreenRecorderHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = saveToMovies || moreFrameRates
+
     private const val TAG = "ScreenRecorder"
     private val saveToMovies by hookSetting(false) {
         Preferences.getBoolean(ScreenRecorderSettingsKeys.KEY_SAVE_TO_MOVIES, false)

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.privacy
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.os.Bundle
@@ -20,6 +21,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Keeps the native Security Center privacy and camera entries in their original preference pages. */
 object SecurityCenterPrivacyEntriesHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingSecurityCenterPrivacyCallEntry || settingSecurityCenterFrontCameraAssistantEntry || settingSecurityCenterCallPrivacyCameraEntry || settingSecurityCenterAntiPeepingMode != PlatformSettingsKeys.SECURITY_CENTER_ANTI_PEEPING_SYSTEM_DEFAULT
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingSecurityCenterPrivacyCallEntry by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_PRIVACY_CALL_ENTRY, false)

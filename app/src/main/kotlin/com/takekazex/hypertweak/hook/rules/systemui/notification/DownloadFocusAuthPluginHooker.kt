@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
@@ -17,6 +18,9 @@ import java.util.WeakHashMap
 
 /** Native auth-success branch for a marked provider notification, after native per-app gates. */
 object DownloadFocusAuthPluginHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_DOWNLOAD_FOCUS_NOTIFICATION, false)
     }

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 
@@ -14,6 +15,9 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 
 /** Bypass only the domestic whitelist fallback; explicit app/channel settings remain native. */
 object NotificationWhitelistBypassHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingNotificationWhitelistBypass
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationWhitelistBypass by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_WHITELIST_BYPASS, false)

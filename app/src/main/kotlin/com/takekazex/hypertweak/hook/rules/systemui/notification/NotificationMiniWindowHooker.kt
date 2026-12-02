@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
@@ -27,6 +28,9 @@ import java.lang.reflect.Modifier
  * the pull-down gesture. Long-pressed (modal) shade rows keep their handle.
  */
 object NotificationMiniWindowHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingNotificationMiniWindow || settingHideHeadsUpBar
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationMiniWindow by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, false)

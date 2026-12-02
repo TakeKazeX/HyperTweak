@@ -34,6 +34,11 @@ internal object StatusIconHotReloadRecovery {
         main.post { if (active) recover(context, hooks, iconsOnly = true, rebuild = false) }
     }
 
+    /** Switch-gated owners turned on live: every surface phase, without the icon-group rebuild. */
+    fun scheduleFeature(context: Context, hooks: List<BaseHooker>) {
+        main.post { if (active) recover(context, hooks, iconsOnly = false, rebuild = false) }
+    }
+
     /** These owners have no slot, manager or overlay dependency. */
     fun scheduleIndependentIcons(context: Context, hooks: List<BaseHooker>) {
         main.post {

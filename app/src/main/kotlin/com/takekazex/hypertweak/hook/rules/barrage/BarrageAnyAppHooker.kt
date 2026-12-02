@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.barrage
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Notification
 import android.os.Looper
 import android.os.SystemClock
@@ -19,6 +20,12 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
 object BarrageAnyAppHooker : DynamicHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
+    private val enabled by hookSetting(false) {
+        Preferences.getBoolean(PlatformSettingsKeys.KEY_BARRAGE_ANY_APP, false)
+    }
     private const val TAG = "BarrageAnyApp"
     private const val SERVICE = "com.xiaomi.barrage.service.NotificationMonitorService"
     private const val PACKAGE_LIST = "mBarragePackageList"
@@ -81,9 +88,6 @@ object BarrageAnyAppHooker : DynamicHooker() {
     )
 
     private fun install(targets: Targets) {
-        val enabled by hookSetting(false) {
-            Preferences.getBoolean(PlatformSettingsKeys.KEY_BARRAGE_ANY_APP, false)
-        }
         val recent = LinkedHashMap<String, Recent>()
         if (!deoptimize(targets.caller) || !deoptimize(targets.filter)) {
             DebugLog.hookSkipped(TAG, "notification whitelist", "could not deoptimize host path")

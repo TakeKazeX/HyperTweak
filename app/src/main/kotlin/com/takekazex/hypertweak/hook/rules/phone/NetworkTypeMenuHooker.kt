@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.phone
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Activity
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -15,6 +16,9 @@ import java.lang.reflect.Field
 import java.lang.reflect.Method
 
 internal object NetworkTypeMenuHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "NetworkTypeMenu"
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_ENABLE_NETWORK_TYPE_MENU, false)

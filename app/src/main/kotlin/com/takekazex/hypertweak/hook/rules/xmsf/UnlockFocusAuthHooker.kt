@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.xmsf
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.os.Bundle
@@ -40,6 +41,9 @@ import java.lang.reflect.Modifier
  * methods are deoptimized so ART cannot AOT-inline the error dispatch past the hook.
  */
 object UnlockFocusAuthHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = settingXmsfUnlockFocusAuth
+
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingXmsfUnlockFocusAuth by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_XMSF_UNLOCK_FOCUS_AUTH, false)

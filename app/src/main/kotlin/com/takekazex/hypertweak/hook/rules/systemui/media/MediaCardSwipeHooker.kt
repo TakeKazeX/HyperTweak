@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.media
 
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostClass
 import android.content.Context
 import android.graphics.Rect
@@ -23,6 +24,9 @@ import java.util.WeakHashMap
 
 /** Hosts AOSP and HyperOS media pagers in the unlocked notification shade. */
 internal object MediaCardSwipeHooker : StaticHooker() {
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled() = enabled
+
     private const val TAG = "MediaCardCarousel"
     private const val BASE = "com.android.systemui."
     private const val STACK = BASE + "statusbar.notification.stack.NotificationStackScrollLayout"
