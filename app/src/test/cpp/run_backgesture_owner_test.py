@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Run the production load boundary with and without an upstream gesture owner."""
-from native_test_paths import native_include_flags
+from native_test_paths import entry_source, native_include_flags
 from pathlib import Path
 import subprocess
 import tempfile
 
 native = Path(__file__).resolve().parents[2] / "main/cpp/NativeRules"
-source = (native / "hosts/miuihome/miui_home_native_hook.cpp").read_text()
+source = entry_source(native / "hosts/miuihome/miui_home_native_hook.cpp")
 start = source.index("void OnLsposedLibraryLoaded(const char* name, void* handle) {")
 body = source[start:source.index("}  // namespace", start)]
 preamble = r'''

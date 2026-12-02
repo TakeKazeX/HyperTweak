@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Exercise production options-GOT ownership checks and forwarding rollback."""
-from native_test_paths import native_include_flags
+from native_test_paths import entry_source, native_include_flags
 from pathlib import Path
 import subprocess
 import tempfile
 
 native = Path(__file__).resolve().parents[2] / "main/cpp/NativeRules"
-source = (native / "hosts/miuihome/miui_home_native_hook.cpp").read_text()
+source = entry_source(native / "hosts/miuihome/miui_home_native_hook.cpp")
 start = source.index("bool InstallBroadcastIntentWithFeatureGot(")
 body = source[start:source.index("bool SendNativeBroadcast(const char* action, void* extras) {", start)]
 preamble = r'''
@@ -69,7 +69,7 @@ tests = r'''
 int main() {
     void* slot = reinterpret_cast<void*>(Original);
     Reset();
-    assert(InstallBroadcastIntentWithFeatureGot(slot, private_base, &slot));
+    assert(InstallBroadcastIntentWithFeatureGot(slot, private_base, &slot, false));
     assert(slot == reinterpret_cast<void*>(MiuiHomeHyosBroadcastOptionsTailHook));
     assert(miui_home_hyos_broadcast_original == reinterpret_cast<void*>(Original));
     Reset(); slot = reinterpret_cast<void*>(Original);

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Run production query admission and receiver ordering with a consuming OEM receiver."""
 from pathlib import Path
+from native_test_paths import entry_source
 import subprocess
 import tempfile
 
-source = (Path(__file__).resolve().parents[2] / "main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp").read_text()
+source = entry_source(Path(__file__).resolve().parents[2] / "main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp")
 a = source.index("int64_t CaptureRuntimeStatusQuery(void* intent) {")
 b = source.index("bool HandleRuntimeStatusQuery(int64_t nonce) {", a)
 capture = source[a:b]

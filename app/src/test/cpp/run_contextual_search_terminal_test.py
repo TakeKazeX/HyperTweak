@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Execute the production terminal under ASan/UBSan; callback storage is not cleanup."""
 from pathlib import Path
+from native_test_paths import entry_source
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[4]
-source = (root / 'app/src/main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp').read_text()
+source = entry_source(root / 'app/src/main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp')
 start = source.index('void HookContextualLongPressHandler(')
 end = source.index('\n// SfAnim CLOSE_TO_HOME', start)
 body = source[start:end]

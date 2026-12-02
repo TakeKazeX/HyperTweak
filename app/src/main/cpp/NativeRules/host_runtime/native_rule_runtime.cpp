@@ -17,7 +17,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-extern "C" void HyperTweakSetContextualSearchLongPress(bool enabled);
 extern "C" bool HyperTweakNotifyNativeRulePrepared();
 namespace hypertweak::native {
 namespace {

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Exercise production arbiter admission with colliding standalone-module extras."""
 from pathlib import Path
+from native_test_paths import entry_source
 import re
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / "main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp").read_text()
+source = entry_source(root / "main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp")
 java = root / "main/java/com/takekazex/hypertweak/hook/rules/backgesture"
 core = (java / "hooks/core/HookRuntimeCore.java").read_text()
 protocol = (java / "NativeHookStatusProtocol.java").read_text()
@@ -25,7 +26,9 @@ assert re.search(r'EXTRA_INPUT_ARBITER_GENERATION\s*=\s*"([^"]+)"', core)[1] == 
 
 observe = source[source.index("void ObserveArbiterStateIntent("):source.index("bool IntentActionEquals(")]
 marker = source[source.index("bool HasArbiterStateMarker("):source.index("__attribute__((noinline))", source.index("bool HasArbiterStateMarker("))]
-records = re.search(r"struct ReturnHomeHandoffRecord \{.*?ReturnHomeHandoffRecord g_return_home_handoff\{\};", source, re.S)[0]
+records = (re.search(r"struct ReturnHomeHandoffRecord \{.*?\n\};", source, re.S)[0] + "\n" +
+           re.search(r"pthread_mutex_t g_return_home_handoff_lock = [^;]*;", source)[0] + "\n" +
+           re.search(r"ReturnHomeHandoffRecord g_return_home_handoff\{\};", source)[0] + "\n")
 handoff = source[source.index("int64_t MonotonicMillis() {"):source.index("int64_t CaptureRuntimeStatusQuery(void* intent) {")]
 preamble = r'''
 #include "contextual_motion_gate.h"
