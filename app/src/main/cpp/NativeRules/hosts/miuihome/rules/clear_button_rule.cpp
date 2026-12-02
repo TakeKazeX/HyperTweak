@@ -6,7 +6,6 @@
 #include "dart_targets.h"
 #include "logging.h"
 #include "lsposed_hook_backend.h"
-#include "native_config.h"
 #include "native_rule_runtime.h"
 
 #include <dlfcn.h>
@@ -29,7 +28,6 @@ namespace {
 // call-graph relationships. See dart_targets.cpp for the evidence and
 // dart_rule_support.h for the boundary. Nothing here carries an RVA.
 constexpr char kDartLibraryName[] = "libapp.so";
-constexpr char kHideClearButtonKey[] = "hide_recents_clear";
 
 // Registry site name. Kept as a named constant so the lookup and the diagnostics
 // cannot drift apart.
@@ -265,11 +263,6 @@ void MaintainClearButtonRuleOnActionDown(void* dart_handle) {
 void ResetClearButtonStateAfterFork() {
     __atomic_store_n(&g_applying, uint32_t{0}, __ATOMIC_RELEASE);
     g_last_dart_handle = nullptr;
-}
-
-void RefreshClearButtonConfig() {
-    ProbeConfigChannel();
-    SetClearButtonHidden(ReadConfigFlag(kHideClearButtonKey, false));
 }
 
 }  // namespace hypertweak::native

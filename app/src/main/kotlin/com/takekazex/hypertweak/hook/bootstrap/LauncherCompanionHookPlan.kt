@@ -13,9 +13,9 @@ internal object LauncherCompanionHookPlan {
     fun steps(packageName: String, processName: String): List<HookStep> = buildList {
         when (packageName) {
             "com.miui.home" -> {
-                // The launcher rules need no Java hook here: LSPosed injects only the native
-                // payload into the launcher, so feature switches reach it through
-                // NativeRuleConfig rather than through this process.
+                // The launcher rules need no Java hook here: the HYOS launcher runs no ART, so
+                // LSPosed injects only the native payload, and feature switches reach it through
+                // SystemUI's settings carrier broadcast.
             }
             "com.miui.aod" -> {
                 hook { RestartBroadcastHooker }

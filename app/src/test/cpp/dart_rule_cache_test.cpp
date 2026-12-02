@@ -78,9 +78,6 @@ void* NativeRuleCurrentDartHandle() { return reinterpret_cast<void*>(1); }
 void LogDebug(const char*, ...) {}
 void LogInfo(const char*, ...) {}
 void LogWarn(const char*, ...) {}
-void ProbeConfigChannel() {}
-bool ReadConfigFlag(const char*, bool fallback) { return fallback; }
-int32_t ReadConfigInt(const char*, int32_t fallback) { return fallback; }
 bool ReadNativeRecord(const char* name, void* data, size_t size) {
     const auto record = records.find(name);
     if (record == records.end() || record->second.size() != size) return false;

@@ -8,7 +8,7 @@ import tempfile
 native = Path(__file__).resolve().parents[2] / "main/cpp/NativeRules"
 source = (native / "hosts/miuihome/miui_home_native_hook.cpp").read_text()
 start = source.index("void OnLsposedLibraryLoaded(const char* name, void* handle) {")
-body = source[start:source.index("// HyperTweak: the contextual-search enable gate", start)]
+body = source[start:source.index("}  // namespace", start)]
 preamble = r'''
 #include "standalone_gesture_owner.h"
 #include <cassert>

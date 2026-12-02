@@ -38,7 +38,5 @@ void MaintainFolderColumnsRuleOnActionDown(void* dart_handle);
 // Called from the upstream post-fork owner reset callback.
 void ResetFolderColumnsStateAfterFork();
 
-// Reads the shared module setting during native initialization.
-void RefreshFolderColumnsConfig();
 
 }  // namespace hypertweak::native

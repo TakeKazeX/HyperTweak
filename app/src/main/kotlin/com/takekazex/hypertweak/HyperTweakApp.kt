@@ -5,7 +5,6 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.app.Application
 import android.content.Context
-import com.takekazex.hypertweak.hook.nativebridge.NativeRuleConfig
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.XposedServiceManager
 import com.takekazex.hypertweak.hook.bootstrap.ProcessLogging
@@ -28,9 +27,7 @@ class HyperTweakApp : Application() {
         com.takekazex.hypertweak.app.PreferencesAppSettings.bind(this)
         DebugLog.ensureSession()
 
-        // Republish the native rule flags on every start so the launcher-side payload sees the
-        // current state even when the last write came from an older build.
-        NativeRuleConfig.publish(this, Preferences.getBoolean(PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON, false))
+        deleteRetiredNativeRuleFile()
 
         // The boot receiver normally re-applies this after OTA; opening the app is a second
         // recovery point if the OEM blocked the boot broadcast.
@@ -49,5 +46,11 @@ class HyperTweakApp : Application() {
             // Packed share bundles are large; drop any the last share left behind.
             ApkShareProvider.pruneBundles(this)
         }, "HyperTweak-WakeReceivers").start()
+    }
+
+    /** Older builds wrote a native rule file into the app's media directory; nothing reads it now. */
+    @Suppress("DEPRECATION")
+    private fun deleteRetiredNativeRuleFile() {
+        getExternalMediaDirs().orEmpty().filterNotNull().forEach { java.io.File(it, "hypertweak_native.conf").delete() }
     }
 }

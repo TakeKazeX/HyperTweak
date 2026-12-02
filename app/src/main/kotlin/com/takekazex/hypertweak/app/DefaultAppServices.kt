@@ -3,7 +3,6 @@ package com.takekazex.hypertweak.app
 import android.content.Context
 import com.takekazex.hypertweak.hook.XposedServiceManager
 import com.takekazex.hypertweak.hook.nativebridge.NativeUpgradeManager
-import com.takekazex.hypertweak.hook.nativebridge.NativeRuleConfig
 import com.takekazex.hypertweak.settings.contract.*
 import com.takekazex.hypertweak.util.restart.RestartUtils
 import com.takekazex.hypertweak.util.platform.ShortcutUtils
@@ -61,19 +60,6 @@ internal object DefaultAppServices : AppServicePorts {
     )
     override val nativeRules = object : NativeRulePublisher {
         override suspend fun desktopGridStatus(context: Context) = DesktopGridClient.query(context)
-        override fun publish(context: Context, hideRecentsClearButton: Boolean, openedFolderColumns: Int?,
-            contextualSearchLongPress: Boolean?, assistantWidgets: Boolean?, recentsHaptic: Boolean?,
-            folderStack: Boolean?, widgetStack: Boolean?, xiaoaiOptions: Boolean?) {
-            val settings = PreferencesAppSettings
-            NativeRuleConfig.publish(context, hideRecentsClearButton,
-                openedFolderColumns ?: settings.launcher.openedFolderColumns(),
-                contextualSearchLongPress ?: settings.backGesture.contextualSearchLongPress(),
-                assistantWidgets ?: settings.launcher.allowAndroidWidgetsToAssistant(),
-                recentsHaptic ?: settings.launcher.recentsCardHaptic(),
-                folderStack ?: settings.launcher.folderStackPreview(),
-                widgetStack ?: settings.launcher.androidWidgetStack(),
-                xiaoaiOptions ?: settings.launcher.xiaoaiGestureOptions())
-        }
     }
 }
 

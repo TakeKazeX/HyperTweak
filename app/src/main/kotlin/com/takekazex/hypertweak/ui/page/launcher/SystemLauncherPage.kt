@@ -110,8 +110,6 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     onCheckedChange = {
                         assistantWidgets = it
                         settingsStore.putBoolean(PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT, it)
-                        services.nativeRules.publish(context, hideRecentsClearButton,
-                            assistantWidgets = it)
                     },
                     title = stringResource(R.string.settings_assistant_android_widgets_title),
                     summary = stringResource(R.string.settings_assistant_android_widgets_summary)
@@ -121,7 +119,6 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     onCheckedChange = {
                         widgetStack = it
                         settingsStore.putBoolean(PlatformSettingsKeys.KEY_ANDROID_WIDGET_STACK, it)
-                        services.nativeRules.publish(context, hideRecentsClearButton, widgetStack = it)
                     },
                     title = stringResource(R.string.settings_android_widget_stack_title),
                     summary = stringResource(R.string.settings_android_widget_stack_summary)
@@ -135,9 +132,6 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                 checked = hideRecentsClearButton,
                 onCheckedChange = {
                     hideRecentsClearButton = it
-                    // Preferences delivers the live snapshot to the launcher; keep the
-                    // legacy file as an inspectable diagnostic copy.
-                    services.nativeRules.publish(context, it)
                 },
                 title = stringResource(R.string.settings_recents_clear_button_title),
                 summary = stringResource(R.string.settings_recents_clear_button_summary)
@@ -148,7 +142,6 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                     onCheckedChange = {
                         recentsHaptic = it
                         settingsStore.putBoolean(PlatformSettingsKeys.KEY_RECENTS_CARD_HAPTIC, it)
-                        services.nativeRules.publish(context, hideRecentsClearButton, recentsHaptic = it)
                     },
                     title = stringResource(R.string.settings_recents_card_haptic_title),
                     summary = stringResource(R.string.settings_recents_card_haptic_summary)
@@ -186,7 +179,6 @@ fun SystemLauncherPage(onBack: () -> Unit, onNavigateToDockBackground: () -> Uni
                 onCheckedChange = {
                     xiaoaiOptions = it
                     settingsStore.putBoolean(PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, it)
-                    services.nativeRules.publish(context, hideRecentsClearButton, xiaoaiOptions = it)
                 },
                 title = stringResource(R.string.settings_xiaoai_gesture_options_title),
                 summary = stringResource(R.string.settings_xiaoai_gesture_options_summary)

@@ -45,7 +45,5 @@ void MaintainClearButtonRuleOnActionDown(void* dart_handle);
 // Called from the upstream post-fork owner reset callback.
 void ResetClearButtonStateAfterFork();
 
-// Reads the shared module switch once during upstream native initialization.
-void RefreshClearButtonConfig();
 
 }  // namespace hypertweak::native

@@ -367,11 +367,6 @@ void MaintainNativeRulesOnActionDown(void* upstream_dart_handle) {
                                                          : NativeRuleCurrentDartHandle());
     }
 }
-void RefreshNativeRuleConfigs() {
-    const NativeHostRules& host = CurrentNativeHostRules();
-    for (size_t index = 0u; index < host.count; ++index)
-        if (host.rules[index].refresh_config != nullptr) host.rules[index].refresh_config();
-}
 void ResetNativeRulesInForkChild() {
     const NativeHostRules& host = CurrentNativeHostRules();
     for (size_t index = 0u; index < host.count; ++index)

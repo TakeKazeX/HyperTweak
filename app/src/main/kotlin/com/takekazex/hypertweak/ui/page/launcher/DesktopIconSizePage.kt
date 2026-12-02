@@ -1,6 +1,5 @@
 package com.takekazex.hypertweak.ui.page.launcher
 
-import com.takekazex.hypertweak.util.logging.DebugLog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -70,12 +69,7 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
     val margins = LauncherLayoutMargins.unpack(layoutMargins) ?: LauncherLayoutMargins.DEFAULT
     val percent = (DesktopIconPreviewGeometry.relativeScale(progress) * 100).roundToInt()
     fun submit(value: Int) {
-        val appContext = context.applicationContext
-        DesktopIconSizeWriter.submit(value) { requested ->
-            store.launcher.commitDesktopIconPercent(requested).also { ok ->
-                if (ok) runCatching { services.nativeRules.publish(appContext, store.launcher.hideRecentsClearButton()) }.onFailure { DebugLog.w("DesktopIconSize", "publish native rules failed", it) }
-            }
-        }
+        DesktopIconSizeWriter.submit(value) { requested -> store.launcher.commitDesktopIconPercent(requested) }
     }
     fun cancelGridDraft() {
         gridSaved = store.launcher.desktopGrid()
@@ -218,8 +212,6 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
                         folderColumns = (PlatformSettingsKeys.DEFAULT_OPENED_FOLDER_COLUMNS + index).coerceIn(
                             PlatformSettingsKeys.MIN_OPENED_FOLDER_COLUMNS, PlatformSettingsKeys.MAX_OPENED_FOLDER_COLUMNS)
                         store.putInt(PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS, folderColumns)
-                        services.nativeRules.publish(context, store.launcher.hideRecentsClearButton(),
-                            openedFolderColumns = folderColumns)
                     })
                 SwitchPreference(
                     title = stringResource(R.string.settings_folder_stack_preview_title),
@@ -228,7 +220,6 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
                     onCheckedChange = {
                         folderStack = it
                         store.putBoolean(PlatformSettingsKeys.KEY_FOLDER_STACK_PREVIEW, it)
-                        services.nativeRules.publish(context, store.launcher.hideRecentsClearButton(), folderStack = it)
                     })
                 SwitchPreference(
                     title = stringResource(R.string.settings_folder_launch_close_title),

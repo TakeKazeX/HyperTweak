@@ -51,8 +51,6 @@ struct NativeRuleDescriptor {
     bool maintain_with_upstream_handle;
 
     void (*on_library_loaded)(const char* name, void* handle);
-    // Reads the shared config channel once during native initialization.
-    void (*refresh_config)();
     // Reset from the runtime's own post-fork reset.
     void (*reset_in_runtime)();
     // Reset from the fork child after the upstream owner reset.
@@ -130,7 +128,6 @@ constexpr bool ValidNativeHostRules(const NativeHostRules& host) {
 // Phase dispatch for the upstream entry TU.
 void NotifyNativeRulesLibraryLoaded(const char* name, void* handle);
 void MaintainNativeRulesOnActionDown(void* upstream_dart_handle);
-void RefreshNativeRuleConfigs();
 void ResetNativeRulesInForkChild();
 
 }  // namespace hypertweak::native

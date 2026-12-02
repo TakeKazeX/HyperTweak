@@ -174,9 +174,6 @@ void MaintainAssistantWidgetRuleOnActionDown(void*) {}
 void OnClearButtonLibraryLoaded(const char*, void*) {}
 void OnFolderColumnsLibraryLoaded(const char*, void*) {}
 void OnAssistantWidgetLibraryLoaded(const char*, void*) {}
-void RefreshClearButtonConfig() {}
-void RefreshFolderColumnsConfig() {}
-void RefreshAssistantWidgetConfig() {}
 void ResetClearButtonStateAfterFork() {}
 void ResetFolderColumnsStateAfterFork() {}
 void ResetAssistantWidgetStateAfterFork() {}

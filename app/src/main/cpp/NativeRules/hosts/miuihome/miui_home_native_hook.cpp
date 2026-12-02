@@ -16,7 +16,6 @@
 #include "dart_state_publisher.h"
 #include "broadcast_transport.h"
 #include "launcher_profiles.h"
-#include "native_config.h"
 #include "native_rule_runtime.h"
 #include "native_rule_registry.h"
 #include "native_rule_events.h"
@@ -4500,32 +4499,6 @@ void OnLsposedLibraryLoaded(const char* name, void* handle) {
     if (!standalone_owner) TryInstallArbiterBridge();
 }
 
-// HyperTweak: the contextual-search enable gate used to arrive in the
-// SYSTEMUI_INPUT_ARBITER_STATE broadcast. That sender was part of the OS3 back
-// gesture route, which this module no longer carries, so the gate would stay 0
-// forever and the long-press terminal would always fall through to stock.
-//
-// The authoritative source is now the module's Java, which pushes the value
-// through nativeApplyRuleSwitches (see HyperTweakSetContextualSearchLongPress
-// below): the shared config file consulted here is not readable from the
-// launcher process. This bootstrap read still runs once from native_init so a
-// hand-placed file (or a build whose Java never reached this process) can enable
-// the gate, and it is then overwritten by the push when that arrives.
-constexpr char kContextualSearchLongPressKey[] = "contextual_search_long_press";
-
-void RefreshContextualSearchConfig() {
-    hypertweak::native::ProbeConfigChannel();
-    const bool enabled = hypertweak::native::ReadConfigFlag(
-            kContextualSearchLongPressKey, false);
-    __atomic_store_n(&g_contextual_search_enabled,
-                     enabled ? uint32_t{1} : uint32_t{0}, __ATOMIC_RELEASE);
-    __android_log_print(ANDROID_LOG_INFO, kLogTag,
-                        "contextual-search long press from config: enabled=%d"
-                        " channel=%s",
-                        enabled ? 1 : 0,
-                        hypertweak::native::ConfigChannelPath());
-}
-
 }  // namespace
 
 
@@ -4598,8 +4571,6 @@ NativeOnModuleLoaded native_init(const NativeAPIEntries* entries) {
         return nullptr;
     }
     Log(ANDROID_LOG_INFO, "full upstream back-gesture ownership enabled; takeover requires authenticated SystemUI readiness");
-    hypertweak::native::RefreshNativeRuleConfigs();
-    RefreshContextualSearchConfig();
     uint32_t atfork_expected = 0u;
     if (__atomic_compare_exchange_n(
                 &g_dart_state_atfork_state, &atfork_expected, uint32_t{1},

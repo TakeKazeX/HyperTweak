@@ -10,5 +10,4 @@ uintptr_t AssistantWidgetTargetAddress();
 void OnAssistantWidgetLibraryLoaded(const char* name, void* handle);
 void MaintainAssistantWidgetRuleOnActionDown(void* handle);
 void ResetAssistantWidgetStateAfterFork();
-void RefreshAssistantWidgetConfig();
 }

@@ -65,7 +65,7 @@ object ContextualSearchSystemHooker : StaticHooker() {
      * - the long-press power button action set to
      *   [PlatformSettingsKeys.POWER_BUTTON_ACTION_CIRCLE_TO_SEARCH] (see [PowerButtonCtsHooker]); or
      * - the launcher's own long press on the gesture bar, which the native payload drives (see
-     *   [NativeRuleConfig.KEY_CONTEXTUAL_SEARCH_LONG_PRESS]).
+     *   [PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS]).
      */
     private fun isContextualSearchEnabled(): Boolean =
         settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_CIRCLE_TO_SEARCH ||

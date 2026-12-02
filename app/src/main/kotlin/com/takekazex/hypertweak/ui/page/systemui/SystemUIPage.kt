@@ -420,15 +420,6 @@ fun SystemUIPage(
                 checked = appSettings.contextualSearchLongPress,
                 onCheckedChange = { checked ->
                     appSettings.contextualSearchLongPress = checked
-                    // Preferences delivers the acknowledged switch through the common
-                    // live-settings channel. Keep this legacy file as a diagnostic record;
-                    // it is not the runtime transport.
-                    services.nativeRules.publish(
-                        context,
-                        settingsStore.launcher.hideRecentsClearButton(),
-                        settingsStore.launcher.openedFolderColumns(),
-                        checked
-                    )
                 },
                 title = stringResource(R.string.tweaks_cts_long_press_title),
                 summary = stringResource(if (upstreamBackGesture == true)
