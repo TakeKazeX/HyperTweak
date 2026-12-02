@@ -1,12 +1,6 @@
 HYPERTWEAK_NATIVE_1.0 {
     global:
         native_init;
-        Java_com_takekazex_hypertweak_hook_NativeRules_nativeStatus;
-        Java_com_takekazex_hypertweak_hook_NativeRules_nativeApplyRuleSwitches;
-        Java_com_takekazex_hypertweak_hook_NativeRules_nativeApplyRuleSwitchesV2;
-        Java_com_takekazex_hypertweak_hook_NativeRules_nativeApplyRuleSwitchesV3;
-        Java_com_takekazex_hypertweak_hook_NativeRules_nativeApplyRuleSwitchesV4;
-        Java_com_takekazex_hypertweak_hook_NativeRules_nativeApplyRuleSwitchesV5;
     local:
         *;
 };

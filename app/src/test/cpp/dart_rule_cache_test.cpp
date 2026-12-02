@@ -75,6 +75,7 @@ extern "C" uintptr_t hypertweak_widget_stack_target_success;
 extern "C" uintptr_t hypertweak_widget_stack_target_reject;
 namespace hypertweak::native {
 void* NativeRuleCurrentDartHandle() { return reinterpret_cast<void*>(1); }
+void LogDebug(const char*, ...) {}
 void LogInfo(const char*, ...) {}
 void LogWarn(const char*, ...) {}
 void ProbeConfigChannel() {}

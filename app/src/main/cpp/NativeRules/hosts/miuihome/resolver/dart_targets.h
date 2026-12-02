@@ -170,9 +170,6 @@ bool VerifyFolderStackFrame(uintptr_t address);
 bool VerifyFolderStackIdentity(const Image&, uintptr_t address, const FolderStackLayout&);
 bool VerifyFolderStackReturn(uintptr_t address);
 bool VerifyFolderStackChildren(uintptr_t address, bool loop);
-bool VerifyDockUnlockLayout(const Image&, uintptr_t);
-struct DockTickLayout { uintptr_t site; int receiver, scale, y, value; };
-bool DecodeDockTickLayout(const Image&, uintptr_t, DockTickLayout*);
 
 struct NativeDockRefreshLayout {
     int32_t binding_frame_slot;

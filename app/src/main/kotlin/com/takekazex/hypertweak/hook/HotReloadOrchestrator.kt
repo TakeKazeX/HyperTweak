@@ -133,7 +133,6 @@ internal class HotReloadOrchestrator(
         if (state.ownsRuntimeSettings) settings.cancelReload()
         settings.preferenceRetryGeneration.incrementAndGet()
         HostContext.reset(module)
-        NativeRules.bindProcess(processName)
         ProcessLogging.bind()
         DebugLog.setProcessTag(processName)
         DebugLog.bindXposed(module)

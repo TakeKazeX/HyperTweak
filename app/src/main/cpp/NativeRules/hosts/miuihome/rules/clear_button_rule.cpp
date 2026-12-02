@@ -154,16 +154,8 @@ bool ClearButtonHiddenRequested() {
     return __atomic_load_n(&g_hidden, __ATOMIC_ACQUIRE) != 0u;
 }
 
-uint32_t ClearButtonHookHits() {
-    return __atomic_load_n(&hypertweak_clear_button_hits, __ATOMIC_RELAXED);
-}
-
 const char* ClearButtonRuleReason() {
     return __atomic_load_n(&g_reason, __ATOMIC_ACQUIRE);
-}
-
-uintptr_t ClearButtonTargetAddress() {
-    return __atomic_load_n(&g_target_address, __ATOMIC_ACQUIRE);
 }
 
 bool ApplyClearButtonRule(void* dart_handle) {

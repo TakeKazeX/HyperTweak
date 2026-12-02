@@ -338,11 +338,6 @@ int32_t FolderColumnsRequested() {
     return __atomic_load_n(&g_requested_columns, __ATOMIC_ACQUIRE);
 }
 
-uint32_t FolderColumnsHookHits() {
-    return __atomic_load_n(&hypertweak_folder_columns_hits,
-                           __ATOMIC_RELAXED);
-}
-
 const char* FolderColumnsRuleReason() {
     return __atomic_load_n(&g_reason, __ATOMIC_ACQUIRE);
 }

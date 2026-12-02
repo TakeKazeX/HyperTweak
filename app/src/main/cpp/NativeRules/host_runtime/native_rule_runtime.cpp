@@ -39,7 +39,6 @@ int64_t g_systemui_revision = 0;
 void* g_dart_handle = nullptr;
 uint32_t g_worker_state = 0u;
 int g_wakeup = -1;
-const char* volatile g_source = "waiting_for_systemui";
 bool g_runtime_initialized = false;
 uint32_t g_identity_pid = 0u;
 
@@ -98,7 +97,6 @@ bool Prepare() {
             if (DecodeNativeSettings(host.settings, host.setting_count, stored, &restored)) {
                 g_values = restored;
                 ApplySettings(restored);
-                __atomic_store_n(&g_source, "snapshot_restored", __ATOMIC_RELEASE);
                 LogInfo("native rules restored last Preferences snapshot");
             } else {
                 // Never fall back to older records: they predate this one.
@@ -117,7 +115,6 @@ bool Prepare() {
                 g_values = restored;
                 g_settings_dirty = true;
                 g_retire_legacy = true;
-                __atomic_store_n(&g_source, "snapshot_restored", __ATOMIC_RELEASE);
                 LogInfo("native rules restored last Preferences snapshot (migrated)");
             }
         }
@@ -223,7 +220,6 @@ void* Run(void*) {
     return nullptr;
 }
 }
-const char* NativeRuleRuntimeSource() { return __atomic_load_n(&g_source, __ATOMIC_ACQUIRE); }
 void MarkNativeRuntimeInitialized() {
     pthread_mutex_lock(&g_settings_lock);
     g_runtime_initialized = true;
@@ -276,7 +272,6 @@ bool ReceiveNativeRuleSettings(const NativeSettingValues& values, int64_t revisi
     g_systemui_revision = revision;
     g_received_settings = true;
     g_values = next;
-    __atomic_store_n(&g_source, revision > 0 ? "systemui_live" : "preferences_jni", __ATOMIC_RELEASE);
     if (changed) {
         g_settings_dirty = true;
         ApplySettings(next);

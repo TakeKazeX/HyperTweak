@@ -24,6 +24,13 @@ void LogLine(int priority, const char* format, va_list arguments) {
 
 }  // namespace
 
+void LogDebug(const char* format, ...) {
+    va_list arguments;
+    va_start(arguments, format);
+    LogLine(ANDROID_LOG_DEBUG, format, arguments);
+    va_end(arguments);
+}
+
 void LogInfo(const char* format, ...) {
     va_list arguments;
     va_start(arguments, format);

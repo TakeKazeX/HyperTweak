@@ -162,10 +162,6 @@ bool AssistantWidgetAllowedRequested() {
     return __atomic_load_n(&g_enabled, __ATOMIC_ACQUIRE) != 0u;
 }
 
-uint32_t AssistantWidgetHookHits() {
-    return __atomic_load_n(&hypertweak_assistant_widget_hits, __ATOMIC_RELAXED);
-}
-
 const char* AssistantWidgetRuleReason() {
     return __atomic_load_n(&g_reason, __ATOMIC_ACQUIRE);
 }

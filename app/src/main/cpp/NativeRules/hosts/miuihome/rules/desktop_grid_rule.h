@@ -22,7 +22,6 @@ bool PrepareDesktopGridLayout(void* handle);
 bool ApplyDesktopGridRule(void* handle);
 void PrepareDesktopGridStorage();
 void ResetDesktopGridAfterFork();
-const char* DesktopGridReason();
 struct DesktopGridDispatch {uintptr_t target=0,x1=0,x2=0,x3=0,x5=0,x4=0;};
 uintptr_t DesktopGridFrame(uintptr_t thread,uintptr_t heap,uintptr_t null,uintptr_t pool,uintptr_t grid,DesktopGridDispatch*);
 int DesktopGridStage();

@@ -8,7 +8,7 @@ The launcher native payload (`app/src/main/cpp/NativeRules/`): structure, struct
 
 ### Settings transport
 
-The launcher-side rule switches normally arrive from SystemUI, which reads complete remote `Preferences` snapshots and publishes an explicit `com.android.systemui.fsgesture` intent to `com.miui.home` with shared sender identity. `NativeRuleStatePublisher` performs finite replays at startup/settings changes/boot/unlock and closes its receiver and queued tasks on hot reload. The independent receiver-dispatch PLT hook captures and authenticates the actual SystemUI package and uid, schema and complete primitive payload before forwarding the borrowed Intent. After the original receiver returns it accepts the monotonic revision and applies cached rules without reading the consumed Intent. It preserves upstream's inline receiver and private-send hook ownership. Launcher JNI remains a fallback: the native HYOS launcher does not reliably execute the Java settings route.
+The launcher-side rule switches normally arrive from SystemUI, which reads complete remote `Preferences` snapshots and publishes an explicit `com.android.systemui.fsgesture` intent to `com.miui.home` with shared sender identity. `NativeRuleStatePublisher` performs finite replays at startup/settings changes/boot/unlock and closes its receiver and queued tasks on hot reload. The independent receiver-dispatch PLT hook captures and authenticates the actual SystemUI package and uid, schema and complete primitive payload before forwarding the borrowed Intent. After the original receiver returns it accepts the monotonic revision and applies cached rules without reading the consumed Intent. It preserves upstream's inline receiver and private-send hook ownership. The HYOS launcher is a native `hyos_spawner` child with no ART, so the module's Java never runs there: there is no JNI route, and the payload's persisted snapshot covers the time before the first carrier.
 
 ### Stacked-folder preview
 
@@ -76,7 +76,7 @@ Native files under `app/src/main/cpp/NativeRules/` are layered so a second Flutt
 | `platform/` | Logging, the LSPosed/LSPlt hook backend, `native_api.h`, the DE record store (`native_store.*`), `native_config.*` | `platform/` |
 | `dart/` | The structural engine: `dart_image.*`, `dart_target_spec.*`, `dart_object_model.h`, `dart_heap.h`. No Android headers; `tools/dart_probe` builds it on the desktop | `dart/` |
 | `host_runtime/` | Rule lifecycle and settings: `native_rule_runtime.*`, `native_rule_registry.h`, `native_settings.h`, `native_rule_events.h`, `native_rule_settings_dispatch.h`, `native_runtime_identity.h`, `dart_rule_support.*`, `dart_resolution_cache.*`, and the host-image interface `dart_host_image.h` | `platform/`, `dart/`, `host_runtime/` |
-| `hosts/miuihome/` | Everything launcher-specific: the entry TU, `jni_bridge.cpp`, `resolver/` (target specs, profiles, the upstream resolvers), `rules/` (rules, `*_target.inc`, `launcher_rule_table.cpp`), `runtime/` (process identity, mapped image, Dart state publisher/worker/observer, assembly hooks), `transport/` (Rust broadcast) | shared layers and itself; never another `hosts/<name>` |
+| `hosts/miuihome/` | Everything launcher-specific: the entry TU, `resolver/` (target specs, profiles, the upstream resolvers), `rules/` (rules, `*_target.inc`, `launcher_rule_table.cpp`), `runtime/` (process identity, mapped image, Dart state publisher/worker/observer, assembly hooks), `transport/` (Rust broadcast) | shared layers and itself; never another `hosts/<name>` |
 
 `tools/` and the root `exports.map` sit outside the layers. Includes are by basename through `-I`, so basenames must stay unique across the tree. `.github/scripts/check_architecture.py` enforces the include directions, unique basenames, no Android headers in `dart/`, and no `MiuiHome`/`miui_home` identifiers in shared layers (comments excepted; the `MiuiHomeHyosMadvise` log tag is allow-listed as an external contract). CMake and `app/src/test/cpp/native_test_paths.py` list the same include directories.
 
@@ -313,8 +313,8 @@ The OS4 Android-widget rule resolves a unique eligibility/serializer family from
 
 `dart_runtime_resolver.cpp` stays byte-identical to upstream `c4a39e0`.
 The optional NavLongPress selector preserves the native Dart action setting and
-replays the resolved frame/register contract; module JNI remains the sole writer
-of the contextual-search switch. Physical cancellation is observed before native
+replays the resolved frame/register contract; the settings table (`contextual_search`)
+remains the sole writer of the contextual-search switch. Physical cancellation is observed before native
 redirection, through the uniquely proved id/action/ack/manager dispatch graph.
 Saved event/receiver/token registers are decoded by operand role, including the
 current compiler's direct-self capture. The native Fn completes its own state;
@@ -439,7 +439,7 @@ Rule lifecycle:
 - Disable and reset only clear readiness, so an executing trampoline is never freed.
 - Fork clears readiness, and the next apply revalidates the owned patch bytes.
 - A rejected layout is not decoded again for the same image. Each failure reason is logged
-  once per change, and `nativeStatus` reports `workspaceLoop=<requested>/<reason>`.
+  once per change.
 
 The switch is `launcher_workspace_loop` (default off), carried as native option bit 25
 (settings schema 13, extra `hypertweak_rule_workspace_loop`, ledger slot 19). The left edge of
@@ -506,8 +506,7 @@ children. It skips any store whose write barrier would be needed, so any surpris
 stock Row. It then pops the frame as the stock tail does.
 
 The rule follows the workspace-loop lifecycle: worker preparation, apply-boundary install,
-disable as a readiness clear, and fork revalidation. `nativeStatus` reports
-`recentsHeader=<mode>/<reason>`.
+disable as a readiness clear, and fork revalidation.
 
 The switches are `launcher_recents_header_center`, `_hide_icon` and `_hide_title` (default
 off). Natively they are mode bits 0/1/2, carried in option bits 26–28 (settings schema 14,

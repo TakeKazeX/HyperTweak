@@ -167,11 +167,11 @@ bool ResolveDartSites(void* dart_handle, const dart::TargetSpec& spec,
     // First-resolve only (cache miss): the parsed segment table is what every
     // finder and every verify check is evaluated against, so a device that
     // disagrees with the offline probe must be diagnosed from it directly.
-    LogWarn("dart image ok base=%p span=0x%zx loads=%zu",
+    LogDebug("dart image ok base=%p span=0x%zx loads=%zu",
             static_cast<void*>(base), static_cast<size_t>(image.image_span),
             image.load_count);
     for (size_t index = 0u; index < image.load_count; ++index) {
-        LogWarn("dart load[%zu] start=0x%zx end=0x%zx flags=0x%x", index,
+        LogDebug("dart load[%zu] start=0x%zx end=0x%zx flags=0x%x", index,
                 static_cast<size_t>(image.loads[index].start),
                 static_cast<size_t>(image.loads[index].end),
                 image.loads[index].flags);

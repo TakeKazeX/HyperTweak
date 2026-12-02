@@ -87,9 +87,6 @@ bool IsAddImm(uint32_t instruction, uint8_t* rd, uint8_t* rn, uint32_t* imm,
 // `ldr xT, [xN, #imm12*8]`.
 bool IsLdrImm(uint32_t instruction, uint8_t* rt, uint8_t* rn, uint32_t* imm12);
 
-// `adrp xD, <page>` -- returns the page delta relative to the instruction page.
-bool IsAdrp(uint32_t instruction, uint8_t* rd, intptr_t* page_delta);
-
 // Dart AOT reaches its object pool through the PP register, not through PC
 // relative addressing: a build independent `add`/`ldr` pair such as
 //
@@ -156,11 +153,6 @@ bool MatchBytes(const Image& image, uintptr_t offset,
 // authoritative one.
 bool CountBytes(const Image& image, uintptr_t begin, uintptr_t end,
                 const BytePattern& pattern, uint32_t* matches);
-
-// Counts matches across every executable segment. `range_out_begin`/`end_begin`
-// report the scanned range for diagnostics.
-bool CountBytesInExecutable(const Image& image, const BytePattern& pattern,
-                            uint32_t* matches);
 
 // Convenience for the common 'exactly one candidate' rule. On anything other than
 // exactly one match, `out_offset` is left untouched and `candidate_count`

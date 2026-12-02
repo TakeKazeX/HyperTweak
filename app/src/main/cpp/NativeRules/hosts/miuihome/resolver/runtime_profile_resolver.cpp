@@ -1876,58 +1876,6 @@ bool ResolveSideBoundaryProfile(const uint8_t *base, void *app_entry_point,
         return true;
     }
 
-    bool ResolveContextualSearchOverlay(
-            const uint8_t *base,
-            const miui_home_profiles::LauncherProfile *base_profile,
-            ResolutionStorage *storage,
-            ResolutionDiagnostics *diagnostics) {
-        if (base == nullptr || base_profile == nullptr || storage == nullptr ||
-                diagnostics == nullptr) {
-            return false;
-        }
-        memset(storage, 0, sizeof(*storage));
-        memset(diagnostics, 0, sizeof(*diagnostics));
-        diagnostics->stage = ResolveStage::kParsingElf;
-
-        ElfView view{};
-        if (!ParseElf(base, &view)) {
-            diagnostics->stage = ResolveStage::kRejectedElf;
-            return false;
-        }
-        diagnostics->stage = ResolveStage::kResolvingImports;
-        RequiredImports imports{};
-        if (!ResolveImports(view, &imports) ||
-                !ResolveContextualImports(view, &imports)) {
-            diagnostics->stage = ResolveStage::kRejectedImports;
-            return false;
-        }
-
-        diagnostics->stage = ResolveStage::kResolvingContextualSearch;
-        uintptr_t handler = 0u;
-        uintptr_t invoke = 0u;
-        if (!ResolveContextualSearch(view, imports, &handler, &invoke,
-                diagnostics)) {
-            return false;
-        }
-        memcpy(storage->contextual_long_press_prologue, base + handler,
-                kContextualPrologueSize);
-        memcpy(storage->contextual_search_invoke_prologue, base + invoke,
-                kContextualPrologueSize);
-        storage->profile = *base_profile;
-        storage->profile.contextual_long_press_handler_offset = handler;
-        storage->profile.contextual_long_press_handler_prologue =
-                storage->contextual_long_press_prologue;
-        storage->profile.contextual_long_press_handler_prologue_size =
-                kContextualPrologueSize;
-        storage->profile.contextual_search_invoke_offset = invoke;
-        storage->profile.contextual_search_invoke_prologue =
-                storage->contextual_search_invoke_prologue;
-        storage->profile.contextual_search_invoke_prologue_size =
-                kContextualPrologueSize;
-        diagnostics->stage = ResolveStage::kComplete;
-        return true;
-    }
-
     namespace {
 
         // Rust fmt template of SfAnim::start_animation's entry log: literals

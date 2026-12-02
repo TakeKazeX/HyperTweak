@@ -66,7 +66,6 @@ bool Intact(){if(!ready)return false;for(const auto& h:hooks)if(!h.target||memcm
 int DesktopGridRequested(){pthread_mutex_lock(&lock);Unlock unlock;return requested;}
 int DesktopGridStage(){pthread_mutex_lock(&lock);Unlock unlock;return stage;}
 int DesktopGridObserved(){pthread_mutex_lock(&lock);Unlock unlock;return observed;}
-const char* DesktopGridReason(){pthread_mutex_lock(&lock);Unlock unlock;return reason;}
 bool DesktopGridGeometryActive(){return __atomic_load_n(&hypertweak_grid_geometry,__ATOMIC_ACQUIRE)!=0;}
 void RequestDesktopGridReload(){__atomic_store_n(&layout_reload_pending,true,__ATOMIC_RELEASE);}
 void SetDesktopGridBridgeWanted(bool wanted){__atomic_store_n(&bridge_wanted,wanted,__ATOMIC_RELEASE);}

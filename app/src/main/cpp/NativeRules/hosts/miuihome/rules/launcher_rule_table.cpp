@@ -367,24 +367,4 @@ extern "C" const char* HyperTweakNativeStorePackage() {
 
 namespace hypertweak::native {
 
-// The launcher-Java JNI fallback (NativeRules.applyRuleSwitches*). Keys it does
-// not carry take their defaults, as the positional call always passed them.
-void UpdateNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, bool assistant_widgets,
-                              bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options,
-                              int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode) {
-    NativeSettingValues values{};
-    Put(&values, kHideClear, hidden);
-    Put(&values, kFolderColumns, ValidColumns(columns) ? columns : 3);
-    Put(&values, kContextualSearch, contextual_search);
-    Put(&values, kAssistantWidgets, assistant_widgets);
-    Put(&values, kRecentsHaptic, recents_haptic);
-    Put(&values, kFolderStack, folder_stack);
-    Put(&values, kWidgetStack, widget_stack);
-    Put(&values, kXiaoaiOptions, xiaoai_options);
-    Put(&values, kIconPercent, icon_percent);
-    Put(&values, kDesktopGrid, desktop_grid);
-    Put(&values, kIconThemeMode, icon_theme_mode);
-    (void)ReceiveNativeRuleSettings(values, 0);
-}
-
 }  // namespace hypertweak::native

@@ -20,8 +20,6 @@ int32_t FolderColumnsRequested();
 // guards as needed, plus the owning-Dart-thread late-static synchronization.
 bool ApplyFolderColumnsRule(void* dart_handle = nullptr);
 
-// Number of times the replacement getter has been entered since installation.
-uint32_t FolderColumnsHookHits();
 
 // Static reason for the last apply attempt.
 const char* FolderColumnsRuleReason();

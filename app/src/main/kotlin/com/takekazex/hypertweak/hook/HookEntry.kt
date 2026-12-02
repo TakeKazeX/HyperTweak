@@ -39,15 +39,12 @@ class HookEntry : XposedModule() {
         try {
             settings.preferenceRetryGeneration.incrementAndGet()
             HostContext.reset(this)
-            NativeRules.bindProcess(state.processName)
             ProcessLogging.bind()
             DebugLog.setProcessTag(state.processName)
             DebugLog.bindXposed(this)
             settings.initPreferences()
             DebugLog.ensureSession()
             DebugLog.d("HookEntry", "module loaded process=${state.processName} isSystemServer=${state.isSystemServer}")
-            // Status inspection is passive; only launcher rule publication may bind the JNI bridge.
-            DebugLog.d("NativeRules", NativeRules.describe())
             settings.publishNativeRuleSwitches()
         } catch (t: Throwable) {
             DebugLog.e("HookEntry", "module load handling failed", t)
@@ -117,12 +114,6 @@ class HookEntry : XposedModule() {
             )
 
             dispatcher.handlePackageReadyContext(param.packageName, param.classLoader)
-            if (state.processName == ProcessSettings.LAUNCHER_PACKAGE) {
-                // The early daemon binding may have failed before package readiness.
-                if (!settings.hasPreferencesSource) settings.tryInitPreferences()
-                settings.publishNativeRuleSwitches()
-            }
-
             if (param.packageName == "com.android.systemui") {
                 val appContext = state.packageStates[param.packageName]?.appContext
                     ?: HostContext.appContextOrNull

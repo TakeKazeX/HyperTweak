@@ -29,14 +29,10 @@ bool ApplyClearButtonRule(void* dart_handle = nullptr);
 // True when the desired state is "hidden".
 bool ClearButtonHiddenRequested();
 
-// Number of times the patched function has been entered since installation.
-uint32_t ClearButtonHookHits();
 
 // Why the last apply attempt did not reach the desired state. A static string.
 const char* ClearButtonRuleReason();
 
-// Runtime address of the patched function, or 0 while it is unresolved.
-uintptr_t ClearButtonTargetAddress();
 
 // Gives the rule the same library-load boundary used by the upstream native
 // payload.

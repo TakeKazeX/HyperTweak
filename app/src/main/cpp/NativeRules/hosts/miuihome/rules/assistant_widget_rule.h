@@ -5,7 +5,6 @@ namespace hypertweak::native {
 void SetAssistantWidgetAllowed(bool allowed);
 bool AssistantWidgetAllowedRequested();
 bool ApplyAssistantWidgetRule(void* handle = nullptr);
-uint32_t AssistantWidgetHookHits();
 const char* AssistantWidgetRuleReason();
 uintptr_t AssistantWidgetTargetAddress();
 void OnAssistantWidgetLibraryLoaded(const char* name, void* handle);

@@ -5,7 +5,6 @@ namespace {
 struct ThemeValue {
  enum Kind { Unknown, Owner, Field, Value, Pool, Call, Statics, Boolean, Changed } kind=Unknown;
  uintptr_t a=0,b=0;
- bool operator==(const ThemeValue& other)const{return kind==other.kind&&a==other.a&&b==other.b;}
 };
 struct ThemeEvent {uintptr_t pc=0,target=0;ThemeValue args[7]{};};
 struct ThemeCompare {uintptr_t branch=0;ThemeValue left{},right{},destination_left{},destination_right{};};

@@ -150,9 +150,9 @@ receiver consuming its Intent and ensures capture precedes forwarding.
 
 ## Native launcher rules
 
-Standalone native compiler commands must include the NativeRules root plus its `bridge`,
-`resolver`, `rules`, `runtime`, `support` and `transport` subdirectories; Python runners
-share these explicit flags via `app/src/test/cpp/native_test_paths.py`.
+Standalone native compiler commands must include the NativeRules root plus `platform`, `dart`,
+`host_runtime`, `hosts/miuihome` and its `resolver`, `rules`, `runtime` and `transport`
+subdirectories; Python runners share these explicit flags via `app/src/test/cpp/native_test_paths.py`.
 Portable native ownership/IPC/transport checks run through
 `python3 app/src/test/cpp/run_portable_native_tests.py` (ASan/UBSan, no target artifacts).
 Linux CI adds `--include-linux-worker` for eventfd/fork/remap tests. On macOS use

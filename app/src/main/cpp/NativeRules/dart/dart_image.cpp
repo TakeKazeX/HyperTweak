@@ -285,19 +285,6 @@ bool IsLdrImm(uint32_t instruction, uint8_t* rt, uint8_t* rn, uint32_t* imm12) {
     return true;
 }
 
-bool IsAdrp(uint32_t instruction, uint8_t* rd, intptr_t* page_delta) {
-    if ((instruction & 0x9f000000u) != 0x90000000u) return false;
-    int64_t immediate =
-            static_cast<int64_t>(((instruction >> 5u) & 0x7ffffu) << 2u |
-                                 ((instruction >> 29u) & 0x3u));
-    if ((immediate & (int64_t{1} << 20u)) != 0) {
-        immediate -= int64_t{1} << 21u;
-    }
-    if (rd != nullptr) *rd = static_cast<uint8_t>(instruction & 0x1fu);
-    if (page_delta != nullptr) *page_delta = static_cast<intptr_t>(immediate);
-    return true;
-}
-
 bool DecodePoolRef(uint32_t add_instruction, uint32_t ldr_instruction,
                    PoolRef* output) {
     uint8_t add_rd = 0u;
@@ -402,26 +389,6 @@ bool CountBytes(const Image& image, uintptr_t begin, uintptr_t end,
         ++found;
     }
     if (matches != nullptr) *matches = found;
-    return true;
-}
-
-bool CountBytesInExecutable(const Image& image, const BytePattern& pattern,
-                            uint32_t* matches) {
-    if (matches != nullptr) *matches = 0u;
-    if (pattern.bytes == nullptr || pattern.size == 0u) return false;
-    uint32_t total = 0u;
-    for (size_t index = 0u; index < image.load_count; ++index) {
-        const LoadSegment& load = image.loads[index];
-        if ((load.flags & kFlagExec) == 0u) continue;
-        if (load.end - load.start < pattern.size) continue;
-        uint32_t local = 0u;
-        if (!CountBytes(image, load.start, load.end, pattern, &local)) {
-            return false;
-        }
-        if (UINT32_MAX - total < local) return false;
-        total += local;
-    }
-    if (matches != nullptr) *matches = total;
     return true;
 }
 

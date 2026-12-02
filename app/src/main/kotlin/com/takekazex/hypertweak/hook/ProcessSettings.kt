@@ -1,13 +1,11 @@
 package com.takekazex.hypertweak.hook
 
-import com.takekazex.hypertweak.hook.preferences.LauncherDesktopPrefs
 import android.content.Context
 import android.content.SharedPreferences
 import com.takekazex.hypertweak.hook.bootstrap.RuntimeSettingsParticipants
 import com.takekazex.hypertweak.hook.bootstrap.SystemUiSettingsHost
 import com.takekazex.hypertweak.hook.nativebridge.NativeRuleStatePublisher
 import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsGroups
-import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsStore
 import com.takekazex.hypertweak.hook.runtime.settings.SettingsReloadDispatcher
 import com.takekazex.hypertweak.settings.contract.AppSettingsKeys
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -28,13 +26,6 @@ internal class ProcessSettings(
     private val refreshIme: () -> Boolean
 ) {
     companion object {
-        /**
-         * The launcher process. It carries no dex of its own for the module's hooks, but it is in
-         * the declared scope so LSPosed injects both the native payload (which owns the Dart
-         * rules) and this module's Java (which is the only side able to read the preferences).
-         */
-        const val LAUNCHER_PACKAGE = "com.miui.home"
-
         /** Bounded retry window for the transient daemon remote-preferences outage. */
         private const val MAX_PREFS_INIT_RETRIES = 4
         private const val PREFS_RETRY_DELAY_MS = 500L
@@ -127,7 +118,6 @@ internal class ProcessSettings(
     fun closeReceiver() = runtimeSettingsReceiver.close()
 
     @Volatile private var runtimePreferencesSource: SharedPreferences? = null
-    @Volatile private var remoteSettingsReady = false
     val hasPreferencesSource: Boolean get() = runtimePreferencesSource != null
     // Legacy keys outside the committed registry still arrive through the daemon listener.
     // Coalesce remove/put notifications so a callback never polls an incomplete backend rewrite.
@@ -168,7 +158,6 @@ internal class ProcessSettings(
 
     /** First step of retirement: stop remote-settings use and invalidate pending prefs retries. */
     fun markRetired() {
-        remoteSettingsReady = false
         preferenceRetryGeneration.incrementAndGet()
     }
 
@@ -213,13 +202,9 @@ internal class ProcessSettings(
     }
 
     /**
-     * Hands the launcher-side rule switches to the payload, in the launcher process only.
-     *
-     * `NativeRuleConfig` publishes the same values as a file in the module's shared media
-     * directory, but that file is unreadable from here: the launcher is a `platform_app_36`
-     * process with an ordinary app uid, is neither the file's owner nor in its `media_rw` group,
-     * and scoped storage refuses it. The module's Java is injected into the launcher as well, so
-     * this call is what actually reaches the rules — see [NativeRules.applyRuleSwitches].
+     * Publishes the launcher-side rule settings from SystemUI. The HYOS launcher process is a
+     * native `hyos_spawner` child with no ART, so the module's Java never runs there; SystemUI's
+     * broadcast carrier is the only channel, and the payload persists the last snapshot itself.
      */
     fun publishNativeRuleSwitches() {
         // An unavailable daemon must not overwrite the last good native snapshot
@@ -231,18 +216,6 @@ internal class ProcessSettings(
             val publisher = nativePublisher() ?: return
             if (context != null) { publisher.attach(context); runtimeSettingsReceiver.attach(context) }
             publisher.publish()
-            return
-        }
-        if ((!remoteSettingsReady && !RuntimeSettingsStore.owns(PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION)) || processName != LAUNCHER_PACKAGE) return
-        runCatching {
-            NativeRules.applyRuleSwitches(
-                hideRecentsClearButton = Preferences.getBoolean(PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON, false),
-                openedFolderColumns = LauncherDesktopPrefs.openedFolderColumns(),
-                contextualSearchLongPress = Preferences.getBoolean(PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS, false),
-                assistantWidgets = Preferences.getBoolean(PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT, false)
-            )
-        }.onFailure { t ->
-            DebugLog.w("HookEntry", "native rule switch publish failed", t)
         }
     }
 
@@ -255,10 +228,8 @@ internal class ProcessSettings(
             bindPreferencesListener(remotePrefs)
             requestReload(state.runtimeGroups)
             DebugLog.d("HookEntry", "processName=$processName loaded remotePrefs groups=${state.runtimeGroups}")
-            remoteSettingsReady = true
             true
         } catch (t: Throwable) {
-            remoteSettingsReady = false
             Preferences.noteRemoteBackendUnavailable()
             DebugLog.e("HookEntry", "failed to init Preferences (remote channel unavailable; using cache fallback)", t)
             false
