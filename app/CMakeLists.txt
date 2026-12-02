@@ -164,7 +164,9 @@ set_target_properties(${HYPERTWEAK_NATIVE_TARGET} PROPERTIES
     LINK_DEPENDS "${HYPERTWEAK_NATIVE_DIR}/exports.map"
 )
 
-# Persisted offsets are invalidated on module version changes as well as AOT identity.
+# HYPERTWEAK_DART_CACHE_KEY hashes the native sources (see app/build.gradle.kts). Persisted Dart
+# offsets are invalidated when it changes, as well as on AOT identity.
 target_compile_definitions(${HYPERTWEAK_NATIVE_TARGET} PRIVATE
     HYPERTWEAK_NATIVE_VERSION=${HYPERTWEAK_NATIVE_VERSION}
+    HYPERTWEAK_DART_CACHE_KEY=${HYPERTWEAK_DART_CACHE_KEY}
 )

@@ -183,7 +183,7 @@ bool ResolveDartSites(void* dart_handle, const dart::TargetSpec& spec,
     snprintf(cache_name, sizeof(cache_name), "%s.cache", spec.id);
     const bool exists = ReadNativeRecord(cache_name, &record, sizeof(record));
     const bool restored = exists && DecodeDartCache(image, spec, build_id,
-                                HYPERTWEAK_NATIVE_VERSION, record, &result);
+                                HYPERTWEAK_DART_CACHE_KEY, record, &result);
     if (restored) {
         LogInfo("dart persistent cache restored: %s", spec.id);
     } else {
@@ -192,7 +192,7 @@ bool ResolveDartSites(void* dart_handle, const dart::TargetSpec& spec,
             LogInfo("dart persistent cache invalidated: %s", spec.id);
         }
         result = dart::ResolveTarget(image, spec);
-        if (EncodeDartCache(image, spec, build_id, HYPERTWEAK_NATIVE_VERSION,
+        if (EncodeDartCache(image, spec, build_id, HYPERTWEAK_DART_CACHE_KEY,
                             result, &record)) {
             LogInfo("dart persistent cache saved: %s success=%d", spec.id,
                     WriteNativeRecord(cache_name, &record, sizeof(record)) ? 1 : 0);

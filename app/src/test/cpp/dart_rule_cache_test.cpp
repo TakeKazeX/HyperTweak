@@ -147,29 +147,29 @@ int main(int argc, char** argv) {
     }
     assert(found.resolved && found.verified);
     DartCacheRecord record{};
-    assert(EncodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, found, &record));
+    assert(EncodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, found, &record));
     dart::TargetResult restored{};
-    assert(DecodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, record, &restored));
+    assert(DecodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, record, &restored));
     assert(restored.site_count == found.site_count);
     for (size_t i = 0u; i < found.site_count; ++i) assert(restored.sites[i].offset == found.sites[i].offset);
-    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION + 1u, record, &restored));
+    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY + 1u, record, &restored));
     identity[16] ^= 1u;
-    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, record, &restored));
+    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, record, &restored));
     identity[16] ^= 1u;
     auto corrupt = record;
     corrupt.offsets[0] ^= 4u;
-    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, corrupt, &restored));
+    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, corrupt, &restored));
     assert(!DecodeDartCache(image, dart::kRecentsClearButtonTarget, identity,
-                            HYPERTWEAK_NATIVE_VERSION, record, &restored));
+                            HYPERTWEAK_DART_CACHE_KEY, record, &restored));
     snapshot[found.sites[0].offset] ^= 1u;
-    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, record, &restored));
+    assert(!DecodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, record, &restored));
     snapshot[found.sites[0].offset] ^= 1u;
     auto invalid = found;
     invalid.sites[0].offset = image.image_span;
-    assert(!EncodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, invalid, &corrupt));
+    assert(!EncodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, invalid, &corrupt));
     invalid = found;
     invalid.resolved = false;
-    assert(!EncodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, invalid, &corrupt));
+    assert(!EncodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, invalid, &corrupt));
 
     // Input must not perform discovery; settling readiness is retried later.
     DartResolution resolution{};
@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
     DartCacheRecord rewritten{};
     assert(ReadNativeRecord("folder_columns.cache", &rewritten, sizeof(rewritten)));
     assert(dart::ParseImage(snapshot.data(), &image));
-    assert(DecodeDartCache(image, spec, identity, HYPERTWEAK_NATIVE_VERSION, rewritten, &restored));
+    assert(DecodeDartCache(image, spec, identity, HYPERTWEAK_DART_CACHE_KEY, rewritten, &restored));
     // A transient incomplete target is not persisted as an unsupported version.
     snapshot[found.sites[0].offset] ^= 1u;
     identity[18] ^= 1u;

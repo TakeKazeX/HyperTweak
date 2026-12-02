@@ -39,14 +39,14 @@ bool ValidDartCacheIdentity(const uint8_t* identity) {
     return identity != nullptr && memcmp(identity, header, sizeof(header)) == 0;
 }
 bool EncodeDartCache(const dart::Image& image, const dart::TargetSpec& spec,
-                     const uint8_t* identity, uint32_t module_version,
+                     const uint8_t* identity, uint32_t code_key,
                      const dart::TargetResult& result, DartCacheRecord* record) {
     if (record == nullptr || !ValidDartCacheIdentity(identity) || !result.resolved ||
         spec.site_count == 0u || spec.site_count > kCachedSiteCount ||
         result.site_count != spec.site_count) return false;
     *record = DartCacheRecord{};
     record->schema = kDartCacheSchema;
-    record->module_version = module_version;
+    record->code_key = code_key;
     record->spec_hash = SpecHash(spec);
     memcpy(record->identity, identity, kDartIdentitySize);
     record->image_span = image.image_span;
@@ -61,11 +61,11 @@ bool EncodeDartCache(const dart::Image& image, const dart::TargetSpec& spec,
     return true;
 }
 bool DecodeDartCache(const dart::Image& image, const dart::TargetSpec& spec,
-                     const uint8_t* identity, uint32_t module_version,
+                     const uint8_t* identity, uint32_t code_key,
                      const DartCacheRecord& record, dart::TargetResult* result) {
     if (!ValidDartCacheIdentity(identity) || result == nullptr || spec.site_count == 0u ||
         spec.site_count > kCachedSiteCount || record.schema != kDartCacheSchema ||
-        record.module_version != module_version || record.spec_hash != SpecHash(spec) ||
+        record.code_key != code_key || record.spec_hash != SpecHash(spec) ||
         record.image_span != image.image_span || record.site_count != spec.site_count ||
         memcmp(record.identity, identity, kDartIdentitySize) != 0 ||
         record.checksum != Hash(&record, offsetof(DartCacheRecord, checksum))) return false;

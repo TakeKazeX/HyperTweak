@@ -10,7 +10,7 @@ constexpr size_t kCachedSiteCount = 8u;
 constexpr size_t kCachedEvidenceSize = 32u;
 struct DartCacheRecord {
     uint32_t schema;
-    uint32_t module_version;
+    uint32_t code_key;
     uint64_t spec_hash;
     uint8_t identity[kDartIdentitySize];
     uint64_t image_span;
@@ -21,9 +21,9 @@ struct DartCacheRecord {
 };
 bool ValidDartCacheIdentity(const uint8_t* identity);
 bool EncodeDartCache(const dart::Image& image, const dart::TargetSpec& spec,
-                     const uint8_t* identity, uint32_t module_version,
+                     const uint8_t* identity, uint32_t code_key,
                      const dart::TargetResult& result, DartCacheRecord* record);
 bool DecodeDartCache(const dart::Image& image, const dart::TargetSpec& spec,
-                     const uint8_t* identity, uint32_t module_version,
+                     const uint8_t* identity, uint32_t code_key,
                      const DartCacheRecord& record, dart::TargetResult* result);
 }

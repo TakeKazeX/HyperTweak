@@ -1,6 +1,7 @@
 import java.io.FileInputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.Properties
 
@@ -23,6 +24,13 @@ android {
     // first release whose platform list covers API 37; older NDKs clamp the
     // payload's minSdk 36 down to their newest platform (35).
     ndkVersion = "30.0.16138531"
+
+    // Keys the launcher payload's persisted Dart target offsets. It changes with any native source
+    // edit (structural finders are code, so spec data alone cannot tell), and not with Kotlin-only
+    // commits, so those no longer force every launcher to rescan libapp.so after an update.
+    val nativeSourceKey = providers.of(NativeSourceKey::class) {
+        parameters.root.set(layout.projectDirectory.dir("src/main/cpp/NativeRules"))
+    }
 
     defaultConfig {
         applicationId = "com.takekazex.hypertweak"
@@ -80,6 +88,7 @@ android {
                 // process must not need an extra shared runtime from the APK.
                 arguments.add("-DANDROID_STL=c++_static")
                 arguments.add("-DHYPERTWEAK_NATIVE_VERSION=${explicitVersionCode ?: commitCount}")
+                arguments.add("-DHYPERTWEAK_DART_CACHE_KEY=${nativeSourceKey.get()}")
                 targets.add("hypertweak_native")
             }
         }
@@ -338,3 +347,27 @@ creditedLibraries.forEach { (field, coordinate) ->
 }
 // No longer a dependency: hook/base/HookDsl.kt is ported from this EzHookTool release.
 android.defaultConfig.buildConfigField("String", "CREDIT_EZHOOKTOOL_VERSION", "\"1.3.1\"")
+
+abstract class NativeSourceKey : ValueSource<String, NativeSourceKey.Params> {
+    interface Params : ValueSourceParameters {
+        val root: DirectoryProperty
+    }
+
+    override fun obtain(): String {
+        val root = parameters.root.get().asFile
+        val digest = MessageDigest.getInstance("SHA-256")
+        root.walkTopDown()
+            .filter { it.isFile && it.extension in setOf("cpp", "h", "inc", "S", "map") }
+            .map { it.relativeTo(root).invariantSeparatorsPath to it }
+            .sortedBy { it.first }
+            .forEach { (path, file) ->
+                digest.update(path.toByteArray())
+                digest.update(0)
+                digest.update(file.readBytes())
+                digest.update(0)
+            }
+        val hash = digest.digest()
+        val key = (0 until 4).fold(0L) { value, index -> (value shl 8) or (hash[index].toLong() and 0xff) }
+        return "${key}u"
+    }
+}
