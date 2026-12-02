@@ -2,9 +2,12 @@
 //
 // The launcher's (com.miui.home) native rules, as the shared runtime sees them.
 // Lifecycle dispatch (prepare, apply, pending check, maintenance, library-load,
-// config refresh, post-fork resets) comes only from here. Settings still reach
-// each rule through the runtime's own Set* calls.
+// config refresh, post-fork resets) and settings (wire extras, validation,
+// persistence ids, legacy migration) come only from here.
 #include "native_rule_registry.h"
+#include "native_rule_runtime.h"
+#include "native_rule_settings_record.h"
+#include "native_store.h"
 
 #include "assistant_widget_rule.h"
 #include "badge_color_rule.h"
@@ -16,6 +19,7 @@
 #include "folder_columns_rule.h"
 #include "folder_launch_close_rule.h"
 #include "folder_stack_rule.h"
+#include "icon_scale_policy.h"
 #include "icon_scale_rule.h"
 #include "icon_theme_rule.h"
 #include "launcher_margin_rule.h"
@@ -27,8 +31,150 @@
 #include "workspace_loop_rule.h"
 #include "xiaoai_gesture_rule.h"
 
+extern "C" void HyperTweakSetContextualSearchLongPress(bool enabled);
+
 namespace hypertweak::native {
 namespace {
+
+// ---- Settings -------------------------------------------------------------
+//
+// Ids are permanent and persisted; never reuse one. 12 is retired (automatic
+// night refresh, legacy option bit 21). Extra names and types are the SystemUI
+// wire format (NativeRuleStatePublisher) and must not change independently.
+enum LauncherSettingId : uint16_t {
+    kHideClear = 1, kFolderColumns = 2, kContextualSearch = 3, kAssistantWidgets = 4,
+    kRecentsHaptic = 5, kFolderStack = 6, kWidgetStack = 7, kXiaoaiOptions = 8,
+    kIconPercent = 9, kDesktopGrid = 10, kIconThemeMode = 11, /* 12 retired */
+    kNativePadDock = 13, kSmallWindowMenu = 14, kShareAppMenu = 15, kWorkspaceLoop = 16,
+    kRecentsHeader = 17, kBadgeColor = 18, kFolderLaunchClose = 19, kDockGlass = 20,
+    kLayoutMargins = 21,
+};
+
+constexpr bool ValidColumns(int32_t value) { return value >= 3 && value <= 5; }
+constexpr bool ValidThemeMode(int32_t value) { return value >= 0 && value <= 4; }
+constexpr bool ValidHeaderMode(int32_t value) {
+    return value >= 0 && value <= static_cast<int32_t>(kRecentsHeaderMask);
+}
+bool ValidPercent(int32_t value) { return ValidIconPercent(value); }
+bool ValidGrid(int32_t value) { return ValidDesktopGrid(value); }
+bool ValidGlass(int32_t value) { return ValidNativeDockGlassGeometry(value); }
+bool ValidMargins(int32_t value) { return ValidLauncherLayoutMargins(value); }
+
+void ApplyLayoutMargins(int32_t value) {
+    const auto packed = static_cast<uint32_t>(value);
+    SetLauncherMargins(LauncherLayoutTop(packed), LauncherLayoutBottom(packed));
+    // Live changes reach the host through a GridController reload on the frame bridge.
+    SetDesktopGridBridgeWanted(packed != 0u);
+}
+
+using T = NativeSettingType;
+using I = NativeInvalidSetting;
+// Apply order. Margins stay last: they toggle the grid bridge.
+constexpr NativeSettingSpec kSettings[] = {
+    {kHideClear, "hide_clear", "hypertweak_rule_hide_clear", T::kBool, true, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetClearButtonHidden(v != 0); }},
+    {kFolderColumns, "folder_columns", "hypertweak_rule_folder_columns", T::kInt32, true, 3, ValidColumns, I::kRejectSnapshot,
+     [](int32_t v) { SetFolderColumns(v); }},
+    {kContextualSearch, "contextual_search", "hypertweak_rule_contextual_search", T::kBool, true, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { HyperTweakSetContextualSearchLongPress(v != 0); }},
+    {kAssistantWidgets, "assistant_widgets", "hypertweak_rule_assistant_widgets", T::kBool, true, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetAssistantWidgetAllowed(v != 0); }},
+    {kRecentsHaptic, "recents_haptic", "hypertweak_rule_recents_haptic", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetRecentsHapticEnabled(v != 0); }},
+    {kFolderStack, "folder_stack", "hypertweak_rule_folder_stack", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetFolderStackEnabled(v != 0); }},
+    {kWidgetStack, "widget_stack", "hypertweak_rule_widget_stack", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetAndroidWidgetStackEnabled(v != 0); }},
+    {kXiaoaiOptions, "xiaoai_options", "hypertweak_rule_xiaoai_options", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetXiaoaiGestureOptionsEnabled(v != 0); }},
+    {kIconPercent, "icon_percent", "hypertweak_rule_icon_percent", T::kInt32, false, -1, ValidPercent, I::kRejectSnapshot,
+     [](int32_t v) { SetDesktopIconPercent(v); }},
+    {kDesktopGrid, "desktop_grid", "hypertweak_rule_desktop_grid", T::kInt32, false, 0, ValidGrid, I::kRejectSnapshot,
+     [](int32_t v) { SetDesktopGrid(v); }},
+    {kIconThemeMode, "icon_theme_mode", "hypertweak_rule_icon_theme_mode", T::kInt32, false, 0, ValidThemeMode, I::kRejectSnapshot,
+     [](int32_t v) { SetIconTheme(v); }},
+    {kNativePadDock, "native_pad_dock", "hypertweak_rule_native_pad_dock", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetNativeDockEnabled(v != 0); }},
+    {kSmallWindowMenu, "small_window_menu", "hypertweak_rule_small_window_menu", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetLauncherSmallWindowEnabled(v != 0); }},
+    {kShareAppMenu, "share_app_menu", "hypertweak_rule_share_app_menu", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetLauncherShareAppEnabled(v != 0); }},
+    {kWorkspaceLoop, "workspace_loop", "hypertweak_rule_workspace_loop", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetWorkspaceLoopEnabled(v != 0); }},
+    {kRecentsHeader, "recents_header", "hypertweak_rule_recents_header", T::kInt32, false, 0, ValidHeaderMode, I::kRejectSnapshot,
+     [](int32_t v) { SetRecentsHeaderMode(static_cast<uint32_t>(v)); }},
+    {kBadgeColor, "badge_color", "hypertweak_rule_badge_color", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetBadgeColorEnabled(v != 0); }},
+    {kFolderLaunchClose, "folder_launch_close", "hypertweak_rule_folder_launch_close", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetFolderLaunchCloseEnabled(v != 0); }},
+    // Absent or malformed geometry is the default, never a partial update.
+    {kDockGlass, "dock_glass", "hypertweak_rule_dock_glass", T::kInt32, false,
+     static_cast<int32_t>(kNativeDockGlassDefault), ValidGlass, I::kUseDefault,
+     [](int32_t v) { (void)SetNativeDockGlassGeometry(static_cast<uint32_t>(v)); }},
+    {kLayoutMargins, "layout_margins", "hypertweak_rule_layout_margins", T::kInt32, false, 0, ValidMargins, I::kUseDefault,
+     ApplyLayoutMargins},
+};
+constexpr size_t kSettingCount = sizeof(kSettings) / sizeof(kSettings[0]);
+
+constexpr size_t SettingIndex(uint16_t id) {
+    for (size_t index = 0u; index < kSettingCount; ++index) {
+        if (kSettings[index].id == id) return index;
+    }
+    return kMaxNativeSettings;
+}
+void Put(NativeSettingValues* values, uint16_t id, int32_t value) {
+    const size_t index = SettingIndex(id);
+    if (index >= kSettingCount) return;
+    values->value[index] = value;
+    values->present |= 1u << index;
+}
+
+// Schema <= 16 payloads kept three records: "settings" (hidden, columns and an
+// options word), "dock_glass" and "layout_margins". Each restores on its own.
+bool RestoreLegacySettings(NativeSettingValues* values) {
+    NativeRuleSettingsRecord record{};
+    bool migrated = false;
+    const bool snapshot = ReadNativeRecord("settings", &record, sizeof(record)) &&
+                          RestoreNativeRuleSettings(&record, &migrated);
+    if (snapshot) {
+        const uint32_t options = record.options;
+        Put(values, kHideClear, record.hidden != 0u);
+        Put(values, kFolderColumns, record.columns);
+        Put(values, kContextualSearch, (options & 1u) != 0u);
+        Put(values, kAssistantWidgets, (options & 2u) != 0u);
+        Put(values, kRecentsHaptic, (options & 4u) != 0u);
+        Put(values, kFolderStack, (options & 8u) != 0u);
+        Put(values, kWidgetStack, (options & 16u) != 0u);
+        Put(values, kXiaoaiOptions, (options & 32u) != 0u);
+        Put(values, kIconPercent, static_cast<int32_t>((options >> 6u) & 255u) - 1);
+        Put(values, kDesktopGrid, static_cast<int32_t>((options >> 14u) & 15u));
+        Put(values, kIconThemeMode, static_cast<int32_t>((options >> 18u) & 7u));
+        Put(values, kNativePadDock, (options & kNativePadDockOption) != 0u);
+        Put(values, kSmallWindowMenu, (options & kLauncherSmallWindowOption) != 0u);
+        Put(values, kShareAppMenu, (options & kLauncherShareAppOption) != 0u);
+        Put(values, kWorkspaceLoop, (options & kWorkspaceLoopOption) != 0u);
+        Put(values, kRecentsHeader,
+            static_cast<int32_t>((options & kRecentsHeaderOptionMask) >> kRecentsHeaderOptionShift));
+        Put(values, kBadgeColor, (options & kBadgeColorOption) != 0u);
+        Put(values, kFolderLaunchClose, (options & kFolderLaunchCloseOption) != 0u);
+    }
+    NativeDockGlassRecord glass{};
+    if (ReadNativeRecord("dock_glass", &glass, sizeof(glass)) && RestoreNativeDockGlass(glass)) {
+        Put(values, kDockGlass, static_cast<int32_t>(glass.geometry));
+    }
+    LauncherLayoutMarginsRecord margins{};
+    if (ReadNativeRecord("layout_margins", &margins, sizeof(margins)) && RestoreLauncherLayoutMargins(margins)) {
+        Put(values, kLayoutMargins, static_cast<int32_t>(margins.packed));
+    }
+    return snapshot;
+}
+void RetireLegacySettings() {
+    DeleteNativeRecord("settings");
+    DeleteNativeRecord("dock_glass");
+    DeleteNativeRecord("layout_margins");
+}
+
+// ---- Rules ----------------------------------------------------------------
 
 // The grid bridge also forces icon-scale preparation: the icon frame hook
 // carries the grid's frame boundary.
@@ -202,6 +348,7 @@ constexpr NativeHostRules kLauncherRules = {
     kPrepareOrder, sizeof(kPrepareOrder) / sizeof(kPrepareOrder[0]),
     kResetOrder, sizeof(kResetOrder) / sizeof(kResetOrder[0]),
     PrepareDesktopGridStorage, DesktopGridReadbackDelay, PollGridStorage,
+    kSettings, kSettingCount, RestoreLegacySettings, RetireLegacySettings,
 };
 static_assert(ValidNativeHostRules(kLauncherRules),
               "every rule with a prepare/reset step must appear once in that phase's order");
@@ -209,5 +356,25 @@ static_assert(ValidNativeHostRules(kLauncherRules),
 }  // namespace
 
 const NativeHostRules& CurrentNativeHostRules() { return kLauncherRules; }
+
+// The launcher-Java JNI fallback (NativeRules.applyRuleSwitches*). Keys it does
+// not carry take their defaults, as the positional call always passed them.
+void UpdateNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, bool assistant_widgets,
+                              bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options,
+                              int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode) {
+    NativeSettingValues values{};
+    Put(&values, kHideClear, hidden);
+    Put(&values, kFolderColumns, ValidColumns(columns) ? columns : 3);
+    Put(&values, kContextualSearch, contextual_search);
+    Put(&values, kAssistantWidgets, assistant_widgets);
+    Put(&values, kRecentsHaptic, recents_haptic);
+    Put(&values, kFolderStack, folder_stack);
+    Put(&values, kWidgetStack, widget_stack);
+    Put(&values, kXiaoaiOptions, xiaoai_options);
+    Put(&values, kIconPercent, icon_percent);
+    Put(&values, kDesktopGrid, desktop_grid);
+    Put(&values, kIconThemeMode, icon_theme_mode);
+    (void)ReceiveNativeRuleSettings(values, 0);
+}
 
 }  // namespace hypertweak::native

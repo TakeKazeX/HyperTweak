@@ -420,7 +420,7 @@ For `folder_launch_close` target or rule changes:
   under ASan/UBSan and run it against every stored `libapp.so`. Each must resolve one site and
   decode the block; the test rejects eight mutations (installed nop, gate/isOpen/escaping branch
   targets, a missing isOpen test, `false` passed to the close, the resume slot and its re-test).
-- Run `native_rule_settings_record_test.cpp` (bit 30, schema 16) and `NativeSnapshotLedgerTest`
+- Run `check_native_settings_wire.py` (setting id 19), `native_rule_settings_record_test.cpp` (legacy bit 30) and `NativeSnapshotLedgerTest`
   (slot 24).
 
 On the device:
@@ -496,6 +496,17 @@ publisher racing a newer observation. `run_owned_rstring_test.py` remains a comp
 entry for the same production tests. Run the existing status-query, GOT-chain, owner and
 IPC harnesses when changing their integration. State-observer changes also need the
 production assembly ABI test above. Host stubs do not prove device broadcast delivery.
+
+### Native settings
+
+To add a launcher setting:
+1. Add a `kSettings` row with a new, never-used id.
+2. Add the matching `putExtra` in `NativeRuleStatePublisher`, the snapshot field and its ledger slot.
+3. Run `.github/scripts/check_native_settings_wire.py`.
+
+Run `run_native_settings_test.py` (part of the portable suite: the settings record and normalization, the legacy record and the carrier dispatch, all under ASan/UBSan).
+
+A change to the settings table, capture or runtime receive path needs a settings trace parity against the previous build. Use the same harness approach as the rule table, with `Set*` stubs logging their arguments. Cover live receive with each key toggled, each invalid value, stale, equal and conflicting revisions, the JNI fallback, and bootstrap from each combination of legacy records. Then restart from the persisted `rule_settings` and corrupt it.
 
 ### Eventfd worker and loader callbacks
 

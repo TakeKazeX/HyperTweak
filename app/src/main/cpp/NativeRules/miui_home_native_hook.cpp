@@ -1189,7 +1189,7 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
     const auto get_extras = ResolveLauncherSymbol<IntentGetExtrasFn>("Intent_get_extras");
     if (get_sender == nullptr || get_extras == nullptr) return RejectNativeRuleSnapshot(1u);
     void* extras = get_extras(intent);
-    int32_t schema = 0, uid = -1, columns = 3;
+    int32_t schema = 0, uid = -1;
     // The badge colour table shares the carrier but never the settings snapshot.
     if (ReadNativeI32(extras, "hypertweak_badge_schema", &schema)) {
         CaptureBadgeColorTable(intent, extras, get_sender, schema);
@@ -1203,34 +1203,26 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
     if (sender.tag != 0u || sender.data == nullptr || sender.length != ConstStringLength(kSystemUiPackage) ||
         memcmp(sender.data, kSystemUiPackage, sender.length) != 0) return RejectNativeRuleSnapshot(3u);
     if (!ReadNativeI32(extras, "sender_uid", &uid) || !VerifySystemUiUid(uid)) return RejectNativeRuleSnapshot(4u);
-    int64_t revision = 0;
-    bool hidden = false, contextual = false, widgets = false;
-    if (!ReadNativeI64(extras, "hypertweak_rule_revision", &revision) || revision <= 0 ||
-        !ReadNativeBool(extras, "hypertweak_rule_hide_clear", &hidden) ||
-        !ReadNativeI32(extras, "hypertweak_rule_folder_columns", &columns) ||
-        !ReadNativeBool(extras, "hypertweak_rule_contextual_search", &contextual) ||
-        !ReadNativeBool(extras, "hypertweak_rule_assistant_widgets", &widgets)) return RejectNativeRuleSnapshot(5u);
-    *output = {hidden, columns, contextual, widgets, revision};
-    // Schema 3 predates card haptics. Keep accepting it with the extension absent so a
-    // SystemUI built before this feature, and a launcher payload built before it, remain
-    // mutually compatible. A present but malformed value is treated as the default.
-    (void)ReadNativeBool(extras, "hypertweak_rule_recents_haptic", &output->recents_haptic);
-    (void)ReadNativeBool(extras, "hypertweak_rule_folder_stack", &output->folder_stack);
-    (void)ReadNativeBool(extras, "hypertweak_rule_widget_stack", &output->widget_stack);
-    (void)ReadNativeBool(extras, "hypertweak_rule_xiaoai_options", &output->xiaoai_options);
-    (void)ReadNativeI32(extras, "hypertweak_rule_icon_percent", &output->icon_percent);
-    (void)ReadNativeI32(extras, "hypertweak_rule_desktop_grid", &output->desktop_grid);
-    (void)ReadNativeI32(extras, "hypertweak_rule_icon_theme_mode", &output->icon_theme_mode);
+    // Extras come from the host's settings table: the wire format stays the
+    // table's names and types. Schema 3 predates most keys, so optional ones may
+    // be absent; a present but malformed optional value is treated as absent.
+    if (!ReadNativeI64(extras, "hypertweak_rule_revision", &output->revision) ||
+        output->revision <= 0) return RejectNativeRuleSnapshot(5u);
+    const auto& host = hypertweak::native::CurrentNativeHostRules();
+    for (size_t index = 0u; index < host.setting_count; ++index) {
+        const auto& spec = host.settings[index];
+        bool read = false;
+        if (spec.type == hypertweak::native::NativeSettingType::kBool) {
+            bool value = false;
+            read = ReadNativeBool(extras, spec.extra, &value);
+            if (read) output->values.value[index] = value ? 1 : 0;
+        } else {
+            read = ReadNativeI32(extras, spec.extra, &output->values.value[index]);
+        }
+        if (read) output->values.present |= 1u << index;
+        else if (spec.required) return RejectNativeRuleSnapshot(5u);
+    }
     (void)ReadNativeI64(extras, "hypertweak_grid_nonce", &output->grid_nonce);
-    (void)ReadNativeBool(extras, "hypertweak_rule_native_pad_dock", &output->native_pad_dock);
-    (void)ReadNativeI32(extras, "hypertweak_rule_dock_glass", &output->dock_glass);
-    (void)ReadNativeBool(extras, "hypertweak_rule_small_window_menu", &output->small_window_menu);
-    (void)ReadNativeBool(extras, "hypertweak_rule_share_app_menu", &output->share_app_menu);
-    (void)ReadNativeBool(extras, "hypertweak_rule_workspace_loop", &output->workspace_loop);
-    (void)ReadNativeI32(extras, "hypertweak_rule_recents_header", &output->recents_header);
-    (void)ReadNativeBool(extras, "hypertweak_rule_badge_color", &output->badge_color);
-    (void)ReadNativeBool(extras, "hypertweak_rule_folder_launch_close", &output->folder_launch_close);
-    (void)ReadNativeI32(extras, "hypertweak_rule_layout_margins", &output->layout_margins);
     return true;
 }
 bool SendNativeBroadcast(const char* action, void* extras);
@@ -1239,9 +1231,7 @@ extern "C" bool HyperTweakNotifyNativeRulePrepared() {
     return SendNativeBroadcast("com.takekazex.hypertweak.action.NATIVE_RULE_PREPARED", nullptr);
 }
 void AcceptNativeRuleSettings(const hypertweak::native::NativeRuleSettingsSnapshot& snapshot) {
-    if (hypertweak::native::ReceiveNativeRuleSettings(snapshot.hidden, snapshot.columns,
-            snapshot.contextual, snapshot.revision, snapshot.widgets, snapshot.recents_haptic, snapshot.folder_stack, snapshot.widget_stack, snapshot.xiaoai_options, snapshot.icon_percent, snapshot.desktop_grid, snapshot.icon_theme_mode,
-            snapshot.native_pad_dock, snapshot.dock_glass, snapshot.small_window_menu, snapshot.share_app_menu, snapshot.workspace_loop, snapshot.recents_header, snapshot.badge_color, snapshot.folder_launch_close, snapshot.layout_margins)) {
+    if (hypertweak::native::ReceiveNativeRuleSettings(snapshot.values, snapshot.revision)) {
         hypertweak::native::ApplyPreparedNativeRules();
         static int64_t grid_nonce_handled=0;
         if (snapshot.grid_nonce > grid_nonce_handled && hypertweak::native::TryNotifyDesktopGridPreparation()) grid_nonce_handled=snapshot.grid_nonce;

@@ -3,8 +3,8 @@
 // How a host app's native rules plug into the shared runtime.
 //
 // The runtime (native_rule_runtime.cpp) and the upstream entry TU dispatch every
-// rule lifecycle phase through one table of descriptors. Settings delivery is
-// not part of the table yet. A
+// rule lifecycle phase through one table of descriptors, and receive, persist and
+// apply settings through the host's NativeSettingSpec table (native_settings.h). A
 // host lists each rule once, with the callbacks it takes part in; a null
 // callback means "not in this phase".
 //
@@ -16,6 +16,8 @@
 // `ValidNativeHostRules` checks at compile time that each order array covers
 // exactly the rules taking part in that phase, so a new rule cannot be skipped.
 #pragma once
+
+#include "native_settings.h"
 
 #include <stddef.h>
 
@@ -72,6 +74,17 @@ struct NativeHostRules {
     // Runs when that timeout expires; true when the host's state changed and the
     // preparation acknowledgement should be republished.
     bool (*poll_idle)();
+
+    // Settings, in apply order. Persisted as the "rule_settings" record.
+    const NativeSettingSpec* settings;
+    size_t setting_count;
+    // Fills `values` (with `present` bits) from records an older payload wrote,
+    // used only while no "rule_settings" record exists. Returns true when the
+    // main snapshot was among them, which makes the result worth persisting.
+    bool (*restore_legacy_settings)(NativeSettingValues* values);
+    // Removes those older records once their content is persisted in the new one,
+    // so a downgraded payload waits for SystemUI instead of reviving them.
+    void (*retire_legacy_settings)();
 };
 
 // The rules of the host this payload runs in.
@@ -103,6 +116,7 @@ constexpr bool NativeRuleOrderCovers(const NativeHostRules& host,
 }
 constexpr bool ValidNativeHostRules(const NativeHostRules& host) {
     return host.count <= kMaxNativeRules &&
+           ValidNativeSettingSpecs(host.settings, host.setting_count) &&
            NativeRuleOrderCovers(host, host.prepare_order, host.prepare_count, true) &&
            NativeRuleOrderCovers(host, host.reset_order, host.reset_count, false);
 }

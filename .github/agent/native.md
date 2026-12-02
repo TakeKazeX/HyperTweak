@@ -31,7 +31,33 @@ Every rule lifecycle phase (prepare, apply, the pending check, action-down maint
 - `maintain`: runs on action-down, with the upstream entry's `g_dart_app_handle` when `maintain_with_upstream_handle` is set (clear, folder columns), and the runtime's handle otherwise.
 - `on_library_loaded`, `refresh_config`, `reset_in_fork_child`: the three legacy rules. `reset_in_runtime` is the runtime's post-fork reset.
 
-Preparation and runtime reset have their own order arrays (`kPrepareOrder`, `kResetOrder`). The icon pipeline is order-coupled: theme → grid → scale on apply, scale → grid on prepare, and scale → grid → theme on reset. Margin's reload request rides the grid. A `static_assert(ValidNativeHostRules(...))` rejects a table whose order arrays miss or repeat a participating rule. For the lifecycle, adding a rule means one row plus its order-array entries. Settings are not table-driven yet: a new rule still needs a settings-record field and a `Set*` call in the runtime's `ApplySettings`/`ReceiveNativeRuleSettings`, and the entry TU still calls the badge table and grid status functions directly. Grid storage polling is a host hook too (`before_preparation_locked`, `idle_poll_delay_ms`, `poll_idle`).
+Preparation and runtime reset have their own order arrays (`kPrepareOrder`, `kResetOrder`). The icon pipeline is order-coupled: theme → grid → scale on apply, scale → grid on prepare, and scale → grid → theme on reset. Margin's reload request rides the grid. A `static_assert(ValidNativeHostRules(...))` rejects a table whose order arrays miss or repeat a participating rule. Adding a rule means one row plus its order-array entries, plus a settings row if it has a switch. Grid storage polling is a host hook too (`before_preparation_locked`, `idle_poll_delay_ms`, `poll_idle`).
+
+### Settings table and record
+
+Settings are a key table too (`runtime/native_settings.h`; the launcher's `kSettings` in `rules/launcher_rule_table.cpp`). Each `NativeSettingSpec` row gives:
+- a permanent id. Ids are persisted, so a retired one is never reused; 12 is retired (night refresh, old bit 21);
+- the carrier extra name and type (`kBool` read with `ReadNativeBool`, `kInt32` with `ReadNativeI32`);
+- whether the extra is required, the default, a validator, and the invalid-value policy;
+- the `apply` call that hands the value to the rule.
+
+Table order is the apply order, and margins stay last because they toggle the grid bridge.
+
+Invalid values follow the row's policy. `kRejectSnapshot` refuses the whole carrier; columns, icon percent, grid, theme and recents header use it, and a bool outside 0/1 is refused the same way. `kUseDefault` replaces only that key; Dock glass and layout margins use it. An absent optional extra takes the default.
+
+The carrier capture in `miui_home_native_hook.cpp` walks the table. The extra names, types, schema 3/4 acceptance and the required set (hide clear, folder columns, contextual search, assistant widgets, plus the revision) are the SystemUI wire format. They change only together with `NativeRuleStatePublisher`. `.github/scripts/check_native_settings_wire.py`, which runs in CI, fails on a drifted name or type. `grid_nonce`, the revision and the badge colour table are transport-only and never persisted.
+
+Persistence is one fixed-size record, `rule_settings` (`NativeSettingsRecord`: magic, schema 1, up to 32 `{id, value}` entries, FNV-1a checksum):
+- It stores only present keys, so a restore never applies a default it did not have.
+- Decoding ignores unknown ids (a newer payload) and leaves missing keys at their default without applying them.
+- It rejects a bad checksum, a duplicate or zero id, non-zero unused entries and invalid known values.
+
+Restore order:
+1. A valid `rule_settings` record is restored.
+2. A present but rejected one restores nothing. It never falls back to older records.
+3. With no new record, `restore_legacy_settings` reads the schema ≤ 16 `settings`/`dock_glass`/`layout_margins` records independently, applying exactly what each carried. A valid `settings` record makes the result persist as `rule_settings`, after which `retire_legacy_settings` deletes the three old files.
+
+A downgraded payload therefore finds no record and waits for SystemUI's replays (0–10 s). After a downgrade and a re-upgrade, the older `rule_settings` wins over the legacy files that the downgraded payload wrote, until SystemUI's first carrier arrives. Those legacy files stay on disk because retirement runs only on the migration path; they are never read while `rule_settings` exists. The legacy decoder, `native_rule_settings_record.h`, stays only for that migration and for the glass and margin constants.
 
 ### Opened-folder columns
 
@@ -515,8 +541,8 @@ Resolution:
   - `add x2, x22, #0x20` (true) precedes the final `bl`, and `resume` follows it;
   - `resume` repeats the gate's slot load, Rx call and test.
 
-The switch is `launcher_folder_launch_close` (default off). It is carried as native option bit 30
-(settings schema 16, extra `hypertweak_rule_folder_launch_close`, ledger slot 24).
+The switch is `launcher_folder_launch_close` (default off). It is native setting id 19 (extra
+`hypertweak_rule_folder_launch_close`, ledger slot 24; option bit 30 in legacy schema 16 records).
 
 Limitations:
 - With the switch on, the host still logs its laptop-mode text for every folder launch.

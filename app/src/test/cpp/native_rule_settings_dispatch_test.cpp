@@ -22,13 +22,22 @@ void Forward(void* receiver, void* context, void* intent) {
     delete static_cast<Intent*>(intent); // Original consumes the boxed argument.
 }
 void Accept(const NativeRuleSettingsSnapshot& snapshot) {
-    assert(forwarded == 1 && snapshot.widgets && snapshot.columns == 4 && snapshot.revision == 31 && snapshot.folder_stack);
+    assert(forwarded == 1 && snapshot.revision == 31 && snapshot.values.present == 0x5u &&
+           snapshot.values.value[0] == 4 && snapshot.values.value[2] == 1);
     ++accepted;
 }
 }
+NativeRuleSettingsSnapshot Snapshot() {
+    NativeRuleSettingsSnapshot snapshot{};
+    snapshot.values.value[0] = 4;
+    snapshot.values.value[2] = 1;
+    snapshot.values.present = 0x5u;
+    snapshot.revision = 31;
+    return snapshot;
+}
 int main() {
     DispatchNativeRuleSettings(expected_receiver, expected_context,
-        new Intent{true,{true,4,false,true,31,false,true}}, Capture, Forward, Accept);
+        new Intent{true, Snapshot()}, Capture, Forward, Accept);
     assert(captures == 1 && forwarded == 1 && accepted == 1);
     captures = forwarded = accepted = 0;
     DispatchNativeRuleSettings(expected_receiver, expected_context,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Executes the actual Bionic worker with a simulated LSPosed dlopen callback.
 #include "native_rule_runtime.h"
+#include "native_rule_registry.h"
 #include "native_rule_events.h"
 #include "dart_targets.h"
 #include <atomic>
@@ -180,28 +181,56 @@ void ResetClearButtonStateAfterFork() {}
 void ResetFolderColumnsStateAfterFork() {}
 void ResetAssistantWidgetStateAfterFork() {}
 bool ReadNativeRecord(const char*, void*, size_t) { return false; }
+void DeleteNativeRecord(const char*) {}
 bool WriteNativeRecord(const char*, const void*, size_t) { ++saves; return true; }
 }
-int main() {
+// A SystemUI carrier as the capture builds it: the positional fields the test
+// grew up with, the rest absent.
+bool Receive(bool hidden, int32_t columns, bool contextual, int64_t revision, bool widgets = false,
+             bool haptic = false, bool stack = false, bool widget_stack = false, bool xiaoai = false,
+             int32_t icon_percent = -1, int32_t grid = 0, int32_t theme = 0) {
     using namespace hypertweak::native;
-    assert(ReceiveNativeRuleSettings(true, 4, false, 100));
+    const auto& host = CurrentNativeHostRules();
+    NativeSettingValues values{};
+    auto put = [&](const char* extra, int32_t value) {
+        for (size_t index = 0u; index < host.setting_count; ++index) {
+            if (strcmp(host.settings[index].extra, extra) != 0) continue;
+            values.value[index] = value;
+            values.present |= 1u << index;
+        }
+    };
+    put("hypertweak_rule_hide_clear", hidden); put("hypertweak_rule_folder_columns", columns);
+    put("hypertweak_rule_contextual_search", contextual); put("hypertweak_rule_assistant_widgets", widgets);
+    put("hypertweak_rule_recents_haptic", haptic); put("hypertweak_rule_folder_stack", stack);
+    put("hypertweak_rule_widget_stack", widget_stack); put("hypertweak_rule_xiaoai_options", xiaoai);
+    put("hypertweak_rule_icon_percent", icon_percent); put("hypertweak_rule_desktop_grid", grid);
+    put("hypertweak_rule_icon_theme_mode", theme);
+    return ReceiveNativeRuleSettings(values, revision);
+}
+int main() {
+    {
+        const auto& host = hypertweak::native::CurrentNativeHostRules();
+        assert(hypertweak::native::NativeSettingDefaultsValid(host.settings, host.setting_count));
+    }
+    using namespace hypertweak::native;
+    assert(Receive(true, 4, false, 100));
     Wait(preparations, 1);
     Wait(ready, 1);
     usleep(200000);
     for (unsigned i = 0u; i < 10000u; ++i) RequestNativeRulePreparation();
     usleep(200000);
     assert(queries.load() == 1u && preparations.load() == 1u && saves.load() == 1u);
-    assert(!ReceiveNativeRuleSettings(false, 3, false, 99));
-    assert(!ReceiveNativeRuleSettings(false, 3, false, 100));
-    assert(ReceiveNativeRuleSettings(true, 4, false, 100));
+    assert(!Receive(false, 3, false, 99));
+    assert(!Receive(false, 3, false, 100));
+    assert(Receive(true, 4, false, 100));
     usleep(100000);
     assert(preparations.load() == 1u && hidden.load() && columns.load() == 4);
 
     block.store(true); entered.store(false);
-    assert(ReceiveNativeRuleSettings(true, 5, false, 101));
+    assert(Receive(true, 5, false, 101));
     Wait(preparations, 2);
     assert(entered.load());
-    assert(ReceiveNativeRuleSettings(true, 4, false, 102));
+    assert(Receive(true, 4, false, 102));
     block.store(false);
     Wait(preparations, 3);
     usleep(200000);
@@ -209,42 +238,42 @@ int main() {
     for (unsigned i = 0u; i < 10000u; ++i) ApplyPreparedNativeRules();
     usleep(200000);
     assert(preparations.load() == 3u && queries.load() == 1u);
-    assert(ReceiveNativeRuleSettings(true, 4, false, 103, false, true));
+    assert(Receive(true, 4, false, 103, false, true));
     Wait(preparations, 4);
     assert(recents_haptic.load());
-    assert(!ReceiveNativeRuleSettings(true, 4, false, 103, false, false));
+    assert(!Receive(true, 4, false, 103, false, false));
     assert(recents_haptic.load());
-    assert(ReceiveNativeRuleSettings(true, 4, false, 104, false, false));
+    assert(Receive(true, 4, false, 104, false, false));
     Wait(preparations, 5);
     assert(!recents_haptic.load());
     Wait(ready, 4);
     usleep(100000);
     assert(ready.load() == 4 && preparations.load() == 5);
-    assert(ReceiveNativeRuleSettings(true, 4, false, 105, false, false, true));
+    assert(Receive(true, 4, false, 105, false, false, true));
     Wait(preparations, 6); assert(folder_stack.load());
-    assert(!ReceiveNativeRuleSettings(true, 4, false, 105, false, false, false));
+    assert(!Receive(true, 4, false, 105, false, false, false));
     assert(folder_stack.load());
-    assert(ReceiveNativeRuleSettings(true, 4, false, 106, false, false, false));
+    assert(Receive(true, 4, false, 106, false, false, false));
     Wait(preparations, 7); assert(!folder_stack.load());
     // The widget-stack bit rides the same schema and revision rules: an accepted
     // snapshot enables it, a stale revision is rejected without changing it.
-    assert(ReceiveNativeRuleSettings(true, 4, false, 107, false, false, false, true));
+    assert(Receive(true, 4, false, 107, false, false, false, true));
     Wait(preparations, 8); assert(widget_stack.load());
-    assert(!ReceiveNativeRuleSettings(true, 4, false, 107, false, false, false, false));
+    assert(!Receive(true, 4, false, 107, false, false, false, false));
     assert(widget_stack.load());
-    assert(ReceiveNativeRuleSettings(true, 4, false, 108, false, false, false, false));
+    assert(Receive(true, 4, false, 108, false, false, false, false));
     Wait(preparations, 9); assert(!widget_stack.load());
-    assert(ReceiveNativeRuleSettings(true, 4, false, 109, false, false, false, false, true));
+    assert(Receive(true, 4, false, 109, false, false, false, false, true));
     Wait(preparations, 10); assert(xiaoai_options.load());
-    assert(!ReceiveNativeRuleSettings(true, 4, false, 109, false, false, false, false, false));
-    assert(ReceiveNativeRuleSettings(true, 4, false, 110, false, false, false, false, false));
+    assert(!Receive(true, 4, false, 109, false, false, false, false, false));
+    assert(Receive(true, 4, false, 110, false, false, false, false, false));
     Wait(preparations, 11); assert(!xiaoai_options.load());
     usleep(200000);
-    assert(ReceiveNativeRuleSettings(true,4,false,111,false,false,false,false,false,-1,0,3));
+    assert(Receive(true,4,false,111,false,false,false,false,false,-1,0,3));
     Wait(preparations,12);assert(icon_theme_mode.load()==3);
-    assert(!ReceiveNativeRuleSettings(true,4,false,111,false,false,false,false,false,-1,0,0));
+    assert(!Receive(true,4,false,111,false,false,false,false,false,-1,0,0));
     assert(icon_theme_mode.load()==3);
-    assert(ReceiveNativeRuleSettings(true,4,false,112,false,false,false,false,false,-1,0,0));
+    assert(Receive(true,4,false,112,false,false,false,false,false,-1,0,0));
     Wait(preparations,13);assert(icon_theme_mode.load()==0);
     const auto before_wake=preparations.load(),before_ready=ready.load();
     assert(TryNotifyDesktopGridPreparation());
@@ -264,7 +293,7 @@ int main() {
     // the partial completion from apply boundaries. It must still sleep idle.
     reject_optional.store(true);
     const auto partial_preparations=preparations.load(),partial_ready=ready.load();
-    assert(ReceiveNativeRuleSettings(true,4,false,113,false,false,false,false,false,-1,8,1));
+    assert(Receive(true,4,false,113,false,false,false,false,false,-1,8,1));
     Wait(preparations,partial_preparations+1);Wait(ready,partial_ready+1);
     assert(grid_targets.load()==1&&grid_layouts.load()==1);
     usleep(1200000);
@@ -273,7 +302,7 @@ int main() {
     Wait(preparations,partial_preparations+2);Wait(ready,partial_ready+2);
     assert(grid_targets.load()==2&&grid_layouts.load()==2);
     reject_optional.store(false);
-    assert(ReceiveNativeRuleSettings(true,4,false,114,false,false,false,false,false,-1,8,0));
+    assert(Receive(true,4,false,114,false,false,false,false,false,-1,8,0));
     Wait(preparations,partial_preparations+3);Wait(ready,partial_ready+3);
     usleep(200000);
     for(unsigned i=0;i<10000;++i)ApplyPreparedNativeRules();

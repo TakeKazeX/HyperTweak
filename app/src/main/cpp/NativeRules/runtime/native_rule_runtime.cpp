@@ -1,27 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "native_rule_runtime.h"
 #include "native_rule_registry.h"
-#include "native_rule_settings_record.h"
-#include "dock_native_rule.h"
-#include "launcher_small_window_rule.h"
-#include "launcher_share_app_rule.h"
-#include "folder_launch_close_rule.h"
-#include "launcher_margin_rule.h"
-#include "workspace_loop_rule.h"
-#include "recents_header_rule.h"
-#include "badge_color_rule.h"
-#include "recents_haptic_rule.h"
-#include "folder_stack_rule.h"
-#include "widget_stack_rule.h"
-#include "xiaoai_gesture_rule.h"
-#include "icon_scale_rule.h"
-#include "icon_theme_rule.h"
-#include "desktop_grid_rule.h"
-#include "icon_scale_policy.h"
 #include "native_rule_events.h"
-#include "clear_button_rule.h"
-#include "folder_columns_rule.h"
-#include "assistant_widget_rule.h"
 #include "dart_rule_support.h"
 #include "native_store.h"
 #include "native_runtime_identity.h"
@@ -42,23 +22,16 @@ extern "C" bool HyperTweakIsLauncherProcess();
 extern "C" bool HyperTweakNotifyNativeRulePrepared();
 namespace hypertweak::native {
 namespace {
-using SettingsRecord = NativeRuleSettingsRecord;
 uint64_t Now() {
     timespec time{};
     clock_gettime(CLOCK_MONOTONIC, &time);
     return static_cast<uint64_t>(time.tv_sec) * 1000000000ull + time.tv_nsec;
 }
 pthread_mutex_t g_settings_lock = PTHREAD_MUTEX_INITIALIZER;
-SettingsRecord g_settings{};
-uint32_t g_dock_glass = kNativeDockGlassDefault;
-bool g_dock_glass_dirty = false;
-uint32_t g_layout_margins = 0u;
-bool g_layout_margins_dirty = false;
-void ApplyLayoutMargins(uint32_t packed) {
-    SetLauncherMargins(LauncherLayoutTop(packed), LauncherLayoutBottom(packed));
-    // Live changes reach the host through a GridController reload on the frame bridge.
-    SetDesktopGridBridgeWanted(packed != 0u);
-}
+// Last accepted or restored values, in host-table order.
+NativeSettingValues g_values{};
+// Set once older records were migrated; they are removed after the first save.
+bool g_retire_legacy = false;
 NativeRulePreparationGate g_gate{};
 bool g_received_settings = false;
 bool g_settings_dirty = false;
@@ -97,26 +70,20 @@ void PublishRuntimeIdentity() {
 #endif
 }
 
-void ApplySettings(const SettingsRecord& record) {
-    SetClearButtonHidden(record.hidden != 0u);
-    SetFolderColumns(record.columns);
-    HyperTweakSetContextualSearchLongPress((record.options & 1u) != 0u);
-    SetAssistantWidgetAllowed((record.options & 2u) != 0u);
-    SetRecentsHapticEnabled((record.options & 4u) != 0u);
-    SetFolderStackEnabled((record.options & 8u) != 0u);
-    SetAndroidWidgetStackEnabled((record.options & 16u) != 0u);
-    SetXiaoaiGestureOptionsEnabled((record.options & 32u) != 0u);
-    SetDesktopIconPercent(static_cast<int>((record.options >> 6u)&255u)-1);
-    SetDesktopGrid(static_cast<int>((record.options>>14u)&15u));
-    SetIconTheme(record.options >> 18u & 7u);
-    SetNativeDockEnabled((record.options & kNativePadDockOption) != 0u);
-    SetLauncherSmallWindowEnabled((record.options & kLauncherSmallWindowOption) != 0u);
-    SetLauncherShareAppEnabled((record.options & kLauncherShareAppOption) != 0u);
-    SetWorkspaceLoopEnabled((record.options & kWorkspaceLoopOption) != 0u);
-    SetRecentsHeaderMode((record.options & kRecentsHeaderOptionMask) >> kRecentsHeaderOptionShift);
-    SetBadgeColorEnabled((record.options & kBadgeColorOption) != 0u);
-    SetFolderLaunchCloseEnabled((record.options & kFolderLaunchCloseOption) != 0u);
+// Hands each present value to its rule, in table order.
+void ApplySettings(const NativeSettingValues& values) {
+    const NativeHostRules& host = CurrentNativeHostRules();
+    for (size_t index = 0u; index < host.setting_count; ++index) {
+        if ((values.present >> index) & 1u) host.settings[index].apply(values.value[index]);
+    }
 }
+bool SameSettings(const NativeHostRules& host, const NativeSettingValues& a, const NativeSettingValues& b) {
+    for (size_t index = 0u; index < host.setting_count; ++index) {
+        if (a.value[index] != b.value[index]) return false;
+    }
+    return true;
+}
+constexpr const char* kSettingsRecordName = "rule_settings";
 bool Prepare() {
     NativeRuleLibraryQuery internal_query;
     // Specialization may have still been root at native_init. Existing event-driven work can
@@ -125,45 +92,48 @@ bool Prepare() {
     pthread_mutex_lock(&g_settings_lock);
     if (!g_received_settings && !g_bootstrap_read) {
         g_bootstrap_read = true; // A missing file is not a reason to poll storage.
-        SettingsRecord record{};
-        bool migrated = false;
-        if (ReadNativeRecord("settings", &record, sizeof(record)) &&
-            RestoreNativeRuleSettings(&record, &migrated)) {
-            if (migrated) g_settings_dirty = true;
-            g_settings = record;
-            ApplySettings(record);
-            __atomic_store_n(&g_source, "snapshot_restored", __ATOMIC_RELEASE);
-            LogInfo("native rules restored last Preferences snapshot");
-        }
-        NativeDockGlassRecord glass{};
-        if (ReadNativeRecord("dock_glass", &glass, sizeof(glass)) && RestoreNativeDockGlass(glass)) {
-            g_dock_glass = glass.geometry;
-            (void)SetNativeDockGlassGeometry(g_dock_glass);
-        }
-        LauncherLayoutMarginsRecord margins{};
-        if (ReadNativeRecord("layout_margins", &margins, sizeof(margins)) && RestoreLauncherLayoutMargins(margins)) {
-            g_layout_margins = margins.packed;
-            ApplyLayoutMargins(g_layout_margins);
+        const NativeHostRules& host = CurrentNativeHostRules();
+        NativeSettingsRecord stored{};
+        NativeSettingValues restored{};
+        if (ReadNativeRecord(kSettingsRecordName, &stored, sizeof(stored))) {
+            if (DecodeNativeSettings(host.settings, host.setting_count, stored, &restored)) {
+                g_values = restored;
+                ApplySettings(restored);
+                __atomic_store_n(&g_source, "snapshot_restored", __ATOMIC_RELEASE);
+                LogInfo("native rules restored last Preferences snapshot");
+            } else {
+                // Never fall back to older records: they predate this one.
+                LogWarn("native settings record rejected; waiting for SystemUI");
+            }
+        } else if (host.restore_legacy_settings != nullptr) {
+            const bool snapshot = host.restore_legacy_settings(&restored);
+            // Each older record restores on its own, as before; only the keys
+            // they carried are applied.
+            ApplySettings(restored);
+            if (snapshot) {
+                // Defaults for comparison only; `present` keeps what is persisted.
+                const uint32_t present = restored.present;
+                (void)NormalizeNativeSettings(host.settings, host.setting_count, &restored);
+                restored.present = present;
+                g_values = restored;
+                g_settings_dirty = true;
+                g_retire_legacy = true;
+                __atomic_store_n(&g_source, "snapshot_restored", __ATOMIC_RELEASE);
+                LogInfo("native rules restored last Preferences snapshot (migrated)");
+            }
         }
     }
     if (g_settings_dirty) {
-        const bool saved = WriteNativeRecord("settings", &g_settings, sizeof(g_settings));
+        const NativeHostRules& host = CurrentNativeHostRules();
+        const auto record = EncodeNativeSettings(host.settings, host.setting_count, g_values);
+        const bool saved = WriteNativeRecord(kSettingsRecordName, &record, sizeof(record));
+        if (saved && g_retire_legacy && host.retire_legacy_settings != nullptr) {
+            host.retire_legacy_settings();
+            g_retire_legacy = false;
+        }
         // Persistence failure is reported, but must not create a retry loop.
         g_settings_dirty = false;
         LogInfo("native Preferences snapshot saved=%d", saved ? 1 : 0);
-    }
-    if (g_dock_glass_dirty) {
-        // Its own record: the options word has no room, and the geometry changes rarely.
-        NativeDockGlassRecord glass{kNativeDockGlassSchema, g_dock_glass, 0u};
-        glass.checksum = NativeDockGlassChecksum(glass);
-        if (!WriteNativeRecord("dock_glass", &glass, sizeof(glass))) LogWarn("native Dock glass geometry persistence failed");
-        g_dock_glass_dirty = false;
-    }
-    if (g_layout_margins_dirty) {
-        LauncherLayoutMarginsRecord margins{kLauncherLayoutMarginsSchema, g_layout_margins, 0u};
-        margins.checksum = LauncherLayoutMarginsChecksum(margins);
-        if (!WriteNativeRecord("layout_margins", &margins, sizeof(margins))) LogWarn("launcher layout margins persistence failed");
-        g_layout_margins_dirty = false;
     }
     const NativeHostRules& host = CurrentNativeHostRules();
     if (host.before_preparation_locked != nullptr) host.before_preparation_locked();
@@ -275,8 +245,12 @@ void ObserveNativeRuleDartLibrary(void* handle) {
     pthread_mutex_unlock(&g_settings_lock);
     if (changed) { InvalidateFailedDartRuleTargets(); RequestNativeRulePreparation(); }
 }
-bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, int64_t revision, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode, bool native_pad_dock, int32_t dock_glass, bool small_window_menu, bool share_app_menu, bool workspace_loop, int32_t recents_header, bool badge_color, bool folder_launch_close, int32_t layout_margins) {
-    if (!HyperTweakIsLauncherProcess() || columns < 3 || columns > 5 || revision < 0 || recents_header < 0 || recents_header > static_cast<int32_t>(kRecentsHeaderMask) || !ValidIconPercent(icon_percent) || (!ValidDesktopGrid(desktop_grid) || icon_theme_mode < 0 || icon_theme_mode > 4)) return false;
+bool ReceiveNativeRuleSettings(const NativeSettingValues& values, int64_t revision) {
+    const NativeHostRules& host = CurrentNativeHostRules();
+    NativeSettingValues next = values;
+    if (!HyperTweakIsLauncherProcess() || revision < 0 ||
+        !NormalizeNativeSettings(host.settings, host.setting_count, &next)) return false;
+    next.present = host.setting_count >= 32u ? ~0u : (1u << host.setting_count) - 1u;
     pthread_mutex_lock(&g_settings_lock);
     // JNI remains a fallback. The authenticated SystemUI publisher owns live
     // state once available; a stale launcher Java instance cannot overwrite it.
@@ -284,46 +258,37 @@ bool ReceiveNativeRuleSettings(bool hidden, int32_t columns, bool contextual_sea
         pthread_mutex_unlock(&g_settings_lock);
         return false;
     }
-    SettingsRecord next{kNativeRuleSettingsSchema, hidden ? 1u : 0u, columns,
-        (contextual_search ? 1u : 0u) | (assistant_widgets ? 2u : 0u) | (recents_haptic ? 4u : 0u) | (folder_stack ? 8u : 0u) | (widget_stack ? 16u : 0u) | (xiaoai_options ? 32u : 0u) | (static_cast<uint32_t>(icon_percent+1) << 6u) | (static_cast<uint32_t>(desktop_grid)<<14u) | (static_cast<uint32_t>(icon_theme_mode)<<18u) |
-            (native_pad_dock ? kNativePadDockOption : 0u) | (small_window_menu ? kLauncherSmallWindowOption : 0u) | (share_app_menu ? kLauncherShareAppOption : 0u) | (workspace_loop ? kWorkspaceLoopOption : 0u) |
-            (static_cast<uint32_t>(recents_header) << kRecentsHeaderOptionShift) | (badge_color ? kBadgeColorOption : 0u) | (folder_launch_close ? kFolderLaunchCloseOption : 0u), 0u};
-    next.checksum = NativeRuleSettingsChecksum(next);
-    // An absent or malformed geometry is the default, never a partial update.
-    const uint32_t glass = ValidNativeDockGlassGeometry(dock_glass) ? static_cast<uint32_t>(dock_glass) : kNativeDockGlassDefault;
-    const uint32_t margins = ValidLauncherLayoutMargins(layout_margins) ? static_cast<uint32_t>(layout_margins) : 0u;
-    const bool changed = !g_received_settings || next.hidden != g_settings.hidden ||
-                         next.columns != g_settings.columns || next.options != g_settings.options ||
-                         glass != g_dock_glass || margins != g_layout_margins;
+    const bool changed = !g_received_settings || !SameSettings(host, next, g_values);
     if (revision > 0 && revision == g_systemui_revision && changed) {
         pthread_mutex_unlock(&g_settings_lock);
         return false;
     }
+    char names[512]{};
+    if (changed) {
+        size_t used = 0u;
+        for (size_t index = 0u; index < host.setting_count && used + 1u < sizeof(names); ++index) {
+            if (g_received_settings && next.value[index] == g_values.value[index]) continue;
+            const int wrote = snprintf(names + used, sizeof(names) - used, "%s%s=%d", used == 0u ? "" : ",",
+                                       host.settings[index].name, next.value[index]);
+            if (wrote < 0) break;
+            used += static_cast<size_t>(wrote);
+        }
+    }
     g_systemui_revision = revision;
     g_received_settings = true;
-    g_settings = next;
-    if (glass != g_dock_glass) g_dock_glass_dirty = true;
-    g_dock_glass = glass;
-    if (margins != g_layout_margins) g_layout_margins_dirty = true;
-    g_layout_margins = margins;
+    g_values = next;
     __atomic_store_n(&g_source, revision > 0 ? "systemui_live" : "preferences_jni", __ATOMIC_RELEASE);
     if (changed) {
         g_settings_dirty = true;
         ApplySettings(next);
-        (void)SetNativeDockGlassGeometry(glass);
-        ApplyLayoutMargins(margins);
         g_gate.Changed();
-        LogInfo("native settings received revision=%lld hidden=%u columns=%d widgets=%u source=%s",
-                static_cast<long long>(revision), next.hidden, next.columns, (next.options >> 1u) & 1u,
-                revision > 0 ? "SystemUI" : "JNI");
+        LogInfo("native settings received revision=%lld source=%s %s",
+                static_cast<long long>(revision), revision > 0 ? "SystemUI" : "JNI", names);
     }
     pthread_mutex_unlock(&g_settings_lock);
     if (changed) InvalidateFailedDartRuleTargets();
     RequestNativeRulePreparation();
     return true;
-}
-void UpdateNativeRuleSettings(bool hidden, int32_t columns, bool contextual_search, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, int32_t icon_percent, int32_t desktop_grid, int32_t icon_theme_mode) {
-    (void)ReceiveNativeRuleSettings(hidden, columns >= 3 && columns <= 5 ? columns : 3, contextual_search, 0, assistant_widgets, recents_haptic, folder_stack, widget_stack, xiaoai_options, icon_percent, desktop_grid, icon_theme_mode);
 }
 void ApplyPreparedNativeRules() {
     if (!HyperTweakIsLauncherProcess() || NativeRuleLibraryQueryActive()) return;

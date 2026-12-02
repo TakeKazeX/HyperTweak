@@ -1,30 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 #include <stdint.h>
+#include "native_settings.h"
 namespace hypertweak::native {
+// One captured carrier: values in host-settings order (with `present` bits),
+// plus the transport-only fields that are never persisted.
 struct NativeRuleSettingsSnapshot {
-    bool hidden = false;
-    int32_t columns = 3;
-    bool contextual = false;
-    bool widgets = false;
+    NativeSettingValues values;
     int64_t revision = 0;
-    bool recents_haptic = false;
-    bool folder_stack = false;
-    bool widget_stack = false;
-    bool xiaoai_options = false;
-    int32_t icon_percent = -1;
-    int32_t desktop_grid = 0;
-    int32_t icon_theme_mode = 0;
     int64_t grid_nonce = 0;
-    bool native_pad_dock = false;
-    int32_t dock_glass = -1;  // absent: the default geometry
-    bool small_window_menu = false;
-    bool share_app_menu = false;
-    bool workspace_loop = false;
-    int32_t recents_header = 0;
-    bool badge_color = false;
-    bool folder_launch_close = false;
-    int32_t layout_margins = 0;  // absent: the host layout
 };
 // Intent/Context belong to the native receiver callback. Capture only primitive
 // values before forwarding: the downstream receiver may consume its arguments.

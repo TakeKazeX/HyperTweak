@@ -56,6 +56,7 @@ jobs:
           python3 .github/scripts/generate_search_index.py --check
           python3 .github/scripts/check_architecture.py
           python3 .github/scripts/check_hook_callbacks.py
+          python3 .github/scripts/check_native_settings_wire.py
 
       - name: Run CI script regressions
         if: steps.regressions.outputs.scripts == 'true'
