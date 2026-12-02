@@ -331,9 +331,8 @@ bool ThemeDecodeRegistration(const ThemeCode& code,uintptr_t entry,const ThemeRe
  *flag=trace.guard_field;return *flag<128;
 }
 bool ThemeAllocation(const ThemeCode& code,uintptr_t at,uint32_t* cid) {
- uint32_t a=0,b=0,c=0;if(!code.Read(at,&a)||!code.Read(at+4,&b)||!code.Read(at+8,&c))return false;
- if((a&0xffe0001fu)!=0xd2800002u||(b&0xffe0001fu)!=0xf2a00002u||(c&0xfc000000u)!=0x14000000u)return false;
- *cid=((((a>>5u)&65535u)|(((b>>5u)&65535u)<<16u))>>12u)&0xfffffu;return *cid!=0;
+ uint32_t w[3]{};if(!code.Read(at,&w[0])||!code.Read(at+4,&w[1])||!code.Read(at+8,&w[2]))return false;
+ return DecodeAllocationStubWords(w,cid);
 }
 struct ThemeGraph {ThemeRefresh refresh{};uintptr_t owner=0,bootstrap=0;IconThemeObserverLayout observer{};};
 bool ThemeBootstrapCid(const ThemeCode& code,const ThemeTrace& trace,uintptr_t reload,uint32_t* cid) {

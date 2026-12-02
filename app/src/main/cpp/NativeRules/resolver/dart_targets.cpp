@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "dart_targets.h"
+#include "dart_object_model.h"
 
 #include <string.h>
 

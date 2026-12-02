@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "clear_button_rule.h"
+#include "dart_host_image.h"
 
 #include "dart_rule_support.h"
 #include "logging.h"

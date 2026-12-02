@@ -217,24 +217,11 @@ const SiteSpec kFolderStackSites[] = {
 const TargetSpec kFolderStackTarget = {"folder_stack_preview", "libapp.so", kFolderStackSites, 8};
 
 namespace {
-uint32_t StackWord(const Image& image, uintptr_t at) {
-    uint32_t word = 0; (void)ReadInsn(image, at, &word); return word;
-}
 bool StackLoad(uint32_t word, uint32_t opcode, unsigned rt, unsigned rn, uint16_t* field) {
     if ((word & 0xffe00fffu) != (opcode | (rn << 5u) | rt)) return false;
     const unsigned immediate = (word >> 12u) & 0x1ffu;
     if (immediate >= 256u) return false;
     *field = static_cast<uint16_t>(immediate); return true;
-}
-bool StackAllocation(const Image& image, uintptr_t call, uint32_t* cid) {
-    uint32_t word = 0; uintptr_t target = 0;
-    if (!ReadInsn(image, call, &word) || !IsBl(word) ||
-        !DecodeBlTarget(call, word, &target) || !Contains(image, target, 12, kFlagRead | kFlagExec)) return false;
-    const auto lo = StackWord(image, target), hi = StackWord(image, target + 4);
-    if ((lo & 0xffe0001fu) != 0xd2800002u || (hi & 0xffe0001fu) != 0xf2a00002u ||
-        (StackWord(image, target + 8) & 0xfc000000u) != 0x14000000u) return false;
-    *cid = (((lo >> 5u) & 0xffffu) | (((hi >> 5u) & 0xffffu) << 16u)) >> 12u;
-    return *cid > 0u && *cid < 0x100000u;
 }
 int StackFrameDisplacement(uint32_t word) {
     const int immediate = static_cast<int>((word >> 12u) & 0x1ffu);
@@ -244,8 +231,8 @@ size_t StackBodySpan(const Image& image,uintptr_t at) {
     if(!IsDartPrologue(image,at))return 0;
     for(size_t i=12;i<4096;i+=4) {
         if(!Contains(image,at+i,4,kFlagRead|kFlagExec))return 0;
-        if(StackWord(image,at+i)==kDartReturn && StackWord(image,at+i-4)==kDartPopFrame &&
-            StackWord(image,at+i-8)==kDartRestoreFrame)return i+4;
+        if(InsnAt(image,at+i)==kDartReturn && InsnAt(image,at+i-4)==kDartPopFrame &&
+            InsnAt(image,at+i-8)==kDartRestoreFrame)return i+4;
     }
     return 0;
 }
@@ -253,8 +240,8 @@ size_t StackGetterSpan(const Image& image,uintptr_t at) {
     if(!IsDartPrologue(image,at))return 0;
     for(size_t i=12;i<512;i+=4) {
         if(!Contains(image,at+i,32,kFlagRead|kFlagExec))return 0;
-        if(StackWord(image,at+i)==0xb840f041u && StackWord(image,at+i+4)==0x8b1c8021u &&
-            StackWord(image,at+i+8)==0x8b050830u && StackWord(image,at+i+12)==0xb840f200u)return i+32;
+        if(InsnAt(image,at+i)==0xb840f041u && InsnAt(image,at+i+4)==0x8b1c8021u &&
+            InsnAt(image,at+i+8)==0x8b050830u && InsnAt(image,at+i+12)==0xb840f200u)return i+32;
     }
     return 0;
 }
@@ -263,57 +250,57 @@ bool ValidateStackSite(const Image& image,unsigned site,uintptr_t at) {
     if(!span)return false;
     unsigned matches=0,secondary=0;
     for(size_t i=0;i+20<=span;i+=4) {
-        const auto word=StackWord(image,at+i);
+        const auto word=InsnAt(image,at+i);
         uint16_t field=0;
         if(site==0) {
             if(StackLoad(word,0xb8400000u,2,0,&field))++secondary;
-            if(word==0xb840f041u && StackWord(image,at+i+4)==0x8b1c8021u &&
-                StackWord(image,at+i+8)==0x8b050830u && StackWord(image,at+i+12)==0xb840f200u)++matches;
+            if(word==0xb840f041u && InsnAt(image,at+i+4)==0x8b1c8021u &&
+                InsnAt(image,at+i+8)==0x8b050830u && InsnAt(image,at+i+12)==0xb840f200u)++matches;
         } else if(site==1) {
             uint16_t x=0,padding=0;
-            if(StackLoad(word,0xfc400000u,0,2,&x) && StackLoad(StackWord(image,at+i+4),0xfc400000u,1,2,&padding) &&
-                StackWord(image,at+i+8)==0x1e612802u)++matches;
+            if(StackLoad(word,0xfc400000u,0,2,&x) && StackLoad(InsnAt(image,at+i+4),0xfc400000u,1,2,&padding) &&
+                InsnAt(image,at+i+8)==0x1e612802u)++matches;
             if(StackLoad(word,0xb8400000u,1,0,&field)) {
                 for(size_t d=4;d<=16 && i+d<span;d+=4) {
-                    uint32_t cid=0;if(StackAllocation(image,at+i+d,&cid))++secondary;
+                    uint32_t cid=0;if(DecodeAllocationCallCid(image,at+i+d,&cid))++secondary;
                 }
             }
         } else if(site==3) {
-            if(word!=0xaa0603e2u || (StackWord(image,at+i+4)&0xffe00fffu)!=0xf80003a6u)continue;
+            if(word!=0xaa0603e2u || (InsnAt(image,at+i+4)&0xffe00fffu)!=0xf80003a6u)continue;
             uintptr_t wrapper=0;
-            if(!IsBl(StackWord(image,at+i+8)) || !DecodeBlTarget(at+i+8,StackWord(image,at+i+8),&wrapper) ||
+            if(!IsBl(InsnAt(image,at+i+8)) || !DecodeBlTarget(at+i+8,InsnAt(image,at+i+8),&wrapper) ||
                 !IsDartPrologue(image,wrapper))continue;
             unsigned fields=0,links=0;
             for(size_t j=0;j+12<=128 && Contains(image,wrapper+j,12,kFlagRead|kFlagExec);j+=4) {
-                const auto w=StackWord(image,wrapper+j);uintptr_t getter=0;
+                const auto w=InsnAt(image,wrapper+j);uintptr_t getter=0;
                 if(w==kDartReturn)break;
-                if((w&0xffe0001fu)==0xd2800011u && StackWord(image,wrapper+j+4)==0xb8716820u &&
-                    StackWord(image,wrapper+j+8)==0x8b1c8000u)++fields;
+                if((w&0xffe0001fu)==0xd2800011u && InsnAt(image,wrapper+j+4)==0xb8716820u &&
+                    InsnAt(image,wrapper+j+8)==0x8b1c8000u)++fields;
                 if(IsBl(w) && DecodeBlTarget(wrapper+j,w,&getter) && ValidateStackSite(image,0,getter))++links;
             }
             if(fields==1 && links==1)++matches;
         } else if(site==4) {
             PoolRef pool{};
-            if(word==0xb840b020u && StackWord(image,at+i+4)==0xf81f83a0u &&
-                DecodePoolRef(StackWord(image,at+i+8),StackWord(image,at+i+12),&pool) && pool.dest_reg==1 &&
-                IsBl(StackWord(image,at+i+16)))++matches;
-            if(word==0xd2800004u && StackWord(image,at+i+4)==0xf81e83a4u && StackWord(image,at+i+8)==0xeb02009fu &&
-                (StackWord(image,at+i+12)&0xff00001fu)==0x5400000au)++secondary;
+            if(word==0xb840b020u && InsnAt(image,at+i+4)==0xf81f83a0u &&
+                DecodePoolRef(InsnAt(image,at+i+8),InsnAt(image,at+i+12),&pool) && pool.dest_reg==1 &&
+                IsBl(InsnAt(image,at+i+16)))++matches;
+            if(word==0xd2800004u && InsnAt(image,at+i+4)==0xf81e83a4u && InsnAt(image,at+i+8)==0xeb02009fu &&
+                (InsnAt(image,at+i+12)&0xff00001fu)==0x5400000au)++secondary;
         } else if(site==7) {
             PoolRef id{};
-            if(i>=8 && word==0xb8017002u && DecodePoolRef(StackWord(image,at+i-8),StackWord(image,at+i-4),&id) &&
-                id.dest_reg==2 && StackWord(image,at+i+4)==0xf85e83a2u && StackWord(image,at+i+8)==0xb8017040u)++matches;
+            if(i>=8 && word==0xb8017002u && DecodePoolRef(InsnAt(image,at+i-8),InsnAt(image,at+i-4),&id) &&
+                id.dest_reg==2 && InsnAt(image,at+i+4)==0xf85e83a2u && InsnAt(image,at+i+8)==0xb8017040u)++matches;
             // The cached builder is saved across the GetBuilder constructor.
-            if(word==0xaa0003e3u && StackWord(image,at+i+4)==0x910082c0u &&
-                (StackWord(image,at+i+8)&0xffe00fffu)==0xf80003a3u && StackWord(image,at+i+12)==0xb8013060u) {
-                const int saved=StackFrameDisplacement(StackWord(image,at+i+8));
-                const auto frame=(StackWord(image,at+8)>>10)&0xfffu;
+            if(word==0xaa0003e3u && InsnAt(image,at+i+4)==0x910082c0u &&
+                (InsnAt(image,at+i+8)&0xffe00fffu)==0xf80003a3u && InsnAt(image,at+i+12)==0xb8013060u) {
+                const int saved=StackFrameDisplacement(InsnAt(image,at+i+8));
+                const auto frame=(InsnAt(image,at+8)>>10)&0xfffu;
                 if(saved>=0 || static_cast<unsigned>(-saved)>frame)continue;
                 for(size_t d=16;d<=48 && i+d+8<=span;d+=4) {
-                    if(StackWord(image,at+i+d)==0xaa0003e1u &&
-                        (StackWord(image,at+i+d+4)&0xffe00fffu)==0xf84003a0u &&
-                        StackFrameDisplacement(StackWord(image,at+i+d+4))==saved &&
-                        StackWord(image,at+i+d+8)==0xb800f001u)++secondary;
+                    if(InsnAt(image,at+i+d)==0xaa0003e1u &&
+                        (InsnAt(image,at+i+d+4)&0xffe00fffu)==0xf84003a0u &&
+                        StackFrameDisplacement(InsnAt(image,at+i+d+4))==saved &&
+                        InsnAt(image,at+i+d+8)==0xb800f001u)++secondary;
                 }
             }
         }
@@ -342,7 +329,7 @@ bool StackFactoryArguments(const Image& image, uintptr_t factory, size_t span) {
     // The two values are saved before reading the layout enum. Decode their
     // actual frame slots, then require every constructor branch to use both.
     for (size_t i = 0; i < span; i += 4) {
-        const auto word = StackWord(image, factory + i);
+        const auto word = InsnAt(image, factory + i);
         if (word == 0xf8407024u) break;
         if ((word & 0xffe00fffu) != 0xf80003a3u &&
             (word & 0xffe00fffu) != 0xf80003a5u) continue;
@@ -351,8 +338,8 @@ bool StackFactoryArguments(const Image& image, uintptr_t factory, size_t span) {
     }
     if (stores != 2 || saved[0] >= 0 || saved[1] >= 0 || saved[0] == saved[1]) return false;
     for (size_t i = 0; i + 8 <= span; i += 4) {
-        const auto first = StackWord(image, factory + i);
-        const auto second = StackWord(image, factory + i + 4);
+        const auto first = InsnAt(image, factory + i);
+        const auto second = InsnAt(image, factory + i + 4);
         if ((first & 0xffe00fffu) != 0xf84003a3u ||
             (second & 0xffe00fffu) != 0xf84003a5u) continue;
         const int a = StackFrameDisplacement(first), b = StackFrameDisplacement(second);
@@ -374,9 +361,9 @@ bool StackSelectOrdinal(const Image& image, uintptr_t begin, size_t span, uintpt
     uintptr_t pc = start;
     for (unsigned step = 0; step < 96; ++step) {
         if (pc < begin || pc + 4 > begin + span) return false;
-        const auto w = StackWord(image, pc);
+        const auto w = InsnAt(image, pc);
         uint32_t cid = 0;
-        if (StackAllocation(image, pc, &cid)) { *allocation = pc; return true; }
+        if (DecodeAllocationCallCid(image, pc, &cid)) { *allocation = pc; return true; }
         if ((w & 0xffc003ffu) == 0xf100009fu) {          // cmp x4, #imm
             lhs = ordinal; rhs = (w >> 10u) & 0xfffu; flags = true; pc += 4; continue;
         }
@@ -419,7 +406,7 @@ bool StackFactoryBranch(const Image& image, uintptr_t factory, size_t* span_out,
         !StackFactoryArguments(image, factory, span)) return false;
     uintptr_t start = 0; unsigned loads = 0;
     for (size_t i = 0; i < span; i += 4)
-        if (StackWord(image, factory + i) == 0xf8407024u) { start = factory + i + 4; ++loads; } // ldur x4,[x1,#7]
+        if (InsnAt(image, factory + i) == 0xf8407024u) { start = factory + i + 4; ++loads; } // ldur x4,[x1,#7]
     if (loads != 1 || !StackSelectOrdinal(image, factory, span, start, kStackFolder2x1, allocation)) return false;
     *span_out = span;
     return true;
@@ -460,22 +447,22 @@ bool DecodeFolderStackLayout(const Image& image, uintptr_t getter, uintptr_t pro
     // Derive the return site from the validated indexed compressed-array read,
     // rather than carrying a research-time function-relative address.
     for (size_t i = 0; i + 32 <= getter_span; i += 4) {
-        const auto w = StackWord(image, getter + i);
+        const auto w = InsnAt(image, getter + i);
         uint16_t field = 0;
         if (StackLoad(w, 0xb8400000u, 2, 0, &field)) { out.list = field; ++list_count; }
-        if (w == 0xb840f041u && StackWord(image, getter+i+4) == 0x8b1c8021u &&
-            StackWord(image, getter+i+8) == 0x8b050830u && StackWord(image, getter+i+12) == 0xb840f200u) {
+        if (w == 0xb840f041u && InsnAt(image, getter+i+4) == 0x8b1c8021u &&
+            InsnAt(image, getter+i+8) == 0x8b050830u && InsnAt(image, getter+i+12) == 0xb840f200u) {
             out.patch = getter+i+16; ++patch_count;
         }
     }
     // The folder_2x1 branch was selected by evaluating the validated switch.
-    if (!StackAllocation(image, branch_allocation, &out.strategy)) return false;
+    if (!DecodeAllocationCallCid(image, branch_allocation, &out.strategy)) return false;
     constexpr uint32_t ld = 0xfc400000u;
     unsigned found = 0;
     uint16_t producer_list = 0, gap_width = 0, gap_height = 0, small_gap_again = 0, small_width_again = 0;
     for (size_t i = 0; i + 12 <= producer_span; i += 4) {
-        const auto w = StackWord(image, producer+i), next = StackWord(image, producer+i+4);
-        const auto third = StackWord(image, producer+i+8);
+        const auto w = InsnAt(image, producer+i), next = InsnAt(image, producer+i+4);
+        const auto third = InsnAt(image, producer+i+8);
         uint16_t a=0, b=0;
         if (StackLoad(w, ld, 0, 2, &a) && StackLoad(next, ld, 1, 2, &b)) {
             if (third == 0x1e612802u) { out.x=a; out.padding_x=b; found |= 1u; }
@@ -505,7 +492,7 @@ bool DecodeFolderStackLayout(const Image& image, uintptr_t getter, uintptr_t pro
             producer_list=a;
             // Producer loads its list immediately before the PreviewItemInfo allocator.
             for (size_t distance=4; distance<=16 && i+distance<producer_span; distance+=4)
-                if (StackAllocation(image, producer+i+distance, &out.item)) ++allocation_count;
+                if (DecodeAllocationCallCid(image, producer+i+distance, &out.item)) ++allocation_count;
         }
     }
     if (patch_count != 1 || list_count != 1 || allocation_count != 1 ||
@@ -525,31 +512,31 @@ bool DecodeFolderStackLayout(const Image& image, uintptr_t getter, uintptr_t pro
 
     unsigned count_sites=0, loop_sites=0, controller_links=0;
     for (size_t i=0;i+36<=children_span;i+=4) {
-        const auto w=StackWord(image,children+i);
+        const auto w=InsnAt(image,children+i);
         PoolRef pool{};
-        if (w==0xb840b020u && StackWord(image,children+i+4)==0xf81f83a0u &&
-            DecodePoolRef(StackWord(image,children+i+8),StackWord(image,children+i+12),&pool) &&
-            pool.dest_reg==1 && IsBl(StackWord(image,children+i+16))) {
+        if (w==0xb840b020u && InsnAt(image,children+i+4)==0xf81f83a0u &&
+            DecodePoolRef(InsnAt(image,children+i+8),InsnAt(image,children+i+12),&pool) &&
+            pool.dest_reg==1 && IsBl(InsnAt(image,children+i+16))) {
             out.children_count=children+i+20; ++count_sites;
         }
-        if (w==0xd2800004u && StackWord(image,children+i+4)==0xf81e83a4u &&
-            StackWord(image,children+i+8)==0xeb02009fu &&
-            (StackWord(image,children+i+12)&0xff00001fu)==0x5400000au) {
+        if (w==0xd2800004u && InsnAt(image,children+i+4)==0xf81e83a4u &&
+            InsnAt(image,children+i+8)==0xeb02009fu &&
+            (InsnAt(image,children+i+12)&0xff00001fu)==0x5400000au) {
             out.children_loop=children+i+16; ++loop_sites;
         }
     }
     // The builder calls controller.previewIconInfo. Follow that wrapper to the
     // already resolved strategy getter, decoding its controller field operand.
     for (size_t i=0;i+12<=builder_span;i+=4) {
-        if (StackWord(image,builder+i)!=0xaa0603e2u || StackWord(image,builder+i+4)!=0xf81f03a6u) continue;
-        const auto call=StackWord(image,builder+i+8); uintptr_t wrapper=0;
+        if (InsnAt(image,builder+i)!=0xaa0603e2u || InsnAt(image,builder+i+4)!=0xf81f03a6u) continue;
+        const auto call=InsnAt(image,builder+i+8); uintptr_t wrapper=0;
         if (!IsBl(call) || !DecodeBlTarget(builder+i+8,call,&wrapper) || !IsDartPrologue(image,wrapper)) return false;
         unsigned fields=0, links=0;
         for (size_t j=0;j+12<=128 && Contains(image,wrapper+j,12,kFlagRead|kFlagExec);j+=4) {
-            const auto word=StackWord(image,wrapper+j);
+            const auto word=InsnAt(image,wrapper+j);
             if (word==kDartReturn) break;
             if ((word&0xffe0001fu)==0xd2800011u &&
-                StackWord(image,wrapper+j+4)==0xb8716820u && StackWord(image,wrapper+j+8)==0x8b1c8000u) {
+                InsnAt(image,wrapper+j+4)==0xb8716820u && InsnAt(image,wrapper+j+8)==0x8b1c8000u) {
                 out.controller_strategy=static_cast<uint16_t>((word>>5u)&0xffffu); ++fields;
             }
             uintptr_t destination=0;
@@ -562,18 +549,18 @@ bool DecodeFolderStackLayout(const Image& image, uintptr_t getter, uintptr_t pro
     // The output-list allocator receives unboxed length in x2. Its entry kills
     // x0 before use, so the source SMI may remain unchanged in the caller's x0.
     uint8_t rt=0, rn=0; uint32_t immediate=0; uintptr_t allocator=0;
-    const auto allocation_call=StackWord(image,out.children_count+20);
-    if (!IsLdrImm(StackWord(image,out.children_count+16),&rt,&rn,&immediate) || rt!=1 || rn!=27 ||
+    const auto allocation_call=InsnAt(image,out.children_count+20);
+    if (!IsLdrImm(InsnAt(image,out.children_count+16),&rt,&rn,&immediate) || rt!=1 || rn!=27 ||
         !IsBl(allocation_call) || !DecodeBlTarget(out.children_count+20,allocation_call,&allocator) ||
         !IsDartPrologue(image,allocator) || !Contains(image,allocator,28,kFlagRead|kFlagExec) ||
-        StackWord(image,allocator+12)!=0xaa0103e0u || StackWord(image,allocator+20)!=0xaa0203e1u) return false;
+        InsnAt(image,allocator+12)!=0xaa0103e0u || InsnAt(image,allocator+20)!=0xaa0203e1u) return false;
     // All big-folder variants share a constructor; the normal 1x1 layout uses
     // another constructor. Follow the verified 2x1 branch to identify the family,
     // then decode each member CID from its own current-image allocation stub.
     uintptr_t common_ctor=0;
     const auto ctor_after=[&](uintptr_t call,uintptr_t* ctor) {
         for(size_t d=4;d<=48 && call+d+4<=factory+factory_span;d+=4) {
-            const auto w=StackWord(image,call+d);
+            const auto w=InsnAt(image,call+d);
             if(!IsBl(w)) continue;
             return DecodeBlTarget(call+d,w,ctor) && IsDartPrologue(image,*ctor);
         }
@@ -584,11 +571,11 @@ bool DecodeFolderStackLayout(const Image& image, uintptr_t getter, uintptr_t pro
     // Big-folder constructor initializes five independent primitive double slots.
     unsigned initialized=0;
     for(size_t j=8;j<28;j+=4)
-        if((StackWord(image,common_ctor+j)&0xffe00fffu)==0xf800003fu) ++initialized;
-    if(initialized!=5 || !IsBl(StackWord(image,common_ctor+28))) return false;
+        if((InsnAt(image,common_ctor+j)&0xffe00fffu)==0xf800003fu) ++initialized;
+    if(initialized!=5 || !IsBl(InsnAt(image,common_ctor+28))) return false;
     for(size_t i=0;i+4<=factory_span;i+=4) {
         uint32_t cid=0;uintptr_t ctor=0;
-        if(!StackAllocation(image,factory+i,&cid) || !ctor_after(factory+i,&ctor) || ctor!=common_ctor) continue;
+        if(!DecodeAllocationCallCid(image,factory+i,&cid) || !ctor_after(factory+i,&ctor) || ctor!=common_ctor) continue;
         for(unsigned j=0;j<out.strategy_count;++j) if(out.strategies[j]==cid) return false;
         if(out.strategy_count>=sizeof(out.strategies)/sizeof(out.strategies[0])) return false;
         out.strategies[out.strategy_count++]=cid;
@@ -614,11 +601,11 @@ bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t ref
         !ValidateStackSite(image,7,owner)) return false;
     unsigned returns=0;
     for(size_t i=4;i+16<=sizeof(kStackFrameWords);i+=4) {
-        if (!IsBl(StackWord(image,frame+i-4))) continue;
+        if (!IsBl(InsnAt(image,frame+i-4))) continue;
         // Patched epilogue bytes are checked separately by the owner at installation.
         if (i+16==sizeof(kStackFrameWords)) {
             uintptr_t begin=0;
-            if (!DecodeBlTarget(frame+i-4,StackWord(image,frame+i-4),&begin) ||
+            if (!DecodeBlTarget(frame+i-4,InsnAt(image,frame+i-4),&begin) ||
                 !MatchBytes(image,begin,{reinterpret_cast<const uint8_t*>(kStackBeginWords),
                     reinterpret_cast<const uint8_t*>(kStackBeginMasks),sizeof(kStackBeginWords)},kFlagRead|kFlagExec)) return false;
             out->frame_return=frame+i; ++returns;
@@ -626,16 +613,16 @@ bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t ref
     }
     // Decode the first model singleton slot, guarding it before any initialization.
     uint8_t rt=0,rn=0; uint32_t offset=0;
-    if (StackWord(image,refresh+12)!=0xf9403f40u ||
-        !IsLdrImm(StackWord(image,refresh+16),&rt,&rn,&offset) || rt!=0 || rn!=0 ||
+    if (InsnAt(image,refresh+12)!=0xf9403f40u ||
+        !IsLdrImm(InsnAt(image,refresh+16),&rt,&rn,&offset) || rt!=0 || rn!=0 ||
         offset==0 || offset>4095) return false;
     out->model_slot=offset*8u;
     // The native method handles all folders and only notifies preview listeners.
     // Guard the DI singleton as well; do not initialize it from a background isolate.
     unsigned singleton=0;
     for(size_t i=20;i+8<sizeof(kStackRefreshWords);i+=4) {
-        if (StackWord(image,refresh+i)!=0xf9403f40u ||
-            !IsLdrImm(StackWord(image,refresh+i+4),&rt,&rn,&offset) || rt!=0 || rn!=0) continue;
+        if (InsnAt(image,refresh+i)!=0xf9403f40u ||
+            !IsLdrImm(InsnAt(image,refresh+i+4),&rt,&rn,&offset) || rt!=0 || rn!=0) continue;
         out->registry_slot=offset*8u; ++singleton; break;
     }
     if (returns!=1 || singleton!=1 || out->registry_slot==0 || out->registry_slot%8 ||
@@ -644,27 +631,27 @@ bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t ref
     unsigned ids=0, windows=0, exits=0;
     for(size_t i=8;i+4<=owner_span;i+=4) {
         PoolRef id{};
-        if(StackWord(image,owner+i)==0xb8017002u &&
-           DecodePoolRef(StackWord(image,owner+i-8),StackWord(image,owner+i-4),&id) && id.dest_reg==2) {
+        if(InsnAt(image,owner+i)==0xb8017002u &&
+           DecodePoolRef(InsnAt(image,owner+i-8),InsnAt(image,owner+i-4),&id) && id.dest_reg==2) {
             out->layout_id_pool=id.add_bytes+id.ldr_offset; ++ids;
         }
     }
     // Allocation of the original single-ID array precedes this window. The
     // following native stores/calls remain untouched, including Dart barriers.
     for(size_t i=20;i+24<=sizeof(kStackRefreshWords);i+=4) {
-        if(StackWord(image,refresh+i-20)==0xaa1603e1u &&
-           StackWord(image,refresh+i-16)==0xd2800042u &&
-           (StackWord(image,refresh+i-12)&0xffe00fffu)==0xf80003a0u &&
-           IsBl(StackWord(image,refresh+i-8)) &&
-           (StackWord(image,refresh+i-4)&0xffe00fffu)==0xf80003a0u) {
+        if(InsnAt(image,refresh+i-20)==0xaa1603e1u &&
+           InsnAt(image,refresh+i-16)==0xd2800042u &&
+           (InsnAt(image,refresh+i-12)&0xffe00fffu)==0xf80003a0u &&
+           IsBl(InsnAt(image,refresh+i-8)) &&
+           (InsnAt(image,refresh+i-4)&0xffe00fffu)==0xf80003a0u) {
             out->refresh_id=refresh+i; ++windows;
         }
         // Shared normal/catch join is the sole null-return epilogue at the end
         // of the function's main body, followed by a cold collection error path.
         if(i+20<sizeof(kStackRefreshWords) &&
-           StackWord(image,refresh+i+16)==0xaa0303e1u &&
-           StackWord(image,refresh+i+20)==0xaa0403e0u &&
-           IsBl(StackWord(image,refresh+i-4))) {
+           InsnAt(image,refresh+i+16)==0xaa0303e1u &&
+           InsnAt(image,refresh+i+20)==0xaa0403e0u &&
+           IsBl(InsnAt(image,refresh+i-4))) {
             out->refresh_return=refresh+i; ++exits;
         }
     }
@@ -673,7 +660,7 @@ bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t ref
     // the identity shim; a relocated contract must decode them from new code.
     const auto identity_word=[&](size_t i) {
         uint32_t w=0;
-        if(identity) memcpy(&w,identity+i,4); else w=StackWord(image,out->refresh_id+i);
+        if(identity) memcpy(&w,identity+i,4); else w=InsnAt(image,out->refresh_id+i);
         return w;
     };
     PoolRef original{};
@@ -691,8 +678,8 @@ bool VerifyFolderStackFrame(uintptr_t address) {
 
 bool VerifyFolderStackIdentity(const Image& image, uintptr_t address, const FolderStackLayout& layout) {
     PoolRef id{}; uint8_t rt=0,rn=0; uint32_t offset=0;
-    return DecodePoolRef(StackWord(image,address),StackWord(image,address+4),&id) &&
+    return DecodePoolRef(InsnAt(image,address),InsnAt(image,address+4),&id) &&
         id.dest_reg==16 && id.add_bytes+id.ldr_offset==layout.preview_id_pool &&
-        StackWord(image,address+8)==0xb800f010u &&
-        IsLdrImm(StackWord(image,address+12),&rt,&rn,&offset) && rt==1 && rn==27 && offset*8u==layout.typeargs_pool;
+        InsnAt(image,address+8)==0xb800f010u &&
+        IsLdrImm(InsnAt(image,address+12),&rt,&rn,&offset) && rt==1 && rn==27 && offset*8u==layout.typeargs_pool;
 }

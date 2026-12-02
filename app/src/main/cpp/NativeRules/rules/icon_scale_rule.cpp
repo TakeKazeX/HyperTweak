@@ -6,6 +6,7 @@
 #include "icon_scale_gate.h"
 #include "icon_scale_scope.h"
 #include "dart_rule_support.h"
+#include "dart_heap.h"
 #include "lsposed_hook_backend.h"
 #include "logging.h"
 #include <pthread.h>
@@ -34,10 +35,9 @@ bool Object(uintptr_t value,uintptr_t null,uintptr_t sentinel) {
     return (value&1u) && value!=null && value!=sentinel;
 }
 uintptr_t Field(uintptr_t object,uint32_t field,uintptr_t heap) {
-    uint32_t value=0; std::memcpy(&value,reinterpret_cast<void*>(object+field),4);
-    return value&1u ? (heap<<32)+value : static_cast<uintptr_t>(static_cast<int64_t>(static_cast<int32_t>(value)));
+    return dart_heap::DecompressAny(dart_heap::LoadCompressed(object,field),heap);
 }
-uint32_t Cid(uintptr_t object) { uint32_t value=0; std::memcpy(&value,reinterpret_cast<void*>(object-1),4); return (value>>12)&0xfffffu; }
+uint32_t Cid(uintptr_t object) { return dart_heap::ObjectCid(object); }
 bool Number(uintptr_t rx,uintptr_t heap,uintptr_t null,uintptr_t sentinel,double* out) {
     if (!Object(rx,null,sentinel)) return false;
     auto value=Field(rx,layout.rx_value,heap);

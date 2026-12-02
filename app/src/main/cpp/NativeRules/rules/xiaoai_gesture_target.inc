@@ -72,9 +72,8 @@ constexpr uint32_t kXiaoaiTriggersMasks[] = {
     0xffffffffu, 0xfc000000u, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu,
     0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu};
 const BytePattern kXiaoaiTriggersPattern{reinterpret_cast<const uint8_t*>(kXiaoaiTriggersWords), reinterpret_cast<const uint8_t*>(kXiaoaiTriggersMasks), sizeof(kXiaoaiTriggersWords)};
-uint32_t XiaoaiWord(const Image& image, uintptr_t at) { uint32_t w=0; ReadInsn(image,at,&w);return w; }
 bool XiaoaiCall(const Image& image, uintptr_t at, uintptr_t* target) {
-    const auto w=XiaoaiWord(image,at);return IsBl(w)&&DecodeBlTarget(at,w,target)&&Contains(image,*target,12,kFlagRead|kFlagExec);
+    const auto w=InsnAt(image,at);return IsBl(w)&&DecodeBlTarget(at,w,target)&&Contains(image,*target,12,kFlagRead|kFlagExec);
 }
 bool XiaoaiMatch(const Image& image, uintptr_t at, const BytePattern& p) {return MatchBytes(image,at,p,kFlagRead|kFlagExec);}
 bool FindXiaoaiPredicate(const Image& image, uintptr_t* at, uint32_t* count) {
@@ -105,14 +104,14 @@ bool DecodeXiaoaiGestureLayout(const Image& image, uintptr_t predicate, uintptr_
     if(!XiaoaiCall(image,predicate+48,&trigger)||!XiaoaiMatch(image,trigger,kXiaoaiTriggersPattern)||
        !XiaoaiCall(image,decoder+216,&allocation)||!XiaoaiCall(image,trigger+28,&equality))return false;
     for(unsigned i=1;i<7;++i) {uintptr_t call=0;if(!XiaoaiCall(image,trigger+68+(i-1)*40,&call)||call!=equality)return false;}
-    const uint32_t lo=XiaoaiWord(image,allocation),hi=XiaoaiWord(image,allocation+4);
+    const uint32_t lo=InsnAt(image,allocation),hi=InsnAt(image,allocation+4);
     if((lo&0xffe0001fu)!=0xd2800002u||(hi&0xffe0001fu)!=0xf2a00002u||
-       (XiaoaiWord(image,allocation+8)&0xfc000000u)!=0x14000000u)return false;
+       (InsnAt(image,allocation+8)&0xfc000000u)!=0x14000000u)return false;
     out->cid=(((lo>>5)&0xffffu)|(((hi>>5)&0xffffu)<<16))>>12;
-    out->context_field=(XiaoaiWord(image,predicate+16)>>12)&0x1ffu;
-    out->trigger_field=(XiaoaiWord(image,predicate+36)>>12)&0x1ffu;
-    out->mask_field=(XiaoaiWord(image,predicate+28)>>12)&0x1ffu;
-    out->entity_field=(XiaoaiWord(image,decoder+224)>>12)&0x1ffu;
+    out->context_field=(InsnAt(image,predicate+16)>>12)&0x1ffu;
+    out->trigger_field=(InsnAt(image,predicate+36)>>12)&0x1ffu;
+    out->mask_field=(InsnAt(image,predicate+28)>>12)&0x1ffu;
+    out->entity_field=(InsnAt(image,decoder+224)>>12)&0x1ffu;
     // LDUR/STUR offsets are signed. This object contract only permits positive,
     // tagged-object field displacements; never reinterpret a negative operand as
     // a large positive offset in the native callback.
@@ -122,11 +121,11 @@ bool DecodeXiaoaiGestureLayout(const Image& image, uintptr_t predicate, uintptr_
     }
     const bool fields_overlap = out->entity_field < out->mask_field + 8u &&
                                 out->mask_field < out->entity_field + 4u;
-    if(out->mask_field!=((XiaoaiWord(image,decoder+232)>>12)&0x1ffu)||
+    if(out->mask_field!=((InsnAt(image,decoder+232)>>12)&0x1ffu)||
        !out->cid||out->cid>65535||fields_overlap)return false;
     PoolRef long_press{},double_click{};
-    if(!DecodePoolRef(XiaoaiWord(image,trigger+52),XiaoaiWord(image,trigger+56),&long_press)||
-       !DecodePoolRef(XiaoaiWord(image,trigger+92),XiaoaiWord(image,trigger+96),&double_click)||
+    if(!DecodePoolRef(InsnAt(image,trigger+52),InsnAt(image,trigger+56),&long_press)||
+       !DecodePoolRef(InsnAt(image,trigger+92),InsnAt(image,trigger+96),&double_click)||
        long_press.base_reg!=27||double_click.base_reg!=27)return false;
     out->long_press_pool=long_press.add_bytes+long_press.ldr_offset;
     out->double_click_pool=double_click.add_bytes+double_click.ldr_offset;

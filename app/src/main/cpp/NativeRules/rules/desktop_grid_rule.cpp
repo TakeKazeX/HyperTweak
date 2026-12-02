@@ -2,6 +2,7 @@
 #include "desktop_grid_rule.h"
 #include "launcher_margin_rule.h"
 #include "dart_rule_support.h"
+#include "dart_heap.h"
 #include "native_store.h"
 #include "native_rule_runtime.h"
 #include "lsposed_hook_backend.h"
@@ -36,11 +37,11 @@ int requested=0,transaction=0,previous=0,observed=0,stage=0,frames=0,boot_baseli
 uint64_t readback_deadline=0;
 const char* reason="disabled";
 uint64_t Millis(){timespec t{};clock_gettime(CLOCK_MONOTONIC,&t);return static_cast<uint64_t>(t.tv_sec)*1000u+static_cast<uint64_t>(t.tv_nsec)/1000000u;}
-uintptr_t Field(uintptr_t object,uint32_t off,uintptr_t heap){uint32_t v=0;memcpy(&v,reinterpret_cast<void*>(object+off),4);return v&1?(heap<<32)+v:static_cast<uintptr_t>(static_cast<int64_t>(static_cast<int32_t>(v)));}
+uintptr_t Field(uintptr_t object,uint32_t off,uintptr_t heap){return dart_heap::DecompressAny(dart_heap::LoadCompressed(object,off),heap);}
 bool Object(uintptr_t p,uintptr_t null,uintptr_t sentinel){return (p&1)&&p!=null&&p!=sentinel;}
 int64_t Integer(uintptr_t p,uint32_t off){int64_t v=0;memcpy(&v,reinterpret_cast<void*>(p+off),8);return v;}
 void Integer(uintptr_t p,uint32_t off,int64_t v){memcpy(reinterpret_cast<void*>(p+off),&v,8);}
-bool Cell(uintptr_t p,uintptr_t null,uintptr_t sentinel){if(!Object(p,null,sentinel))return false;uint32_t h=0;memcpy(&h,reinterpret_cast<void*>(p-1),4);return ((h>>12)&0xfffff)==layout.cell_cid;}
+bool Cell(uintptr_t p,uintptr_t null,uintptr_t sentinel){return Object(p,null,sentinel)&&dart_heap::ObjectCid(p)==layout.cell_cid;}
 void Geometry(int code){__atomic_store_n(&hypertweak_grid_geometry,static_cast<uint32_t>(DesktopGridColumns(code)|(DesktopGridRows(code)<<8)),__ATOMIC_RELEASE);}
 uint32_t Checksum(const Journal& j){return 0x48544731u^j.schema^(j.original<<8)^(j.active<<16);}
 int Target(){return rolling_back?previous:transaction?transaction:static_cast<int>(journal.original);}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "xiaoai_gesture_rule.h"
 #include "dart_rule_support.h"
-#include "clear_button_rule.h"
+#include "dart_heap.h"
 #include "lsposed_hook_backend.h"
 #include "logging.h"
 #include <string.h>
@@ -26,8 +26,8 @@ bool Decode(const DartResolution& result, dart::XiaoaiGestureLayout* out) {
     const auto base=reinterpret_cast<uintptr_t>(result.base);
     return dart::DecodeXiaoaiGestureLayout(image,result.Find("predicate")-base,result.Find("decoder")-base,out);
 }
-uint32_t ClassId(uintptr_t tagged) {uint32_t w;memcpy(&w,reinterpret_cast<void*>(tagged-1),4);return w>>12;}
-uintptr_t Field(uintptr_t tagged,uint32_t offset,uintptr_t heap) {uint32_t w;memcpy(&w,reinterpret_cast<void*>(tagged+offset),4);return (heap<<32)+w;}
+uint32_t ClassId(uintptr_t tagged) {return dart_heap::ObjectCid(tagged);}
+uintptr_t Field(uintptr_t tagged,uint32_t offset,uintptr_t heap) {return dart_heap::Decompress(dart_heap::LoadCompressed(tagged,offset),heap);}
 bool StringEquals(uintptr_t value,uintptr_t reference,const char* text) {
     if(!(value&1u)||!(reference&1u)||ClassId(value)!=ClassId(reference))return false;
     uint32_t length=0;memcpy(&length,reinterpret_cast<void*>(value+7),4);

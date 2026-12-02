@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "dart_rule_support.h"
+#include "dart_host_image.h"
 
 #include "logging.h"
 #include "dart_resolution_cache.h"
@@ -10,11 +11,6 @@
 
 #include <string.h>
 
-// Declared by the upstream wrapper in clear_button_rule.h at global scope: the
-// framework's own image validation, shared so a rule cannot disagree with it
-// about what a valid Dart snapshot is.
-bool MiuiHomeHyosResolveDartImage(void* dart_handle, uint8_t** base_out,
-                                  const uint8_t** build_id_out);
 
 namespace hypertweak::native {
 namespace {

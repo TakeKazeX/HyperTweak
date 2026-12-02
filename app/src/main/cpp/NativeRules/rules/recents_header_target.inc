@@ -146,45 +146,23 @@ const BytePattern kEmptyReturnPattern{reinterpret_cast<const uint8_t*>(kEmptyRet
     reinterpret_cast<const uint8_t*>(kEmptyReturnMask), sizeof(kEmptyReturn)};
 const BytePattern kHdrHookVerify{reinterpret_cast<const uint8_t*>(kHdrHookWords), nullptr, 16u};
 
-uint32_t HdrWord(const Image& image, uintptr_t at) {
-    uint32_t word = 0u; return ReadInsn(image, at, &word) ? word : 0u;
-}
 bool HdrMatch(const Image& image, uintptr_t at, const BytePattern& pattern) {
     return Contains(image, at, pattern.size, kFlagRead | kFlagExec) &&
         MatchPatternAtAddress(reinterpret_cast<uintptr_t>(image.base) + at, pattern);
 }
-int32_t HdrImm9(uint32_t word) {
-    int32_t value = static_cast<int32_t>((word >> 12u) & 0x1ffu);
-    return value & 0x100 ? value - 0x200 : value;
-}
-// A compressed-pointer field displacement: tagged, word aligned (offset & 3 == 3).
-bool HdrField(uint32_t word, uint32_t* out) {
-    const int32_t value = HdrImm9(word);
-    if (value < 7 || (value & 3) != 3) return false;
-    *out = static_cast<uint32_t>(value); return true;
-}
 // Destination register of `stur wT, [xN, #imm]`, or 32 when the word is another instruction.
 uint32_t HdrStoreValue(uint32_t word) { return (word & 0xffe00c00u) == 0xb8000000u ? word & 31u : 32u; }
 uint32_t HdrStoreBase(uint32_t word) { return (word >> 5u) & 31u; }
-uint32_t HdrMovz(uint32_t word) { return (word >> 5u) & 0xffffu; }
-bool HdrAllocatedCid(const Image& image, uintptr_t call, uint32_t* cid) {
-    uintptr_t stub = 0u; uint32_t allocate[3]{};
-    if (!DecodeBlTarget(call, HdrWord(image, call), &stub) || !ReadInsns(image, stub, allocate, 3u) ||
-        (allocate[0] & 0xffe0001fu) != 0xd2800002u || (allocate[1] & 0xffe0001fu) != 0xf2a00002u ||
-        (allocate[2] & 0xfc000000u) != 0x14000000u) return false;
-    *cid = (HdrMovz(allocate[1]) << 16u | HdrMovz(allocate[0])) >> 12u;
-    return *cid != 0u;
-}
 // A pool load at `at`: `ldr xD, [x27, #imm]` (one word) or `add xT, x27, #hi, lsl #12;
 // ldr xD, [xT, #lo]` (two words). Reports the destination, the byte slot and the length.
 bool HdrPoolLoad(const Image& image, uintptr_t at, uint32_t* dest, uint32_t* slot, uint32_t* words) {
-    const uint32_t first = HdrWord(image, at);
+    const uint32_t first = InsnAt(image, at);
     uint8_t rt = 0u, rn = 0u; uint32_t imm = 0u;
     if (IsLdrImm(first, &rt, &rn, &imm) && rn == 27u) {
         *dest = rt; *slot = imm * 8u; *words = 1u; return true;
     }
     PoolRef ref{};
-    if (DecodePoolRef(first, HdrWord(image, at + 4u), &ref) && ref.base_reg == 27u) {
+    if (DecodePoolRef(first, InsnAt(image, at + 4u), &ref) && ref.base_reg == 27u) {
         *dest = ref.dest_reg; *slot = ref.add_bytes + ref.ldr_offset; *words = 2u; return true;
     }
     return false;
@@ -195,18 +173,18 @@ bool HdrRowAlignment(const Image& image, uintptr_t tail, size_t axis_at, size_t 
     uint32_t axis_dest = 0u, axis_words = 0u, start_dest = 0u, start_words = 0u;
     if (!HdrPoolLoad(image, tail + axis_at * 4u, &axis_dest, axis, &axis_words) || axis_words != 1u ||
         !HdrPoolLoad(image, tail + start_at * 4u, &start_dest, start, &start_words) || start_words != 2u) return false;
-    const uint32_t axis_store = HdrWord(image, tail + axis_store_at * 4u);
-    const uint32_t main_store = HdrWord(image, tail + main_at * 4u);
-    if (HdrStoreValue(axis_store) != axis_dest || HdrImm9(axis_store) != 0xf ||
+    const uint32_t axis_store = InsnAt(image, tail + axis_store_at * 4u);
+    const uint32_t main_store = InsnAt(image, tail + main_at * 4u);
+    if (HdrStoreValue(axis_store) != axis_dest || Imm9Signed(axis_store) != 0xf ||
         HdrStoreValue(main_store) != start_dest || HdrStoreBase(main_store) != HdrStoreBase(axis_store) ||
-        HdrStoreBase(main_store) != row_reg || !HdrField(main_store, main) || *main == 0xbu || *main == 0xfu) return false;
+        HdrStoreBase(main_store) != row_reg || !DecodeTaggedFieldOffset(main_store, main) || *main == 0xbu || *main == 0xfu) return false;
     return *axis != *start;
 }
 // The Dart body around `site`: nearest preceding prologue whose span covers `cover`.
 uintptr_t HdrEnclosing(const Image& image, uintptr_t site, uintptr_t cover, size_t* span_out) {
     for (uintptr_t back = 4u; back <= 0x2000u && back <= site; back += 4u) {
         const uintptr_t fn = site - back;
-        if (HdrWord(image, fn) != 0xa9bf79fdu || HdrWord(image, fn + 4u) != 0xaa0f03fdu) continue;
+        if (InsnAt(image, fn) != 0xa9bf79fdu || InsnAt(image, fn + 4u) != 0xaa0f03fdu) continue;
         const size_t span = DartBodySpan(image, fn, 0x8000u);
         if (span == 0u || fn + span < cover) return 0u;
         *span_out = span; return fn;
@@ -216,13 +194,13 @@ uintptr_t HdrEnclosing(const Image& image, uintptr_t site, uintptr_t cover, size
 // `ldur/stur dT, [x29, #imm]` (load or store): the frame slot, or false.
 bool HdrFrameDouble(uint32_t word, bool load, uint32_t reg, int32_t* slot) {
     if ((word & 0xffe00fe0u) != (load ? 0xfc4003a0u : 0xfc0003a0u) || (word & 31u) != reg) return false;
-    *slot = HdrImm9(word);
+    *slot = Imm9Signed(word);
     return *slot < 0 && (*slot & 7) == 0;
 }
 // `stur xzr, [xN, #imm]`: an unboxed 8-byte field cleared by a constructor.
 bool HdrZeroWide(uint32_t word, uint32_t base, uint32_t* field) {
     if ((word & 0xffe00c1fu) != 0xf800001fu || HdrStoreBase(word) != base) return false;
-    const int32_t value = HdrImm9(word);
+    const int32_t value = Imm9Signed(word);
     if (value < 7 || (value & 3) != 3) return false;
     *field = static_cast<uint32_t>(value); return true;
 }
@@ -230,15 +208,15 @@ bool HdrZeroWide(uint32_t word, uint32_t base, uint32_t* field) {
 // Double of it, then an allocation of `sizedbox`, all within a few words.
 bool HdrCardGap(const Image& image, uintptr_t fn, size_t span, int32_t slot, uint32_t sizedbox) {
     for (uintptr_t pc = fn; pc + 4u < fn + span; pc += 4u) {
-        const uint32_t load = HdrWord(image, pc);
+        const uint32_t load = InsnAt(image, pc);
         int32_t at = 0;
         if ((load & 0xffe00fe0u) != 0xfc4003a0u || !HdrFrameDouble(load, true, load & 31u, &at) || at != slot) continue;
         bool boxed = false;
         for (uintptr_t next = pc + 4u; next < pc + 128u && next < fn + span; next += 4u) {
-            const uint32_t word = HdrWord(image, next);
-            if ((word & 0xffe00c1fu) == (0xfc000000u | (load & 31u)) && HdrImm9(word) == 7) boxed = true;
+            const uint32_t word = InsnAt(image, next);
+            if ((word & 0xffe00c1fu) == (0xfc000000u | (load & 31u)) && Imm9Signed(word) == 7) boxed = true;
             uint32_t cid = 0u;
-            if (boxed && (word & 0xfc000000u) == 0x94000000u && HdrAllocatedCid(image, next, &cid) && cid == sizedbox) return true;
+            if (boxed && (word & 0xfc000000u) == 0x94000000u && DecodeAllocationCallCid(image, next, &cid) && cid == sizedbox) return true;
         }
     }
     return false;
@@ -246,7 +224,7 @@ bool HdrCardGap(const Image& image, uintptr_t fn, size_t span, int32_t slot, uin
 // The card reads its spilled icon size somewhere in the body.
 bool HdrFrameUse(const Image& image, uintptr_t fn, size_t span, int32_t slot) {
     for (uintptr_t pc = fn; pc < fn + span; pc += 4u) {
-        const uint32_t word = HdrWord(image, pc);
+        const uint32_t word = InsnAt(image, pc);
         int32_t at = 0;
         if ((word & 0xffe00fe0u) == 0xfc4003a0u && HdrFrameDouble(word, true, word & 31u, &at) && at == slot) return true;
     }
@@ -256,7 +234,7 @@ bool HdrFrameUse(const Image& image, uintptr_t fn, size_t span, int32_t slot) {
 bool HdrPrivate(const Image& image, uintptr_t fn, size_t span, uintptr_t hook) {
     for (uintptr_t pc = fn; pc < fn + span; pc += 4u) {
         uintptr_t target = 0u;
-        if (DecodeLocalBranch(pc, HdrWord(image, pc), &target) && target > hook && target < hook + 16u) return false;
+        if (DecodeLocalBranch(pc, InsnAt(image, pc), &target) && target > hook && target < hook + 16u) return false;
     }
     return true;
 }
@@ -273,14 +251,14 @@ bool HdrCenterCandidates(const Image& image, uint32_t axis, uint32_t start, uint
         for (uintptr_t pc = (load.start + 3u) & ~uintptr_t{3}; pc + 20u <= load.end; pc += 4u) {
             uint32_t dest = 0u, slot = 0u, words = 0u;
             if (!HdrPoolLoad(image, pc, &dest, &slot, &words) || slot != axis) continue;
-            const uint32_t axis_store = HdrWord(image, pc + words * 4u);
-            if (HdrStoreValue(axis_store) != dest || HdrImm9(axis_store) != 0xf) continue;
+            const uint32_t axis_store = InsnAt(image, pc + words * 4u);
+            if (HdrStoreValue(axis_store) != dest || Imm9Signed(axis_store) != 0xf) continue;
             const uintptr_t next = pc + (words + 1u) * 4u;
             uint32_t value_dest = 0u, value = 0u, value_words = 0u;
             if (!HdrPoolLoad(image, next, &value_dest, &value, &value_words)) continue;
-            const uint32_t main_store = HdrWord(image, next + value_words * 4u);
+            const uint32_t main_store = InsnAt(image, next + value_words * 4u);
             if (HdrStoreValue(main_store) != value_dest || HdrStoreBase(main_store) != HdrStoreBase(axis_store) ||
-                HdrImm9(main_store) != static_cast<int32_t>(main) || value == start || value == axis) continue;
+                Imm9Signed(main_store) != static_cast<int32_t>(main) || value == start || value == axis) continue;
             size_t at = 0u;
             while (at < tracked && slots[at] != value) ++at;
             if (at == tracked) {
@@ -312,12 +290,12 @@ bool HdrUnboxedEnumIndex(const Image& image) {
         const LoadSegment& load = image.loads[index];
         if ((load.flags & (kFlagRead | kFlagExec)) != (kFlagRead | kFlagExec)) continue;
         for (uintptr_t pc = (load.start + 3u) & ~uintptr_t{3}; pc + 12u <= load.end; pc += 4u) {
-            const uint32_t load_word = HdrWord(image, pc);
+            const uint32_t load_word = InsnAt(image, pc);
             if ((load_word & 0xfffffc00u) != 0xf8407000u) continue;  // ldur x, [x, #7]
             const uint32_t value = load_word & 31u;
-            const uint32_t box = HdrWord(image, pc + 4u);
+            const uint32_t box = InsnAt(image, pc + 4u);
             if ((box & 0xfffffc00u) != 0x937f7800u || ((box >> 5u) & 31u) != value) continue;  // sbfiz #1, #31
-            const uint32_t check = HdrWord(image, pc + 8u);
+            const uint32_t check = InsnAt(image, pc + 8u);
             if (check == (0xeb80041fu | (box & 31u) << 16u | value << 5u)) return true;  // cmp xV, xS, asr #1
         }
     }
@@ -335,21 +313,21 @@ bool DecodeHeader(const Image& image, uintptr_t card, uintptr_t flight, uintptr_
         !HdrRowAlignment(image, flight, kFlightAxis, kFlightAxis + 1u, kFlightStart, kFlightMain, 0u,
                          &flight_axis, &flight_start, &flight_main) ||
         !HdrRowAlignment(image, flight, kFlightInnerAxis, kFlightInnerAxisStore, kFlightInnerStart, kFlightInnerMain,
-                         HdrStoreBase(HdrWord(image, flight + kFlightInnerAxisStore * 4u)), &inner_axis, &inner_start, &inner_main) ||
+                         HdrStoreBase(InsnAt(image, flight + kFlightInnerAxisStore * 4u)), &inner_axis, &inner_start, &inner_main) ||
         card_axis != flight_axis || card_start != flight_start || card_main != flight_main ||
         inner_axis != card_axis || inner_start != card_start || inner_main != card_main) return false;
     // The inner Row keeps its children in the same field the hooked tail stores.
-    const uint32_t inner_children = HdrWord(image, flight + kFlightInnerChildren * 4u);
-    if (HdrImm9(inner_children) != 0xb || HdrStoreValue(inner_children) == 32u ||
-        HdrStoreBase(inner_children) != HdrStoreBase(HdrWord(image, flight + kFlightInnerAxisStore * 4u))) return false;
-    if (!HdrAllocatedCid(image, card + kCardRowAlloc * 4u, &card_row) ||
-        !HdrAllocatedCid(image, flight + kFlightRowAlloc * 4u, &flight_row) || card_row != flight_row ||
-        !HdrAllocatedCid(image, flight + kFlightInnerAlloc * 4u, &inner_row) || inner_row != card_row ||
-        !HdrAllocatedCid(image, flight + kFlightFlexAlloc * 4u, &layout.flexible_cid) ||
+    const uint32_t inner_children = InsnAt(image, flight + kFlightInnerChildren * 4u);
+    if (Imm9Signed(inner_children) != 0xb || HdrStoreValue(inner_children) == 32u ||
+        HdrStoreBase(inner_children) != HdrStoreBase(InsnAt(image, flight + kFlightInnerAxisStore * 4u))) return false;
+    if (!DecodeAllocationCallCid(image, card + kCardRowAlloc * 4u, &card_row) ||
+        !DecodeAllocationCallCid(image, flight + kFlightRowAlloc * 4u, &flight_row) || card_row != flight_row ||
+        !DecodeAllocationCallCid(image, flight + kFlightInnerAlloc * 4u, &inner_row) || inner_row != card_row ||
+        !DecodeAllocationCallCid(image, flight + kFlightFlexAlloc * 4u, &layout.flexible_cid) ||
         layout.flexible_cid == card_row) return false;
     // Flexible(child: inner Row): the store of the inner Row into the Flexible.
-    const uint32_t child_store = HdrWord(image, flight + kFlightFlexChild * 4u);
-    if (!HdrField(child_store, &layout.flexible_child_field) || layout.flexible_child_field == 0x13u ||
+    const uint32_t child_store = InsnAt(image, flight + kFlightFlexChild * 4u);
+    if (!DecodeTaggedFieldOffset(child_store, &layout.flexible_child_field) || layout.flexible_child_field == 0x13u ||
         layout.flexible_child_field == 0x1bu) return false;
     uint32_t empty_dest = 0u, empty_words = 0u;
     if (!HdrPoolLoad(image, empty + kEmptyLoad * 4u, &empty_dest, &layout.empty_pool, &empty_words) ||
@@ -369,27 +347,27 @@ bool DecodeHeader(const Image& image, uintptr_t card, uintptr_t flight, uintptr_
         !HdrPrivate(image, flight_fn, flight_span, layout.flight_hook)) return false;
     // Text centring: the icon size and gap frame slots of both builders, the gap
     // SizedBox and its boxed Double, and Flex.spacing (an unboxed double).
-    if (!HdrFrameDouble(HdrWord(image, empty + kEmptyGapSpill * 4u), false, 0u, &layout.card_gap_slot) ||
-        !HdrFrameDouble(HdrWord(image, empty + kEmptyIconSpill * 4u), false, 1u, &layout.card_icon_slot) ||
+    if (!HdrFrameDouble(InsnAt(image, empty + kEmptyGapSpill * 4u), false, 0u, &layout.card_gap_slot) ||
+        !HdrFrameDouble(InsnAt(image, empty + kEmptyIconSpill * 4u), false, 1u, &layout.card_icon_slot) ||
         layout.card_gap_slot == layout.card_icon_slot ||
-        !HdrFrameDouble(HdrWord(image, flight + kFlightIconLoad * 4u), true, 0u, &layout.flight_icon_slot) ||
-        HdrImm9(HdrWord(image, flight + kFlightIconStore * 4u)) != 0xf ||
-        !HdrFrameDouble(HdrWord(image, flight + kFlightGapLoad * 4u), true, 0u, &layout.flight_gap_slot) ||
+        !HdrFrameDouble(InsnAt(image, flight + kFlightIconLoad * 4u), true, 0u, &layout.flight_icon_slot) ||
+        Imm9Signed(InsnAt(image, flight + kFlightIconStore * 4u)) != 0xf ||
+        !HdrFrameDouble(InsnAt(image, flight + kFlightGapLoad * 4u), true, 0u, &layout.flight_gap_slot) ||
         layout.flight_gap_slot == layout.flight_icon_slot) return false;
-    const uint32_t tag_lo = HdrWord(image, flight + kFlightDoubleTag * 4u);
-    const uint32_t tag_hi = HdrWord(image, flight + (kFlightDoubleTag + 1u) * 4u);
-    layout.double_cid = (HdrMovz(tag_hi) << 16u | HdrMovz(tag_lo)) >> 12u;
-    if (HdrImm9(HdrWord(image, flight + kFlightDoubleStore * 4u)) != 7 ||
-        !HdrAllocatedCid(image, flight + kFlightGapAlloc * 4u, &layout.sizedbox_cid) ||
-        !HdrField(HdrWord(image, flight + kFlightGapWidth * 4u), &layout.sizedbox_width_field) ||
+    const uint32_t tag_lo = InsnAt(image, flight + kFlightDoubleTag * 4u);
+    const uint32_t tag_hi = InsnAt(image, flight + (kFlightDoubleTag + 1u) * 4u);
+    layout.double_cid = (MovWideImm16(tag_hi) << 16u | MovWideImm16(tag_lo)) >> 12u;
+    if (Imm9Signed(InsnAt(image, flight + kFlightDoubleStore * 4u)) != 7 ||
+        !DecodeAllocationCallCid(image, flight + kFlightGapAlloc * 4u, &layout.sizedbox_cid) ||
+        !DecodeTaggedFieldOffset(InsnAt(image, flight + kFlightGapWidth * 4u), &layout.sizedbox_width_field) ||
         layout.double_cid == 0u || layout.sizedbox_cid == card_row || layout.sizedbox_cid == layout.flexible_cid ||
         layout.double_cid == card_row || layout.double_cid == layout.flexible_cid ||
         layout.double_cid == layout.sizedbox_cid) return false;
     uint32_t card_spacing = 0u, inner_spacing = 0u, outer_spacing = 0u;
-    if (!HdrZeroWide(HdrWord(image, card + kCardSpacing * 4u), 0u, &card_spacing) ||
-        !HdrZeroWide(HdrWord(image, flight + kFlightInnerSpacing * 4u),
-                     HdrStoreBase(HdrWord(image, flight + kFlightInnerAxisStore * 4u)), &inner_spacing) ||
-        !HdrZeroWide(HdrWord(image, flight + kFlightSpacing * 4u), 0u, &outer_spacing) ||
+    if (!HdrZeroWide(InsnAt(image, card + kCardSpacing * 4u), 0u, &card_spacing) ||
+        !HdrZeroWide(InsnAt(image, flight + kFlightInnerSpacing * 4u),
+                     HdrStoreBase(InsnAt(image, flight + kFlightInnerAxisStore * 4u)), &inner_spacing) ||
+        !HdrZeroWide(InsnAt(image, flight + kFlightSpacing * 4u), 0u, &outer_spacing) ||
         card_spacing != inner_spacing || card_spacing != outer_spacing || card_spacing == card_main ||
         card_spacing == 0xbu || card_spacing == 0xfu) return false;
     layout.spacing_field = card_spacing;

@@ -350,19 +350,15 @@ constexpr uint32_t kWithAlphaTail[] = {0xfc01f002u, 0xaa1d03efu, 0xa8c179fdu, 0x
 constexpr uint32_t kWithAlphaTailMask[] = {0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu};
 
 uint32_t BdgWord(const Image& image, uintptr_t at, size_t index) {
-    uint32_t word = 0u;
-    return dart::ReadInsn(image, at + index * 4u, &word) ? word : 0u;
+    return dart::InsnAt(image, at + index * 4u);
 }
-// Signed imm9 of ldur/stur.
-int32_t BdgImm9(uint32_t word) { return static_cast<int32_t>(word << 11u) >> 23; }
-uint32_t BdgImm16(uint32_t word) { return (word >> 5u) & 0xffffu; }
 uint32_t BdgImm12(uint32_t word) { return (word >> 10u) & 0xfffu; }
 uint32_t BdgRt(uint32_t word) { return word & 31u; }
 uint32_t BdgRn(uint32_t word) { return (word >> 5u) & 31u; }
 // `ldur wT, [xN, #imm]` (32-bit compressed field load) with a positive displacement.
 bool BdgFieldLoad(uint32_t word, uint32_t* field) {
     if ((word & 0xffe00c00u) != 0xb8400000u) return false;
-    const int32_t imm = BdgImm9(word);
+    const int32_t imm = dart::Imm9Signed(word);
     if (imm <= 0) return false;
     *field = static_cast<uint32_t>(imm);
     return true;
@@ -370,7 +366,7 @@ bool BdgFieldLoad(uint32_t word, uint32_t* field) {
 // `stur wT, [xN, #imm]` (32-bit compressed field store) with a positive displacement.
 bool BdgFieldStore(uint32_t word, uint32_t* field) {
     if ((word & 0xffe00c00u) != 0xb8000000u) return false;
-    const int32_t imm = BdgImm9(word);
+    const int32_t imm = dart::Imm9Signed(word);
     if (imm <= 0) return false;
     *field = static_cast<uint32_t>(imm);
     return true;
@@ -378,7 +374,7 @@ bool BdgFieldStore(uint32_t word, uint32_t* field) {
 // `stur dT, [xN, #imm]`.
 bool BdgDoubleStore(uint32_t word, uint32_t* field) {
     if ((word & 0xffe00c00u) != 0xfc000000u) return false;
-    const int32_t imm = BdgImm9(word);
+    const int32_t imm = dart::Imm9Signed(word);
     if (imm <= 0) return false;
     *field = static_cast<uint32_t>(imm);
     return true;
@@ -387,7 +383,7 @@ bool BdgDoubleStore(uint32_t word, uint32_t* field) {
 bool BdgFrameSlot(uint32_t word, bool store, int32_t* slot) {
     const uint32_t opcode = store ? 0xf8000000u : 0xf8400000u;
     if ((word & 0xffe00c00u) != opcode || BdgRn(word) != 29u) return false;
-    *slot = BdgImm9(word);
+    *slot = dart::Imm9Signed(word);
     return *slot < 0;
 }
 // `ldr xT, [x29, #imm]`: a positive (caller-pushed argument) slot.
@@ -402,22 +398,10 @@ bool BdgCall(const Image& image, uintptr_t at, size_t index, uintptr_t* target) 
     return dart::IsBl(word) && dart::DecodeBlTarget(pc, word, target) &&
         dart::Contains(image, *target, 12u, dart::kFlagRead | dart::kFlagExec);
 }
-// Class ID allocated by `bl stub` where stub is `movz x2, #lo; movk x2, #hi, lsl #16; b allocate`.
-bool BdgAllocatedCid(const Image& image, uintptr_t at, size_t index, uint32_t* cid, uintptr_t* allocator) {
-    uintptr_t stub = 0u;
-    uint32_t words[3]{};
-    if (!BdgCall(image, at, index, &stub) || !dart::ReadInsns(image, stub, words, 3u) ||
-        (words[0] & 0xffe0001fu) != 0xd2800002u || (words[1] & 0xffe0001fu) != 0xf2a00002u ||
-        (words[2] & 0xfc000000u) != 0x14000000u) return false;
-    const int32_t delta = static_cast<int32_t>(words[2] << 6u) >> 6;
-    *allocator = stub + 8u + static_cast<intptr_t>(delta) * 4;
-    *cid = ((BdgImm16(words[1]) << 16u) | BdgImm16(words[0])) >> 12u;
-    return *cid != 0u;
-}
 // `movz x17, #imm` followed by `ldr wT, [xN, x17]`: a compressed field beyond the imm9 range.
 bool BdgWideFieldLoad(uint32_t move, uint32_t load, uint32_t* field) {
     if ((move & 0xffe0001fu) != 0xd2800011u || (load & 0xfffffc00u) != 0xb8716800u) return false;
-    *field = BdgImm16(move);
+    *field = dart::MovWideImm16(move);
     return *field != 0u;
 }
 bool BdgUnique(const Image& image, const BytePattern& pattern, uintptr_t* at) {
@@ -458,7 +442,7 @@ bool DecodeBadgeColorLayout(const Image& image, const uintptr_t* sites, BadgeCol
     uint32_t a_field = 0u;
     if (!BdgCall(image, alpha, kAlphaRed, &red) || !BdgCall(image, alpha, kAlphaGreen, &green) ||
         !BdgCall(image, alpha, kAlphaBlue, &blue) || red == green || green == blue || red == blue ||
-        !BdgAllocatedCid(image, alpha, kAlphaAlloc, &layout.color_cid, &allocator) ||
+        !dart::DecodeAllocationCallCid(image, alpha + kAlphaAlloc * 4u, &layout.color_cid, &allocator) ||
         !BdgDoubleStore(BdgWord(image, alpha, kAlphaA), &a_field) ||
         !BdgDoubleStore(BdgWord(image, alpha, kAlphaR), &layout.red_field) ||
         !BdgDoubleStore(BdgWord(image, alpha, kAlphaG), &layout.green_field) ||
@@ -505,7 +489,7 @@ bool DecodeBadgeColorLayout(const Image& image, const uintptr_t* sites, BadgeCol
     // generic, so its stub ends in the parameterized allocator, not the plain one.
     PoolRef id{};
     uint32_t builder_store = 0u;
-    if (!BdgAllocatedCid(image, wrap, kWrapGetBuilder, &layout.get_builder_cid, &other_allocator) ||
+    if (!dart::DecodeAllocationCallCid(image, wrap + kWrapGetBuilder * 4u, &layout.get_builder_cid, &other_allocator) ||
         other_allocator == allocator ||
         !BdgFieldStore(BdgWord(image, wrap, kWrapBuilderStore), &builder_store) ||
         !dart::DecodePoolRef(BdgWord(image, wrap, kWrapIdAdd), BdgWord(image, wrap, kWrapIdLdr), &id) ||
@@ -523,9 +507,9 @@ bool DecodeBadgeColorLayout(const Image& image, const uintptr_t* sites, BadgeCol
         !BdgFieldLoad(BdgWord(image, outer, kOuterContext), &outer_context) ||
         outer_context != layout.closure_context ||
         !BdgFieldStore(BdgWord(image, outer, kOuterControllerStore), &outer_store) ||
-        !BdgAllocatedCid(image, outer, kOuterDirectBox, &layout.box_cid, &other_allocator) ||
+        !dart::DecodeAllocationCallCid(image, outer + kOuterDirectBox * 4u, &layout.box_cid, &other_allocator) ||
         other_allocator != allocator ||
-        !BdgAllocatedCid(image, outer, kOuterMiddle, &layout.middle_cid, &other_allocator) ||
+        !dart::DecodeAllocationCallCid(image, outer + kOuterMiddle * 4u, &layout.middle_cid, &other_allocator) ||
         other_allocator != allocator ||
         !BdgFieldStore(BdgWord(image, outer, kOuterMiddleBuilder), &middle_builder)) return false;
     layout.middle_builder = middle_builder;
@@ -538,7 +522,7 @@ bool DecodeBadgeColorLayout(const Image& image, const uintptr_t* sites, BadgeCol
         inner_context != layout.closure_context ||
         !BdgFieldLoad(BdgWord(image, inner, kInnerController), &inner_controller) ||
         inner_controller != layout.controller_context ||
-        !BdgAllocatedCid(image, inner, kInnerBox, &inner_box_cid, &other_allocator) ||
+        !dart::DecodeAllocationCallCid(image, inner + kInnerBox * 4u, &inner_box_cid, &other_allocator) ||
         other_allocator != allocator || inner_box_cid != layout.box_cid) return false;
 
     // GetBuilderState.build passes `controller` to `widget.builder`, the field that

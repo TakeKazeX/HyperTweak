@@ -123,45 +123,21 @@ const BytePattern kViewportReadPattern{reinterpret_cast<const uint8_t*>(kViewpor
 const BytePattern kLoopHookVerify{reinterpret_cast<const uint8_t*>(kLoopBlock + kLoopHook),
     reinterpret_cast<const uint8_t*>(kLoopBlockMask + kLoopHook), 16u};
 
-uint32_t LoopWord(const Image& image, uintptr_t at) {
-    uint32_t word = 0u; return ReadInsn(image, at, &word) ? word : 0u;
-}
 bool LoopMatch(const Image& image, uintptr_t at, const BytePattern& pattern) {
     return Contains(image, at, pattern.size, kFlagRead | kFlagExec) &&
         MatchPatternAtAddress(reinterpret_cast<uintptr_t>(image.base) + at, pattern);
 }
-// Signed ldur/stur displacement. Compressed fields are tagged (offset & 3 == 3).
-int32_t LoopImm9(uint32_t word) {
-    int32_t value = static_cast<int32_t>((word >> 12u) & 0x1ffu);
-    return value & 0x100 ? value - 0x200 : value;
-}
-bool LoopField(uint32_t word, uint32_t* out) {
-    const int32_t value = LoopImm9(word);
-    if (value < 7 || (value & 3) != 3) return false;
-    *out = static_cast<uint32_t>(value); return true;
-}
-uint32_t LoopMovz(uint32_t word) { return (word >> 5u) & 0xffffu; }
-// Class ID of an allocation stub `movz x2, #lo; movk x2, #hi, lsl #16; b <allocate>`.
-bool LoopAllocatedCid(const Image& image, uintptr_t call, uint32_t* cid) {
-    uintptr_t stub = 0u; uint32_t allocate[3]{};
-    if (!DecodeBlTarget(call, LoopWord(image, call), &stub) || !ReadInsns(image, stub, allocate, 3u) ||
-        (allocate[0] & 0xffe0001fu) != 0xd2800002u || (allocate[1] & 0xffe0001fu) != 0xf2a00002u ||
-        (allocate[2] & 0xfc000000u) != 0x14000000u) return false;
-    *cid = (LoopMovz(allocate[1]) << 16u | LoopMovz(allocate[0])) >> 12u;
-    return *cid != 0u;
-}
-
 // The enclosing Dart body: the nearest preceding frame prologue whose body
 // spans the block. No branch of that body may land inside the hooked words.
 bool LoopWindowIsPrivate(const Image& image, uintptr_t block, uintptr_t hook) {
     for (uintptr_t back = 4u; back <= 0x1000u && back <= block; back += 4u) {
         const uintptr_t fn = block - back;
-        if (LoopWord(image, fn) != 0xa9bf79fdu || LoopWord(image, fn + 4u) != 0xaa0f03fdu) continue;
+        if (InsnAt(image, fn) != 0xa9bf79fdu || InsnAt(image, fn + 4u) != 0xaa0f03fdu) continue;
         const size_t span = DartBodySpan(image, fn, 0x4000u);
         if (span == 0u || fn + span < block + sizeof(kLoopBlock)) return false;
         for (uintptr_t pc = fn; pc < fn + span; pc += 4u) {
             uintptr_t target = 0u;
-            if (DecodeLocalBranch(pc, LoopWord(image, pc), &target) && target > hook && target < hook + 16u) return false;
+            if (DecodeLocalBranch(pc, InsnAt(image, pc), &target) && target > hook && target < hook + 16u) return false;
         }
         return true;
     }
@@ -172,11 +148,11 @@ bool DecodeLoop(const Image& image, uintptr_t block, uintptr_t user, uintptr_t f
                 uintptr_t ballistic, WorkspaceLoopLayout* out) {
     if (!out || !LoopMatch(image, block, kLoopBlockPattern) || !LoopMatch(image, user, kUserDrivenPattern) ||
         !LoopMatch(image, factory, kPositionFactoryPattern) || !LoopMatch(image, ballistic, kGoBallisticPattern)) return false;
-    const auto word = [&](size_t index) { return LoopWord(image, block + index * 4u); };
+    const auto word = [&](size_t index) { return InsnAt(image, block + index * 4u); };
     uint32_t metrics = 0u, pixels = 0u, max = 0u, min = 0u, velocity = 0u;
-    if (!LoopField(word(kLoopMetrics), &metrics) || !LoopField(word(kLoopPixels), &pixels) ||
-        !LoopField(word(kLoopMaxLoad), &max) || !LoopField(word(kLoopMinLoad), &min) ||
-        !LoopField(word(kLoopVelocity), &velocity)) return false;
+    if (!DecodeTaggedFieldOffset(word(kLoopMetrics), &metrics) || !DecodeTaggedFieldOffset(word(kLoopPixels), &pixels) ||
+        !DecodeTaggedFieldOffset(word(kLoopMaxLoad), &max) || !DecodeTaggedFieldOffset(word(kLoopMinLoad), &min) ||
+        !DecodeTaggedFieldOffset(word(kLoopVelocity), &velocity)) return false;
     // ScrollPosition declares min/max extents adjacently, then pixels and viewportDimension.
     if (max != min + 4u || pixels <= max || metrics == velocity) return false;
     // The null checks leave the block for out-of-line throw stubs.
@@ -199,32 +175,32 @@ bool DecodeLoop(const Image& image, uintptr_t block, uintptr_t user, uintptr_t f
         if (LoopMatch(image, pc, kViewportReadPattern)) { viewport_at = pc; ++viewport_hits; }
     }
     uint32_t viewport = 0u;
-    if (viewport_hits != 1u || !LoopField(LoopWord(image, viewport_at + 8u), &viewport) ||
+    if (viewport_hits != 1u || !DecodeTaggedFieldOffset(InsnAt(image, viewport_at + 8u), &viewport) ||
         viewport != pixels + 4u) return false;
 
     uint32_t activity = 0u, ballistic_activity = 0u, ballistic_cid = 0u;
-    const uint32_t drag = LoopMovz(LoopWord(image, user + kUserFirstCid * 4u));
-    const uint32_t second = LoopMovz(LoopWord(image, user + kUserSecondCid * 4u));
-    if (!LoopField(LoopWord(image, user + kUserActivity * 4u), &activity) || activity <= viewport ||
+    const uint32_t drag = MovWideImm16(InsnAt(image, user + kUserFirstCid * 4u));
+    const uint32_t second = MovWideImm16(InsnAt(image, user + kUserSecondCid * 4u));
+    if (!DecodeTaggedFieldOffset(InsnAt(image, user + kUserActivity * 4u), &activity) || activity <= viewport ||
         drag == 0u || second == 0u || drag == second) return false;
     // goBallistic reads the same _activity field and allocates the predicate's
     // second class, so the first one is the drag activity.
-    if (!LoopField(LoopWord(image, ballistic + kBallisticActivity * 4u), &ballistic_activity) ||
+    if (!DecodeTaggedFieldOffset(InsnAt(image, ballistic + kBallisticActivity * 4u), &ballistic_activity) ||
         ballistic_activity != activity ||
-        !LoopAllocatedCid(image, ballistic + kBallisticAllocate * 4u, &ballistic_cid) ||
+        !DecodeAllocationCallCid(image, ballistic + kBallisticAllocate * 4u, &ballistic_cid) ||
         ballistic_cid != second) return false;
 
     // The factory's allocation stub carries the position's class ID; the
     // controller class it tests is the one this physics block also tests.
     uint32_t position = 0u;
-    if (!LoopAllocatedCid(image, factory + kFactoryAllocate * 4u, &position)) return false;
-    const uint32_t controller = LoopMovz(LoopWord(image, factory + kFactoryControllerCid * 4u));
+    if (!DecodeAllocationCallCid(image, factory + kFactoryAllocate * 4u, &position)) return false;
+    const uint32_t controller = MovWideImm16(InsnAt(image, factory + kFactoryControllerCid * 4u));
     if (controller == 0u || position == controller || position == drag || position == second) return false;
     bool tests_controller = false;
     for (uintptr_t pc = block + sizeof(kLoopBlock); pc < block + 0x1000u && !tests_controller; pc += 4u) {
-        const uint32_t movz = LoopWord(image, pc);
-        tests_controller = (movz & 0xffe0001fu) == 0xd2800011u && LoopMovz(movz) == controller &&
-            (LoopWord(image, pc + 4u) & 0xfffffc1fu) == 0xeb11001fu;
+        const uint32_t movz = InsnAt(image, pc);
+        tests_controller = (movz & 0xffe0001fu) == 0xd2800011u && MovWideImm16(movz) == controller &&
+            (InsnAt(image, pc + 4u) & 0xfffffc1fu) == 0xeb11001fu;
     }
     if (!tests_controller) return false;
 

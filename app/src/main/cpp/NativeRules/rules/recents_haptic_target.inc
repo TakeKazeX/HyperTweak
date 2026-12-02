@@ -69,29 +69,16 @@ const uint32_t kBuilderMasks[] = {
 const uint32_t kScrollEntry[] = {
     0xa9bf79fdu, 0xaa0f03fdu, 0xd10021efu, 0xf85ff040u,
 };
-uint32_t HapticWord(const Image& image, uintptr_t at) {
-    uint32_t word = 0; ReadInsn(image, at, &word); return word;
-}
 bool HapticEnd(const Image& image, uintptr_t begin, uintptr_t* end) {
     if (!IsDartPrologue(image, begin)) return false;
     for (size_t i=12; i<1024; i+=4) {
         if (!Contains(image,begin+i,4,kFlagRead|kFlagExec)) return false;
-        if (HapticWord(image,begin+i)==kDartReturn &&
-            HapticWord(image,begin+i-4)==kDartPopFrame && HapticWord(image,begin+i-8)==kDartRestoreFrame) {
+        if (InsnAt(image,begin+i)==kDartReturn &&
+            InsnAt(image,begin+i-4)==kDartPopFrame && InsnAt(image,begin+i-8)==kDartRestoreFrame) {
             *end=begin+i+4; return true;
         }
     }
     return false;
-}
-bool HapticAllocation(const Image& image, uintptr_t call, uint32_t* cid) {
-    uintptr_t target=0;
-    if (!IsBl(HapticWord(image,call)) || !DecodeBlTarget(call,HapticWord(image,call),&target) ||
-        !Contains(image,target,12,kFlagRead|kFlagExec)) return false;
-    const auto lo=HapticWord(image,target), hi=HapticWord(image,target+4);
-    if ((lo&0xffe0001fu)!=0xd2800002u || (hi&0xffe0001fu)!=0xf2a00002u ||
-        (HapticWord(image,target+8)&0xfc000000u)!=0x14000000u) return false;
-    *cid=((((lo>>5)&0xffffu)|(((hi>>5)&0xffffu)<<16))>>12)&0xfffffu;
-    return *cid>0;
 }
 bool HapticStore(uint32_t word, uint32_t opcode, unsigned reg, unsigned base, uint16_t* field) {
     if ((word&0xffe00fffu)!=(opcode|(base<<5)|reg)) return false;
@@ -111,38 +98,38 @@ bool HapticFields(uint16_t depth, uint16_t metrics, uint16_t drag, uint16_t delt
 // The optional-argument parser can grow without moving these semantic stores.
 bool HapticConstructor(const Image& image, uintptr_t at, HapticUpdate* out) {
     uintptr_t end=0;
-    if (!HapticEnd(image,at,&end) || HapticWord(image,at+8)!=0xaa0303f0u ||
-        HapticWord(image,at+12)!=0xaa0103e3u || HapticWord(image,at+16)!=0xaa1003e1u) return false;
+    if (!HapticEnd(image,at,&end) || InsnAt(image,at+8)!=0xaa0303f0u ||
+        InsnAt(image,at+12)!=0xaa0103e3u || InsnAt(image,at+16)!=0xaa1003e1u) return false;
     unsigned found=0;
     for (uintptr_t p=at+20;p+168<=end;p+=4) {
         uint16_t drag=0,delta=0,metrics=0,context=0,depth=0;
-        if (!HapticStore(HapticWord(image,p),0xb8000000u,0,3,&drag)) continue;
+        if (!HapticStore(InsnAt(image,p),0xb8000000u,0,3,&drag)) continue;
         const uint32_t barrier[]={0x385ff070u,0x385ff011u,0x8a500a30u,0xea5c821fu,0x54000040u};
         bool valid=true;
         uintptr_t barrier_target=0;
         for (unsigned block=0;block<4;++block) {
-            for (unsigned j=0;j<5;++j) valid &= HapticWord(image,p+block*32+4+j*4)==barrier[j];
+            for (unsigned j=0;j<5;++j) valid &= InsnAt(image,p+block*32+4+j*4)==barrier[j];
             uintptr_t target=0;
-            valid &= IsBl(HapticWord(image,p+block*32+24)) &&
-                DecodeBlTarget(p+block*32+24,HapticWord(image,p+block*32+24),&target) &&
+            valid &= IsBl(InsnAt(image,p+block*32+24)) &&
+                DecodeBlTarget(p+block*32+24,InsnAt(image,p+block*32+24),&target) &&
                 Contains(image,target,4,kFlagRead|kFlagExec);
             if(block && target!=barrier_target)valid=false;
             barrier_target=target;
         }
         // The delta's source is whichever scratch register the optional-named
         // argument parser picked (x4 or x8 so far); only its role is fixed.
-        const auto delta_move=HapticWord(image,p+28), delta_source=(delta_move>>16)&31u;
+        const auto delta_move=InsnAt(image,p+28), delta_source=(delta_move>>16)&31u;
         if (!valid || (delta_move&0xffe0ffffu)!=0xaa0003e0u || delta_source<4u || delta_source>14u ||
-            HapticWord(image,p+60)!=0xaa0103e0u || HapticWord(image,p+92)!=0xaa0203e0u ||
-            !HapticStore(HapticWord(image,p+32),0xb8000000u,0,3,&delta) ||
-            !HapticStore(HapticWord(image,p+64),0xb8000000u,0,3,&metrics) ||
-            !HapticStore(HapticWord(image,p+96),0xb8000000u,0,3,&context) ||
-            !HapticStore(HapticWord(image,p+124),0xf8000000u,31,3,&depth) ||
+            InsnAt(image,p+60)!=0xaa0103e0u || InsnAt(image,p+92)!=0xaa0203e0u ||
+            !HapticStore(InsnAt(image,p+32),0xb8000000u,0,3,&delta) ||
+            !HapticStore(InsnAt(image,p+64),0xb8000000u,0,3,&metrics) ||
+            !HapticStore(InsnAt(image,p+96),0xb8000000u,0,3,&context) ||
+            !HapticStore(InsnAt(image,p+124),0xf8000000u,31,3,&depth) ||
             context!=metrics+4 || !HapticFields(depth,metrics,drag,delta)) continue;
         // Optional depth is unboxed before writing the very same primitive slot.
-        if (HapticWord(image,p+128)!=0x6b1600ffu || HapticWord(image,p+132)!=0x540000a0u ||
-            HapticWord(image,p+136)!=0x93417ce1u || HapticWord(image,p+140)!=0x36000047u || HapticWord(image,p+144)!=0xf84070e1u ||
-            HapticWord(image,p+148)!=(0xf8000061u|(static_cast<uint32_t>(depth)<<12))) continue;
+        if (InsnAt(image,p+128)!=0x6b1600ffu || InsnAt(image,p+132)!=0x540000a0u ||
+            InsnAt(image,p+136)!=0x93417ce1u || InsnAt(image,p+140)!=0x36000047u || InsnAt(image,p+144)!=0xf84070e1u ||
+            InsnAt(image,p+148)!=(0xf8000061u|(static_cast<uint32_t>(depth)<<12))) continue;
         out->depth=depth;out->metrics=metrics;out->drag=drag;out->delta=delta;++found;
     }
     return found==1;
@@ -157,13 +144,13 @@ bool HapticUpdateContract(const Image& image, uintptr_t at, HapticUpdate* out) {
     unsigned constructor_calls=0;
     for (uintptr_t p=at;p+4<=end;p+=4) {
         uint32_t cid=0;
-        if (HapticAllocation(image,p,&cid)) {
+        if (DecodeAllocationCallCid(image,p,&cid)) {
             if (result.cid && result.cid!=cid) return false;
             result.cid=cid;++allocations;
         }
-        const auto lo=HapticWord(image,p),hi=HapticWord(image,p+4);
+        const auto lo=InsnAt(image,p),hi=InsnAt(image,p+4);
         if (p+16<=end && (lo&0xffe00000u)==0xd2800000u && (hi&0xffe00000u)==0xf2a00000u && (lo&31)==(hi&31)) {
-            const auto store=HapticWord(image,p+8), payload=HapticWord(image,p+12);
+            const auto store=InsnAt(image,p+8), payload=InsnAt(image,p+12);
             const auto base=(store>>5)&31u;
             if (store==(0xf81ff000u|(base<<5)|(lo&31)) && payload==(0xfc007000u|(base<<5))) {
                 const auto number=((((lo>>5)&0xffffu)|(((hi>>5)&0xffffu)<<16))>>12)&0xfffffu;
@@ -176,13 +163,13 @@ bool HapticUpdateContract(const Image& image, uintptr_t at, HapticUpdate* out) {
         if (IsBl(lo) && DecodeBlTarget(p,lo,&destination) && HapticConstructor(image,destination,&fields)) {
             if (constructor && constructor!=destination) return false;
             uint8_t rt=0,rn=0;uint32_t pool=0;uintptr_t dispatch=0;
-            if(p<at+16 || p+16>end || HapticWord(image,p-16)!=0xaa0003e1u ||
-                (HapticWord(image,p-12)&0xffe00fffu)!=0xf84003a2u ||
-                (HapticWord(image,p-8)&0xffe00fffu)!=0xf84003a3u ||
-                !IsLdrImm(HapticWord(image,p-4),&rt,&rn,&pool) || rt!=4 || rn!=27 ||
-                (HapticWord(image,p+4)&0xffe00fffu)!=0xf84003a1u ||
-                (HapticWord(image,p+8)&0xffe00fffu)!=0xf84003a2u ||
-                !IsBl(HapticWord(image,p+12)) || !DecodeBlTarget(p+12,HapticWord(image,p+12),&dispatch) ||
+            if(p<at+16 || p+16>end || InsnAt(image,p-16)!=0xaa0003e1u ||
+                (InsnAt(image,p-12)&0xffe00fffu)!=0xf84003a2u ||
+                (InsnAt(image,p-8)&0xffe00fffu)!=0xf84003a3u ||
+                !IsLdrImm(InsnAt(image,p-4),&rt,&rn,&pool) || rt!=4 || rn!=27 ||
+                (InsnAt(image,p+4)&0xffe00fffu)!=0xf84003a1u ||
+                (InsnAt(image,p+8)&0xffe00fffu)!=0xf84003a2u ||
+                !IsBl(InsnAt(image,p+12)) || !DecodeBlTarget(p+12,InsnAt(image,p+12),&dispatch) ||
                 (constructor_dispatch && constructor_dispatch!=dispatch))return false;
             constructor_dispatch=dispatch;
             constructor=destination;++constructor_calls;
@@ -199,19 +186,19 @@ bool HapticUpdateContract(const Image& image, uintptr_t at, HapticUpdate* out) {
         uint16_t possible_drag[4]{};
         for (uintptr_t p=at+20;p+16<=end;p+=4) {
             uint16_t depth=0,metrics=0,delta=0,context=0,drag=0;
-            if (HapticStore(HapticWord(image,p),0xf8000000u,31,1,&depth)) {
-                const auto a=HapticWord(image,p-20),b=HapticWord(image,p-12),c=HapticWord(image,p-4);
+            if (HapticStore(InsnAt(image,p),0xf8000000u,31,1,&depth)) {
+                const auto a=InsnAt(image,p-20),b=InsnAt(image,p-12),c=InsnAt(image,p-4);
                 if (!HapticStore(a,0xb8000000u,a&31,1,&delta) ||
                     !HapticStore(b,0xb8000000u,b&31,1,&metrics) ||
                     !HapticStore(c,0xb8000000u,c&31,1,&context) || context!=metrics+4 ||
-                    HapticWord(image,p+4)!=0xaa0103e2u || !IsBl(HapticWord(image,p+12))) return false;
-                uintptr_t target=0;if(!DecodeBlTarget(p+12,HapticWord(image,p+12),&target))return false;
+                    InsnAt(image,p+4)!=0xaa0103e2u || !IsBl(InsnAt(image,p+12))) return false;
+                uintptr_t target=0;if(!DecodeBlTarget(p+12,InsnAt(image,p+12),&target))return false;
                 if (stores && (result.depth!=depth || result.metrics!=metrics || result.delta!=delta || dispatch!=target)) return false;
                 result.depth=depth;result.metrics=metrics;result.delta=delta;dispatch=target;++stores;
             }
-            if (HapticWord(image,p-8)==0xaa0003e1u &&
-                (HapticWord(image,p-4)&0xffe00fffu)==0xf84003a0u &&
-                HapticStore(HapticWord(image,p),0xb8000000u,0,1,&drag)) {
+            if (InsnAt(image,p-8)==0xaa0003e1u &&
+                (InsnAt(image,p-4)&0xffe00fffu)==0xf84003a0u &&
+                HapticStore(InsnAt(image,p),0xb8000000u,0,1,&drag)) {
                 if(drag_candidates==4)return false;
                 possible_drag[drag_candidates++]=drag;
             }
@@ -233,9 +220,9 @@ bool HapticMetricsContract(const Image& image, uintptr_t at, HapticMetrics* out)
     const unsigned sources[]={2,0,3,4};
     for (uintptr_t p=at;p+4<=end;p+=4) {
         uint32_t cid=0;
-        if (HapticAllocation(image,p,&cid)) { result.cid=cid;result.allocation=p;++allocations; }
+        if (DecodeAllocationCallCid(image,p,&cid)) { result.cid=cid;result.allocation=p;++allocations; }
         if(!allocations) for(unsigned i=0;i<4;++i) {
-            const auto word=HapticWord(image,p);
+            const auto word=InsnAt(image,p);
             if((word&0xffe00fffu)==(0xf80003a0u|sources[i])) {
                 const auto raw=(word>>12)&0x1ffu;
                 const int displacement=raw<256 ? raw : static_cast<int>(raw)-512;
@@ -243,23 +230,23 @@ bool HapticMetricsContract(const Image& image, uintptr_t at, HapticMetrics* out)
                 slots[i]=displacement;saved[i]=true;
             }
         }
-        if (p+44!=end || HapticWord(image,p+32)!=kDartRestoreFrame) continue;
+        if (p+44!=end || InsnAt(image,p+32)!=kDartRestoreFrame) continue;
         uint16_t fields[4]{};bool valid=true;
         for(unsigned i=0;i<4;++i) {
-            valid &= (HapticWord(image,p+i*8)&0xffe00fffu)==0xf84003a1u;
-            const auto raw=(HapticWord(image,p+i*8)>>12)&0x1ffu;
+            valid &= (InsnAt(image,p+i*8)&0xffe00fffu)==0xf84003a1u;
+            const auto raw=(InsnAt(image,p+i*8)>>12)&0x1ffu;
             const int displacement=raw<256 ? raw : static_cast<int>(raw)-512;
             valid &= saved[i] && displacement==slots[i];
-            valid &= HapticStore(HapticWord(image,p+i*8+4),0xb8000000u,1,0,&fields[i]);
+            valid &= HapticStore(InsnAt(image,p+i*8+4),0xb8000000u,1,0,&fields[i]);
         }
         if (!valid || fields[1]!=fields[0]+4 || fields[2]!=fields[1]+4 || fields[3]!=fields[2]+4) continue;
         // The unboxed device-pixel-ratio store precedes these boxed range fields.
         uint16_t ratio=0;
-        if (!HapticStore(HapticWord(image,p-4),0xfc000000u,0,0,&ratio) || ratio!=fields[3]+8) continue;
+        if (!HapticStore(InsnAt(image,p-4),0xfc000000u,0,0,&ratio) || ratio!=fields[3]+8) continue;
         result.minimum=fields[0];result.maximum=fields[1];result.pixels=fields[2];++tails;
     }
     if(allocations!=1 || tails!=1)return false;
-    const auto frame_size=(HapticWord(image,at+8)>>10)&0xfffu;
+    const auto frame_size=(InsnAt(image,at+8)>>10)&0xfffu;
     for(unsigned i=0;i<4;++i) {
         if(!saved[i] || static_cast<unsigned>(-slots[i])>frame_size)return false;
         for(unsigned j=0;j<i;++j)if(slots[i]==slots[j])return false;
@@ -267,7 +254,7 @@ bool HapticMetricsContract(const Image& image, uintptr_t at, HapticMetrics* out)
     // A page-position subtype has the same inherited fields plus another
     // unboxed page value. It is not FixedScrollMetrics: reject the extra store.
     for(uintptr_t p=at;p<end;p+=4) {
-        const auto word=HapticWord(image,p), kind=word&0xffe00c00u;
+        const auto word=InsnAt(image,p), kind=word&0xffe00c00u;
         if (((word>>5)&31u)==0 && (kind==0xfc000000u || kind==0xb8000000u || kind==0xf8000000u) &&
             ((word>>12)&0x1ffu)>result.pixels+12u) return false;
     }
@@ -295,8 +282,8 @@ bool FindHapticMetrics(const Image& image,uintptr_t* output,uint32_t* candidates
 }
 bool StaticScrollContract(const Image& image,uintptr_t at) {
     return MatchBytes(image,at,kStaticScroll,kFlagRead|kFlagExec) &&
-        HapticWord(image,at+36)==HapticWord(image,at+64) &&
-        HapticWord(image,at+40)==HapticWord(image,at+68);
+        InsnAt(image,at+36)==InsnAt(image,at+64) &&
+        InsnAt(image,at+40)==InsnAt(image,at+68);
 }
 bool FindHapticScroll(const Image& image,uintptr_t* out,uint32_t* candidates) {
     const BytePattern lazy{reinterpret_cast<const uint8_t*>(kScrollWords),reinterpret_cast<const uint8_t*>(kScrollMasks),sizeof(kScrollWords)};
@@ -327,8 +314,8 @@ bool DecodeRecentsHapticLayout(const Image& image,uintptr_t scroll,uintptr_t bui
     HapticUpdate u{};HapticMetrics m{};
     if(!HapticUpdateContract(image,update,&u) || !HapticMetricsContract(image,metrics,&m))return false;
     RecentsHapticLayout result{};
-    result.start=(HapticWord(image,scroll+0x18)>>5)&0xffffu;
-    result.end=(HapticWord(image,scroll+(StaticScrollContract(image,scroll)?0x34:0x54))>>5)&0xffffu;
+    result.start=(InsnAt(image,scroll+0x18)>>5)&0xffffu;
+    result.end=(InsnAt(image,scroll+(StaticScrollContract(image,scroll)?0x34:0x54))>>5)&0xffffu;
     result.observer_entry=scroll;
     if(StaticScrollContract(image,scroll)) {
         // The compiler merged receiver-independent handlers. Observe only the
@@ -337,12 +324,12 @@ bool DecodeRecentsHapticLayout(const Image& image,uintptr_t scroll,uintptr_t bui
         if(!FindUniqueBytes(image,kHapticBuild,&build,&count))return false;
         const auto thunk=build+kHapticBuild.size;
         const uint32_t words[]={0xa9bf79fdu,0xaa0f03fdu,0xf9400fa0u,0xb8417001u,0x8b1c8021u,0xf9400ba2u};
-        for(unsigned i=0;i<6;++i)if(HapticWord(image,thunk+i*4)!=words[i])return false;
+        for(unsigned i=0;i<6;++i)if(InsnAt(image,thunk+i*4)!=words[i])return false;
         uintptr_t call=0;
-        if(thunk+40!=builder||!IsBl(HapticWord(image,thunk+24))||
-           !DecodeBlTarget(thunk+24,HapticWord(image,thunk+24),&call)||call!=scroll||
-           HapticWord(image,thunk+28)!=kDartRestoreFrame||HapticWord(image,thunk+32)!=kDartPopFrame||
-           HapticWord(image,thunk+36)!=kDartReturn)return false;
+        if(thunk+40!=builder||!IsBl(InsnAt(image,thunk+24))||
+           !DecodeBlTarget(thunk+24,InsnAt(image,thunk+24),&call)||call!=scroll||
+           InsnAt(image,thunk+28)!=kDartRestoreFrame||InsnAt(image,thunk+32)!=kDartPopFrame||
+           InsnAt(image,thunk+36)!=kDartReturn)return false;
         result.observer_entry=thunk;result.closure_entry=true;
     }
     result.update=u.cid;result.metrics=m.cid;result.number=u.number;

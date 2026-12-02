@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "folder_stack_rule.h"
 #include "dart_rule_support.h"
-#include "clear_button_rule.h"
+#include "dart_heap.h"
 #include "lsposed_hook_backend.h"
 #include "logging.h"
 #include <cmath>
@@ -56,17 +56,14 @@ bool Decode(const DartResolution& result, Layout* out) {
         dart::DecodeFolderStackRefresh(image,result.Find("frame")-origin,result.Find("refresh")-origin,result.Find("layout_owner")-origin,out,identity);
 }
 
-uint32_t ClassId(uintptr_t tagged) {
-    uint32_t tag; memcpy(&tag, reinterpret_cast<void*>(tagged - 1), 4);
-    return (tag >> 12u) & 0xfffffu;
-}
+uint32_t ClassId(uintptr_t tagged) { return dart_heap::ObjectCid(tagged); }
 template<class T> T Read(uintptr_t object, size_t offset) {
     T value; memcpy(&value, reinterpret_cast<void*>(object + offset), sizeof(value)); return value;
 }
 uintptr_t Field(uintptr_t object, size_t offset, uintptr_t heap) {
-    const uint32_t value = Read<uint32_t>(object, offset);
+    const uint32_t value = dart_heap::LoadCompressed(object, offset);
     // The list/object fields in these contracts are heap references, never SMIs.
-    return (value & 1u) != 0u ? (heap << 32u) + value : 0u;
+    return dart_heap::IsHeapReference(value) ? dart_heap::Decompress(value, heap) : 0u;
 }
 // Harmony reference: three upright cards, ~80% of the third slot, with each
 // rear layer exposed by ~10% of the slot along both axes. No artificial rotation.

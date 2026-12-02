@@ -119,14 +119,9 @@ uintptr_t FrameEntry(const Image& image, uintptr_t site, uintptr_t max_distance)
     return 0;
 }
 
-uint32_t Insn(const Image& image, uintptr_t at) {
-    uint32_t word = 0;
-    ReadInsn(image, at, &word);
-    return word;
-}
 
 bool Calls(const Image& image, uintptr_t pc, uintptr_t* out) {
-    return DecodeBlTarget(pc, Insn(image, pc), out) && Contains(image, *out, 4, kExec);
+    return DecodeBlTarget(pc, InsnAt(image, pc), out) && Contains(image, *out, 4, kExec);
 }
 
 bool FindOne(const Image& image, BytePattern pattern, uintptr_t* site) {
@@ -144,16 +139,16 @@ bool DecodeHome(const Image& image, uintptr_t slot, NativeDockRouteLayout* out) 
     if (!FindOne(image, Words(kHomeInit, kHomeInitMasks), &home) ||
         !Calls(image, home + 36, &manager) ||
         !MatchBytes(image, manager, Words(kManagerInit, kManagerInitMasks), kExec)) return false;
-    const uint32_t table = LoadOffset(Insn(image, slot - 32));
-    const uint32_t config_slot = LoadOffset(Insn(image, slot - 28));
-    const uint32_t home_slot = LoadOffset(Insn(image, home + 4));
-    const uint32_t binding_slot = LoadOffset(Insn(image, home + 44));
+    const uint32_t table = LoadOffset(InsnAt(image, slot - 32));
+    const uint32_t config_slot = LoadOffset(InsnAt(image, slot - 28));
+    const uint32_t home_slot = LoadOffset(InsnAt(image, home + 4));
+    const uint32_t binding_slot = LoadOffset(InsnAt(image, home + 44));
     if (!table || !config_slot || !home_slot || !binding_slot ||
         config_slot == home_slot || config_slot == binding_slot || home_slot == binding_slot ||
-        LoadOffset(Insn(image, home)) != table ||
-        LoadOffset(Insn(image, home + 40)) != table ||
-        LoadOffset(Insn(image, manager + 48)) != table ||
-        LoadOffset(Insn(image, manager + 52)) != config_slot) return false;
+        LoadOffset(InsnAt(image, home)) != table ||
+        LoadOffset(InsnAt(image, home + 40)) != table ||
+        LoadOffset(InsnAt(image, manager + 48)) != table ||
+        LoadOffset(InsnAt(image, manager + 52)) != config_slot) return false;
     out->static_table_field = table;
     out->device_config_slot = config_slot;
     out->home_state_slot = home_slot;
@@ -170,8 +165,8 @@ bool MatchVisibilityReads(const Image& image, uintptr_t gate, uint32_t pad_field
     return FindBytesForward(image, entry, gate - entry, Words(kReadPad, kReadPadMasks), &pad) &&
         FindBytesForward(image, pad + sizeof(kReadPad), gate - pad - sizeof(kReadPad),
                          Words(kReadFold, kReadFoldMasks), &fold) &&
-        ((pad | fold) & 3u) == 0 && UnscaledOffset(Insn(image, pad)) == pad_field &&
-        UnscaledOffset(Insn(image, fold + 4)) == fold_field;
+        ((pad | fold) & 3u) == 0 && UnscaledOffset(InsnAt(image, pad)) == pad_field &&
+        UnscaledOffset(InsnAt(image, fold + 4)) == fold_field;
 }
 
 bool DecodeSlot(const Image& image, uintptr_t slot, NativeDockRouteLayout* out) {
@@ -180,7 +175,7 @@ bool DecodeSlot(const Image& image, uintptr_t slot, NativeDockRouteLayout* out) 
         return false;
     uintptr_t factory = 0;
     uintptr_t config_ready = 0;
-    if (!DecodeTestBranchTarget(slot - 20, Insn(image, slot - 20), &config_ready) ||
+    if (!DecodeTestBranchTarget(slot - 20, InsnAt(image, slot - 20), &config_ready) ||
         config_ready != slot || !Calls(image, slot + 28, &factory) ||
         !MatchBytes(image, factory, Words(kSlotFactory, kSlotFactoryMasks), kExec)) return false;
 
@@ -192,17 +187,17 @@ bool DecodeSlot(const Image& image, uintptr_t slot, NativeDockRouteLayout* out) 
         if (!MatchBytes(image, pc, Words(kFoldSlot, kFoldSlotMasks), kExec)) continue;
         uintptr_t callee = 0;
         if (!Calls(image, pc + 32, &callee) || callee != factory) continue;
-        const uint32_t argument = Insn(image, pc + 28);
+        const uint32_t argument = InsnAt(image, pc + 28);
         if (argument == 0x910082c2u) {
             if (slots != 0) return false;
-            fold_field = UnscaledOffset(Insn(image, pc));
-        } else if (slots != 1 || fold_field != UnscaledOffset(Insn(image, pc))) {
+            fold_field = UnscaledOffset(InsnAt(image, pc));
+        } else if (slots != 1 || fold_field != UnscaledOffset(InsnAt(image, pc))) {
             return false;
         }
         ++slots;
     }
-    const uint32_t pad_field = UnscaledOffset(Insn(image, slot));
-    const uintptr_t skip = slot + 8 + ((Insn(image, slot + 8) >> 5u) & 0x3fffu) * 4u;
+    const uint32_t pad_field = UnscaledOffset(InsnAt(image, slot));
+    const uintptr_t skip = slot + 8 + ((InsnAt(image, slot + 8) >> 5u) & 0x3fffu) * 4u;
     if (slots != 2 || pad_field == fold_field || (pad_field & 3u) != 3 ||
         (fold_field & 3u) != 3 || pad_field >= 0x100 || fold_field >= 0x100 ||
         skip <= slot + sizeof(kSlot) - kGateOffset || skip >= factory ||
@@ -227,8 +222,8 @@ bool MatchControllerDispatch(const Image& image, uintptr_t controller, uintptr_t
         return false;
 
     for (uintptr_t byte = 0; byte < 8; byte += 4) {
-        if (Insn(image, dispatch + 28 + byte) != Insn(image, pad + kPadRegistration + byte) ||
-            Insn(image, dispatch + 28 + byte) != Insn(image, geometry - 56 + byte)) return false;
+        if (InsnAt(image, dispatch + 28 + byte) != InsnAt(image, pad + kPadRegistration + byte) ||
+            InsnAt(image, dispatch + 28 + byte) != InsnAt(image, geometry - 56 + byte)) return false;
     }
     uintptr_t registry = 0;
     uintptr_t peer = 0;
@@ -266,8 +261,8 @@ bool Decode(const Image& image, const uintptr_t* sites, uintptr_t drag_caller,
         !MatchBytes(image, drag, Words(kDragEntry, kDragEntryMasks), kExec) ||
         geometry < 36 ||
         !MatchBytes(image, geometry - 36, Words(kGeometry, kGeometryMasks), kExec) ||
-        UnscaledOffset(Insn(image, controller)) != result.pad_field ||
-        UnscaledOffset(Insn(image, geometry)) != result.pad_field ||
+        UnscaledOffset(InsnAt(image, controller)) != result.pad_field ||
+        UnscaledOffset(InsnAt(image, geometry)) != result.pad_field ||
         !Calls(image, drag_caller, &drag_predicate) || drag_predicate != drag ||
         !Calls(image, drag_caller + 8, &pad_controller) ||
         !Calls(image, drag_caller + 28, &general_controller) ||

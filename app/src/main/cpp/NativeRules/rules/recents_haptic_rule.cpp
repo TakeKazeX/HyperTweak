@@ -2,7 +2,7 @@
 #include "recents_haptic_rule.h"
 #include "recents_haptic_policy.h"
 #include "dart_rule_support.h"
-#include "clear_button_rule.h"
+#include "dart_heap.h"
 #include "lsposed_hook_backend.h"
 #include "logging.h"
 #include <string.h>
@@ -32,10 +32,10 @@ bool Decode(const DartResolution& result, Layout* out) {
     return dart::DecodeRecentsHapticLayout(image,result.Find("scroll")-origin,result.Find("builder")-origin,
         result.Find("update")-origin,result.Find("metrics")-origin,out);
 }
-uint32_t ClassId(uintptr_t tagged) { uint32_t tag; memcpy(&tag, reinterpret_cast<void*>(tagged - 1), 4); return (tag >> 12u) & 0xfffffu; }
+uint32_t ClassId(uintptr_t tagged) { return dart_heap::ObjectCid(tagged); }
 uintptr_t Field(uintptr_t object, size_t offset, uintptr_t heap) {
-    uint32_t value; memcpy(&value, reinterpret_cast<void*>(object + offset), 4);
-    return (value & 1u) ? (heap << 32u) + value : 0;
+    const uint32_t value = dart_heap::LoadCompressed(object, offset);
+    return dart_heap::IsHeapReference(value) ? dart_heap::Decompress(value, heap) : 0;
 }
 bool Number(uintptr_t object, uintptr_t null, double* out) {
     if (object == null || (object & 1u) == 0u || ClassId(object) != layout.number) return false;

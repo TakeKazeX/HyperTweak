@@ -196,14 +196,9 @@ constexpr uint32_t kWrapMasks[] = {
 };
 constexpr size_t kWrapGate = 15 * 4;
 
-uint32_t Insn(const Image& image, uintptr_t at) {
-    uint32_t word = 0;
-    ReadInsn(image, at, &word);
-    return word;
-}
 
 bool Calls(const Image& image, uintptr_t pc, uintptr_t* out) {
-    return DecodeBlTarget(pc, Insn(image, pc), out) && Contains(image, *out, 4, kExec);
+    return DecodeBlTarget(pc, InsnAt(image, pc), out) && Contains(image, *out, 4, kExec);
 }
 
 // tbz/tbnz: imm14 at bits 5..18, signed, in words.
@@ -224,16 +219,6 @@ bool FindOne(const Image& image, BytePattern pattern, uintptr_t* site) {
 
 int32_t Slot(uint32_t instruction) { return static_cast<int32_t>(UnscaledOffset(instruction)) - 0x200; }
 
-// Allocation stub: mov x2, #tags_lo; movk x2, #tags_hi, lsl #16; b shared.
-bool StubCid(const Image& image, uintptr_t stub, uint32_t* cid) {
-    const uint32_t lo = Insn(image, stub), hi = Insn(image, stub + 4), jump = Insn(image, stub + 8);
-    if ((lo & 0xffe0001fu) != 0xd2800002u || (hi & 0xffe0001fu) != 0xf2a00002u ||
-        (jump & 0xfc000000u) != 0x14000000u) return false;
-    const uint32_t tags = ((lo >> 5u) & 0xffffu) | (((hi >> 5u) & 0xffffu) << 16u);
-    *cid = tags >> 12u;
-    return *cid != 0;
-}
-
 uint32_t FrameSize(uint32_t instruction) { return (instruction >> 10u) & 0xfffu; }
 
 bool DecodeInsets(const Image& image, uintptr_t entry, NativeDockGlassLayout* out) {
@@ -241,22 +226,22 @@ bool DecodeInsets(const Image& image, uintptr_t entry, NativeDockGlassLayout* ou
     const uintptr_t begin = entry - kInsetsEntry;
     uintptr_t stub = 0;
     if (!MatchBytes(image, begin, Words(kInsets, kInsetsMasks), kExec) ||
-        !Calls(image, entry, &stub) || !StubCid(image, stub, &out->insets_cid)) return false;
-    const uint32_t frame = Insn(image, begin + 8);
+        !Calls(image, entry, &stub) || !DecodeAllocationStubCid(image, stub, &out->insets_cid)) return false;
+    const uint32_t frame = InsnAt(image, begin + 8);
     if ((frame & 0xffc003ffu) != kSubFrame || FrameSize(frame) == 0 || FrameSize(frame) > 0x40) return false;
     out->insets_frame = FrameSize(frame);
     for (unsigned index = 0; index < 4; ++index) {
         const uintptr_t group = begin + 12 + index * 16;
-        const uint32_t field = UnscaledOffset(Insn(image, group));
-        const uint32_t sum = Insn(image, group + 8) & 31u;
-        const uint32_t spill = Insn(image, group + 12);
+        const uint32_t field = UnscaledOffset(InsnAt(image, group));
+        const uint32_t sum = InsnAt(image, group + 8) & 31u;
+        const uint32_t spill = InsnAt(image, group + 12);
         const uintptr_t copy = entry + 4 + index * 8;
         // Each sum is spilled from its own register and copied to its own field,
         // in field order left, top, right, bottom.
-        if (field != 7u + index * 8u || UnscaledOffset(Insn(image, group + 4)) != field ||
+        if (field != 7u + index * 8u || UnscaledOffset(InsnAt(image, group + 4)) != field ||
             (spill & 31u) != sum || sum < 2u ||
-            UnscaledOffset(Insn(image, copy)) != UnscaledOffset(spill) ||
-            UnscaledOffset(Insn(image, copy + 4)) != field) return false;
+            UnscaledOffset(InsnAt(image, copy)) != UnscaledOffset(spill) ||
+            UnscaledOffset(InsnAt(image, copy + 4)) != field) return false;
         out->insets_slots[index] = Slot(spill);
         if (out->insets_slots[index] >= 0 ||
             static_cast<uint32_t>(-out->insets_slots[index]) > out->insets_frame) return false;
@@ -273,17 +258,17 @@ bool DecodePadding(const Image& image, uintptr_t returned, uintptr_t insets_stub
     const uintptr_t site = returned - 4;
     uintptr_t stub = 0;
     if (!MatchBytes(image, site, Words(kPadding, kPaddingMasks), kExec) ||
-        !Calls(image, site + 8, &stub) || !StubCid(image, stub, &out->padding_cid) ||
+        !Calls(image, site + 8, &stub) || !DecodeAllocationStubCid(image, stub, &out->padding_cid) ||
         out->padding_cid == out->insets_cid) return false;
-    const int32_t child = Slot(Insn(image, site + 4));
-    const int32_t padding = Slot(Insn(image, site + 12));
-    if (Slot(Insn(image, site + 20)) != child || child == padding || child >= 0 || padding >= 0) return false;
+    const int32_t child = Slot(InsnAt(image, site + 4));
+    const int32_t padding = Slot(InsnAt(image, site + 12));
+    if (Slot(InsnAt(image, site + 20)) != child || child == padding || child >= 0 || padding >= 0) return false;
     uintptr_t entry = 0;
     for (uintptr_t distance = 4; distance <= 0x400 && distance <= site; distance += 4) {
         if (IsDartPrologue(image, site - distance)) { entry = site - distance; break; }
     }
     if (!entry) return false;
-    const uint32_t frame = Insn(image, entry + 8);
+    const uint32_t frame = InsnAt(image, entry + 8);
     if ((frame & 0xffc003ffu) != kSubFrame || FrameSize(frame) > 0x100 ||
         static_cast<uint32_t>(-child) > FrameSize(frame) ||
         static_cast<uint32_t>(-padding) > FrameSize(frame)) return false;
@@ -291,7 +276,7 @@ bool DecodePadding(const Image& image, uintptr_t returned, uintptr_t insets_stub
     bool fed = false;
     for (uintptr_t at = entry + 12; at + 8 <= site; at += 4) {
         uintptr_t called = 0;
-        const uint32_t store = Insn(image, at + 4);
+        const uint32_t store = InsnAt(image, at + 4);
         if (Calls(image, at, &called) && called == insets_stub &&
             (store & kField) == 0xf80003a0u && Slot(store) == padding) fed = true;
     }
@@ -312,10 +297,10 @@ bool DecodeConstraints(const Image& image, uintptr_t gate, NativeDockGlassLayout
     if (!entry) return false;
     unsigned found = 0;
     for (uintptr_t at = entry + 8; at + 4 <= gate; at += 4) {
-        const uint32_t load = Insn(image, at);
+        const uint32_t load = InsnAt(image, at);
         if ((load & 0xffc003ffu) != 0xf94003a2u) continue;  // ldr x2, [fp, #arg]
         for (uintptr_t next = at + 4; next < at + 36 && next < gate; next += 4) {
-            const uint32_t word = Insn(image, next);
+            const uint32_t word = InsnAt(image, next);
             if ((word & 0xffe00fffu) == 0xfc400040u) {        // ldur d0, [x2, #maxWidth]
                 const uint32_t width = UnscaledOffset(word);
                 if ((width & 7u) != 7u || width + 0x10u > 0xffu) return false;
@@ -358,7 +343,7 @@ bool BranchTarget(uintptr_t pc, uint32_t word, uintptr_t* target) {
 bool NoBranchInto(const Image& image, uintptr_t begin, uintptr_t end, uintptr_t window) {
     for (uintptr_t at = begin; at < end; at += 4) {
         uintptr_t target = 0;
-        if (BranchTarget(at, Insn(image, at), &target) && target > window && target < window + 16) return false;
+        if (BranchTarget(at, InsnAt(image, at), &target) && target > window && target < window + 16) return false;
     }
     return true;
 }
@@ -411,8 +396,8 @@ constexpr uint32_t kCellMasks[] = {
 // static table load, static slot load, null test, branch to `target`.
 bool StaticBefore(const Image& image, uintptr_t target, uint32_t reg, uint32_t* table, uint32_t* slot) {
     for (uintptr_t at = target - 16; at + 0x80 > target && at > 16; at -= 4) {
-        const uint32_t load_table = Insn(image, at), load_slot = Insn(image, at + 4);
-        const uint32_t compare = Insn(image, at + 8), branch = Insn(image, at + 12);
+        const uint32_t load_table = InsnAt(image, at), load_slot = InsnAt(image, at + 4);
+        const uint32_t compare = InsnAt(image, at + 8), branch = InsnAt(image, at + 12);
         uintptr_t to = 0;
         if ((load_table & 0xffc003ffu) != (0xf9400340u | reg) ||                   // ldr xR, [thr, #table]
             (load_slot & 0xffc003ffu) != (0xf9400000u | (reg << 5u) | reg) ||       // ldr xR, [xR, #slot]
@@ -431,10 +416,10 @@ bool StaticBefore(const Image& image, uintptr_t target, uint32_t reg, uint32_t* 
 bool DecodeRxGetter(const Image& image, uintptr_t value, NativeDockGlassLayout* out) {
     if (!IsDartPrologue(image, value)) return false;
     for (uintptr_t at = value + 12; at < value + 0x80; at += 4) {
-        const uint32_t load = Insn(image, at), add = Insn(image, at + 4), sentinel = Insn(image, at + 8);
+        const uint32_t load = InsnAt(image, at), add = InsnAt(image, at + 4), sentinel = InsnAt(image, at + 8);
         if ((load & 0xffe00fffu) != 0xb8400020u || add != 0x8b1c8000u ||
-            (sentinel & 0xffc003ffu) != 0xf9400370u || Insn(image, at + 12) != 0x6b10001fu ||
-            (Insn(image, at + 16) & 0xff00001fu) != 0x54000000u) continue;
+            (sentinel & 0xffc003ffu) != 0xf9400370u || InsnAt(image, at + 12) != 0x6b10001fu ||
+            (InsnAt(image, at + 16) & 0xff00001fu) != 0x54000000u) continue;
         out->rx_value_field = UnscaledOffset(load);
         out->sentinel_pool = ((sentinel >> 10u) & 0xfffu) * 8u;
         return (out->rx_value_field & 3u) == 3u;
@@ -449,10 +434,10 @@ bool DecodeConfig(const Image& image, uintptr_t getter, uint32_t table, NativeDo
     const uintptr_t body = getter + 12;
     uint32_t slot_table = 0, slot = 0;
     uintptr_t join = 0;
-    const uint32_t branch = Insn(image, body + 12);
+    const uint32_t branch = InsnAt(image, body + 12);
     if (!BranchTarget(body + 12, branch, &join) || join <= body + 16 || join > body + 0x80 ||
         !StaticBefore(image, join, 0, &slot_table, &slot) || slot_table != table) return false;
-    const uint32_t rx = Insn(image, join), widen = Insn(image, join + 4);
+    const uint32_t rx = InsnAt(image, join), widen = InsnAt(image, join + 4);
     uintptr_t value = 0;
     if ((rx & 0xffe00fffu) != 0xb8400001u || widen != 0x8b1c8021u || !Calls(image, join + 8, &value)) return false;
     out->config_static = slot;
@@ -464,11 +449,11 @@ bool DecodeConfig(const Image& image, uintptr_t getter, uint32_t table, NativeDo
 // when the singleton is set; find() falls through to the same join.
 bool ReadSingleton(const Image& image, uintptr_t at, uint32_t table, uint32_t* slot, uintptr_t* join) {
     uint32_t found_table = 0;
-    const uint32_t branch = Insn(image, at + 12);
+    const uint32_t branch = InsnAt(image, at + 12);
     return (branch & 0xff00001fu) == 0x54000001u && BranchTarget(at + 12, branch, join) &&
         *join > at + 16 && *join <= at + 0x80 && StaticBefore(image, *join, 0, &found_table, slot) &&
-        found_table == table && Insn(image, at) == (0xf9400340u | (((table / 8u) & 0xfffu) << 10u)) &&
-        ((Insn(image, at + 4) >> 10u) & 0xfffu) * 8u == *slot;
+        found_table == table && InsnAt(image, at) == (0xf9400340u | (((table / 8u) & 0xfffu) << 10u)) &&
+        ((InsnAt(image, at + 4) >> 10u) & 0xfffu) * 8u == *slot;
 }
 
 // config = singleton.rx.value; returns the PC after the Rx getter call.
@@ -477,8 +462,8 @@ bool ReadConfig(const Image& image, uintptr_t at, uint32_t table, NativeDockGlas
     uint32_t slot = 0;
     uintptr_t join = 0, value = 0;
     if (!ReadSingleton(image, at, table, &slot, &join)) return false;
-    const uint32_t rx = Insn(image, join);
-    if ((rx & 0xffe00fffu) != 0xb8400001u || Insn(image, join + 4) != 0x8b1c8021u ||
+    const uint32_t rx = InsnAt(image, join);
+    if ((rx & 0xffe00fffu) != 0xb8400001u || InsnAt(image, join + 4) != 0x8b1c8021u ||
         !Calls(image, join + 8, &value) || !DecodeRxGetter(image, value, out)) return false;
     if (out->config_static && (out->config_static != slot || out->config_rx_field != UnscaledOffset(rx)))
         return false;
@@ -493,26 +478,26 @@ bool ReadConfig(const Image& image, uintptr_t at, uint32_t table, NativeDockGlas
 // with config read through an inlined currentConfig in each arm.
 bool DecodeCellFunction(const Image& image, uintptr_t function, NativeDockGlassLayout* out) {
     if (!IsDartPrologue(image, function)) return false;
-    const uint32_t table = ((Insn(image, function + 12) >> 10u) & 0xfffu) * 8u;
+    const uint32_t table = ((InsnAt(image, function + 12) >> 10u) & 0xfffu) * 8u;
     uint32_t flag_static = 0;
     uintptr_t join = 0, alt = 0, next = 0, end = 0;
     if (!table || !ReadSingleton(image, function + 12, table, &flag_static, &join)) return false;
-    const uint32_t flag = Insn(image, join);
-    if ((flag & 0xffe00fffu) != 0xb8400001u || Insn(image, join + 4) != 0x8b1c8021u ||
-        (Insn(image, join + 8) & 0xfff8001fu) != 0x37200001u ||  // tbnz w1, #4, alt
-        !DecodeBitTestTarget(join + 8, Insn(image, join + 8), &alt) || alt <= join + 12 || alt > join + 0x100)
+    const uint32_t flag = InsnAt(image, join);
+    if ((flag & 0xffe00fffu) != 0xb8400001u || InsnAt(image, join + 4) != 0x8b1c8021u ||
+        (InsnAt(image, join + 8) & 0xfff8001fu) != 0x37200001u ||  // tbnz w1, #4, alt
+        !DecodeBitTestTarget(join + 8, InsnAt(image, join + 8), &alt) || alt <= join + 12 || alt > join + 0x100)
         return false;
     out->config_static = 0;
     if (!ReadConfig(image, join + 12, table, out, &next)) return false;
-    const uint32_t cell = Insn(image, next), extra = Insn(image, next + 4);
+    const uint32_t cell = InsnAt(image, next), extra = InsnAt(image, next + 4);
     if ((cell & 0xffe00fffu) != 0xfc400000u || (extra & 0xffe01fffu) != 0x1e601001u ||
-        Insn(image, next + 8) != 0x1e612802u || Insn(image, next + 12) != 0x4ea21c40u ||
-        !BranchTarget(next + 16, Insn(image, next + 16), &end) || (Insn(image, next + 16) & 0xfc000000u) != 0x14000000u ||
+        InsnAt(image, next + 8) != 0x1e612802u || InsnAt(image, next + 12) != 0x4ea21c40u ||
+        !BranchTarget(next + 16, InsnAt(image, next + 16), &end) || (InsnAt(image, next + 16) & 0xfc000000u) != 0x14000000u ||
         next + 20 != alt) return false;
     if (!ReadConfig(image, alt, table, out, &next)) return false;
-    const uint32_t alt_cell = Insn(image, next);
-    if ((alt_cell & 0xffe00fffu) != 0xfc400001u || Insn(image, next + 4) != 0x4ea11c20u || next + 8 != end ||
-        Insn(image, end) != 0xaa1d03efu) return false;
+    const uint32_t alt_cell = InsnAt(image, next);
+    if ((alt_cell & 0xffe00fffu) != 0xfc400001u || InsnAt(image, next + 4) != 0x4ea11c20u || next + 8 != end ||
+        InsnAt(image, end) != 0xaa1d03efu) return false;
     out->static_table = table;
     out->cell_flag_static = flag_static;
     out->cell_flag_field = UnscaledOffset(flag);
@@ -529,8 +514,8 @@ bool DecodeCellCall(const Image& image, uintptr_t builder, uintptr_t end, Native
     NativeDockGlassLayout decoded = *out;
     for (uintptr_t at = builder + 12; at + 16 <= end; at += 4) {
         uintptr_t function = 0;
-        if (!Calls(image, at, &function) || Insn(image, at + 4) != 0x4ea01c01u ||
-            Insn(image, at + 8) != 0x1e601000u || Insn(image, at + 12) != 0x1e601822u) continue;
+        if (!Calls(image, at, &function) || InsnAt(image, at + 4) != 0x4ea01c01u ||
+            InsnAt(image, at + 8) != 0x1e601000u || InsnAt(image, at + 12) != 0x1e601822u) continue;
         NativeDockGlassLayout candidate = *out;
         if (!DecodeCellFunction(image, function, &candidate)) return false;
         decoded = candidate;
@@ -552,14 +537,14 @@ bool DecodeCell(const Image& image, uintptr_t builder, NativeDockGlassLayout* ou
         (out->cell_flag_field & 3u) == 3u && (out->cell_field & 3u) == 3u && (out->alt_cell_field & 3u) == 3u;
     if (count != 1 || !FindBytesForward(image, builder, end - builder, Words(kCell, kCellMasks), &cell)) return false;
     uintptr_t first = 0, second = 0, alt = 0;
-    const uint32_t extra = Insn(image, cell + 24);
+    const uint32_t extra = InsnAt(image, cell + 24);
     if (!Calls(image, cell + 16, &first) || !Calls(image, cell + 48, &second) || first != second ||
-        Insn(image, cell + 12) != Insn(image, cell + 44) || extra != Insn(image, cell + 40) ||
-        !DecodeBitTestTarget(cell + 8, Insn(image, cell + 8), &alt) || alt != cell + 40) return false;
+        InsnAt(image, cell + 12) != InsnAt(image, cell + 44) || extra != InsnAt(image, cell + 40) ||
+        !DecodeBitTestTarget(cell + 8, InsnAt(image, cell + 8), &alt) || alt != cell + 40) return false;
     // The joined width is halved and added to the item position x.
     bool used = false;
     for (uintptr_t at = cell + 60; at < cell + 100; at += 4) {
-        const uint32_t two = Insn(image, at), divide = Insn(image, at + 4);
+        const uint32_t two = InsnAt(image, at), divide = InsnAt(image, at + 4);
         if (two == 0x1e601000u && (divide & 0xfffffc1fu) == (0x1e601800u | (divide & 31u)) &&
             ((divide >> 5u) & 31u) == 1u && ((divide >> 16u) & 31u) == 0u) used = true;
     }
@@ -568,9 +553,9 @@ bool DecodeCell(const Image& image, uintptr_t builder, NativeDockGlassLayout* ou
         !DecodeConfig(image, first, table, out)) return false;
     out->static_table = table;
     out->cell_flag_static = flag_static;
-    out->cell_flag_field = UnscaledOffset(Insn(image, cell));
-    out->cell_field = UnscaledOffset(Insn(image, cell + 20));
-    out->alt_cell_field = UnscaledOffset(Insn(image, cell + 52));
+    out->cell_flag_field = UnscaledOffset(InsnAt(image, cell));
+    out->cell_field = UnscaledOffset(InsnAt(image, cell + 20));
+    out->alt_cell_field = UnscaledOffset(InsnAt(image, cell + 52));
     out->cell_extra = FmovImmediate(extra);
     return (out->cell_flag_field & 3u) == 3u && (out->cell_field & 3u) == 3u && (out->alt_cell_field & 3u) == 3u &&
         out->cell_extra >= 0.0 && out->cell_extra <= 64.0 && out->cell_flag_static != out->config_static;
@@ -586,7 +571,7 @@ bool ControllerArgument(const Image& image, uintptr_t closure, uintptr_t call, i
                         uintptr_t* load) {
     uint32_t reg = 0;
     if (!TraceGprSource(image, closure, call, 6u, 24u, load, &reg)) return false;
-    const uint32_t word = Insn(image, *load);
+    const uint32_t word = InsnAt(image, *load);
     if ((word & 0xffe00fe0u) != 0xf84003a0u || (word & 31u) != reg) return false;
     *slot = Slot(word);
     return true;
@@ -607,7 +592,7 @@ bool WritesFp(uint32_t w, uint32_t reg) {
 bool LastFpWrite(const Image& image, uintptr_t floor, uintptr_t at, uint32_t reg, unsigned limit,
                  uint32_t* word) {
     for (unsigned step = 1; step <= limit && at - step * 4 > floor; ++step) {
-        const uint32_t w = Insn(image, at - step * 4);
+        const uint32_t w = InsnAt(image, at - step * 4);
         if (!WritesFp(w, reg)) continue;
         *word = w;
         return true;
@@ -629,10 +614,10 @@ bool DecodeAdaptive(const Image& image, uintptr_t closure, uintptr_t gate, uintp
     uintptr_t context_load = 0;
     uint32_t context_register = 0;
     if (!TraceCompressedField(image, closure, call, 5u, 24u, &list_load)) return false;
-    const uint32_t list_word = Insn(image, list_load);
+    const uint32_t list_word = InsnAt(image, list_load);
     if (!TraceGprSource(image, closure, list_load, (list_word >> 5u) & 31u, 24u, &context_load,
                         &context_register)) return false;
-    const uint32_t context_word = Insn(image, context_load);
+    const uint32_t context_word = InsnAt(image, context_load);
     if ((context_word & 0xffe00fe0u) != 0xf84003a0u || (context_word & 31u) != context_register) return false;
     const int32_t slot = Slot(context_word);
     const uint32_t field = UnscaledOffset(list_word);
@@ -641,7 +626,7 @@ bool DecodeAdaptive(const Image& image, uintptr_t closure, uintptr_t gate, uintp
     // written before the gate and never again until the item builder call.
     bool stored = false;
     for (uintptr_t at = closure; at < call; at += 4) {
-        if (!WritesFrameSlot(Insn(image, at), slot)) continue;
+        if (!WritesFrameSlot(InsnAt(image, at), slot)) continue;
         if (at >= gate) return false;
         stored = true;
     }
@@ -649,13 +634,13 @@ bool DecodeAdaptive(const Image& image, uintptr_t closure, uintptr_t gate, uintp
 
     int32_t spill = 0;
     for (uintptr_t at = builder + 12; at < builder + 0x80 && !spill; at += 4) {
-        const uint32_t word = Insn(image, at);
+        const uint32_t word = InsnAt(image, at);
         if ((word & 0xffe00fffu) == 0xf80003a5u) spill = Slot(word);  // stur x5, [fp, #spill]
     }
     if (!spill) return false;
     uint32_t published = 0;
     for (uintptr_t at = builder + 12; at < builder + 0x100 && !published; at += 4) {
-        const uint32_t load = Insn(image, at), store = Insn(image, at + 4);
+        const uint32_t load = InsnAt(image, at), store = InsnAt(image, at + 4);
         if ((load & 0xffe00fe0u) == 0xf84003a0u && Slot(load) == spill &&
             (store & 0xffe00c00u) == 0xb8000000u && (store & 31u) == (load & 31u))
             published = UnscaledOffset(store);
@@ -663,12 +648,12 @@ bool DecodeAdaptive(const Image& image, uintptr_t closure, uintptr_t gate, uintp
     if (!published || (published & 3u) != 3u) return false;
     bool iterated = false;
     for (uintptr_t at = builder + 12; at < builder + 0x200 && !iterated; at += 4) {
-        const uint32_t load = Insn(image, at);
+        const uint32_t load = InsnAt(image, at);
         const uint32_t list = load & 31u;
         if ((load & 0xffe00c00u) != 0xb8400000u || UnscaledOffset(load) != published ||
-            Insn(image, at + 4) != (0x8b1c8000u | (list << 5u) | list)) continue;
+            InsnAt(image, at + 4) != (0x8b1c8000u | (list << 5u) | list)) continue;
         for (uintptr_t next = at + 8; next < at + 20; next += 4) {
-            const uint32_t length = Insn(image, next);
+            const uint32_t length = InsnAt(image, next);
             if ((length & 0xffe00c00u) == 0xb8400000u && ((length >> 5u) & 31u) == list &&
                 UnscaledOffset(length) == out->resume_length_field) iterated = true;
         }
@@ -679,7 +664,7 @@ bool DecodeAdaptive(const Image& image, uintptr_t closure, uintptr_t gate, uintp
     unsigned found = 0;
     double columns = 0;
     for (uintptr_t at = closure + 8; at < gate; at += 4) {
-        const uint32_t divide = Insn(image, at);
+        const uint32_t divide = InsnAt(image, at);
         if ((divide & 0xffe0fc00u) != 0x1e601800u) continue;  // fdiv dD, dN, dM
         uint32_t constant = 0, load = 0;
         if (!LastFpWrite(image, closure, at, (divide >> 16u) & 31u, 4, &constant) ||
@@ -717,11 +702,11 @@ bool ReadCenterCall(const Image& image, uintptr_t entry, uintptr_t ret, CenterCa
     if (ret < entry + kCenterReturn ||
         !MatchBytes(image, ret, Words(kCenterTail, kCenterTailMasks), kExec)) return false;
     const uintptr_t call = ret - 4;
-    if (Insn(image, call) == 0xd63f03c0u) {
+    if (InsnAt(image, call) == 0xd63f03c0u) {
         const uintptr_t begin = ret - kCenterReturn;
         if (!MatchBytes(image, begin, Words(kCenter, kCenterMasks), kExec)) return false;
-        *out = {ret, Slot(Insn(image, begin)), UnscaledOffset(Insn(image, begin + 8)),
-                PoolOffset(Insn(image, begin + 28), Insn(image, begin + 32), false), 0};
+        *out = {ret, Slot(InsnAt(image, begin)), UnscaledOffset(InsnAt(image, begin + 8)),
+                PoolOffset(InsnAt(image, begin + 28), InsnAt(image, begin + 32), false), 0};
         return out->pool != 0u && (out->pool & 7u) == 0u;
     }
     uintptr_t target = 0;
@@ -730,11 +715,11 @@ bool ReadCenterCall(const Image& image, uintptr_t entry, uintptr_t ret, CenterCa
     uint32_t context_register = 0;
     if (!Calls(image, call, &target) || !IsDartPrologue(image, target) ||
         !TraceCompressedField(image, entry, call, 1u, 16u, &field_load) ||
-        !TraceGprSource(image, entry, field_load, (Insn(image, field_load) >> 5u) & 31u, 16u,
+        !TraceGprSource(image, entry, field_load, (InsnAt(image, field_load) >> 5u) & 31u, 16u,
                         &context_load, &context_register)) return false;
-    const uint32_t context_word = Insn(image, context_load);
+    const uint32_t context_word = InsnAt(image, context_load);
     if ((context_word & 0xffe00fe0u) != 0xf84003a0u || (context_word & 31u) != context_register) return false;
-    *out = {ret, Slot(context_word), UnscaledOffset(Insn(image, field_load)), 0, target};
+    *out = {ret, Slot(context_word), UnscaledOffset(InsnAt(image, field_load)), 0, target};
     return true;
 }
 
@@ -759,7 +744,7 @@ bool DecodeWrap(const Image& image, uintptr_t gate, uintptr_t center, uintptr_t 
     CenterCall call{};
     if (!entry || entry != PrologueBefore(image, wrap_begin, 0x1000) || wrap_begin <= center ||
         !ReadCenterCall(image, entry, center - 4, &call)) return false;
-    const uint32_t sub = Insn(image, entry + 8);
+    const uint32_t sub = InsnAt(image, entry + 8);
     if ((sub & 0xffc003ffu) != kSubFrame || FrameSize(sub) == 0 || FrameSize(sub) > 0x200) return false;
     const uint32_t frame = FrameSize(sub);
     uintptr_t end = wrap_begin + sizeof(kWrap);
@@ -776,10 +761,10 @@ bool DecodeWrap(const Image& image, uintptr_t gate, uintptr_t center, uintptr_t 
     int32_t spill = 0;
     bool captured = false, published = false;
     for (uintptr_t at = entry + 12; at < entry + 0x80; at += 4) {
-        const uint32_t word = Insn(image, at);
+        const uint32_t word = InsnAt(image, at);
         if ((word & 0xffe00fffu) == 0xf80003a6u && !spill) spill = Slot(word);
         if (spill && (word & 0xffe00fe0u) == 0xf84003a0u && Slot(word) == spill) {
-            const uint32_t next = Insn(image, at + 4);
+            const uint32_t next = InsnAt(image, at + 4);
             if ((next & 0xffe00fe0u) == 0xb8000060u && (next & 31u) == (word & 31u) &&
                 UnscaledOffset(next) == field) captured = true;
         }
@@ -789,21 +774,21 @@ bool DecodeWrap(const Image& image, uintptr_t gate, uintptr_t center, uintptr_t 
 
     uintptr_t stub = 0;
     out->build_frame = frame;
-    out->build_child_slot = Slot(Insn(image, wrap_begin + 8));
-    out->wrap_position_slot = Slot(Insn(image, wrap_begin + 20));
-    const int32_t info = Slot(Insn(image, wrap_begin + 28));
-    out->title_slot = Slot(Insn(image, wrap));
-    out->title_field = UnscaledOffset(Insn(image, wrap + 4));
-    out->title_pool = PoolOffset(Insn(image, wrap + 8), Insn(image, wrap + 12), true);
+    out->build_child_slot = Slot(InsnAt(image, wrap_begin + 8));
+    out->wrap_position_slot = Slot(InsnAt(image, wrap_begin + 20));
+    const int32_t info = Slot(InsnAt(image, wrap_begin + 28));
+    out->title_slot = Slot(InsnAt(image, wrap));
+    out->title_field = UnscaledOffset(InsnAt(image, wrap + 4));
+    out->title_pool = PoolOffset(InsnAt(image, wrap + 8), InsnAt(image, wrap + 12), true);
     // The item-cell flag stored as `true`: with it, the unlock animation looks up
     // item info or the screen id, neither of which the glass has.
-    out->fixed_field = UnscaledOffset(Insn(image, wrap_begin + 48));
+    out->fixed_field = UnscaledOffset(InsnAt(image, wrap_begin + 48));
     out->center_call = call.pool;
     out->center_target = call.target;
     out->center_return = call.ret;
-    out->center_item_slot = Slot(Insn(image, center));
-    out->center_slot = Slot(Insn(image, center + 4));
-    out->center_field = UnscaledOffset(Insn(image, center + 8));
+    out->center_item_slot = Slot(InsnAt(image, center));
+    out->center_slot = Slot(InsnAt(image, center + 4));
+    out->center_field = UnscaledOffset(InsnAt(image, center + 8));
     out->wrap_entry = wrap_begin;
     // Our path skips the center store, so the info slot stays null; it must
     // differ from every slot the path fills.
@@ -813,8 +798,8 @@ bool DecodeWrap(const Image& image, uintptr_t gate, uintptr_t center, uintptr_t 
     if (out->build_child_slot == out->wrap_position_slot || info == out->build_child_slot ||
         info == out->wrap_position_slot || out->title_slot == out->build_child_slot ||
         out->title_slot == out->wrap_position_slot || out->title_field != 0x2bu ||
-        out->fixed_field != 0x27u || Insn(image, wrap_begin + 44) != 0x910082c3u ||
-        !Calls(image, wrap_begin, &stub) || !StubCid(image, stub, &out->wrap_cid) ||
+        out->fixed_field != 0x27u || InsnAt(image, wrap_begin + 44) != 0x910082c3u ||
+        !Calls(image, wrap_begin, &stub) || !DecodeAllocationStubCid(image, stub, &out->wrap_cid) ||
         out->wrap_cid == out->padding_cid || out->wrap_cid == out->insets_cid ||
         (out->center_call == 0u) == (out->center_target == 0u) || (out->title_pool & 7u) != 0u)
         return false;
@@ -830,7 +815,7 @@ bool DecodeWrap(const Image& image, uintptr_t gate, uintptr_t center, uintptr_t 
         if (!ControllerArgument(image, closure, at, &controller, &load) || controller >= 0) return false;
         bool stored = false;
         for (uintptr_t scan = closure; scan < load; scan += 4) {
-            const uint32_t store = Insn(image, scan);
+            const uint32_t store = InsnAt(image, scan);
             if ((store & 0xffe00fe0u) != 0xf80003a0u || Slot(store) != controller) continue;
             if (scan >= gate) return false;
             stored = true;
@@ -862,7 +847,7 @@ bool Decode(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t gla
     uintptr_t glass_stub = 0;
     const uintptr_t test = gate + 8;
     if (!Calls(image, gate - kGateOffset + kFactoryCallOffset, &called) || called != factory ||
-        !DecodeBitTestTarget(test, Insn(image, test), &skip) ||
+        !DecodeBitTestTarget(test, InsnAt(image, test), &skip) ||
         skip <= gate - kGateOffset + sizeof(kBranch) || skip - gate > 0x200 ||
         !Calls(image, factory + 8, &stub) ||
         !Calls(image, glass, &glass_stub) || stub == glass_stub) return false;
@@ -875,7 +860,7 @@ bool Decode(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t gla
     }
     if (!entry || !MatchBytes(image, entry, Words(kStrategyEntry), kExec)) return false;
 
-    const uint32_t flag = UnscaledOffset(Insn(image, gate));
+    const uint32_t flag = UnscaledOffset(InsnAt(image, gate));
     if ((flag & 3u) != 3u || flag >= 0x100u) return false;
     out->flag_field = flag;
     out->branch_skip = skip;
@@ -884,9 +869,9 @@ bool Decode(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t gla
     out->glass_entry = glass;
     out->strategy_frame = kStrategyFrame;
     const uintptr_t resume = gate - kGateOffset + kResumeOffset;
-    out->resume_list_slot = Slot(Insn(image, resume + 4));
-    out->resume_result_slot = Slot(Insn(image, resume + 8));
-    out->resume_length_field = UnscaledOffset(Insn(image, resume + 12));
+    out->resume_list_slot = Slot(InsnAt(image, resume + 4));
+    out->resume_result_slot = Slot(InsnAt(image, resume + 8));
+    out->resume_length_field = UnscaledOffset(InsnAt(image, resume + 12));
     uintptr_t insets_stub = 0;
     return out->factory_return == resume && out->resume_list_slot < 0 && out->resume_result_slot < 0 &&
         DecodeConstraints(image, gate, out) && DecodeInsets(image, insets, out) &&
@@ -901,7 +886,7 @@ bool FindPadding(const Image& image, uintptr_t insets_stub, uintptr_t* out) {
     size_t stored = 0;
     uint32_t total = 0;
     NativeDockGlassLayout probe{};
-    if (!StubCid(image, insets_stub, &probe.insets_cid) ||
+    if (!DecodeAllocationStubCid(image, insets_stub, &probe.insets_cid) ||
         !CollectBytes(image, Words(kPadding, kPaddingMasks), offsets, 256, &stored, &total) ||
         total != stored) return false;
     for (size_t index = 0; index < stored; ++index) {

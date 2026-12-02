@@ -53,11 +53,3 @@ void ResetClearButtonStateAfterFork();
 void RefreshClearButtonConfig();
 
 }  // namespace hypertweak::native
-
-// These wrappers expose the upstream resolver's already-validated Dart image
-// and range checks to the feature rule without duplicating its ELF scanner.
-bool MiuiHomeHyosResolveDartImage(void* dart_handle, uint8_t** base_out,
-                                  const uint8_t** build_id_out);
-void* MiuiHomeHyosCurrentDartHandle();
-bool MiuiHomeHyosDartRangeHasFlags(const uint8_t* base, uintptr_t offset,
-                                   size_t size, uint32_t required_flags);

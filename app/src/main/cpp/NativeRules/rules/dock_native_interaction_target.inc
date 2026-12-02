@@ -4,7 +4,6 @@
 namespace {
 namespace native_dock_interaction {
 using native_dock_route::Calls;
-using native_dock_route::Insn;
 using native_dock_route::UnscaledOffset;
 using native_dock_route::Words;
 using native_dock_route::kCall;
@@ -60,10 +59,10 @@ constexpr uintptr_t kReceiverMove = 32;
 constexpr uintptr_t kHandlerWindow = 6;
 
 bool HandlerCall(const Image& image, uintptr_t caller, uintptr_t* pc) {
-    if (Insn(image, caller + kReceiverMove) != 0xaa0003e1u) return false;
+    if (InsnAt(image, caller + kReceiverMove) != 0xaa0003e1u) return false;
     for (uintptr_t i = 1; i <= kHandlerWindow; ++i) {
         const uintptr_t at = caller + kReceiverMove + i * 4;
-        const uint32_t w = Insn(image, at);
+        const uint32_t w = InsnAt(image, at);
         if (IsBl(w)) {
             *pc = at;
             return true;
@@ -84,7 +83,7 @@ bool ReadBoolWrite(const Image& image, uintptr_t call, BoolWrite* out) {
         (write & 3u) != 0) return false;
     uintptr_t setter = 0;
     if (!Calls(image, write + 16, &setter) || !IsDartPrologue(image, setter)) return false;
-    *out = {write, setter, UnscaledOffset(Insn(image, write + 4)), Insn(image, write + 12) == 0x910082c2u};
+    *out = {write, setter, UnscaledOffset(InsnAt(image, write + 4)), InsnAt(image, write + 12) == 0x910082c2u};
     return true;
 }
 
@@ -105,14 +104,14 @@ bool ReadDropContract(const Image& image, uintptr_t caller, const BoolWrite& wri
         !FindBytesForward(image, load + sizeof(kLoadRxValue), 0x90,
                          Words(kStoreRxValue, kStoreRxValueMasks), &store) ||
         ((load | store) & 3u) != 0 ||
-        Insn(image, load + 8) != Insn(image, caller + 8) ||
-        UnscaledOffset(Insn(image, load)) != UnscaledOffset(Insn(image, store + 4)))
+        InsnAt(image, load + 8) != InsnAt(image, caller + 8) ||
+        UnscaledOffset(InsnAt(image, load)) != UnscaledOffset(InsnAt(image, store + 4)))
         return false;
-    const uint32_t table = ((Insn(image, caller) >> 10u) & 0xfffu) * 8u;
-    const uint32_t manager = ((Insn(image, caller + 4) >> 10u) & 0xfffu) * 8u;
-    const uint32_t sentinel = ((Insn(image, caller + 8) >> 10u) & 0xfffu) * 8u;
-    const uint32_t value = UnscaledOffset(Insn(image, load));
-    const uint32_t drop = UnscaledOffset(Insn(image, guard + 44));
+    const uint32_t table = ((InsnAt(image, caller) >> 10u) & 0xfffu) * 8u;
+    const uint32_t manager = ((InsnAt(image, caller + 4) >> 10u) & 0xfffu) * 8u;
+    const uint32_t sentinel = ((InsnAt(image, caller + 8) >> 10u) & 0xfffu) * 8u;
+    const uint32_t value = UnscaledOffset(InsnAt(image, load));
+    const uint32_t drop = UnscaledOffset(InsnAt(image, guard + 44));
     if (!table || !manager || !sentinel || drop == write.field ||
         (value & 3u) != 3 || (drop & 3u) != 3 || (write.field & 3u) != 3)
         return false;
@@ -124,7 +123,7 @@ bool SameManager(const Image& image, uintptr_t left, uintptr_t right) {
     // The same static receiver, sentinel, initializer pool descriptor and
     // lazy-init helper must feed both original calls.
     for (uintptr_t byte = 0; byte < 28; byte += 4) {
-        if (Insn(image, left + byte) != Insn(image, right + byte)) return false;
+        if (InsnAt(image, left + byte) != InsnAt(image, right + byte)) return false;
     }
     uintptr_t left_init = 0;
     uintptr_t right_init = 0;
@@ -139,7 +138,7 @@ bool HasStartWrite(const Image& image, uintptr_t end_caller, const BoolWrite& en
     uint32_t words[9]{};
     uint32_t masks[9]{};
     for (unsigned i = 0; i < 7; ++i) {
-        words[i] = Insn(image, end_caller + i * 4);
+        words[i] = InsnAt(image, end_caller + i * 4);
         masks[i] = ~0u;
     }
     words[7] = 0x94000000u;
