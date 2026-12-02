@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "icon_theme_rule.h"
+#include "scoped_mutex.h"
 #include "dart_rule_support.h"
 #include "dart_targets.h"
 #include "lsposed_hook_backend.h"
@@ -41,7 +42,7 @@ const char* IconThemeReason(){return __atomic_load_n(&reason,__ATOMIC_ACQUIRE);}
 void ResetIconThemeAfterFork(){pthread_mutex_t fresh=PTHREAD_MUTEX_INITIALIZER;lock=fresh;Disable();}
 bool ApplyIconThemeRule(void* handle) {
  if(pthread_mutex_trylock(&lock)!=0)return false;
- struct Unlock{~Unlock(){pthread_mutex_unlock(&lock);}} unlock;
+ MutexUnlock unlock{&lock};
  if(!IconThemeNeedsPreparation()){Disable();__atomic_store_n(&reason,"disabled",__ATOMIC_RELEASE);return true;}
  DartResolution resolution{};
  if(!ResolveDartSites(handle,dart::kIconThemeTarget,&resolution)){Disable();__atomic_store_n(&reason,resolution.reason,__ATOMIC_RELEASE);return false;}
@@ -105,7 +106,7 @@ bool ApplyIconThemeRule(void* handle) {
 // before transferring to the original async registration body and its own stack maps.
 uintptr_t IconThemeObserverFrame(uintptr_t statics,uintptr_t null,uintptr_t sentinel,uintptr_t* receiver) {
  if(!receiver||!__atomic_load_n(&observer_ready,__ATOMIC_ACQUIRE)||!IconThemeNeedsPreparation()||pthread_mutex_trylock(&lock)!=0)return 0;
- struct Unlock{~Unlock(){pthread_mutex_unlock(&lock);}} unlock;
+ MutexUnlock unlock{&lock};
  uintptr_t value=0;memcpy(&value,reinterpret_cast<void*>(statics+observer.static_slot),8);
  if(!(value&1u)||value==null||value==sentinel)return 0;
  uint32_t tag=0,flag=0;memcpy(&tag,reinterpret_cast<void*>(value-1),4);

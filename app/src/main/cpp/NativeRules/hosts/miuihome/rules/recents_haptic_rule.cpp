@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "recents_haptic_rule.h"
+#include "scoped_mutex.h"
 #include "recents_haptic_policy.h"
 #include "dart_rule_support.h"
 #include "dart_targets.h"
@@ -53,7 +54,7 @@ const char* RecentsHapticRuleReason() { return __atomic_load_n(&reason, __ATOMIC
 void ResetRecentsHapticAfterFork() { pthread_mutex_t fresh = PTHREAD_MUTEX_INITIALIZER; lock = fresh; __atomic_add_fetch(&generation, 1u, __ATOMIC_RELEASE); }
 bool ApplyRecentsHapticRule(void* handle) {
     if (pthread_mutex_trylock(&lock) != 0) return false;
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&lock); } } unlock;
+    MutexUnlock unlock{&lock};
     // Keep a passive observer after disable. Its entry tests the live atomic flag;
     // no callback/object access occurs, and no executing trampoline is freed.
     if (!RecentsHapticRequested()) { __atomic_store_n(&reason, "disabled", __ATOMIC_RELEASE); return true; }
@@ -103,7 +104,7 @@ extern "C" void HyperTweakObserveRecentsScroll(uintptr_t state, uintptr_t notifi
     if (!RecentsHapticRequested()) { policy.Reset(); return; }
     if (!state || state==null || !(state&1u) || !notification || notification==null || !(notification&1u)) { policy.Reset();return; }
     if (pthread_mutex_trylock(&lock)!=0) { policy.Reset();return; }
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&lock); } } unlock;
+    MutexUnlock unlock{&lock};
     const auto cid = ClassId(notification);
     const int kind = cid == layout.start ? 0 : cid == layout.update ? 1 : cid == layout.end ? 2 : -1;
     if (kind < 0) return;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "widget_stack_rule.h"
+#include "scoped_mutex.h"
 #include "dart_rule_support.h"
 #include "dart_targets.h"
-#include "lsposed_hook_backend.h"
+#include "owned_inline_hook.h"
 #include "logging.h"
 #include <pthread.h>
 #include <string.h>
@@ -21,8 +22,7 @@ namespace hypertweak::native {
 namespace {
 pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
 const char* reason="disabled";
-struct Site { void* target=nullptr; uint8_t original[16]{},patch[16]{}; };
-Site sites[2]{};
+OwnedInlineHook sites[2]{};
 uint8_t* base=nullptr;
 void Reason(const char* value) { __atomic_store_n(&reason,value,__ATOMIC_RELEASE); }
 // Roll back all owned sites. Failed removals remain recorded/passive and can
@@ -32,9 +32,7 @@ bool Rollback() {
     bool ok=true;
     for (auto& site:sites) {
         if (!site.target) continue;
-        if ((memcmp(site.target,site.patch,16)!=0 && memcmp(site.target,site.original,16)!=0) ||
-            RemoveInlineHook(site.target)!=kHookSuccess) { ok=false; continue; }
-        site=Site{};
+        if (!InlineHookOwnedOrOriginal(site) || !RemoveOwnedInlineHook(&site)) ok=false;
     }
     return ok;
 }
@@ -50,7 +48,7 @@ void ResetAndroidWidgetStackAfterFork() {
 }
 bool ApplyAndroidWidgetStackRule(void* handle) {
     if (pthread_mutex_trylock(&lock)!=0) return false;
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&lock); } } unlock;
+    MutexUnlock unlock{&lock};
     // Passive shims read the live request at each native eligibility check.
     // Disable/reset needs no Dart call or freeing an executing trampoline; only
     // the ready bit is cleared so "ready" can never outlive "requested".
@@ -67,7 +65,7 @@ bool ApplyAndroidWidgetStackRule(void* handle) {
     if (!addresses[0] || !addresses[1] || !serializer) { Reason("dart_site_missing"); return false; }
     bool intact=base==resolution.base;
     for (size_t i=0;i<2;++i) intact=intact && sites[i].target==reinterpret_cast<void*>(addresses[i]) &&
-        memcmp(sites[i].target,sites[i].patch,16)==0;
+        InlineHookPatched(sites[i]);
     if (intact) {
         __atomic_store_n(&hypertweak_widget_stack_ready,1u,__ATOMIC_RELEASE);
         Reason("installed"); return true;
@@ -82,7 +80,7 @@ bool ApplyAndroidWidgetStackRule(void* handle) {
     for (size_t i=0;i<2;++i) {
         const auto& site=sites[i];
         if (site.target) {
-            if (memcmp(site.target,site.original,16)!=0 && memcmp(site.target,site.patch,16)!=0) {
+            if (!InlineHookOwnedOrOriginal(site)) {
                 Reason("foreign_patch_detected"); return false;
             }
         } else if (!resolution.MatchVerify(i==0?"drag_gate":"target_gate")) {
@@ -103,16 +101,9 @@ bool ApplyAndroidWidgetStackRule(void* handle) {
     base=resolution.base;
     void* replacements[]={reinterpret_cast<void*>(HyperTweakWidgetStackDragHook),reinterpret_cast<void*>(HyperTweakWidgetStackTargetHook)};
     for (size_t i=0;i<2;++i) {
-        auto& site=sites[i]; void* next=reinterpret_cast<void*>(addresses[i]);
-        uint8_t original[16]; memcpy(original,next,16);
-        void* backup=nullptr;
-        const int status=InstallInlineHook(next,replacements[i],&backup);
-        // Track even a backend error if it changed bytes; rollback must not
+        // A backend error that changed bytes stays recorded; rollback must not
         // leave an unowned active patch or forget a failed null-backup install.
-        if (status==kHookSuccess || memcmp(original,next,16)!=0) {
-            site.target=next; memcpy(site.original,original,16); memcpy(site.patch,next,16);
-        }
-        if (status!=kHookSuccess || !backup) {
+        if (!InstallOwnedInlineHook(&sites[i],reinterpret_cast<void*>(addresses[i]),replacements[i])) {
             const bool restored=Rollback(); Reason(restored?"hook_failed":"rollback_failed"); return false;
         }
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "xiaoai_gesture_rule.h"
+#include "scoped_mutex.h"
 #include "dart_rule_support.h"
 #include "dart_targets.h"
 #include "dart_heap.h"
@@ -45,7 +46,7 @@ const char* XiaoaiGestureOptionsReason() { return __atomic_load_n(&reason, __ATO
 void ResetXiaoaiGestureOptionsAfterFork() { pthread_mutex_t fresh = PTHREAD_MUTEX_INITIALIZER; lock = fresh; __atomic_add_fetch(&generation, 1u, __ATOMIC_RELEASE); }
 bool ApplyXiaoaiGestureOptionsRule(void* handle) {
     if (pthread_mutex_trylock(&lock) != 0) return false;
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&lock); } } unlock;
+    MutexUnlock unlock{&lock};
     // Keep a passive observer after disable. Its entry tests the live atomic flag;
     // no callback/object access occurs, and no executing trampoline is freed.
     if (!XiaoaiGestureOptionsRequested()) { __atomic_store_n(&reason, "disabled", __ATOMIC_RELEASE); return true; }

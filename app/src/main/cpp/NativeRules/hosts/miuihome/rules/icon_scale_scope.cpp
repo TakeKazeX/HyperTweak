@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "icon_scale_scope.h"
+#include "scoped_mutex.h"
 #include "icon_scale_rule.h"
 #include "icon_scale_policy.h"
 #include "desktop_grid_rule.h"
@@ -23,7 +24,7 @@ void ResetDesktopIconScopeAfterFork() {
 }
 bool ApplyDesktopIconScope(uint8_t* base,const dart::IconScaleLayout& layout) {
  if(pthread_mutex_trylock(&scope_lock)!=0) return false;
- struct Unlock {~Unlock(){pthread_mutex_unlock(&scope_lock);}} unlock;
+ MutexUnlock unlock{&scope_lock};
  auto& hook=scope_hook;void* address=base+layout.scope_clamp;
  if(hook.target==address && std::memcmp(address,hook.patch,16)==0) {
   __atomic_store_n(&scope_ready,1u,__ATOMIC_RELEASE);return true;

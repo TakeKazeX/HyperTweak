@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "workspace_loop_rule.h"
+#include "scoped_mutex.h"
 
 #include "dart_rule_support.h"
 #include "dart_targets.h"
 #include "logging.h"
-#include "lsposed_hook_backend.h"
+#include "owned_inline_hook.h"
 
 #include <pthread.h>
 #include <string.h>
@@ -34,10 +35,8 @@ namespace {
 
 pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 const char* g_reason = "disabled";
-void* g_target = nullptr;
+OwnedInlineHook g_hook{};
 uint8_t* g_base = nullptr;
-uint8_t g_original[16]{};
-uint8_t g_patch[16]{};
 
 uint8_t* g_rejected_base = nullptr;
 
@@ -87,7 +86,7 @@ bool PrepareWorkspaceLoopTargets(void* handle) {
 
 bool ApplyWorkspaceLoopRule(void* handle) {
     if (pthread_mutex_trylock(&g_lock) != 0) return false;
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&g_lock); } } unlock;
+    MutexUnlock unlock{&g_lock};
     // The shim reads the request at each release, so disabling or resetting
     // needs no unhook of a trampoline that may be executing.
     if (!WorkspaceLoopRequested()) {
@@ -104,18 +103,13 @@ bool ApplyWorkspaceLoopRule(void* handle) {
     if (!block || !user || !factory || !ballistic) { Reason("dart_site_missing"); return false; }
     const auto bias = reinterpret_cast<uintptr_t>(resolution.base);
     void* hook = reinterpret_cast<void*>(block + dart::kWorkspaceLoopHookDelta);
-    if (g_target != nullptr) {
+    switch (RevalidateOwnedInlineHook(&g_hook, hook, g_base == resolution.base)) {
+        case InlineHookCheck::kPatched: SetReady(true); Reason("installed"); return true;
         // A changed image or address never reuses old continuations.
-        if (g_base != resolution.base || g_target != hook) { Reason("image_change_rejected"); return false; }
-        if (memcmp(g_target, g_patch, 16) == 0) {
-            SetReady(true); Reason("installed"); return true;
-        }
-        if (memcmp(g_target, g_original, 16) != 0) { Reason("foreign_patch_detected"); return false; }
-        // Our record but stock bytes (remapped text): forget it and reinstall.
-        if (RemoveInlineHook(g_target) != kHookSuccess && memcmp(g_target, g_original, 16) != 0) {
-            Reason("unhook_failed"); return false;
-        }
-        g_target = nullptr;
+        case InlineHookCheck::kImageChanged: Reason("image_change_rejected"); return false;
+        case InlineHookCheck::kForeign: Reason("foreign_patch_detected"); return false;
+        case InlineHookCheck::kUnhookFailed: Reason("unhook_failed"); return false;
+        case InlineHookCheck::kAbsent: break;  // fresh, or remapped stock bytes forgotten
     }
     // A rejected contract is not decoded again for the same image.
     if (g_rejected_base == resolution.base) return false;
@@ -137,20 +131,13 @@ bool ApplyWorkspaceLoopRule(void* handle) {
     Publish(&hypertweak_workspace_loop_position_cid, layout.position_cid);
     Publish(&hypertweak_workspace_loop_native_return, bias + layout.native_return);
     Publish(&hypertweak_workspace_loop_target_return, bias + layout.target_return);
-    uint8_t original[16];
-    memcpy(original, hook, 16);
-    void* backup = nullptr;
-    const int status = InstallInlineHook(hook, reinterpret_cast<void*>(HyperTweakWorkspaceLoopHook), &backup);
-    // Track even a failed install that changed bytes, so it is never forgotten.
-    if (status == kHookSuccess || memcmp(original, hook, 16) != 0) {
-        g_target = hook; g_base = resolution.base;
-        memcpy(g_original, original, 16); memcpy(g_patch, hook, 16);
-    }
-    if (status != kHookSuccess || backup == nullptr) {
-        if (g_target != nullptr && RemoveInlineHook(g_target) == kHookSuccess) g_target = nullptr;
-        Reason(g_target == nullptr ? "hook_failed" : "rollback_failed");
+    if (!InstallOwnedInlineHook(&g_hook, hook, reinterpret_cast<void*>(HyperTweakWorkspaceLoopHook))) {
+        if (g_hook.target != nullptr) g_base = resolution.base;
+        (void)RemoveOwnedInlineHook(&g_hook);
+        Reason(g_hook.target == nullptr ? "hook_failed" : "rollback_failed");
         return false;
     }
+    g_base = resolution.base;
     SetReady(true);
     Reason("installed");
     LogInfo("workspace loop scroll installed: min=0x%x viewport=0x%x velocity=0x%x activity=0x%x drag=%u ballistic=%u position=%u",

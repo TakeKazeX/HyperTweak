@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "icon_scale_gate.h"
+#include "scoped_mutex.h"
 #include "icon_scale_rule.h"
 #include "icon_scale_policy.h"
 #include "dart_image.h"
@@ -43,7 +44,7 @@ void ResetDesktopIconGateAfterFork() {
 bool ApplyDesktopIconGate() {
  if (DesktopIconPercentRequested()==-1 && !gate_target) return true;
  if (pthread_mutex_trylock(&gate_lock)!=0) return false;
- struct Unlock {~Unlock(){pthread_mutex_unlock(&gate_lock);}} unlock;
+ MutexUnlock unlock{&gate_lock};
  if (gate_target && std::memcmp(gate_target,gate_patch,16)==0) {
   __atomic_store_n(&gate_ready,1u,__ATOMIC_RELEASE);return true;
  }

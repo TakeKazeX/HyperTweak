@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "badge_color_rule.h"
+#include "scoped_mutex.h"
 
 #include "dart_rule_support.h"
 #include "dart_targets.h"
 #include "logging.h"
-#include "lsposed_hook_backend.h"
+#include "owned_inline_hook.h"
 
 #include <pthread.h>
 #include <string.h>
@@ -27,9 +28,7 @@ pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 const char* g_reason = "disabled";
 uint32_t g_requested = 0u;
 uint8_t* g_base = nullptr;
-void* g_target = nullptr;
-uint8_t g_original[16]{};
-uint8_t g_patch[16]{};
+OwnedInlineHook g_hook{};
 
 pthread_mutex_t g_prepare_lock = PTHREAD_MUTEX_INITIALIZER;
 uint8_t* g_prepared_base = nullptr;
@@ -216,28 +215,21 @@ bool ResolvePackage(const dart::BadgeColorLayout& l, uint64_t fp, uint64_t pool,
 }
 
 bool Install(void* hook, uint8_t* base) {
-    if (g_target != nullptr) {
-        if (g_base != base || g_target != hook) { Reason("image_change_rejected"); return false; }
-        if (memcmp(hook, g_patch, 16) == 0) return true;
-        if (memcmp(hook, g_original, 16) != 0) { Reason("foreign_patch_detected"); return false; }
-        if (RemoveInlineHook(hook) != kHookSuccess && memcmp(hook, g_original, 16) != 0) {
-            Reason("unhook_failed"); return false;
-        }
-        g_target = nullptr;
+    switch (RevalidateOwnedInlineHook(&g_hook, hook, g_base == base)) {
+        case InlineHookCheck::kPatched: return true;
+        case InlineHookCheck::kImageChanged: Reason("image_change_rejected"); return false;
+        case InlineHookCheck::kForeign: Reason("foreign_patch_detected"); return false;
+        case InlineHookCheck::kUnhookFailed: Reason("unhook_failed"); return false;
+        case InlineHookCheck::kAbsent: break;  // fresh, or remapped stock bytes forgotten
     }
-    uint8_t original[16];
-    memcpy(original, hook, 16);
-    void* backup = nullptr;
-    const int status = InstallInlineHook(hook, reinterpret_cast<void*>(HyperTweakBadgeColorHook), &backup);
-    if (status == kHookSuccess || memcmp(original, hook, 16) != 0) {
-        g_target = hook; g_base = base;
-        memcpy(g_original, original, 16); memcpy(g_patch, hook, 16);
-    }
-    if (status != kHookSuccess || backup == nullptr) {
-        if (g_target != nullptr && RemoveInlineHook(hook) == kHookSuccess) g_target = nullptr;
-        Reason(g_target == nullptr ? "hook_failed" : "rollback_failed");
+    // A failed install that changed bytes stays recorded, so it is never forgotten.
+    if (!InstallOwnedInlineHook(&g_hook, hook, reinterpret_cast<void*>(HyperTweakBadgeColorHook))) {
+        if (g_hook.target != nullptr) g_base = base;
+        (void)RemoveOwnedInlineHook(&g_hook);
+        Reason(g_hook.target == nullptr ? "hook_failed" : "rollback_failed");
         return false;
     }
+    g_base = base;
     return true;
 }
 
@@ -326,7 +318,7 @@ bool PrepareBadgeColorTargets(void* handle) {
 
 bool ApplyBadgeColorRule(void* handle) {
     if (pthread_mutex_trylock(&g_lock) != 0) return false;
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&g_lock); } } unlock;
+    MutexUnlock unlock{&g_lock};
     if (!BadgeColorRequested()) { SetReady(0u); Reason("disabled"); return true; }
     DartResolution resolution{};
     if (!ResolveDartSites(handle, dart::kBadgeColorTarget, &resolution)) { Reason(resolution.reason); return false; }
@@ -335,7 +327,7 @@ bool ApplyBadgeColorRule(void* handle) {
     if (!Prepared(resolution.base, &layout)) { SetReady(0u); Reason("dart_preparation_pending"); return false; }
     const auto bias = reinterpret_cast<uintptr_t>(resolution.base);
     void* hook = reinterpret_cast<void*>(bias + layout.hook);
-    if (g_target == nullptr && !resolution.MatchVerify("with_alpha")) { Reason("foreign_patch_detected"); return false; }
+    if (g_hook.target == nullptr && !resolution.MatchVerify("with_alpha")) { Reason("foreign_patch_detected"); return false; }
     if (__atomic_load_n(&hypertweak_badge_color_consume, __ATOMIC_ACQUIRE) == 0u) {
         // Publish the contract before the address that lets the shim act on it.
         g_live = layout;

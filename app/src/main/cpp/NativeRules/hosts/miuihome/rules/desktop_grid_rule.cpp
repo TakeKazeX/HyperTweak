@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "desktop_grid_rule.h"
+#include "scoped_mutex.h"
 #include "launcher_margin_rule.h"
 #include "dart_rule_support.h"
 #include "dart_targets.h"
@@ -23,7 +24,6 @@ void HyperTweakDesktopGridHandlerHook();void HyperTweakDesktopGridVariableHook()
 namespace hypertweak::native {
 namespace {
 pthread_mutex_t lock=PTHREAD_MUTEX_INITIALIZER;
-struct Unlock {~Unlock(){pthread_mutex_unlock(&lock);}};
 dart::DesktopGridLayout layout{},prepared_layout{};
 uint8_t* base=nullptr;uint8_t* prepared_base=nullptr;
 struct Hook {void* target=nullptr;uint8_t original[16]{},patch[16]{};} hooks[4];
@@ -63,19 +63,19 @@ bool Persisted(int code){return ReadHostGrid()==code;}
 bool Owned(const Hook& hook){return !hook.target||!memcmp(hook.target,hook.patch,16)||!memcmp(hook.target,hook.original,16);}
 bool Intact(){if(!ready)return false;for(const auto& h:hooks)if(!h.target||memcmp(h.target,h.patch,16))return false;return true;}
 }
-int DesktopGridRequested(){pthread_mutex_lock(&lock);Unlock unlock;return requested;}
-int DesktopGridStage(){pthread_mutex_lock(&lock);Unlock unlock;return stage;}
-int DesktopGridObserved(){pthread_mutex_lock(&lock);Unlock unlock;return observed;}
+int DesktopGridRequested(){pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};return requested;}
+int DesktopGridStage(){pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};return stage;}
+int DesktopGridObserved(){pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};return observed;}
 bool DesktopGridGeometryActive(){return __atomic_load_n(&hypertweak_grid_geometry,__ATOMIC_ACQUIRE)!=0;}
 void RequestDesktopGridReload(){__atomic_store_n(&layout_reload_pending,true,__ATOMIC_RELEASE);}
 void SetDesktopGridBridgeWanted(bool wanted){__atomic_store_n(&bridge_wanted,wanted,__ATOMIC_RELEASE);}
 // Kept while a reload is pending, so returning every offset to zero still reloads once.
 bool DesktopGridBridgeWanted(){return __atomic_load_n(&bridge_wanted,__ATOMIC_ACQUIRE)||__atomic_load_n(&layout_reload_pending,__ATOMIC_ACQUIRE);}
-bool DesktopGridNeedsPreparation(){pthread_mutex_lock(&lock);Unlock unlock;return requested!=0||stage!=0;}
-int DesktopGridReadbackDelay(){pthread_mutex_lock(&lock);Unlock unlock;return stage==5&&migration_sent?100:-1;}
-void SetDesktopGrid(int code){if(!ValidDesktopGrid(code))return;pthread_mutex_lock(&lock);Unlock unlock;if(requested==code)return;requested=code;if(invalid_journal){stage=7;reason="invalid_restore_journal";}else if(stage>=2&&stage<=5)reason="next_layout_queued";else Queue(code);}
+bool DesktopGridNeedsPreparation(){pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};return requested!=0||stage!=0;}
+int DesktopGridReadbackDelay(){pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};return stage==5&&migration_sent?100:-1;}
+void SetDesktopGrid(int code){if(!ValidDesktopGrid(code))return;pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};if(requested==code)return;requested=code;if(invalid_journal){stage=7;reason="invalid_restore_journal";}else if(stage>=2&&stage<=5)reason="next_layout_queued";else Queue(code);}
 void PrepareDesktopGridStorage(){
- pthread_mutex_lock(&lock);Unlock unlock;
+ pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};
  if(!storage_read){storage_read=true;boot_baseline=ReadHostGrid();Journal old{};if(ReadNativeRecord("desktop_grid",&old,sizeof(old))){if(old.schema!=1||old.original<1||old.original>12||old.active>1||old.checksum!=Checksum(old)){invalid_journal=true;journal={};Geometry(0);stage=7;reason="invalid_restore_journal";}else{journal=old;if(journal.active){Geometry(requested?requested:static_cast<int>(journal.original));if(!requested)Queue(0);}}}}
  if(invalid_journal)return;
  if(journal.active&&!storage_ready){journal.checksum=Checksum(journal);storage_ready=WriteNativeRecord("desktop_grid",&journal,sizeof(journal));storage_queued=false;if(!storage_ready){++storage_failures;reason="restore_journal_failed";}}
@@ -92,7 +92,7 @@ void PrepareDesktopGridStorage(){
  if(stage!=last_stage||requested!=last_requested||observed!=last_observed){last_stage=stage;last_requested=requested;last_observed=observed;LogInfo("desktop grid stage=%d request=%d observed=%d reason=%s",stage,requested,observed,reason);}
 }
 bool PrepareDesktopGridLayout(void* handle){
- pthread_mutex_lock(&lock);Unlock unlock;
+ pthread_mutex_lock(&lock);MutexUnlock unlock{&lock};
  DartResolution r{};if(!ResolveDartSites(handle,dart::kDesktopGridTarget,&r)){reason=r.reason;return false;}
  if(metadata_ready&&prepared_base==r.base&&base==r.base&&Intact())return true;
  metadata_ready=false;
@@ -109,7 +109,7 @@ bool PrepareDesktopGridLayout(void* handle){
 }
 bool ApplyDesktopGridRule(void* handle){
  if(!DesktopGridNeedsPreparation()&&!DesktopGridBridgeWanted())return true;
- if(pthread_mutex_trylock(&lock))return false;Unlock unlock;
+ if(pthread_mutex_trylock(&lock))return false;MutexUnlock unlock{&lock};
  DartResolution r{};if(!ResolveDartSites(handle,dart::kDesktopGridTarget,&r)){reason=r.reason;return false;}
  if(base==r.base&&Intact())return true;
  ready=false;if(!metadata_ready||prepared_base!=r.base){reason="grid_metadata_pending";return false;}
@@ -131,7 +131,7 @@ bool ApplyDesktopGridRule(void* handle){
  ready=true;reason="waiting_launcher_frame";LogInfo("desktop grid ComputePipeline hooks installed");return true;
 }
 uintptr_t DesktopGridFrame(uintptr_t thread,uintptr_t heap,uintptr_t null,uintptr_t pool,uintptr_t grid,DesktopGridDispatch* out){
- if(!out||pthread_mutex_trylock(&lock))return 0;Unlock unlock;*out={};
+ if(!out||pthread_mutex_trylock(&lock))return 0;MutexUnlock unlock{&lock};*out={};
  if(!ready||!grid||invalid_journal)return 0;
  observed=DesktopGridCode(static_cast<int>(Integer(grid,layout.grid_x)),static_cast<int>(Integer(grid,layout.grid_y)));
  if(stage==0||stage==6||stage==7){

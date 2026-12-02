@@ -73,9 +73,9 @@ Native files under `app/src/main/cpp/NativeRules/` are layered so a second Flutt
 
 | Layer | Holds | May include |
 | --- | --- | --- |
-| `platform/` | Logging, the LSPosed/LSPlt hook backend, `native_api.h`, the DE record store (`native_store.*`), `native_config.*` | `platform/` |
+| `platform/` | Logging, the LSPosed/LSPlt hook backend, `native_api.h`, the DE record store (`native_store.*`), `native_config.*`, `scoped_mutex.h` | `platform/` |
 | `dart/` | The structural engine: `dart_image.*`, `dart_target_spec.*`, `dart_object_model.h`, `dart_heap.h`. No Android headers; `tools/dart_probe` builds it on the desktop | `dart/` |
-| `host_runtime/` | Rule lifecycle and settings: `native_rule_runtime.*`, `native_rule_registry.h`, `native_settings.h`, `native_rule_events.h`, `native_rule_settings_dispatch.h`, `native_runtime_identity.h`, `dart_rule_support.*`, `dart_resolution_cache.*`, and the host-image interface `dart_host_image.h` | `platform/`, `dart/`, `host_runtime/` |
+| `host_runtime/` | Rule lifecycle and settings: `owned_inline_hook.h` (the 16-byte inline-hook ownership record: install, rollback, revalidate), `native_rule_runtime.*`, `native_rule_registry.h`, `native_settings.h`, `native_rule_events.h`, `native_rule_settings_dispatch.h`, `native_runtime_identity.h`, `dart_rule_support.*`, `dart_resolution_cache.*`, and the host-image interface `dart_host_image.h` | `platform/`, `dart/`, `host_runtime/` |
 | `hosts/miuihome/` | Everything launcher-specific: the entry TU, `resolver/` (target specs, profiles, the upstream resolvers), `rules/` (rules, `*_target.inc`, `launcher_rule_table.cpp`), `runtime/` (process identity, mapped image, Dart state publisher/worker/observer, assembly hooks), `transport/` (Rust broadcast) | shared layers and itself; never another `hosts/<name>` |
 
 `tools/` and the root `exports.map` sit outside the layers. Includes are by basename through `-I`, so basenames must stay unique across the tree. `.github/scripts/check_architecture.py` enforces the include directions, unique basenames, no Android headers in `dart/`, and no `MiuiHome`/`miui_home` identifiers in shared layers (comments excepted; the `MiuiHomeHyosMadvise` log tag is allow-listed as an external contract). CMake and `app/src/test/cpp/native_test_paths.py` list the same include directories.

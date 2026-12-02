@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "folder_stack_rule.h"
+#include "scoped_mutex.h"
 #include "dart_rule_support.h"
 #include "dart_targets.h"
 #include "dart_heap.h"
@@ -102,7 +103,7 @@ void ResetFolderStackAfterFork() {
 }
 bool ApplyFolderStackRule(void* handle) {
     if (pthread_mutex_trylock(&lock)!=0) return false;
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&lock); } } unlock;
+    MutexUnlock unlock{&lock};
     if (!FolderStackRequested()) { __atomic_store_n(&reason,"disabled",__ATOMIC_RELEASE); return true; }
     DartResolution resolution{};
     if (!ResolveDartSites(handle,dart::kFolderStackTarget,&resolution)) {

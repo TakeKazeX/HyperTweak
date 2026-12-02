@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "icon_scale_rule.h"
+#include "scoped_mutex.h"
 #include "icon_theme_rule.h"
 #include "desktop_grid_rule.h"
 #include "icon_scale_policy.h"
@@ -78,7 +79,7 @@ void ResetDesktopIconScaleAfterFork() {
 }
 bool ApplyDesktopIconScaleRule(void* handle) {
     if (pthread_mutex_trylock(&lock)!=0) return false;
-    struct Unlock { ~Unlock(){pthread_mutex_unlock(&lock);} } unlock;
+    MutexUnlock unlock{&lock};
     if (!ApplyDesktopIconGate()) { __atomic_store_n(&reason,"native_icon_gate_pending",__ATOMIC_RELEASE); return false; }
     if (DesktopIconPercentRequested()==-1 && !IconThemeNeedsPreparation() && !DesktopGridNeedsPreparation() && !DesktopGridBridgeWanted() && !hooks[0].target && !hooks[1].target) {
         __atomic_store_n(&reason,"disabled",__ATOMIC_RELEASE); return true;
@@ -149,7 +150,7 @@ bool ApplyDesktopIconScaleRule(void* handle) {
 // blocking waits or retained heap references. The assembly performs the tail call.
 extern "C" uintptr_t HyperTweakDesktopIconFrame(uintptr_t thread,uintptr_t heap,uintptr_t null,uintptr_t pool,uintptr_t* receiver,double* scale) {
     if(!receiver || !scale || !__atomic_load_n(&ready,__ATOMIC_ACQUIRE) || pthread_mutex_trylock(&lock)!=0) return 0;
-    struct Unlock { ~Unlock(){pthread_mutex_unlock(&lock);} } unlock;
+    MutexUnlock unlock{&lock};
     __atomic_store_n(&g_desktop_icon_stage,1u,__ATOMIC_RELAXED);
     __atomic_add_fetch(&g_desktop_icon_frames,uint64_t{1},__ATOMIC_RELAXED);
     uintptr_t sentinel=0,statics=0,controller=0;
@@ -182,7 +183,7 @@ extern "C" uintptr_t HyperTweakDesktopIconFrame(uintptr_t thread,uintptr_t heap,
 }
 extern "C" uintptr_t HyperTweakDesktopGridFrame(uintptr_t thread,uintptr_t heap,uintptr_t null,uintptr_t pool,DesktopGridDispatch* out) {
  if(!out||!__atomic_load_n(&ready,__ATOMIC_ACQUIRE)||pthread_mutex_trylock(&lock)!=0)return 0;
- struct Unlock{~Unlock(){pthread_mutex_unlock(&lock);}} unlock;
+ MutexUnlock unlock{&lock};
  uintptr_t statics=0,sentinel=0,controller=0;
  memcpy(&statics,reinterpret_cast<void*>(thread+0x78),8);memcpy(&sentinel,reinterpret_cast<void*>(pool+0x40),8);if(!statics)return 0;
  memcpy(&controller,reinterpret_cast<void*>(statics+layout.controller_slot),8);

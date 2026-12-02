@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "recents_header_rule.h"
+#include "scoped_mutex.h"
 
 #include "dart_rule_support.h"
 #include "dart_targets.h"
 #include "logging.h"
-#include "lsposed_hook_backend.h"
+#include "owned_inline_hook.h"
 
 #include <pthread.h>
 #include <string.h>
@@ -50,9 +51,7 @@ void* const kReplacements[kSites] = {reinterpret_cast<void*>(HyperTweakRecentsHe
 pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 const char* g_reason = "disabled";
 uint8_t* g_base = nullptr;
-void* g_targets[kSites]{};
-uint8_t g_original[kSites][16]{};
-uint8_t g_patch[kSites][16]{};
+OwnedInlineHook g_hooks[kSites]{};
 
 // Decoded on the worker for one image; Apply only consumes it.
 pthread_mutex_t g_prepare_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -81,30 +80,21 @@ bool Prepared(uint8_t* base, dart::RecentsHeaderLayout* out) {
 }
 // Installs, or re-validates, one tail hook. Returns false on any doubt.
 bool Install(size_t index, void* hook, uint8_t* base) {
-    if (g_targets[index] != nullptr) {
-        if (g_base != base || g_targets[index] != hook) { Reason("image_change_rejected"); return false; }
-        if (memcmp(hook, g_patch[index], 16) == 0) return true;
-        if (memcmp(hook, g_original[index], 16) != 0) { Reason("foreign_patch_detected"); return false; }
-        // Our record but stock bytes (remapped text): forget it and reinstall.
-        if (RemoveInlineHook(hook) != kHookSuccess && memcmp(hook, g_original[index], 16) != 0) {
-            Reason("unhook_failed"); return false;
-        }
-        g_targets[index] = nullptr;
+    switch (RevalidateOwnedInlineHook(&g_hooks[index], hook, g_base == base)) {
+        case InlineHookCheck::kPatched: return true;
+        case InlineHookCheck::kImageChanged: Reason("image_change_rejected"); return false;
+        case InlineHookCheck::kForeign: Reason("foreign_patch_detected"); return false;
+        case InlineHookCheck::kUnhookFailed: Reason("unhook_failed"); return false;
+        case InlineHookCheck::kAbsent: break;  // fresh, or remapped stock bytes forgotten
     }
-    uint8_t original[16];
-    memcpy(original, hook, 16);
-    void* backup = nullptr;
-    const int status = InstallInlineHook(hook, kReplacements[index], &backup);
-    // Track even a failed install that changed bytes, so it is never forgotten.
-    if (status == kHookSuccess || memcmp(original, hook, 16) != 0) {
-        g_targets[index] = hook; g_base = base;
-        memcpy(g_original[index], original, 16); memcpy(g_patch[index], hook, 16);
-    }
-    if (status != kHookSuccess || backup == nullptr) {
-        if (g_targets[index] != nullptr && RemoveInlineHook(hook) == kHookSuccess) g_targets[index] = nullptr;
-        Reason(g_targets[index] == nullptr ? "hook_failed" : "rollback_failed");
+    // A failed install that changed bytes stays recorded, so it is never forgotten.
+    if (!InstallOwnedInlineHook(&g_hooks[index], hook, kReplacements[index])) {
+        if (g_hooks[index].target != nullptr) g_base = base;
+        (void)RemoveOwnedInlineHook(&g_hooks[index]);
+        Reason(g_hooks[index].target == nullptr ? "hook_failed" : "rollback_failed");
         return false;
     }
+    g_base = base;
     return true;
 }
 
@@ -160,7 +150,7 @@ bool PrepareRecentsHeaderTargets(void* handle) {
 
 bool ApplyRecentsHeaderRule(void* handle) {
     if (pthread_mutex_trylock(&g_lock) != 0) return false;
-    struct Unlock { ~Unlock() { pthread_mutex_unlock(&g_lock); } } unlock;
+    MutexUnlock unlock{&g_lock};
     // The shim reads the request on every build, so clearing it needs no unhook
     // of a tail that may be executing.
     if (RecentsHeaderMode() == 0u) { SetReady(false); Reason("disabled"); return true; }
@@ -182,11 +172,11 @@ bool ApplyRecentsHeaderRule(void* handle) {
             Reason("dart_site_missing"); return false;
         }
         // Not yet ours: the replaced words must still be the stock tail.
-        if (g_targets[index] == nullptr && !resolution.MatchVerify(kSiteNames[index])) {
+        if (g_hooks[index].target == nullptr && !resolution.MatchVerify(kSiteNames[index])) {
             Reason("foreign_patch_detected"); return false;
         }
     }
-    if (g_targets[0] == nullptr || g_targets[1] == nullptr || g_base != resolution.base) {
+    if (g_hooks[0].target == nullptr || g_hooks[1].target == nullptr || g_base != resolution.base) {
         Publish(&hypertweak_recents_header_row_cid, layout.row_cid);
         Publish(&hypertweak_recents_header_flexible_cid, layout.flexible_cid);
         Publish(&hypertweak_recents_header_flexible_child_field, layout.flexible_child_field);
@@ -209,7 +199,7 @@ bool ApplyRecentsHeaderRule(void* handle) {
     // Each hook is complete on its own; a missing one only leaves that header stock.
     bool installed = true;
     for (size_t index = 0; index < kSites; ++index) installed = Install(index, hooks[index], resolution.base) && installed;
-    SetReady(g_targets[0] != nullptr || g_targets[1] != nullptr);
+    SetReady(g_hooks[0].target != nullptr || g_hooks[1].target != nullptr);
     if (!installed) return false;
     if (strcmp(RecentsHeaderRuleReason(), "installed") != 0)
         LogInfo("recents header installed: mode=%u row=%u flexible=%u child=0x%x main=0x%x start=pp+0x%x "
