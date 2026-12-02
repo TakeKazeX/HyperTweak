@@ -2,6 +2,7 @@
 // Host regression checks. Pass the verified launcher libapp.so as argv[1].
 #include "dart_resolution_cache.h"
 #include "dart_rule_support.h"
+#include "dart_targets.h"
 #include "clear_button_rule.h"
 #include "folder_columns_rule.h"
 #include "assistant_widget_rule.h"

@@ -199,7 +199,7 @@ Actual recent-task exit and next-gesture behavior remain manual device acceptanc
 ### Recent-task card haptics
 
 For recent-task card haptics, compile `recents_haptic_policy_test.cpp` and
-`recents_haptic_rule_test.cpp` (the latter links `dart_image.cpp` and
+`recents_haptic_rule_test.cpp` (the latter links `dart_image.cpp`, `dart_target_spec.cpp` and
 `dart_targets.cpp`) with the explicit NativeRules include directories from the rule above and
 ASan/UBSan. Pass
 an externally stored, verified `libapp.so` to the rule test. It exercises the
@@ -215,7 +215,7 @@ inconsistent constant receivers; retain the real entry ABI.
 ### Stacked-folder preview
 
 For stacked-folder preview changes, compile `folder_stack_rule_test.cpp` with
-`dart_image.cpp`, `dart_targets.cpp` and `dart_resolution_cache.cpp` under ASan/UBSan against the verified external
+`dart_image.cpp`, `dart_target_spec.cpp`, `dart_targets.cpp` and `dart_resolution_cache.cpp` under ASan/UBSan against the verified external
 snapshot. It covers complete target contracts, corrupt/ambiguous discovery, dynamic
 allocation CIDs, whole-function relocation, shifted strategy fields and inconsistent-field rejection, target-cache identity/evidence, existing-cache enable/disable, foreign geometry, fresh hosts, and
 three-layer count/order mapping without changing the source application list,
@@ -335,7 +335,7 @@ available, with idle sleep, bounded external retries and settings-generation rec
 ### Desktop workspace loop scrolling
 
 For workspace-loop target or shim changes:
-- Compile `workspace_loop_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+- Compile `workspace_loop_target_test.cpp` with `dart_image.cpp`, `dart_target_spec.cpp` and `dart_targets.cpp` under
   ASan/UBSan.
 - Run it against every stored `libapp.so` (801030308 and 9239). It covers unique sites,
   adaptive fields and CIDs, the goBallistic cross-check, compare/branch/extent/viewport mutations, a branch into the stolen
@@ -355,7 +355,7 @@ On the device, check each of these:
 ### Recents card header layout
 
 For recents-header target or shim changes:
-- Compile `recents_header_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+- Compile `recents_header_target_test.cpp` with `dart_image.cpp`, `dart_target_spec.cpp` and `dart_targets.cpp` under
   ASan/UBSan. Run it against every stored `libapp.so` (801030308 and 9239).
 - The target test covers unique sites, hook offsets, decoded fields, CIDs and center candidates.
   It also covers rejection of a mismatched start slot, a moved or untagged alignment field, a
@@ -376,7 +376,7 @@ On the device, check each of these:
 ### Notification badges follow the icon color
 
 For badge-color target, shim or table changes:
-- Compile `badge_color_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+- Compile `badge_color_target_test.cpp` with `dart_image.cpp`, `dart_target_spec.cpp` and `dart_targets.cpp` under
   ASan/UBSan. Run it against every stored `libapp.so`.
   - Every sample must resolve uniquely and decode a self-consistent contract.
   - 801030308 also checks the fixture values and the mutation rejects: the tail, the color
@@ -397,7 +397,7 @@ On the device:
 ### Launcher layout margins
 
 For `launcher_margin` target or rule changes:
-- Compile `launcher_margin_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp` under
+- Compile `launcher_margin_target_test.cpp` with `dart_image.cpp`, `dart_target_spec.cpp` and `dart_targets.cpp` under
   ASan/UBSan and run it against every stored `libapp.so`. Each must decode one padding block and
   one hotseat getter; nine mutations must be rejected.
 - Run `dart_probe` on a copy with both windows filled with `0xa5`: every other target must
@@ -416,7 +416,7 @@ On the device:
 ### Close folder on app launch
 
 For `folder_launch_close` target or rule changes:
-- Compile `folder_launch_close_target_test.cpp` with `dart_image.cpp` and `dart_targets.cpp`
+- Compile `folder_launch_close_target_test.cpp` with `dart_image.cpp`, `dart_target_spec.cpp` and `dart_targets.cpp`
   under ASan/UBSan and run it against every stored `libapp.so`. Each must resolve one site and
   decode the block; the test rejects eight mutations (installed nop, gate/isOpen/escaping branch
   targets, a missing isOpen test, `false` passed to the close, the resume slot and its re-test).
@@ -435,7 +435,7 @@ On the device:
 ### Android widget stack
 
 For Android-widget-stack target or shim changes, compile `widget_stack_target_test.cpp`
-with `dart_image.cpp` / `dart_targets.cpp` / `dart_resolution_cache.cpp` under ASan/UBSan
+with `dart_image.cpp` / `dart_target_spec.cpp` / `dart_targets.cpp` / `dart_resolution_cache.cpp` under ASan/UBSan
 against the verified snapshot. It covers the paired drag/target gates, the shared
 serializer agreement, shifted CID/field operands, span/capacity/serialization/branch
 rejection, whole-family relocation, ambiguous duplicates and persistent-cache evidence.
@@ -450,7 +450,7 @@ manual device acceptance.
 ### Assistant widget shim
 
 For assistant-widget target or shim changes, compile `assistant_widget_target_test.cpp`
-with `dart_image.cpp` / `dart_targets.cpp` against the verified snapshot, and execute
+with `dart_image.cpp` / `dart_target_spec.cpp` / `dart_targets.cpp` against the verified snapshot, and execute
 the actual production assembly offline with `run_assistant_widget_abi_test.py <NDK-clang>`
 (Unicorn and pyelftools). The tests cover shifted field/CID operands, mismatched
 serialization, branch/size contracts, ambiguous candidates, native flag preservation,

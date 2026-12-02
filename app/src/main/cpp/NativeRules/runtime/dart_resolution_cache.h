@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
-#include "dart_targets.h"
+#include "dart_target_spec.h"
 
 namespace hypertweak::native {
 // Bump when the structural contracts or record format change.

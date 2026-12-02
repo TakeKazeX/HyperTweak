@@ -13,7 +13,7 @@
 #
 #     clang++ -std=c++17 -O2 -Wall -Wextra -Werror -o /tmp/dart_probe \
 #       -I resolver -I rules tools/dart_probe.cpp resolver/dart_image.cpp \
-#       resolver/dart_targets.cpp
+#       resolver/dart_target_spec.cpp resolver/dart_targets.cpp
 #
 #   dart_targets.cpp includes the per-feature *_target.inc files from rules/, so the
 #   rules/ include directory is required in addition to resolver/.
@@ -51,6 +51,7 @@ set(HYPERTWEAK_NATIVE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/main/cpp/NativeRules"
 add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/support/logging.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/resolver/dart_image.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/resolver/dart_target_spec.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/resolver/dart_targets.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/rules/dock_native_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/rules/launcher_small_window_rule.cpp"

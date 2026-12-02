@@ -47,7 +47,7 @@ if(!r.resolved||!r.verified)return 3;printf("%zx",r.sites[1].offset);}
 ''')
     executable = root / 'probe'
     subprocess.run(['clang++', '-std=c++17', *native_include_flags(native), str(probe),
-                    str(native / 'resolver/dart_image.cpp'), str(native / 'resolver/dart_targets.cpp'),
+                    str(native / 'resolver/dart_image.cpp'), str(native / 'resolver/dart_target_spec.cpp'), str(native / 'resolver/dart_targets.cpp'),
                     '-o', str(executable)], check=True)
     offset = int(subprocess.check_output([str(executable), str(a.snapshot.resolve())]), 16)
     data = a.snapshot.read_bytes()

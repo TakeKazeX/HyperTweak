@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix='ht-icon-theme-test-') as temporary:
         sources = [Path(__file__).with_name(name + '_test.cpp')]
         host = True
         if host:
-            sources += [native / 'resolver/dart_image.cpp', native / 'resolver/dart_targets.cpp']
+            sources += [native / 'resolver/dart_image.cpp', native / 'resolver/dart_target_spec.cpp', native / 'resolver/dart_targets.cpp']
         subprocess.run([args.compiler, '-std=c++17', '-g', '-Wall', '-Wextra', '-Werror',
                         '-fsanitize=address,undefined', *native_include_flags(native),
                         *map(str, sources), '-o', str(executable)], check=True)

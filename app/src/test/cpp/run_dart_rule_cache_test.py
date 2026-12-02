@@ -16,7 +16,7 @@ snapshot = args.snapshot.resolve(strict=True)
 repository = Path(__file__).resolve().parents[4]
 native = repository / 'app/src/main/cpp/NativeRules'
 sources = ['runtime/dart_rule_support.cpp', 'runtime/dart_resolution_cache.cpp', 'resolver/dart_image.cpp',
-           'resolver/dart_targets.cpp', 'rules/clear_button_rule.cpp', 'rules/folder_columns_rule.cpp', 'rules/assistant_widget_rule.cpp',
+           'resolver/dart_target_spec.cpp', 'resolver/dart_targets.cpp', 'rules/clear_button_rule.cpp', 'rules/folder_columns_rule.cpp', 'rules/assistant_widget_rule.cpp',
            'rules/widget_stack_rule.cpp']
 with tempfile.TemporaryDirectory(prefix='hypertweak-native-cache-') as output:
     binary = Path(output) / 'native-rule-cache-test'

@@ -14,7 +14,7 @@
 // finders offline.
 #pragma once
 
-#include "dart_targets.h"
+#include "dart_target_spec.h"
 
 #include <stddef.h>
 #include <stdint.h>

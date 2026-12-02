@@ -6,6 +6,7 @@
 #include "icon_scale_gate.h"
 #include "icon_scale_scope.h"
 #include "dart_rule_support.h"
+#include "dart_targets.h"
 #include "dart_heap.h"
 #include "lsposed_hook_backend.h"
 #include "logging.h"

@@ -3,6 +3,7 @@
 
 #include "dart_host_image.h"
 #include "dart_rule_support.h"
+#include "dart_targets.h"
 #include "logging.h"
 #include "lsposed_hook_backend.h"
 #include "native_config.h"

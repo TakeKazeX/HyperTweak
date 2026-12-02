@@ -11,7 +11,7 @@
 //
 // Build (host, from app/src/main/cpp/NativeRules):
 //   clang++ -std=c++17 -O2 -Wall -Wextra -Werror -I resolver -I rules \
-//     -o /tmp/dart_probe tools/dart_probe.cpp resolver/dart_image.cpp resolver/dart_targets.cpp
+//     -o /tmp/dart_probe tools/dart_probe.cpp resolver/dart_image.cpp resolver/dart_target_spec.cpp resolver/dart_targets.cpp
 //
 // The rules/ include directory supplies the *_target.inc files that dart_targets.cpp
 // includes; resolver/ alone is not enough after the native source split.
@@ -248,8 +248,8 @@ int main(int argc, char** argv) {
 
     int failures = 0;
     for (size_t index = 0u;
-         index < hypertweak::native::dart::kTargetSpecCount; ++index) {
-        const auto* spec = hypertweak::native::dart::kTargetSpecs[index];
+         index < hypertweak::native::dart::kLauncherTargetRegistry.count; ++index) {
+        const auto* spec = hypertweak::native::dart::kLauncherTargetRegistry.specs[index];
         const double started = NowMs();
         const auto result = hypertweak::native::dart::ResolveTarget(image, *spec);
         const double elapsed = NowMs() - started;

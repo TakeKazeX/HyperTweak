@@ -13,5 +13,5 @@ with tempfile.TemporaryDirectory(prefix='ht-grid-') as folder:
     binary=Path(folder)/'grid'
     subprocess.run(['clang++','-std=c++17','-g','-Wall','-Wextra','-Werror','-fsanitize=address,undefined',
                     *native_include_flags(native),str(Path(__file__).with_name('desktop_grid_rule_test.cpp')),
-                    str(native/'resolver/dart_image.cpp'),str(native/'resolver/dart_targets.cpp'),'-o',str(binary)],check=True)
+                    str(native/'resolver/dart_image.cpp'),str(native/'resolver/dart_target_spec.cpp'),str(native/'resolver/dart_targets.cpp'),'-o',str(binary)],check=True)
     subprocess.run([str(binary),str(args.snapshot.resolve(strict=True))],check=True)

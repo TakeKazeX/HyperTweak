@@ -2,6 +2,7 @@
 #include "recents_haptic_rule.h"
 #include "recents_haptic_policy.h"
 #include "dart_rule_support.h"
+#include "dart_targets.h"
 #include "dart_heap.h"
 #include "lsposed_hook_backend.h"
 #include "logging.h"

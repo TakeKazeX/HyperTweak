@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "folder_stack_rule.h"
 #include "dart_rule_support.h"
+#include "dart_targets.h"
 #include "dart_heap.h"
 #include "lsposed_hook_backend.h"
 #include "logging.h"

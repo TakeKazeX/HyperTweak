@@ -2,6 +2,7 @@
 #include "desktop_grid_rule.h"
 #include "launcher_margin_rule.h"
 #include "dart_rule_support.h"
+#include "dart_targets.h"
 #include "dart_heap.h"
 #include "native_store.h"
 #include "native_rule_runtime.h"

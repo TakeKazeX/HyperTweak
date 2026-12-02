@@ -2,6 +2,7 @@
 #include "badge_color_rule.h"
 
 #include "dart_rule_support.h"
+#include "dart_targets.h"
 #include "logging.h"
 #include "lsposed_hook_backend.h"
 
