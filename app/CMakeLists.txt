@@ -70,6 +70,7 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/runtime/dart_resolution_cache.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/runtime/native_store.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/runtime/native_rule_runtime.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/rules/launcher_rule_table.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/support/lsposed_hook_backend.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/resolver/runtime_profile_resolver.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/resolver/dart_runtime_resolver.cpp"

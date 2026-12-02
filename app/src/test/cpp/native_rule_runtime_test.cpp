@@ -2,6 +2,7 @@
 // Executes the actual Bionic worker with a simulated LSPosed dlopen callback.
 #include "native_rule_runtime.h"
 #include "native_rule_events.h"
+#include "dart_targets.h"
 #include <atomic>
 #include <assert.h>
 #include <stdio.h>
@@ -69,7 +70,6 @@ void RequestDesktopGridReload() {}
 void SetDesktopGridBridgeWanted(bool) {}
 bool DesktopGridBridgeWanted() { return false; }
 bool DesktopGridNeedsPreparation(){return grid_requested.load()!=0;}
-bool PrepareDesktopGridTargets(void*){++grid_targets;return true;}
 bool PrepareDesktopGridLayout(void*){++grid_layouts;return true;}
 void PrepareDesktopGridStorage(){if(grid_stage.load()==5 && ++readbacks==3)grid_stage.store(0);}
 int DesktopGridReadbackDelay(){return grid_stage.load()==5?20:-1;}
@@ -102,7 +102,14 @@ void PrepareLauncherMarginRule(void*) {}
 bool LauncherMarginTakeReload() { return false; }
 void SetWorkspaceLoopEnabled(bool) {}
 bool WorkspaceLoopNeedsPreparation() { return false; }
-bool PrepareWorkspaceLoopTargets(void*) { return true; }
+// Every preparation pass runs this unconditional step exactly once, like the
+// former bulk resolver; the worker counts and blocks here.
+bool PrepareWorkspaceLoopTargets(void*) {
+    ++preparations;
+    entered.store(true);
+    while (block.load()) usleep(1000);
+    return !reject_optional.load();
+}
 bool ApplyWorkspaceLoopRule(void*) { return true; }
 const char* WorkspaceLoopRuleReason() { return "disabled"; }
 void ResetWorkspaceLoopAfterFork() {}
@@ -143,12 +150,35 @@ void InvalidateFailedDartRuleTargets() {}
 void ResetDartRulePreparationAfterFork() {}
 void LockDartRulePreparationForFork() {}
 void UnlockDartRulePreparationAfterFork() {}
-bool PrepareDartRuleTargets(void*, bool, bool, bool, bool, bool, bool, bool, bool, bool) {
-    ++preparations;
-    entered.store(true);
-    while (block.load()) usleep(1000);
-    return !reject_optional.load();
+namespace dart {
+const TargetSpec kRecentsClearButtonTarget{"recents_clear_button", "", nullptr, 0};
+const TargetSpec kFolderColumnsTarget{"folder_columns", "", nullptr, 0};
+const TargetSpec kAssistantWidgetTarget{"assistant_android_widgets", "", nullptr, 0};
+const TargetSpec kRecentsHapticTarget{"recents_card_haptic", "", nullptr, 0};
+const TargetSpec kFolderStackTarget{"folder_stack_preview", "", nullptr, 0};
+const TargetSpec kWidgetStackTarget{"android_widget_stack", "", nullptr, 0};
+const TargetSpec kXiaoaiGestureOptionsTarget{"xiaoai_gesture_options", "", nullptr, 0};
+const TargetSpec kIconThemeTarget{"desktop_icon_theme", "", nullptr, 0};
+const TargetSpec kIconScaleTarget{"desktop_icon_scale", "", nullptr, 0};
+const TargetSpec kDesktopGridTarget{"desktop_grid", "", nullptr, 0};
 }
+bool PrepareDartRuleTarget(void*, const dart::TargetSpec& spec) {
+    if (&spec == &dart::kDesktopGridTarget) ++grid_targets;
+    return true;
+}
+// Legacy rule entry points the launcher table also names.
+void MaintainClearButtonRuleOnActionDown(void*) {}
+void MaintainFolderColumnsRuleOnActionDown(void*) {}
+void MaintainAssistantWidgetRuleOnActionDown(void*) {}
+void OnClearButtonLibraryLoaded(const char*, void*) {}
+void OnFolderColumnsLibraryLoaded(const char*, void*) {}
+void OnAssistantWidgetLibraryLoaded(const char*, void*) {}
+void RefreshClearButtonConfig() {}
+void RefreshFolderColumnsConfig() {}
+void RefreshAssistantWidgetConfig() {}
+void ResetClearButtonStateAfterFork() {}
+void ResetFolderColumnsStateAfterFork() {}
+void ResetAssistantWidgetStateAfterFork() {}
 bool ReadNativeRecord(const char*, void*, size_t) { return false; }
 bool WriteNativeRecord(const char*, const void*, size_t) { ++saves; return true; }
 }

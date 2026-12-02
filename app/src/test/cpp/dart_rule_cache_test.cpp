@@ -93,6 +93,19 @@ bool WriteNativeRecord(const char* name, const void* data, size_t size) {
 }
 void DeleteNativeRecord(const char* name) { records.erase(name); }
 }
+// The worker's per-rule resolution, in the launcher table's preparation order.
+bool PrepareRules(void* handle, bool clear, bool folder, bool widgets = false, bool haptic = false,
+                  bool stack = false, bool widget_stack = false, bool xiaoai = false) {
+    bool ok = true;
+    if (clear) ok = PrepareDartRuleTarget(handle, dart::kRecentsClearButtonTarget) && ok;
+    if (folder) ok = PrepareDartRuleTarget(handle, dart::kFolderColumnsTarget) && ok;
+    if (widgets) ok = PrepareDartRuleTarget(handle, dart::kAssistantWidgetTarget) && ok;
+    if (haptic) ok = PrepareDartRuleTarget(handle, dart::kRecentsHapticTarget) && ok;
+    if (stack) ok = PrepareDartRuleTarget(handle, dart::kFolderStackTarget) && ok;
+    if (xiaoai) ok = PrepareDartRuleTarget(handle, dart::kXiaoaiGestureOptionsTarget) && ok;
+    if (widget_stack) ok = PrepareDartRuleTarget(handle, dart::kWidgetStackTarget) && ok;
+    return ok;
+}
 int main(int argc, char** argv) {
     assert(argc == 2);
     std::ifstream input(argv[1], std::ios::binary);
@@ -167,7 +180,7 @@ int main(int argc, char** argv) {
     image_ready = true;
     assert(!ResolveDartSites(reinterpret_cast<void*>(1), spec, &resolution));
     assert(strcmp(resolution.reason, "dart_preparation_pending") == 0);
-    PrepareDartRuleTargets(reinterpret_cast<void*>(1), true, true);
+    PrepareRules(reinterpret_cast<void*>(1), true, true);
     assert(ResolveDartSites(reinterpret_cast<void*>(1), spec, &resolution));
     assert(records.size() == 2u);
 
@@ -176,14 +189,14 @@ int main(int argc, char** argv) {
     snapshot.swap(relocated);
     ResetDartRulePreparationAfterFork();
     assert(!ResolveDartSites(reinterpret_cast<void*>(1), spec, &resolution));
-    PrepareDartRuleTargets(reinterpret_cast<void*>(1), true, true);
+    PrepareRules(reinterpret_cast<void*>(1), true, true);
     assert(ResolveDartSites(reinterpret_cast<void*>(1), spec, &resolution));
     assert(resolution.Find("grid_return") == reinterpret_cast<uintptr_t>(snapshot.data()) + found.sites[0].offset);
 
     // Version/record damage is discarded and replaced by a successful fresh resolve.
     records["folder_columns.cache"][0] ^= 1u;
     identity[17] ^= 1u;
-    PrepareDartRuleTargets(reinterpret_cast<void*>(1), true, true);
+    PrepareRules(reinterpret_cast<void*>(1), true, true);
     assert(ResolveDartSites(reinterpret_cast<void*>(1), spec, &resolution));
     DartCacheRecord rewritten{};
     assert(ReadNativeRecord("folder_columns.cache", &rewritten, sizeof(rewritten)));
@@ -192,12 +205,12 @@ int main(int argc, char** argv) {
     // A transient incomplete target is not persisted as an unsupported version.
     snapshot[found.sites[0].offset] ^= 1u;
     identity[18] ^= 1u;
-    PrepareDartRuleTargets(reinterpret_cast<void*>(1), false, true);
+    PrepareRules(reinterpret_cast<void*>(1), false, true);
     assert(!ResolveDartSites(reinterpret_cast<void*>(1), spec, &resolution));
     assert(records.count("folder_columns.cache") == 0u);
     snapshot[found.sites[0].offset] ^= 1u;
     InvalidateFailedDartRuleTargets();
-    PrepareDartRuleTargets(reinterpret_cast<void*>(1), true, true);
+    PrepareRules(reinterpret_cast<void*>(1), true, true);
     assert(ResolveDartSites(reinterpret_cast<void*>(1), spec, &resolution));
     assert(records.count("folder_columns.cache") == 1u);
 
@@ -237,7 +250,7 @@ int main(int argc, char** argv) {
     assert(hooks.size() == 1u);
     SetAssistantWidgetAllowed(true);
     assert(!ApplyAssistantWidgetRule(reinterpret_cast<void*>(1))); // no input scan
-    assert(PrepareDartRuleTargets(reinterpret_cast<void*>(1), false, false, true));
+    assert(PrepareRules(reinterpret_cast<void*>(1), false, false, true));
     assert(ApplyAssistantWidgetRule(reinterpret_cast<void*>(1)));
     const uintptr_t widget = AssistantWidgetTargetAddress();
     assert(widget == reinterpret_cast<uintptr_t>(snapshot.data()) + widget_offset);
@@ -264,7 +277,7 @@ int main(int argc, char** argv) {
     SetAndroidWidgetStackEnabled(true);
     assert(!ApplyAndroidWidgetStackRule(reinterpret_cast<void*>(1))); // no input scan
     assert(strcmp(AndroidWidgetStackRuleReason(), "dart_preparation_pending") == 0);
-    assert(PrepareDartRuleTargets(reinterpret_cast<void*>(1), false, false, false, false, false, true));
+    assert(PrepareRules(reinterpret_cast<void*>(1), false, false, false, false, false, true));
     auto* drag_gate = snapshot.data() + stack_contract.sites[0].offset;
     auto* target_gate = snapshot.data() + stack_contract.sites[1].offset;
     uint32_t drag_word = 0u, target_word = 0u, drag_branch = 0u, target_branch = 0u;
@@ -316,14 +329,14 @@ int main(int argc, char** argv) {
     identity[16] ^= 2u; // independent image identity, without relying on cache internals
     records.clear();
     memset(snapshot.data() + widget_offset, 0, 16u); // deliberate unavailable family
-    assert(!PrepareDartRuleTargets(reinterpret_cast<void*>(1), true, true, true, true, true, true, true));
+    assert(!PrepareRules(reinterpret_cast<void*>(1), true, true, true, true, true, true, true));
     DartResolution clear_before{};
     assert(ResolveDartSites(reinterpret_cast<void*>(1), dart::kRecentsClearButtonTarget, &clear_before));
     const uintptr_t clear_target = clear_before.Find("insert_overlay");
     assert(clear_target != 0u);
     memset(reinterpret_cast<void*>(clear_target), 0xa5, 16u); // installed/foreign patch: never rescan or overwrite it
     InvalidateFailedDartRuleTargets();
-    assert(!PrepareDartRuleTargets(reinterpret_cast<void*>(1), true, true, true, true, true, true, true));
+    assert(!PrepareRules(reinterpret_cast<void*>(1), true, true, true, true, true, true, true));
     DartResolution clear_after{};
     assert(ResolveDartSites(reinterpret_cast<void*>(1), dart::kRecentsClearButtonTarget, &clear_after));
     assert(clear_after.Find("insert_overlay") == clear_target);

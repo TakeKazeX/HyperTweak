@@ -18,6 +18,7 @@
 #include "launcher_profiles.h"
 #include "native_config.h"
 #include "native_rule_runtime.h"
+#include "native_rule_registry.h"
 #include "native_rule_events.h"
 #include "runtime_profile_resolver.h"
 #include "standalone_gesture_owner.h"
@@ -599,9 +600,7 @@ void ResetDartStateOwnerForProcess(int32_t process_pid) {
 
 void ResetDartStateOwnerAfterFork() {
     ResetDartStateOwnerForProcess(static_cast<int32_t>(getpid()));
-    hypertweak::native::ResetClearButtonStateAfterFork();
-    hypertweak::native::ResetFolderColumnsStateAfterFork();
-    hypertweak::native::ResetAssistantWidgetStateAfterFork();
+    hypertweak::native::ResetNativeRulesInForkChild();
 }
 
 bool EnsureDartStateOwnerForCurrentProcess() {
@@ -2757,9 +2756,7 @@ void* HookLauncherDlopenForSlot(
             }
         }
         hypertweak::native::ObserveNativeRuleDartLibrary(result);
-        hypertweak::native::OnClearButtonLibraryLoaded(filename, result);
-        hypertweak::native::OnFolderColumnsLibraryLoaded(filename, result);
-        hypertweak::native::OnAssistantWidgetLibraryLoaded(filename, result);
+        hypertweak::native::NotifyNativeRulesLibraryLoaded(filename, result);
     }
     return result;
 }
@@ -2816,25 +2813,8 @@ void MaintainLauncherHooksOnActionDown(uint32_t slot_index) {
                          __ATOMIC_RELEASE);
     }
     TryInstallLoadedDartDrawerStateHook(profile);
-    hypertweak::native::MaintainClearButtonRuleOnActionDown(
-            g_dart_app_handle);
-    hypertweak::native::MaintainFolderColumnsRuleOnActionDown(
-            g_dart_app_handle);
-    hypertweak::native::MaintainAssistantWidgetRuleOnActionDown(
-            hypertweak::native::NativeRuleCurrentDartHandle());
-    // Consume only prepared targets on the same maintenance boundary as the other rules.
-    (void)hypertweak::native::ApplyRecentsHapticRule(
-            hypertweak::native::NativeRuleCurrentDartHandle());
-    (void)hypertweak::native::ApplyFolderStackRule(
-            hypertweak::native::NativeRuleCurrentDartHandle());
-    (void)hypertweak::native::ApplyAndroidWidgetStackRule(
-            hypertweak::native::NativeRuleCurrentDartHandle());
-    (void)hypertweak::native::ApplyWorkspaceLoopRule(
-            hypertweak::native::NativeRuleCurrentDartHandle());
-    (void)hypertweak::native::ApplyRecentsHeaderRule(
-            hypertweak::native::NativeRuleCurrentDartHandle());
-    (void)hypertweak::native::ApplyBadgeColorRule(
-            hypertweak::native::NativeRuleCurrentDartHandle());
+    // Rule maintenance and prepared-target consumption on this boundary.
+    hypertweak::native::MaintainNativeRulesOnActionDown(g_dart_app_handle);
     void* dart_handle = AtomicLoad(&g_dart_app_handle);
     if (dart_handle != nullptr && profile != nullptr)
         TryInstallDartContextualHomeAction(dart_handle, profile);
@@ -4526,9 +4506,7 @@ void OnLsposedLibraryLoaded(const char* name, void* handle) {
     if (IsLauncherHookProcess() && (StringsEqual(name, kBroadcastPrivatePath) ||
         EndsWith(name, "/libhyper_os_broadcast_private.dylib.so") ||
         IsLauncherLibraryPath(name))) TryInstallNativeRuleSettingsBridge();
-    hypertweak::native::OnClearButtonLibraryLoaded(name, handle);
-    hypertweak::native::OnFolderColumnsLibraryLoaded(name, handle);
-    hypertweak::native::OnAssistantWidgetLibraryLoaded(name, handle);
+    hypertweak::native::NotifyNativeRulesLibraryLoaded(name, handle);
     if (!standalone_owner) TryInstallArbiterBridge();
 }
 
@@ -4630,9 +4608,7 @@ NativeOnModuleLoaded native_init(const NativeAPIEntries* entries) {
         return nullptr;
     }
     Log(ANDROID_LOG_INFO, "full upstream back-gesture ownership enabled; takeover requires authenticated SystemUI readiness");
-    hypertweak::native::RefreshClearButtonConfig();
-    hypertweak::native::RefreshFolderColumnsConfig();
-    hypertweak::native::RefreshAssistantWidgetConfig();
+    hypertweak::native::RefreshNativeRuleConfigs();
     RefreshContextualSearchConfig();
     uint32_t atfork_expected = 0u;
     if (__atomic_compare_exchange_n(

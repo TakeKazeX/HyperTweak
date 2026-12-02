@@ -56,9 +56,8 @@ void PrepareRuleBroadcastSupport(void* handle) { assert(g_launcher_handle == han
 namespace hypertweak::native {
 bool NativeRuleLibraryQueryActive() { return query_active; }
 void ObserveNativeRuleDartLibrary(void*) { ++observer_calls; }
-void OnClearButtonLibraryLoaded(const char*, void*) { ++rules; }
-void OnFolderColumnsLibraryLoaded(const char*, void*) { ++rules; }
-void OnAssistantWidgetLibraryLoaded(const char*, void*) { ++rules; }
+// One dispatch per load reaches every rule in the host's rule table.
+void NotifyNativeRulesLibraryLoaded(const char*, void*) { ++rules; }
 }
 '''
 tests = r'''
@@ -74,7 +73,7 @@ int main() {
     void* handle = reinterpret_cast<void*>(1);
     OnLsposedLibraryLoaded("libapp_launcher.so", handle);
     OnLsposedLibraryLoaded("libapp.so", handle);
-    assert(shared_hooks == 8 && rules == 6 && settings == 1);
+    assert(shared_hooks == 8 && rules == 2 && settings == 1);
     assert(g_launcher_handle == handle && g_dart_app_handle == handle);
     upstream = true;
     shared_hooks = rules = settings = observer_calls = 0;
@@ -83,11 +82,11 @@ int main() {
     OnLsposedLibraryLoaded("libapp.so", handle);
     OnLsposedLibraryLoaded(kBroadcastPrivatePath, handle);
     assert(shared_hooks == 0); // no input, side, contextual, Dart-state or arbiter patch
-    assert(rules == 9 && settings == 2 && g_dart_app_handle == handle);
+    assert(rules == 3 && settings == 2 && g_dart_app_handle == handle);
     assert(observer_calls == 4); // independent image discovery stays alive
     query_active = true;
     OnLsposedLibraryLoaded("libapp.so", handle);
-    assert(rules == 9 && settings == 2); // internal queries still cannot re-enter
+    assert(rules == 3 && settings == 2); // internal queries still cannot re-enter
     std::cout << "production native load boundary preserves independent rules and yields shared hooks\n";
 }
 '''

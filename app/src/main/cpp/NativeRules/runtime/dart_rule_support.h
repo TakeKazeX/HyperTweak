@@ -65,14 +65,15 @@ struct DartResolution {
 };
 
 // Consumes a prepared resolution for the validated image behind `dart_handle`.
-// Input cache misses return pending; only PrepareDartRuleTargets may scan.
+// Input cache misses return pending; only the Prepare* entry points may scan.
 // Original-byte verification remains the rule's responsibility before writing.
 bool ResolveDartSites(void* dart_handle, const dart::TargetSpec& spec,
                       DartResolution* out);
 
 // Preparation runs off the input thread; Apply only consumes published results.
-bool PrepareDartRuleTargets(void* handle, bool clear_button, bool folder_columns, bool assistant_widgets = false, bool recents_haptic = false, bool folder_stack = false, bool widget_stack = false, bool xiaoai_options = false, bool icon_scale = false, bool icon_theme = false);
-bool PrepareDesktopGridTargets(void* handle);
+// Resolves one spec on the preparation worker; the only path besides
+// PrepareDartTargetSet that may scan.
+bool PrepareDartRuleTarget(void* handle, const dart::TargetSpec& spec);
 bool PrepareDartTargetSet(void* handle, const dart::TargetSpec* const* specs,
                           DartResolution* results, size_t count);
 void InvalidateFailedDartRuleTargets();

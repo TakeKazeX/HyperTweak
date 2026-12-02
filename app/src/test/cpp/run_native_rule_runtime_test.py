@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory(prefix='ht-rule-worker-') as tmp:
  binary=Path(tmp)/'worker'
  subprocess.run([args.compiler,'--target=aarch64-linux-android35','-std=c++17','-static-libstdc++',
                  *native_include_flags(native),str(Path(__file__).with_name('native_rule_runtime_test.cpp')),
-                 str(native/'runtime/native_rule_runtime.cpp'),'-Wl,--wrap=dlopen','-Wl,--wrap=dlclose','-o',str(binary)],check=True)
+                 str(native/'runtime/native_rule_runtime.cpp'),str(native/'rules/launcher_rule_table.cpp'),'-Wl,--wrap=dlopen','-Wl,--wrap=dlclose','-o',str(binary)],check=True)
  try:
   subprocess.run(['adb','push',str(binary),remote],check=True,stdout=subprocess.DEVNULL)
   subprocess.run(['adb','shell','chmod','700',remote],check=True)

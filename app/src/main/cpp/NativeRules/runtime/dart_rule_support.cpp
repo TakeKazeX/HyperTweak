@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "dart_rule_support.h"
-#include "dart_targets.h"
 #include "dart_host_image.h"
 
 #include "logging.h"
@@ -235,28 +234,10 @@ bool ResolveDartSites(void* dart_handle, const dart::TargetSpec& spec,
     return true;
 }
 
-bool PrepareDartRuleTargets(void* handle, bool clear_button, bool folder_columns, bool assistant_widgets, bool recents_haptic, bool folder_stack, bool widget_stack, bool xiaoai_options, bool icon_scale, bool icon_theme) {
-    g_allow_scan = true;
+bool PrepareDartRuleTarget(void* handle, const dart::TargetSpec& spec) {
     DartResolution result{};
-    bool success = true;
-    if (clear_button) success = ResolveDartSites(handle, dart::kRecentsClearButtonTarget, &result);
-    if (folder_columns) success = ResolveDartSites(handle, dart::kFolderColumnsTarget, &result) && success;
-    if (assistant_widgets) success = ResolveDartSites(handle, dart::kAssistantWidgetTarget, &result) && success;
-    if (recents_haptic) success = ResolveDartSites(handle, dart::kRecentsHapticTarget, &result) && success;
-    if (folder_stack) success = ResolveDartSites(handle, dart::kFolderStackTarget, &result) && success;
-    if (xiaoai_options) success = ResolveDartSites(handle, dart::kXiaoaiGestureOptionsTarget, &result) && success;
-    if (widget_stack) success = ResolveDartSites(handle, dart::kWidgetStackTarget, &result) && success;
-    if (icon_theme) success = ResolveDartSites(handle, dart::kIconThemeTarget, &result) && success;
-    if (icon_scale) {
-        success = ResolveDartSites(handle, dart::kIconScaleTarget, &result) && success;
-    }
-    g_allow_scan = false;
-    return success;
-}
-bool PrepareDesktopGridTargets(void* handle) {
- g_allow_scan=true;DartResolution result{};
- const bool success=ResolveDartSites(handle,dart::kDesktopGridTarget,&result);
- g_allow_scan=false;return success;
+    const dart::TargetSpec* specs[] = {&spec};
+    return PrepareDartTargetSet(handle, specs, &result, 1u);
 }
 bool PrepareDartTargetSet(void* handle, const dart::TargetSpec* const* specs,
                           DartResolution* results, size_t count) {

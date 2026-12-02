@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "native_rule_runtime.h"
+#include "native_rule_registry.h"
 #include "native_rule_settings_record.h"
 #include "dock_native_rule.h"
 #include "launcher_small_window_rule.h"
@@ -164,20 +165,26 @@ bool Prepare() {
         if (!WriteNativeRecord("layout_margins", &margins, sizeof(margins))) LogWarn("launcher layout margins persistence failed");
         g_layout_margins_dirty = false;
     }
-    PrepareDesktopGridStorage();
-    const bool clear = ClearButtonHiddenRequested();
-    const bool folder = FolderColumnsRequested() != 3;
-    const bool widgets = AssistantWidgetAllowedRequested();
+    const NativeHostRules& host = CurrentNativeHostRules();
+    if (host.before_preparation_locked != nullptr) host.before_preparation_locked();
+    // Every predicate is evaluated, without short-circuit; they are side-effect
+    // free. Those reading lock-protected settings run under the lock.
+    bool wanted[kMaxNativeRules]{};
     void* handle = g_dart_handle;
+    for (size_t index = 0u; index < host.count && index < kMaxNativeRules; ++index) {
+        const auto& rule = host.rules[index];
+        if (rule.wants_under_settings_lock && rule.wants_preparation != nullptr)
+            wanted[index] = rule.wants_preparation(handle);
+    }
     pthread_mutex_unlock(&g_settings_lock);
-    const bool native_dock = NativeDockRequested();
-    const bool haptic = RecentsHapticRequested();
-    const bool stack = FolderStackRequested();
-    const bool widget_stack = AndroidWidgetStackRequested();
-    const bool xiaoai_options = XiaoaiGestureOptionsRequested();
-    const bool grid_bridge = DesktopGridNeedsPreparation() || DesktopGridBridgeWanted();
-    const bool icon_scale = DesktopIconScaleNeedsPreparation() || grid_bridge;
-    if (!clear && !folder && !widgets && !native_dock && !haptic && !stack && !widget_stack && !xiaoai_options && !icon_scale && !IconThemeNeedsPreparation() && !LauncherSmallWindowNeedsPreparation(handle) && !LauncherShareAppNeedsPreparation(handle) && !FolderLaunchCloseNeedsPreparation(handle) && !LauncherMarginNeedsPreparation(handle) && !WorkspaceLoopNeedsPreparation() && !RecentsHeaderNeedsPreparation() && !BadgeColorNeedsPreparation()) return true;
+    bool any = false;
+    for (size_t index = 0u; index < host.count && index < kMaxNativeRules; ++index) {
+        const auto& rule = host.rules[index];
+        if (!rule.wants_under_settings_lock && rule.wants_preparation != nullptr)
+            wanted[index] = rule.wants_preparation(handle);
+        any = any || wanted[index];
+    }
+    if (!any) return true;
     if (handle == nullptr) {
         // Fallback for an AOT image loaded before our observer. Keep this one
         // reference for the process lifetime; ready inputs never repeat dlopen.
@@ -188,33 +195,29 @@ bool Prepare() {
         else { dlclose(handle); handle = g_dart_handle; }
         pthread_mutex_unlock(&g_settings_lock);
     }
-    PrepareLauncherSmallWindowRule(handle);
-    PrepareLauncherShareAppRule(handle);
-    PrepareFolderLaunchCloseRule(handle);
-    PrepareLauncherMarginRule(handle);
-    if (LauncherMarginTakeReload()) RequestDesktopGridReload();
-    const bool loop_ready = PrepareWorkspaceLoopTargets(handle);
-    const bool header_ready = PrepareRecentsHeaderTargets(handle);
-    const bool badge_ready = PrepareBadgeColorTargets(handle);
-    const bool rules_ready=PrepareDartRuleTargets(handle, clear, folder, widgets, haptic, stack, widget_stack, xiaoai_options, icon_scale, IconThemeNeedsPreparation());
-    // Optional contracts fail independently. A rejected theme must not prevent
-    // preparing the grid's own verified targets and metadata on this worker.
-    const bool grid_ready=!grid_bridge ||
-        (PrepareDesktopGridTargets(handle) && PrepareDesktopGridLayout(handle));
-    const bool dock_ready = !native_dock || PrepareNativeDockRule(handle);
-    return rules_ready && grid_ready && dock_ready && loop_ready && header_ready && badge_ready;
+    // Optional contracts fail independently: a rejected rule must not prevent the
+    // others from preparing on this worker, so nothing short-circuits.
+    bool ready = true;
+    for (size_t step = 0u; step < host.prepare_count; ++step) {
+        const NativeRuleDescriptor* rule = host.prepare_order[step];
+        const size_t index = static_cast<size_t>(rule - host.rules);
+        const bool prepared = rule->prepare(handle, index < kMaxNativeRules && wanted[index]);
+        if (rule->prepare_counts_toward_readiness) ready = prepared && ready;
+    }
+    return ready;
 }
 void* Run(void*) {
     (void)pthread_setname_np(pthread_self(), "HT-RulePrepare");
     const int fd = __atomic_load_n(&g_wakeup, __ATOMIC_ACQUIRE);
     for (;;) {
         pollfd wake{fd, POLLIN, 0};
-        const int polled = poll(&wake, 1u, DesktopGridReadbackDelay());
+        const NativeHostRules& host = CurrentNativeHostRules();
+        const int polled = poll(&wake, 1u,
+                host.idle_poll_delay_ms != nullptr ? host.idle_poll_delay_ms() : -1);
         if (polled < 0) { if (errno == EINTR) continue; break; }
         if (polled == 0) {
-            const int before = DesktopGridStage();
-            PrepareDesktopGridStorage();
-            if (DesktopGridStage() != before) (void)HyperTweakNotifyNativeRulePrepared();
+            if (host.poll_idle != nullptr && host.poll_idle())
+                (void)HyperTweakNotifyNativeRulePrepared();
             continue;
         }
         uint64_t events = 0u;
@@ -325,33 +328,14 @@ void UpdateNativeRuleSettings(bool hidden, int32_t columns, bool contextual_sear
 void ApplyPreparedNativeRules() {
     if (!HyperTweakIsLauncherProcess() || NativeRuleLibraryQueryActive()) return;
     void* handle = NativeRuleCurrentDartHandle();
-    ApplyClearButtonRule(handle);
-    ApplyFolderColumnsRule(handle);
-    ApplyAssistantWidgetRule(handle);
-    (void)ApplyNativeDockRule(handle);
-    (void)ApplyRecentsHapticRule(handle);
-    (void)ApplyFolderStackRule(handle);
-    (void)ApplyAndroidWidgetStackRule(handle);
-    (void)ApplyXiaoaiGestureOptionsRule(handle);
-    (void)ApplyWorkspaceLoopRule(handle);
-    (void)ApplyRecentsHeaderRule(handle);
-    (void)ApplyBadgeColorRule(handle);
-    (void)ApplyIconThemeRule(handle);
-    (void)ApplyDesktopGridRule(handle);
-    (void)ApplyDesktopIconScaleRule(handle);
-    const bool missing = strcmp(ClearButtonRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(FolderColumnsRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(AssistantWidgetRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(NativeDockRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(RecentsHapticRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(FolderStackRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(AndroidWidgetStackRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(XiaoaiGestureOptionsReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(WorkspaceLoopRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(RecentsHeaderRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(BadgeColorRuleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(DesktopIconScaleReason(), "dart_preparation_pending") == 0 ||
-                         strcmp(IconThemeReason(), "dart_preparation_pending") == 0;
+    const NativeHostRules& host = CurrentNativeHostRules();
+    for (size_t index = 0u; index < host.count; ++index)
+        if (host.rules[index].apply != nullptr) (void)host.rules[index].apply(handle);
+    bool missing = false;
+    for (size_t index = 0u; index < host.count && !missing; ++index) {
+        const auto reason = host.rules[index].reason;
+        missing = reason != nullptr && strcmp(reason(), "dart_preparation_pending") == 0;
+    }
     if (missing) {
         pthread_mutex_lock(&g_settings_lock);
         if (!g_gate.needed) g_gate.Changed(); // Same handle, new image identity.
@@ -392,17 +376,8 @@ bool TryNotifyDesktopGridPreparation() {
  return true;
 }
 void ResetNativeRuleRuntimeAfterFork() {
-    ResetNativeDockAfterFork();
-    ResetRecentsHapticAfterFork();
-    ResetFolderStackAfterFork();
-    ResetAndroidWidgetStackAfterFork();
-    ResetXiaoaiGestureOptionsAfterFork();
-    ResetWorkspaceLoopAfterFork();
-    ResetRecentsHeaderAfterFork();
-    ResetBadgeColorAfterFork();
-    ResetDesktopIconScaleAfterFork();
-    ResetDesktopGridAfterFork();
-    ResetIconThemeAfterFork();
+    const NativeHostRules& host = CurrentNativeHostRules();
+    for (size_t step = 0u; step < host.reset_count; ++step) host.reset_order[step]->reset_in_runtime();
     if (g_wakeup >= 0) close(g_wakeup);
     g_wakeup = -1;
     g_worker_state = 0u;
@@ -418,4 +393,29 @@ void ResetNativeRuleRuntimeAfterFork() {
 }
 void PrepareNativeRulesForFork() { pthread_mutex_lock(&g_settings_lock); LockDartRulePreparationForFork(); }
 void ResumeNativeRulesAfterFork() { UnlockDartRulePreparationAfterFork(); pthread_mutex_unlock(&g_settings_lock); }
+
+void NotifyNativeRulesLibraryLoaded(const char* name, void* handle) {
+    const NativeHostRules& host = CurrentNativeHostRules();
+    for (size_t index = 0u; index < host.count; ++index)
+        if (host.rules[index].on_library_loaded != nullptr) host.rules[index].on_library_loaded(name, handle);
+}
+void MaintainNativeRulesOnActionDown(void* upstream_dart_handle) {
+    const NativeHostRules& host = CurrentNativeHostRules();
+    for (size_t index = 0u; index < host.count; ++index) {
+        const auto& rule = host.rules[index];
+        if (rule.maintain == nullptr) continue;
+        rule.maintain(rule.maintain_with_upstream_handle ? upstream_dart_handle
+                                                         : NativeRuleCurrentDartHandle());
+    }
+}
+void RefreshNativeRuleConfigs() {
+    const NativeHostRules& host = CurrentNativeHostRules();
+    for (size_t index = 0u; index < host.count; ++index)
+        if (host.rules[index].refresh_config != nullptr) host.rules[index].refresh_config();
+}
+void ResetNativeRulesInForkChild() {
+    const NativeHostRules& host = CurrentNativeHostRules();
+    for (size_t index = 0u; index < host.count; ++index)
+        if (host.rules[index].reset_in_fork_child != nullptr) host.rules[index].reset_in_fork_child();
+}
 }
