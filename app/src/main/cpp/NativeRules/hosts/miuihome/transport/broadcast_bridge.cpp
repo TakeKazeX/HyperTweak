@@ -7,6 +7,43 @@
 
 namespace miui_home_hook::detail {
 
+constexpr uint32_t kDartDrawerPending = uint32_t{1} << 0u;
+constexpr uint32_t kDartOverviewPending = uint32_t{1} << 1u;
+constexpr uint32_t kDartEditingPending = uint32_t{1} << 2u;
+struct NativeI64Option {
+    uint64_t tag;
+    int64_t value;
+};
+
+constexpr uint32_t kDartAllStatePending = kDartDrawerPending |
+        kDartOverviewPending | kDartEditingPending | kDartOwnerPending;
+using IntentGetActionFn = BorrowedROptionRString (*)(void*);
+using BroadcastReceiverOnReceiveFn = void (*)(void*, void*, void*);
+using IntentDefaultFn = void* (*)();
+using IntentDropFn = void (*)(void*);
+using IntentSetStringFn = void (*)(void*, ROptionRString*);
+using IntentSetExtrasFn = void (*)(void*, void*);
+using BundleDropFn = void (*)(void*);
+using BundleInsertBoolFn = void (*)(void*, RString*, uint8_t);
+using BundleInsertI32Fn = void (*)(void*, RString*, int32_t);
+using BundleInsertI64Fn = void (*)(void*, RString*, int64_t);
+using BundleGetI32Fn = uint64_t (*)(void*, const char*, size_t);
+using BundleGetI64Fn = NativeI64Option (*)(void*, const char*, size_t);
+using RuntimeStrongFn = void (*)(void*);
+using PackageManagerGetApplicationInfoFn = NativeResult (*)(
+        const char*, size_t, uint64_t);
+using ApplicationInfoGetUidFn = int32_t (*)(void*);
+using ApplicationInfoDropFn = void (*)(void*);
+constexpr char kArbiterStateAction[] =
+        "com.takekazex.hypertweak.backgesture.action.SYSTEMUI_INPUT_ARBITER_STATE";
+constexpr char kArbiterStateCarrierAction[] = "com.android.systemui.fsgesture";
+static void** g_broadcast_intent_with_feature_slot = nullptr;
+static volatile uint32_t g_xiaoai_published_state = 0;
+static volatile int64_t g_xiaoai_published_generation = 0;
+static uint32_t g_xiaoai_state_publish_in_flight = 0;
+static void* g_last_broadcast_runtime = nullptr;
+static uint32_t g_rule_broadcast_installing = 0u;
+
 bool IsExactCallbackName(const char* value, size_t length,
                          const char* expected) {
     if (value == nullptr || expected == nullptr) return false;
@@ -222,8 +259,6 @@ void HookBroadcastReceiverOnReceive(void* receiver, void* context, void* intent)
     const bool arbiter_action = IntentActionEquals(intent, kArbiterStateAction) ||
             IntentActionEquals(intent, kArbiterStateCarrierAction);
     if (arbiter_action && HasArbiterStateMarker(intent)) {
-        __atomic_fetch_add(&g_arbiter_state_marked_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
         ObserveArbiterStateIntent(intent);
         // Xiaomi may consume the borrowed Intent. Retain only the authenticated
         // primitive query identity before forwarding; readiness is evaluated afterwards.
@@ -242,8 +277,6 @@ void HookBroadcastReceiverOnReceive(void* receiver, void* context, void* intent)
             // broadcast, so fail closed and wait for the next one.
             return;
         }
-        __atomic_fetch_add(&g_arbiter_state_passthrough_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
         // Make the dispatcher the sole pending-state consumer. Queue every
         // generation-bound value so a transient send failure remains owned by
         // its retry loop instead of depending on another receiver callback.
@@ -633,7 +666,7 @@ bool SendNativeBroadcast(const char* action, void* extras) {
         ResolveLauncherSymbol<BundleDropFn>("Bundle_drop"),
         EnsureRuleBroadcastOptions, AddBundleI32, ArmBroadcastOptions, DisarmBroadcastOptions
     };
-    const Context context{api, valid, runtime_state, valid ? profile->runtime_ready_value : 0u, captured,
+    const Context context{api, valid, runtime_state, 0u, captured,
         valid ? reinterpret_cast<void**>(g_launcher_base + profile->runtime_pointer_offset) : nullptr,
         valid && profile->rstring_vtable_offset ? g_launcher_base + profile->rstring_vtable_offset : nullptr};
     const uint32_t kind = StringsEqual(action, kArbiterQueryAction) ? 1u :
@@ -667,53 +700,13 @@ void ReportDartState(miui_home_dart_state::Publisher::Channel channel, bool sent
     else __android_log_print(ANDROID_LOG_WARN, kLogTag, "native %s state broadcast failed", names[channel]);
 }
 
-
 uint64_t PackDartStateObservation(uint64_t owner_epoch, uint32_t state) {
     return (owner_epoch << 2u) | state;
 }
 
-
-
 uint64_t DartStateObservationEpoch(uint64_t observation) {
     return observation >> 2u;
 }
-
-
-
-void HookDrawerStateHandler(int64_t port, uint8_t* data, uint32_t length,
-                            uint32_t capacity) {
-    DrawerStateHandlerFn original = reinterpret_cast<DrawerStateHandlerFn>(
-            AtomicLoad(&g_original_drawer_state_handler));
-    const bool valid = data != nullptr && length == 1u && capacity == 1u &&
-            data[0] <= 1u;
-    const uint32_t observed = valid
-            ? (data[0] == 0u ? uint32_t{1} : uint32_t{2})
-            : uint32_t{0};
-    if (original != nullptr) {
-        original(port, data, length, capacity);
-    }
-    // The FRB wrapper owns and may free data. Capture its one-byte bool before
-    // the original call, but publish only after Xiaomi has queued the state.
-    if (!valid) {
-        Log(ANDROID_LOG_WARN, "ignored malformed native drawer-state bridge call");
-        return;
-    }
-    if (!EnsureDartStateOwnerForCurrentProcess()) return;
-    const uint64_t owner_epoch = AtomicLoad(&g_dart_state_owner_epoch);
-    __atomic_store_n(&g_drawer_state_observation,
-                     PackDartStateObservation(owner_epoch, observed),
-                     __ATOMIC_RELEASE);
-    // The legacy FRB producer shares the Dart dispatcher's receipt ordering.
-    __atomic_fetch_or(&g_dart_state_publish_pending, kDartDrawerPending,
-                      __ATOMIC_RELEASE);
-    WakeDartStatePublisher();
-}
-
-
-
-
-
-
 
 void PublishPendingDartStates(uint64_t owner_epoch) {
     g_state_publications.Drain(owner_epoch);
@@ -752,8 +745,6 @@ void PublishXiaoAiStateForCurrentGeneration() {
                          __ATOMIC_RELEASE);
         __atomic_store_n(&g_xiaoai_published_generation, generation,
                          __ATOMIC_RELEASE);
-        __atomic_fetch_add(&g_xiaoai_state_publish_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
         __android_log_print(ANDROID_LOG_INFO, kLogTag,
                             "published native XiaoAi visible=%u generation=%lld",
                             observed == 2u ? 1u : 0u,

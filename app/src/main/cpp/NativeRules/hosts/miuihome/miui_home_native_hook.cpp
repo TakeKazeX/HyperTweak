@@ -25,9 +25,6 @@ __attribute__((visibility("hidden")))
 void MiuiHomeHyosBroadcastOptionsTailHook();
 
 __attribute__((visibility("hidden")))
-void MiuiHomeHyosInputMonitorPilferHook();
-
-__attribute__((visibility("hidden")))
 void MiuiHomeHyosDartDrawerTransitionEpilogueHook();
 
 __attribute__((visibility("hidden")))
@@ -41,9 +38,6 @@ void MiuiHomeHyosDartHomeSurfaceInactiveEpilogueHook();
 
 __attribute__((visibility("hidden")))
 void MiuiHomeHyosDartHomeSurfacePublishedEpilogueHook();
-
-__attribute__((visibility("hidden")))
-void MiuiHomeHyosInputMonitorPilferImpl(void* monitor, uintptr_t return_pc);
 
 __attribute__((visibility("hidden")))
 void* miui_home_hyos_dart_drawer_epilogue_original = nullptr;
@@ -98,8 +92,8 @@ __attribute__((used, visibility("hidden")))
 volatile uint32_t g_dart_overview_exit_retiring = 0;
 __attribute__((used, visibility("hidden")))
 volatile uint32_t g_dart_editing_retiring = 0;
-__attribute__((used)) volatile uint32_t g_dart_remap_pending_mask = 0;
-__attribute__((used)) volatile uint32_t g_dart_remap_repair_in_flight = 0;
+volatile uint32_t g_dart_remap_pending_mask = 0;
+volatile uint32_t g_dart_remap_repair_in_flight = 0;
 __attribute__((used, visibility("hidden")))
 volatile int32_t g_dart_state_publish_event_fd = -1;
 __attribute__((used, visibility("hidden")))
@@ -129,35 +123,33 @@ __attribute__((visibility("hidden"))) uintptr_t g_contextual_home_action_resume 
 
 namespace miui_home_hook::detail {
 
+// The first 4371 private-broadcast hook confused its 16-byte Rust x8 result
+// with the public wrapper's 48-byte result and aborted in Scudo.  The raw tail
+// shim preserves that ABI. Device validation remains bounded by LSPosed's
+// module/scope state, the exact process, and immutable library IDs.
+constexpr char kHyperRuntimeName[] = "libhyper_os_flutter.so";
+constexpr char kLauncherEntrySymbol[] = "app_entry_point";
+static void ResetDartStateOwnerForProcess(int32_t process_pid);
+static void ResetDartStateOwnerAfterFork();
+static void ObserveLauncherHandle(const char* filename, void* result);
+static void ObserveLauncherSymbol(void* handle, const char* symbol, void* result);
+static void PrepareRuleBroadcastSupport(void* handle);
+static bool StandaloneGestureOwnerLoaded();
+static void BackfillLoadedLibrary(const char* name);
+static void BackfillLoadedLibraries();
+static void OnLsposedLibraryLoaded(const char* name, void* handle);
+
 void* g_launcher_handle = nullptr;
-void* g_original_motion_get_action = nullptr;
 void* g_original_motion_get_action_masked = nullptr;
-void* g_original_input_monitor_pilfer = nullptr;
-void* g_original_gesture_stub_pointer_handler = nullptr;
-void* g_original_gesture_back_touch_processor = nullptr;
 void* g_original_gesture_stub_back_handler = nullptr;
 void* g_original_contextual_long_press_handler = nullptr;
-void* g_original_sf_anim_start = nullptr;
-miui_home_runtime_profile::SfAnimStartLayout g_sf_anim_start_layout{};
 pthread_mutex_t g_return_home_handoff_lock = PTHREAD_MUTEX_INITIALIZER;
 ReturnHomeHandoffRecord g_return_home_handoff{};
-void* g_original_drawer_state_handler = nullptr;
 void* g_dart_app_handle = nullptr;
-uint8_t* g_dart_app_base = nullptr;
-uint32_t g_dart_drawer_install_in_flight = 0;
-uint32_t g_dart_overview_install_in_flight = 0;
-uint32_t g_dart_editing_install_in_flight = 0;
 uint32_t g_contextual_home_install_in_flight = 0;
-uint32_t g_contextual_home_hook_state = 0;
-uint32_t g_contextual_home_logged_count = 0;
-uint8_t* g_contextual_home_base = nullptr;
-miui_home_dart_profile::ContextualActionSite g_contextual_home_site{};
-uint8_t g_contextual_home_patched[16]{};
-void* g_contextual_home_original = nullptr;
-__attribute__((used)) volatile uint32_t g_dart_loader_hook_state = 0;
+volatile uint32_t g_dart_loader_hook_state = 0;
 void* g_contextual_search_invoke = nullptr;
 void* g_original_broadcast_receiver_on_receive = nullptr;
-void** g_broadcast_intent_with_feature_slot = nullptr;
 void* g_motion_get_id = nullptr;
 void* g_motion_get_down_time = nullptr;
 void* g_motion_get_device_id = nullptr;
@@ -166,164 +158,44 @@ void* g_motion_get_raw_x = nullptr;
 void* g_motion_get_raw_y = nullptr;
 void* g_motion_get_y = nullptr;
 uint8_t* g_launcher_base = nullptr;
-const miui_home_profiles::LauncherProfile* g_launcher_profile = nullptr;
-miui_home_runtime_profile::ResolutionStorage g_dynamic_profile_storage{};
-miui_home_dart_profile::ResolutionStorage g_dart_profile_storage{};
-__attribute__((used)) miui_home_dart_profile::ResolutionDiagnostics
-        g_dart_profile_diagnostics{};
+static const miui_home_profiles::LauncherProfile* g_launcher_profile = nullptr;
+static miui_home_runtime_profile::ResolutionStorage g_dynamic_profile_storage{};
 const miui_home_profiles::LauncherProfile* g_resolved_dart_profile = nullptr;
-__attribute__((used)) volatile uint32_t g_dart_profile_resolve_state = 0;
-__attribute__((used)) volatile uint32_t g_dart_drawer_candidate_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_transition_candidate_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_overview_enter_candidate_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_overview_exit_candidate_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_editing_candidate_count = 0;
-__attribute__((used)) volatile uintptr_t g_dart_drawer_resolved_offset = 0;
-__attribute__((used)) volatile uintptr_t g_dart_transition_resolved_offset = 0;
-__attribute__((used)) volatile uintptr_t g_dart_overview_enter_resolved_offset = 0;
-__attribute__((used)) volatile uintptr_t g_dart_overview_exit_resolved_offset = 0;
-__attribute__((used)) volatile uintptr_t g_dart_editing_resolved_offset = 0;
+volatile uint32_t g_dart_profile_resolve_state = 0;
+volatile uint32_t g_dart_drawer_candidate_count = 0;
+volatile uint32_t g_dart_transition_candidate_count = 0;
+volatile uint32_t g_dart_overview_enter_candidate_count = 0;
+volatile uint32_t g_dart_overview_exit_candidate_count = 0;
+volatile uint32_t g_dart_editing_candidate_count = 0;
 uint32_t g_native_receiver_state = 0;
 int64_t g_systemui_arbiter_generation = 0;
 uint32_t g_systemui_arbiter_ready = 0;
-__attribute__((used)) volatile uint32_t g_contextual_search_enabled = 0;
-uint32_t g_entry_reported = 0;
+volatile uint32_t g_contextual_search_enabled = 0;
+static uint32_t g_entry_reported = 0;
 uint32_t g_business_hook_state = 0;
-uint32_t g_arbiter_bridge_hook_state = 0;
-// Specialization callbacks run post-fork. These values are consequently
-// process-local in the final launcher and provide ordering evidence without
-// retaining any callback-owned string pointer.
-__attribute__((used)) volatile uint32_t g_hyos_specialize_count = 0;
-__attribute__((used)) volatile uint32_t g_hyos_launcher_specialized = 0;
-__attribute__((used)) volatile uint64_t g_hyos_lifecycle_sequence = 0;
-__attribute__((used)) volatile uint64_t g_hyos_specialize_sequence = 0;
-__attribute__((used)) volatile uint32_t g_launcher_library_observed_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_launcher_library_after_specialize_count = 0;
-__attribute__((used)) volatile uint64_t
-        g_launcher_library_observed_sequence = 0;
-__attribute__((used)) volatile uint32_t g_launcher_entry_observed_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_launcher_entry_after_specialize_count = 0;
-__attribute__((used)) volatile uint64_t g_launcher_entry_observed_sequence = 0;
 hypertweak::native::broadcast::Transport g_broadcast_transport;
-__attribute__((used)) uint32_t g_arbiter_query_attempts = 0;
-__attribute__((used)) volatile uint32_t g_arbiter_state_marked_count = 0;
-__attribute__((used)) volatile uint32_t g_arbiter_state_passthrough_count = 0;
-__attribute__((used)) volatile uint32_t g_accepted_processor_down_count = 0;
-__attribute__((used)) volatile uint32_t g_accepted_processor_publish_count = 0;
-__attribute__((used)) volatile uint32_t g_gesture_processor_suppressed_count = 0;
-__attribute__((used)) volatile uint32_t g_gesture_processor_entry_count = 0;
-__attribute__((used)) volatile uint32_t g_inner_gesture_type_last = 0;
-__attribute__((used)) volatile uint32_t g_inner_gesture_type_1_count = 0;
-__attribute__((used)) volatile uint32_t g_inner_gesture_type_2_count = 0;
-__attribute__((used)) volatile uint32_t g_outer_down_post_type_last = 0;
-__attribute__((used)) volatile uint32_t g_outer_down_post_type_0_count = 0;
-__attribute__((used)) volatile uint32_t g_outer_down_post_type_1_count = 0;
-__attribute__((used)) volatile uint32_t g_outer_down_post_type_2_count = 0;
-__attribute__((used)) volatile uint32_t g_outer_down_post_type_3_count = 0;
-// HyperTweak is the sole native owner of the upstream input pipeline.
-// Takeover remains gated by authenticated SystemUI readiness and exact DOWN identity.
-__attribute__((used)) volatile uint32_t g_stub_back_handler_count = 0;
-__attribute__((used)) volatile uint32_t g_stub_back_action_last = 0xffffffffu;
-__attribute__((used)) volatile uint32_t g_stub_back_down_count = 0;
-__attribute__((used)) volatile uint32_t g_stub_back_move_count = 0;
-__attribute__((used)) volatile uint32_t g_stub_back_up_count = 0;
-__attribute__((used)) volatile uint32_t g_stub_back_cancel_count = 0;
-__attribute__((used)) volatile uint32_t g_stub_back_edge_last = 0xffffffffu;
-__attribute__((used)) volatile uint32_t
-        g_gesture_processor_boundary_return_count = 0;
-__attribute__((used)) volatile uint32_t g_pilfer_hook_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_owned_stream_pilfer_suppressed_count = 0;
-__attribute__((used)) volatile uint32_t g_motion_down_capture_count = 0;
-__attribute__((used)) volatile uint32_t g_contextual_feature_hook_state = 0;
-__attribute__((used)) volatile uint32_t g_contextual_feature_query_count = 0;
-__attribute__((used)) volatile uint32_t g_contextual_feature_override_count = 0;
-__attribute__((used)) volatile uint32_t
+volatile uint32_t
         g_contextual_long_press_hook_state = 0;
-__attribute__((used)) volatile uint32_t
-        g_contextual_long_press_trigger_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_contextual_long_press_passthrough_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_contextual_search_invoke_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_contextual_search_invoke_last_result = 0;
-__attribute__((used)) volatile uint32_t
-        g_contextual_long_press_upward_cancel_count = 0;
 miui_home_contextual::MotionGate g_contextual_motion_gate;
 // Drawer visibility encoding: 0 unknown, 1 Home/not-all-apps, 2 ALL_APPS.
-__attribute__((used)) volatile uint32_t g_drawer_state_hook_state = 0;
-__attribute__((used)) volatile uint32_t g_overview_state_hook_state = 0;
+volatile uint32_t g_drawer_state_hook_state = 0;
+volatile uint32_t g_overview_state_hook_state = 0;
 // Home-surface encoding: 0 unknown, 1 inactive, 2 native Home child callback.
-// Keep the legacy editing readiness group and retirement counters as lifecycle keys.
-__attribute__((used)) volatile uint32_t g_editing_state_hook_state = 0;
-__attribute__((used)) volatile uint32_t g_editing_dart_repair_attempt_count = 0;
-__attribute__((used)) volatile uint32_t g_editing_dart_repair_success_count = 0;
-__attribute__((used)) volatile uint32_t g_editing_dart_repair_failure_count = 0;
-__attribute__((used)) volatile uint32_t g_editing_dart_repair_stage = 0;
-__attribute__((used)) volatile uint32_t g_overview_dart_repair_attempt_count = 0;
-__attribute__((used)) volatile uint32_t g_overview_dart_repair_success_count = 0;
-__attribute__((used)) volatile uint32_t g_overview_dart_repair_failure_count = 0;
-__attribute__((used)) volatile uint32_t g_overview_dart_repair_stage = 0;
+volatile uint32_t g_editing_state_hook_state = 0;
 // XiaoAi visibility encoding: 0 unknown, 1 hidden, 2 visible.
-__attribute__((used)) volatile uint32_t g_xiaoai_state_hook_state = 0;
-__attribute__((used)) volatile uint32_t g_xiaoai_state_observed = 0;
-__attribute__((used)) volatile uint32_t g_xiaoai_published_state = 0;
-__attribute__((used)) volatile int64_t g_xiaoai_published_generation = 0;
-__attribute__((used)) volatile uint32_t g_xiaoai_state_observe_count = 0;
-__attribute__((used)) volatile uint32_t g_xiaoai_state_publish_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_drawer_repair_attempt_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_drawer_repair_success_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_drawer_repair_failure_count = 0;
-__attribute__((used)) volatile uint32_t g_dart_drawer_repair_stage = 0;
-uint32_t g_xiaoai_state_publish_in_flight = 0;
-__attribute__((used)) volatile uint32_t g_business_repair_attempt_count = 0;
-__attribute__((used)) volatile uint32_t g_business_repair_success_count = 0;
-__attribute__((used)) volatile uint32_t g_business_repair_failure_count = 0;
-__attribute__((used)) volatile uint32_t g_business_repair_stage = 0;
-__attribute__((used)) volatile uint32_t g_runtime_status_query_count = 0;
-__attribute__((used)) volatile uint32_t g_runtime_status_response_count = 0;
-__attribute__((used)) volatile uint64_t g_runtime_status_last_nonce = 0;
-__attribute__((used)) volatile uint32_t g_runtime_status_last_state = 0;
+volatile uint32_t g_xiaoai_state_hook_state = 0;
+volatile uint32_t g_xiaoai_state_observed = 0;
 // Captured from the private Rust send_broadcast ABI (the Shared holder in x1).  The launcher no
 // longer publishes this singleton through a stable global, so retain the
 // live object observed on a legitimate native send and reuse it with the
 // existing strong-count guard.
-__attribute__((used)) void* g_last_broadcast_runtime = nullptr;
 extern "C" __attribute__((used, visibility("default")))
         void* g_original_broadcast_send = nullptr;
-// Runtime profile state is the numeric ResolveStage value. It is published
-// last, after the immutable offsets and candidate counts below.
-__attribute__((used)) volatile uint32_t g_dynamic_profile_state = 0;
-__attribute__((used)) volatile uint32_t g_dynamic_side_candidate_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_dynamic_runtime_confirmation_count = 0;
-__attribute__((used)) volatile uint32_t g_dynamic_rstring_candidate_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_dynamic_contextual_support_candidate_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_dynamic_contextual_invoke_candidate_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_dynamic_contextual_long_press_candidate_count = 0;
-__attribute__((used)) volatile uint32_t
-        g_dynamic_contextual_resolved = 0;
-__attribute__((used)) volatile uint32_t
+// Runtime profile state is the numeric ResolveStage value.
+volatile uint32_t g_dynamic_profile_state = 0;
+volatile uint32_t
         g_dynamic_xiaoai_candidate_count = 0;
-__attribute__((used)) volatile uint32_t g_dynamic_xiaoai_resolved = 0;
-__attribute__((used)) volatile uintptr_t g_dynamic_side_handler_offset = 0;
-__attribute__((used)) volatile uintptr_t g_dynamic_runtime_pointer_offset = 0;
-__attribute__((used)) volatile uintptr_t g_dynamic_runtime_state_offset = 0;
-__attribute__((used)) volatile uintptr_t g_dynamic_rstring_vtable_offset = 0;
-__attribute__((used)) volatile uintptr_t
-        g_dynamic_contextual_search_invoke_offset = 0;
-__attribute__((used)) volatile uintptr_t
-        g_dynamic_contextual_long_press_handler_offset = 0;
-__attribute__((used)) volatile uintptr_t
-        g_dynamic_xiaoai_bundle_bool_return_offset = 0;
-__attribute__((used)) volatile uint32_t g_launcher_input_slot_count = 0;
-__attribute__((used)) LauncherInputHookSlot
+LauncherInputHookSlot
         g_launcher_input_slots[kLauncherInputSlotCount]{};
 
 miui_home_dart_state::Publisher g_state_publications(
@@ -335,11 +207,6 @@ miui_home_dart_state::EventWorker g_state_worker(
      &g_dart_state_publish_failure_epoch, &g_dart_state_publish_pending,
      &g_dart_state_publish_dispatcher_state, &g_dart_state_publish_event_fd},
     PublishPendingDartStates);
-
-uint64_t NextHyosLifecycleSequence() {
-    return __atomic_add_fetch(&g_hyos_lifecycle_sequence, uint64_t{1},
-                              __ATOMIC_ACQ_REL);
-}
 
 void ResetDartStateOwnerForProcess(int32_t process_pid) {
     AtomicStore(&g_contextual_home_preference, uint32_t{0});
@@ -423,13 +290,6 @@ bool EnsureDartStateOwnerForCurrentProcess() {
     return true;
 }
 
-void RecordFirstLifecycleSequence(volatile uint64_t* target,
-                                  uint64_t sequence) {
-    uint64_t expected = 0u;
-    __atomic_compare_exchange_n(target, &expected, sequence, false,
-                                __ATOMIC_RELEASE, __ATOMIC_RELAXED);
-}
-
 void Log(int priority, const char* message) {
     __android_log_write(priority, kLogTag, message);
 }
@@ -448,17 +308,6 @@ float ReadMotionY(void* event) {
     MotionEventFloatFn get_y = reinterpret_cast<MotionEventFloatFn>(
             AtomicLoad(&g_motion_get_y));
     return get_y == nullptr ? raw_y : get_y(event);
-}
-
-void MarkLsposedLauncherSpecialized() {
-    if (__atomic_exchange_n(&g_hyos_launcher_specialized, uint32_t{1},
-                            __ATOMIC_ACQ_REL) != 0u) {
-        return;
-    }
-    __atomic_fetch_add(&g_hyos_specialize_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    RecordFirstLifecycleSequence(&g_hyos_specialize_sequence,
-                                 NextHyosLifecycleSequence());
 }
 
 const miui_home_profiles::LauncherProfile* ResolveLauncherProfile(
@@ -488,48 +337,8 @@ const miui_home_profiles::LauncherProfile* ResolveLauncherProfile(
                     miui_home_runtime_profile::ResolveSideBoundaryProfile(
                             base, app_entry_point,
                             &g_dynamic_profile_storage, &diagnostics);
-            __atomic_store_n(&g_dynamic_side_candidate_count,
-                    diagnostics.side_candidate_count, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_runtime_confirmation_count,
-                    diagnostics.runtime_confirmation_count,
-                    __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_rstring_candidate_count,
-                    diagnostics.rstring_candidate_count, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_contextual_support_candidate_count,
-                    diagnostics.contextual_support_candidate_count,
-                    __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_contextual_invoke_candidate_count,
-                    diagnostics.contextual_invoke_candidate_count,
-                    __ATOMIC_RELAXED);
-            __atomic_store_n(
-                    &g_dynamic_contextual_long_press_candidate_count,
-                    diagnostics.contextual_long_press_candidate_count,
-                    __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_contextual_resolved,
-                    diagnostics.contextual_resolved, __ATOMIC_RELAXED);
             __atomic_store_n(&g_dynamic_xiaoai_candidate_count,
                     diagnostics.xiaoai_candidate_count, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_xiaoai_resolved,
-                    diagnostics.xiaoai_resolved, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_side_handler_offset,
-                    diagnostics.side_handler_offset, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_runtime_pointer_offset,
-                    diagnostics.runtime_pointer_offset, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_runtime_state_offset,
-                    diagnostics.runtime_state_offset, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_rstring_vtable_offset,
-                    diagnostics.rstring_vtable_offset, __ATOMIC_RELAXED);
-            __atomic_store_n(&g_dynamic_contextual_search_invoke_offset,
-                    diagnostics.contextual_search_invoke_offset,
-                    __ATOMIC_RELAXED);
-            __atomic_store_n(
-                    &g_dynamic_contextual_long_press_handler_offset,
-                    diagnostics.contextual_long_press_handler_offset,
-                    __ATOMIC_RELAXED);
-            __atomic_store_n(
-                    &g_dynamic_xiaoai_bundle_bool_return_offset,
-                    diagnostics.xiaoai_bundle_bool_return_offset,
-                    __ATOMIC_RELAXED);
             __atomic_store_n(&g_dynamic_profile_state,
                     static_cast<uint32_t>(diagnostics.stage),
                     __ATOMIC_RELEASE);
@@ -575,9 +384,8 @@ const miui_home_profiles::LauncherProfile* CurrentLauncherProfile() {
     return AtomicLoad(&g_launcher_profile);
 }
 
-miui_home_runtime_profile::ResolutionStorage g_rule_broadcast_profile{};
+static miui_home_runtime_profile::ResolutionStorage g_rule_broadcast_profile{};
 uint32_t g_rule_broadcast_state = 0u;
-uint32_t g_rule_broadcast_installing = 0u;
 const miui_home_profiles::LauncherProfile* CurrentBroadcastProfile() {
     const auto* profile = CurrentLauncherProfile();
     if (profile != nullptr) return profile;
@@ -588,13 +396,7 @@ bool NeedsDartFeatureResolution(
         const miui_home_profiles::LauncherProfile* profile) {
     return profile != nullptr &&
             profile->business_topology ==
-                    miui_home_profiles::BusinessHookTopology::
-                            kSideBoundaryOnly &&
-            (StringsEqual(profile->id, "runtime-side-v1") ||
-             (
-            profile->drawer_state_handler_offset == 0u &&
-            profile->drawer_state_handler_prologue == nullptr &&
-            profile->drawer_state_handler_prologue_size == 0u));
+                    miui_home_profiles::BusinessHookTopology::kSideBoundaryOnly;
 }
 
 const miui_home_profiles::LauncherProfile* CurrentDartFeatureProfile() {
@@ -606,39 +408,9 @@ const miui_home_profiles::LauncherProfile* CurrentDartFeatureProfile() {
             ? launcher : nullptr;
 }
 
-
-
-
-
-
-void RecordLauncherLibraryObservation() {
-    const uint64_t sequence = NextHyosLifecycleSequence();
-    __atomic_fetch_add(&g_launcher_library_observed_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    if (__atomic_load_n(&g_hyos_launcher_specialized, __ATOMIC_ACQUIRE) != 0u) {
-        __atomic_fetch_add(&g_launcher_library_after_specialize_count,
-                           uint32_t{1}, __ATOMIC_RELAXED);
-    }
-    RecordFirstLifecycleSequence(&g_launcher_library_observed_sequence,
-                                 sequence);
-}
-
-void RecordLauncherEntryObservation() {
-    const uint64_t sequence = NextHyosLifecycleSequence();
-    __atomic_fetch_add(&g_launcher_entry_observed_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    if (__atomic_load_n(&g_hyos_launcher_specialized, __ATOMIC_ACQUIRE) != 0u) {
-        __atomic_fetch_add(&g_launcher_entry_after_specialize_count,
-                           uint32_t{1}, __ATOMIC_RELAXED);
-    }
-    RecordFirstLifecycleSequence(&g_launcher_entry_observed_sequence,
-                                 sequence);
-}
-
 void ObserveLauncherHandle(const char* filename, void* result) {
     if (result != nullptr && IsLauncherLibraryPath(filename) &&
             IsLauncherHookProcess()) {
-        RecordLauncherLibraryObservation();
         void* previous = AtomicLoad(&g_launcher_handle);
         AtomicStore(&g_launcher_handle, result);
         // A RTLD_NOLOAD lookup reports the same handle on every call. HYOS apps can
@@ -656,7 +428,6 @@ void ObserveLauncherSymbol(void* handle, const char* symbol, void* result) {
             strcmp(symbol, kLauncherEntrySymbol) == 0 &&
             __atomic_exchange_n(&g_entry_reported, uint32_t{1},
                                 __ATOMIC_ACQ_REL) == 0u) {
-        RecordLauncherEntryObservation();
         Log(ANDROID_LOG_INFO, "resolved MiuiHome app_entry_point");
     }
 }
@@ -832,11 +603,6 @@ extern "C" void HyperTweakSetContextualSearchLongPress(bool enabled) {
                         enabled ? 1 : 0);
 }
 
-extern "C" __attribute__((visibility("hidden")))
-void MiuiHomeHyosInputMonitorPilferImpl(void* monitor, uintptr_t return_pc) {
-    HandleInputMonitorPilfer(monitor, return_pc);
-}
-
 extern "C" __attribute__((visibility("default"), unused))
 NativeOnModuleLoaded native_init(const NativeAPIEntries* entries) {
     const bool backend_ready = InitializeLsposedHookBackend(entries);
@@ -877,7 +643,6 @@ NativeOnModuleLoaded native_init(const NativeAPIEntries* entries) {
                                 atfork_result);
         }
     }
-    MarkLsposedLauncherSpecialized();
     Log(ANDROID_LOG_INFO,
         "LSPosed native hook initialized in MiuiHome HYOS child");
     BackfillLoadedLibraries();

@@ -7,6 +7,26 @@
 
 namespace miui_home_hook::detail {
 
+using ContextualLongPressInputFn = void (*)(void*, uintptr_t, void*, void*);
+using MotionEventIndexedFloatFn = float (*)(void*, int32_t);
+using ContextualLongPressHandlerFn = void (*)(void*, uint32_t);
+using ContextualSearchInvokeFn = uint8_t (*)(uint32_t);
+using PackageManagerHasSystemFeatureFn = NativeResult (*)(
+        void*, const char*, size_t, uint32_t);
+constexpr int64_t kReturnHomeHandoffMaxAgeMs = 1500;
+// `contextual_search_enabled` is intentionally not read from the arbiter broadcast;
+// see ObserveArbiterStateIntent for why the launcher's switch is module-owned.
+constexpr char kPlatformContextualSearchFeature[] =
+        "android.software.contextualsearch";
+constexpr char kGoogleContextualSearchFeature[] =
+        "com.google.android.feature.CONTEXTUAL_SEARCH";
+static void* g_original_sf_anim_start = nullptr;
+static miui_home_runtime_profile::SfAnimStartLayout g_sf_anim_start_layout{};
+static uint32_t g_contextual_home_logged_count = 0;
+static miui_home_dart_profile::ResolutionStorage g_dart_profile_storage{};
+static miui_home_dart_profile::ResolutionDiagnostics
+        g_dart_profile_diagnostics{};
+
 namespace {
 
 // The last DOWN (by MotionEvent address) that ran rule maintenance on this input
@@ -61,17 +81,9 @@ void HookContextualLongPressInput(void* self, uintptr_t token, void* receiver,
     }
     original(self, token, receiver, event); // Preserve native acknowledgement and dispatch.
 }
-void HookContextualLongPressInput0(void* self, uintptr_t token, void* receiver, void* event) {
-    HookContextualLongPressInput(self, token, receiver, event, 0u);
-}
-void HookContextualLongPressInput1(void* self, uintptr_t token, void* receiver, void* event) {
-    HookContextualLongPressInput(self, token, receiver, event, 1u);
-}
-void HookContextualLongPressInput2(void* self, uintptr_t token, void* receiver, void* event) {
-    HookContextualLongPressInput(self, token, receiver, event, 2u);
-}
-void HookContextualLongPressInput3(void* self, uintptr_t token, void* receiver, void* event) {
-    HookContextualLongPressInput(self, token, receiver, event, 3u);
+template <uint32_t kSlot>
+void HookContextualLongPressInputSlot(void* self, uintptr_t token, void* receiver, void* event) {
+    HookContextualLongPressInput(self, token, receiver, event, kSlot);
 }
 bool InstallContextualLongPressInputForSlot(uint32_t index) {
     if (index >= kLauncherInputSlotCount) return false;
@@ -79,8 +91,8 @@ bool InstallContextualLongPressInputForSlot(uint32_t index) {
     if (AtomicLoad(&slot.contextual_input_entry) == 0u) return false;
     if (AtomicLoad(&slot.original_contextual_input) != nullptr) return true;
     constexpr ContextualLongPressInputFn hooks[kLauncherInputSlotCount] = {
-            HookContextualLongPressInput0, HookContextualLongPressInput1,
-            HookContextualLongPressInput2, HookContextualLongPressInput3,
+            HookContextualLongPressInputSlot<0>, HookContextualLongPressInputSlot<1>,
+            HookContextualLongPressInputSlot<2>, HookContextualLongPressInputSlot<3>,
     };
     return InstallInlineHook(reinterpret_cast<void*>(AtomicLoad(&slot.contextual_input_entry)),
             reinterpret_cast<void*>(hooks[index]), &slot.original_contextual_input) == kHookSuccess
@@ -117,44 +129,16 @@ NativeResult HookPackageManagerHasSystemFeatureForSlot(
             IsExactCallbackName(name, name_length,
                                 kGoogleContextualSearchFeature);
     if (!contextual_feature) return result;
-    __atomic_fetch_add(&g_contextual_feature_query_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
     if (AtomicLoad(&g_contextual_search_enabled) != 0u &&
             IsNativeSuccess(result) && result.bytes[1] == uint8_t{0}) {
         // HyperOS PackageManager_has_system_feature returns Result<bool> in
         // the 48-byte native wrapper: byte 0 is the Result tag and byte 1 is
         // the successful boolean. Preserve errors and already-true results.
         result.bytes[1] = uint8_t{1};
-        __atomic_fetch_add(&g_contextual_feature_override_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
     }
     return result;
 }
 
-NativeResult HookPackageManagerHasSystemFeature0(
-        void* package_manager, const char* name, size_t name_length,
-        uint32_t flags) {
-    return HookPackageManagerHasSystemFeatureForSlot(
-            package_manager, name, name_length, flags, 0u);
-}
-NativeResult HookPackageManagerHasSystemFeature1(
-        void* package_manager, const char* name, size_t name_length,
-        uint32_t flags) {
-    return HookPackageManagerHasSystemFeatureForSlot(
-            package_manager, name, name_length, flags, 1u);
-}
-NativeResult HookPackageManagerHasSystemFeature2(
-        void* package_manager, const char* name, size_t name_length,
-        uint32_t flags) {
-    return HookPackageManagerHasSystemFeatureForSlot(
-            package_manager, name, name_length, flags, 2u);
-}
-NativeResult HookPackageManagerHasSystemFeature3(
-        void* package_manager, const char* name, size_t name_length,
-        uint32_t flags) {
-    return HookPackageManagerHasSystemFeatureForSlot(
-            package_manager, name, name_length, flags, 3u);
-}
 
 uint64_t HookBundleGetBooleanForSlot(void* bundle, const char* key,
                                      size_t key_length,
@@ -182,28 +166,10 @@ uint64_t HookBundleGetBooleanForSlot(void* bundle, const char* key,
     // semantic visibility while preserving malformed/error results above.
     const uint32_t observed = ((result >> 8u) & uint64_t{1}) != 0u
             ? uint32_t{2} : uint32_t{1};
-    __atomic_fetch_add(&g_xiaoai_state_observe_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
     __atomic_store_n(&g_xiaoai_state_observed, observed, __ATOMIC_RELEASE);
     PublishXiaoAiStateForCurrentGeneration();
     return result;
 }
-
-#define DEFINE_XIAOAI_BOOLEAN_HOOK(index)                                  \
-    uint64_t HookBundleGetBoolean##index(                                  \
-            void* bundle, const char* key, size_t key_length) {            \
-        const uintptr_t return_pc = reinterpret_cast<uintptr_t>(           \
-                __builtin_extract_return_addr(__builtin_return_address(0))); \
-        return HookBundleGetBooleanForSlot(                                \
-                bundle, key, key_length, index##u, return_pc);             \
-    }
-
-DEFINE_XIAOAI_BOOLEAN_HOOK(0)
-DEFINE_XIAOAI_BOOLEAN_HOOK(1)
-DEFINE_XIAOAI_BOOLEAN_HOOK(2)
-DEFINE_XIAOAI_BOOLEAN_HOOK(3)
-
-#undef DEFINE_XIAOAI_BOOLEAN_HOOK
 
 const miui_home_profiles::LauncherProfile* ResolveDartFeatureProfile(
         void* dart_handle, bool retry_rejected) {
@@ -254,21 +220,6 @@ const miui_home_profiles::LauncherProfile* ResolveDartFeatureProfile(
             __ATOMIC_RELAXED);
     __atomic_store_n(&g_dart_editing_candidate_count,
             g_dart_profile_diagnostics.editing_candidate_count,
-            __ATOMIC_RELAXED);
-    __atomic_store_n(&g_dart_drawer_resolved_offset,
-            g_dart_profile_diagnostics.drawer_progress_end_offset,
-            __ATOMIC_RELAXED);
-    __atomic_store_n(&g_dart_transition_resolved_offset,
-            g_dart_profile_diagnostics.drawer_transition_complete_offset,
-            __ATOMIC_RELAXED);
-    __atomic_store_n(&g_dart_overview_enter_resolved_offset,
-            g_dart_profile_diagnostics.overview_enter_offset,
-            __ATOMIC_RELAXED);
-    __atomic_store_n(&g_dart_overview_exit_resolved_offset,
-            g_dart_profile_diagnostics.overview_exit_offset,
-            __ATOMIC_RELAXED);
-    __atomic_store_n(&g_dart_editing_resolved_offset,
-            g_dart_profile_diagnostics.editing_query_offset,
             __ATOMIC_RELAXED);
     if (!resolved) {
         __atomic_store_n(
@@ -360,19 +311,6 @@ void* HookLauncherDlopenForSlot(
     return result;
 }
 
-void* HookLauncherDlopen0(const char* filename, int flags) {
-    return HookLauncherDlopenForSlot(filename, flags, 0u);
-}
-void* HookLauncherDlopen1(const char* filename, int flags) {
-    return HookLauncherDlopenForSlot(filename, flags, 1u);
-}
-void* HookLauncherDlopen2(const char* filename, int flags) {
-    return HookLauncherDlopenForSlot(filename, flags, 2u);
-}
-void* HookLauncherDlopen3(const char* filename, int flags) {
-    return HookLauncherDlopenForSlot(filename, flags, 3u);
-}
-
 void MaintainLauncherHooksOnActionDown(uint32_t slot_index) {
     hypertweak::native::RequestNativeRulePreparation();
     RepairBusinessHooksIfRemapped(slot_index);
@@ -436,18 +374,12 @@ int32_t HookMotionGetActionForSlot(void* event, uint32_t slot_index,
             AtomicLoad(&target));
     if (original == nullptr) return -1;
     const int32_t action = original(event);
-    RecordLastMotionEvent(event);
     if ((action & 0xff) == 0) {
         const uintptr_t down_identity = reinterpret_cast<uintptr_t>(event);
         if (g_last_dart_maintenance_down != down_identity) {
             g_last_dart_maintenance_down = down_identity;
             MaintainLauncherHooksOnActionDown(slot_index);
         }
-        // Dart observers only store epoch-bound atomics and wake the sleeping
-        // dispatcher. Do not publish from a MotionEvent getter: its native
-        // caller can still be an active Flutter/Rust 1.ui frame.
-        __atomic_fetch_add(&g_motion_down_capture_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
     } else {
         g_last_dart_maintenance_down = 0u;
     }
@@ -455,33 +387,8 @@ int32_t HookMotionGetActionForSlot(void* event, uint32_t slot_index,
     return action;
 }
 
-int32_t HookMotionGetAction0(void* event) {
-    return HookMotionGetActionForSlot(event, 0u, false);
-}
-int32_t HookMotionGetAction1(void* event) {
-    return HookMotionGetActionForSlot(event, 1u, false);
-}
-int32_t HookMotionGetAction2(void* event) {
-    return HookMotionGetActionForSlot(event, 2u, false);
-}
-int32_t HookMotionGetAction3(void* event) {
-    return HookMotionGetActionForSlot(event, 3u, false);
-}
-int32_t HookMotionGetActionMasked0(void* event) {
-    return HookMotionGetActionForSlot(event, 0u, true);
-}
-int32_t HookMotionGetActionMasked1(void* event) {
-    return HookMotionGetActionForSlot(event, 1u, true);
-}
-int32_t HookMotionGetActionMasked2(void* event) {
-    return HookMotionGetActionForSlot(event, 2u, true);
-}
-int32_t HookMotionGetActionMasked3(void* event) {
-    return HookMotionGetActionForSlot(event, 3u, true);
-}
 
 void HookContextualLongPressHandler(void* closure, uint32_t trigger_mode) {
-    __atomic_fetch_add(&g_contextual_long_press_trigger_count, uint32_t{1}, __ATOMIC_RELAXED);
     const auto original = reinterpret_cast<ContextualLongPressHandlerFn>(
             AtomicLoad(&g_original_contextual_long_press_handler));
     const auto invoke = reinterpret_cast<ContextualSearchInvokeFn>(AtomicLoad(&g_contextual_search_invoke));
@@ -496,7 +403,6 @@ void HookContextualLongPressHandler(void* closure, uint32_t trigger_mode) {
     if (AtomicLoad(&g_contextual_search_enabled) == 0u || invoke == nullptr || !observer_ready
             || original == nullptr || trigger_mode > 1u || closure == nullptr
             || AtomicLoad(reinterpret_cast<void**>(closure)) == nullptr) {
-        __atomic_fetch_add(&g_contextual_long_press_passthrough_count, uint32_t{1}, __ATOMIC_RELAXED);
         if (original != nullptr) original(closure, trigger_mode);
         return;
     }
@@ -514,12 +420,9 @@ void HookContextualLongPressHandler(void* closure, uint32_t trigger_mode) {
             motion.valid ? 1u : 0u, motion.cancelled ? 1u : 0u, motion.action,
             motion.down_time, static_cast<double>(motion.down_y), static_cast<double>(motion.y));
     if (!allowed) {
-        __atomic_fetch_add(&g_contextual_long_press_upward_cancel_count, uint32_t{1}, __ATOMIC_RELAXED);
         return;
     }
     const uint8_t result = invoke(uint32_t{1});
-    __atomic_fetch_add(&g_contextual_search_invoke_count, uint32_t{1}, __ATOMIC_RELAXED);
-    __atomic_store_n(&g_contextual_search_invoke_last_result, static_cast<uint32_t>(result), __ATOMIC_RELEASE);
     __android_log_print(ANDROID_LOG_INFO, kLogTag,
             "native contextual-search terminal invoked result=%u", static_cast<unsigned int>(result));
     if (result != 0u && !SendNativeBroadcast("com.takekazex.hypertweak.backgesture.action.CONTEXTUAL_SEARCH_TRIGGERED", nullptr))
@@ -670,5 +573,46 @@ bool InstallContextualSearchLongPressHook(
         "installed exact native contextual-search long-press route");
     return true;
 }
+
+// One trampoline per slot: each launcher image gets its own PLT/inline targets,
+// and the host calls them only through these pointers.
+template <uint32_t kSlot>
+int32_t HookMotionGetActionSlot(void* event) {
+    return HookMotionGetActionForSlot(event, kSlot, false);
+}
+
+template <uint32_t kSlot>
+int32_t HookMotionGetActionMaskedSlot(void* event) {
+    return HookMotionGetActionForSlot(event, kSlot, true);
+}
+
+template <uint32_t kSlot>
+NativeResult HookPackageManagerHasSystemFeatureSlot(
+        void* package_manager, const char* name, size_t name_length, uint32_t flags) {
+    return HookPackageManagerHasSystemFeatureForSlot(
+            package_manager, name, name_length, flags, kSlot);
+}
+
+template <uint32_t kSlot>
+uint64_t HookBundleGetBooleanSlot(void* bundle, const char* key, size_t key_length) {
+    const uintptr_t return_pc = reinterpret_cast<uintptr_t>(
+            __builtin_extract_return_addr(__builtin_return_address(0)));
+    return HookBundleGetBooleanForSlot(bundle, key, key_length, kSlot, return_pc);
+}
+
+template <uint32_t kSlot>
+void* HookLauncherDlopenSlot(const char* filename, int flags) {
+    return HookLauncherDlopenForSlot(filename, flags, kSlot);
+}
+
+template <uint32_t kSlot>
+constexpr LauncherInputSlotHooks SlotHooks() {
+    return {HookMotionGetActionSlot<kSlot>, HookMotionGetActionMaskedSlot<kSlot>,
+            HookPackageManagerHasSystemFeatureSlot<kSlot>, HookBundleGetBooleanSlot<kSlot>,
+            HookLauncherDlopenSlot<kSlot>};
+}
+
+const LauncherInputSlotHooks kLauncherInputSlotHooks[kLauncherInputSlotCount] = {
+        SlotHooks<0>(), SlotHooks<1>(), SlotHooks<2>(), SlotHooks<3>()};
 
 }  // namespace miui_home_hook::detail

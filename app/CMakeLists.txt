@@ -114,7 +114,6 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/transport/broadcast_send_capture_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/dart_state_hooks.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/contextual_home_action_hook.S"
-    "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/input_monitor_pilfer_hook.S"
 )
 
 target_include_directories(${HYPERTWEAK_NATIVE_TARGET} PRIVATE

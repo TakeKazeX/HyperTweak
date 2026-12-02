@@ -7,6 +7,10 @@
 
 namespace miui_home_hook::detail {
 
+static void* g_original_motion_get_action = nullptr;
+static volatile uint32_t g_contextual_feature_hook_state = 0;
+static volatile uint32_t g_launcher_input_slot_count = 0;
+
 bool InstallLauncherInputHooksForProfile(void* app_entry_point) {
     uint8_t* base = nullptr;
     const auto* profile = ResolveLauncherProfile(app_entry_point, &base);
@@ -22,47 +26,19 @@ bool InstallLauncherInputHooksForProfile(void* app_entry_point) {
             &g_launcher_input_slot_count, uint32_t{1}, __ATOMIC_ACQ_REL);
     if (index >= kLauncherInputSlotCount) return false;
 
-    using MotionHookFn = int32_t (*)(void*);
-    constexpr MotionHookFn kActionHooks[kLauncherInputSlotCount] = {
-            HookMotionGetAction0, HookMotionGetAction1,
-            HookMotionGetAction2, HookMotionGetAction3,
-    };
-    constexpr MotionHookFn kActionMaskedHooks[kLauncherInputSlotCount] = {
-            HookMotionGetActionMasked0, HookMotionGetActionMasked1,
-            HookMotionGetActionMasked2, HookMotionGetActionMasked3,
-    };
-    using FeatureHookFn = NativeResult (*)(void*, const char*, size_t, uint32_t);
-    constexpr FeatureHookFn kContextualFeatureHooks[kLauncherInputSlotCount] = {
-            HookPackageManagerHasSystemFeature0,
-            HookPackageManagerHasSystemFeature1,
-            HookPackageManagerHasSystemFeature2,
-            HookPackageManagerHasSystemFeature3,
-    };
-    constexpr BundleGetBoolFn kXiaoAiBooleanHooks[kLauncherInputSlotCount] = {
-            HookBundleGetBoolean0, HookBundleGetBoolean1,
-            HookBundleGetBoolean2, HookBundleGetBoolean3,
-    };
-    constexpr DlopenFn kLauncherDlopenHooks[kLauncherInputSlotCount] = {
-            HookLauncherDlopen0, HookLauncherDlopen1,
-            HookLauncherDlopen2, HookLauncherDlopen3,
-    };
+    const LauncherInputSlotHooks& hooks = kLauncherInputSlotHooks[index];
     LauncherInputHookSlot& slot = g_launcher_input_slots[index];
     AtomicStore(&slot.base, reinterpret_cast<uintptr_t>(base));
     AtomicStore(&slot.profile, profile);
     AtomicStore(&slot.state, uint32_t{1});
     if (InstallPltHook(base, "input_MotionEvent_getAction",
-                      reinterpret_cast<void*>(kActionHooks[index]),
+                      reinterpret_cast<void*>(hooks.action),
                       &slot.original_action) != kHookSuccess ||
             slot.original_action == nullptr ||
             InstallPltHook(base, "input_MotionEvent_getActionMasked",
-                          reinterpret_cast<void*>(kActionMaskedHooks[index]),
+                          reinterpret_cast<void*>(hooks.action_masked),
                           &slot.original_action_masked) != kHookSuccess ||
-            slot.original_action_masked == nullptr ||
-            InstallPltHook(base, "input_InputMonitor_pilferPointers",
-                          reinterpret_cast<void*>(
-                                  MiuiHomeHyosInputMonitorPilferHook),
-                          &slot.original_pilfer) != kHookSuccess ||
-            slot.original_pilfer == nullptr) {
+            slot.original_action_masked == nullptr) {
         AtomicStore(&slot.state, uint32_t{6});
         return false;
     }
@@ -72,10 +48,6 @@ bool InstallLauncherInputHooksForProfile(void* app_entry_point) {
     if (AtomicLoad(&g_original_motion_get_action_masked) == nullptr) {
         AtomicStore(&g_original_motion_get_action_masked,
                     slot.original_action_masked);
-    }
-    if (AtomicLoad(&g_original_input_monitor_pilfer) == nullptr) {
-        AtomicStore(&g_original_input_monitor_pilfer,
-                    slot.original_pilfer);
     }
     uintptr_t contextual_input_entry = 0u;
     bool contextual_input_ready = false;
@@ -94,7 +66,7 @@ bool InstallLauncherInputHooksForProfile(void* app_entry_point) {
                          __ATOMIC_RELEASE);
         if (InstallPltHook(base, "dlopen",
                            reinterpret_cast<void*>(
-                                   kLauncherDlopenHooks[index]),
+                                   hooks.dlopen),
                            &slot.original_dlopen) != kHookSuccess ||
                 slot.original_dlopen == nullptr) {
             __atomic_store_n(&g_dart_loader_hook_state, uint32_t{6},
@@ -111,7 +83,7 @@ bool InstallLauncherInputHooksForProfile(void* app_entry_point) {
     }
     AtomicStore(&slot.contextual_search_state, uint32_t{1});
     if (InstallPltHook(base, "PackageManager_has_system_feature",
-                      reinterpret_cast<void*>(kContextualFeatureHooks[index]),
+                      reinterpret_cast<void*>(hooks.has_system_feature),
                       &slot.original_has_system_feature) == kHookSuccess &&
             slot.original_has_system_feature != nullptr) {
         AtomicStore(&slot.contextual_search_state, uint32_t{3});
@@ -132,7 +104,7 @@ bool InstallLauncherInputHooksForProfile(void* app_entry_point) {
         AtomicStore(&slot.xiaoai_state, uint32_t{1});
         if (InstallPltHook(base, "Bundle_get_boolean",
                           reinterpret_cast<void*>(
-                                  kXiaoAiBooleanHooks[index]),
+                                  hooks.bundle_get_boolean),
                           &slot.original_bundle_get_boolean) == kHookSuccess &&
                 slot.original_bundle_get_boolean != nullptr) {
             AtomicStore(&slot.xiaoai_state, uint32_t{3});
@@ -172,20 +144,10 @@ bool InstallClaimedBusinessHooksForProfile(void* app_entry_point, bool repair) {
             base, profile->side_handler_offset,
             profile->side_handler_prologue,
             profile->side_handler_prologue_size);
-    const bool legacy_matches =
-            profile->business_topology !=
-                    miui_home_profiles::BusinessHookTopology::kLegacyThreeStage ||
-            (MatchesCode(base, profile->pointer_handler_offset,
-                         profile->pointer_handler_prologue,
-                         profile->pointer_handler_prologue_size) &&
-             MatchesCode(base, profile->touch_processor_offset,
-                         profile->touch_processor_prologue,
-                         profile->touch_processor_prologue_size));
     __android_log_print(ANDROID_LOG_INFO, kLogTag,
-            "launcher profile fingerprints: id=%s side=0x%zx match=%d legacy=%d",
-            profile->id, profile->side_handler_offset,
-            side_matches ? 1 : 0, legacy_matches ? 1 : 0);
-    if (!side_matches || !legacy_matches) {
+            "launcher profile fingerprints: id=%s side=0x%zx match=%d",
+            profile->id, profile->side_handler_offset, side_matches ? 1 : 0);
+    if (!side_matches) {
         AtomicStore(&g_business_hook_state, uint32_t{5});
         Log(ANDROID_LOG_ERROR,
             "business probe rejected profile hook fingerprints");
@@ -220,8 +182,7 @@ bool InstallClaimedBusinessHooksForProfile(void* app_entry_point, bool repair) {
             (AtomicLoad(&g_motion_get_raw_y) == nullptr &&
                     AtomicLoad(&g_motion_get_y) == nullptr) ||
             AtomicLoad(&g_original_motion_get_action) == nullptr ||
-            AtomicLoad(&g_original_motion_get_action_masked) == nullptr ||
-            AtomicLoad(&g_original_input_monitor_pilfer) == nullptr) {
+            AtomicLoad(&g_original_motion_get_action_masked) == nullptr) {
         AtomicStore(&g_business_hook_state, uint32_t{6});
         Log(ANDROID_LOG_ERROR,
             "business probe MotionEvent identity hook failed");
@@ -238,29 +199,6 @@ bool InstallClaimedBusinessHooksForProfile(void* app_entry_point, bool repair) {
         AtomicStore(&g_business_hook_state, uint32_t{6});
         Log(ANDROID_LOG_ERROR, "GestureStub Back handler hook failed");
         return false;
-    }
-    if (profile->business_topology ==
-            miui_home_profiles::BusinessHookTopology::kLegacyThreeStage) {
-        // 4371 still has the two transparent diagnostic stages around the
-        // side-only boundary. They never claim a stream themselves.
-        if (InstallInlineHook(
-                    base + profile->touch_processor_offset,
-                    reinterpret_cast<void*>(HookGestureBackTouchProcessor),
-                    &g_original_gesture_back_touch_processor) != kHookSuccess ||
-                AtomicLoad(&g_original_gesture_back_touch_processor) == nullptr) {
-            AtomicStore(&g_business_hook_state, uint32_t{6});
-            Log(ANDROID_LOG_ERROR, "inner processor business hook failed");
-            return false;
-        }
-        if (InstallInlineHook(
-                    base + profile->pointer_handler_offset,
-                    reinterpret_cast<void*>(HookGestureStubPointerHandler),
-                    &g_original_gesture_stub_pointer_handler) != kHookSuccess ||
-                AtomicLoad(&g_original_gesture_stub_pointer_handler) == nullptr) {
-            AtomicStore(&g_business_hook_state, uint32_t{6});
-            Log(ANDROID_LOG_ERROR, "accepted-DOWN outer handler hook failed");
-            return false;
-        }
     }
     if (!InstallContextualSearchLongPressHook(base, profile)) {
         // Contextual Search is an optional terminal route. Its exact profile
@@ -292,12 +230,8 @@ bool InstallClaimedBusinessHooksForProfile(void* app_entry_point, bool repair) {
     }
     AtomicStore(&g_business_hook_state, uint32_t{3});
     __android_log_print(ANDROID_LOG_INFO, kLogTag,
-            "%s profile %s with %s business hook",
-            profile->id, repair ? "repaired" : "installed",
-            profile->business_topology ==
-                    miui_home_profiles::BusinessHookTopology::kLegacyThreeStage
-                    ? "legacy diagnostics + side boundary"
-                    : "side boundary only");
+            "%s profile %s with side boundary only business hook",
+            profile->id, repair ? "repaired" : "installed");
     TryInstallArbiterBridge();
     return true;
 }
@@ -323,14 +257,6 @@ void RepairBusinessHooksIfRemapped(uint32_t slot_index) {
             &g_launcher_input_slots[slot_index].profile);
     if (base == nullptr || base != g_launcher_base || profile == nullptr ||
             profile != CurrentLauncherProfile()) return;
-    const bool outer_original = MatchesCode(
-            base, profile->pointer_handler_offset,
-            profile->pointer_handler_prologue,
-            profile->pointer_handler_prologue_size);
-    const bool inner_original = MatchesCode(
-            base, profile->touch_processor_offset,
-            profile->touch_processor_prologue,
-            profile->touch_processor_prologue_size);
     const bool stub_back_handler_original = MatchesCode(
             base, profile->side_handler_offset,
             profile->side_handler_prologue,
@@ -343,92 +269,36 @@ void RepairBusinessHooksIfRemapped(uint32_t slot_index) {
                     base, profile->contextual_long_press_handler_offset,
                     profile->contextual_long_press_handler_prologue,
                     profile->contextual_long_press_handler_prologue_size);
-    const bool drawer_hook_expected =
-            AtomicLoad(&g_drawer_state_hook_state) == uint32_t{3} &&
-            AtomicLoad(&g_original_drawer_state_handler) != nullptr &&
-            profile->drawer_state_handler_offset != 0u;
-    const bool drawer_handler_original = drawer_hook_expected &&
-            MatchesCode(base, profile->drawer_state_handler_offset,
-                        profile->drawer_state_handler_prologue,
-                        profile->drawer_state_handler_prologue_size);
-    const bool legacy = profile->business_topology ==
-            miui_home_profiles::BusinessHookTopology::kLegacyThreeStage;
-    if (!stub_back_handler_original &&
-            (!legacy || (!outer_original && !inner_original)) &&
-            !contextual_handler_original && !drawer_handler_original) {
-        return;
-    }
-    if (legacy && (outer_original != inner_original ||
-            outer_original != stub_back_handler_original)) {
-        __atomic_store_n(&g_business_repair_stage, uint32_t{6},
-                         __ATOMIC_RELEASE);
-        __atomic_fetch_add(&g_business_repair_failure_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
-        Log(ANDROID_LOG_ERROR,
-            "refusing inconsistent one-sided Launcher business hook repair");
-        return;
-    }
+    if (!stub_back_handler_original && !contextual_handler_original) return;
     uint32_t expected_state = 3u;
     if (!__atomic_compare_exchange_n(&g_business_hook_state, &expected_state,
                                      uint32_t{1}, false,
                                      __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
         return;
     }
-    __atomic_fetch_add(&g_business_repair_attempt_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    __atomic_store_n(&g_business_repair_stage, uint32_t{1}, __ATOMIC_RELEASE);
     const int stub_back_handler_unhook = RemoveInlineHook(
             base + profile->side_handler_offset);
-    const int inner_unhook = legacy ? RemoveInlineHook(
-            base + profile->touch_processor_offset) : kHookSuccess;
-    const int outer_unhook = legacy ? RemoveInlineHook(
-            base + profile->pointer_handler_offset) : kHookSuccess;
     const int contextual_unhook = contextual_hook_expected
             ? RemoveInlineHook(
                     base + profile->contextual_long_press_handler_offset)
             : kHookSuccess;
-    const int drawer_unhook = drawer_hook_expected
-            ? RemoveInlineHook(base + profile->drawer_state_handler_offset)
-            : kHookSuccess;
-    if (stub_back_handler_unhook != kHookSuccess || inner_unhook != kHookSuccess ||
-            outer_unhook != kHookSuccess || contextual_unhook != kHookSuccess ||
-            drawer_unhook != kHookSuccess) {
-        __atomic_store_n(&g_business_repair_stage, uint32_t{4},
-                         __ATOMIC_RELEASE);
+    if (stub_back_handler_unhook != kHookSuccess ||
+            contextual_unhook != kHookSuccess) {
         AtomicStore(&g_business_hook_state, uint32_t{7});
-        __atomic_fetch_add(&g_business_repair_failure_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
         Log(ANDROID_LOG_ERROR,
             "failed to unregister stale Launcher business hooks");
         return;
     }
-    __atomic_store_n(&g_business_repair_stage, uint32_t{2}, __ATOMIC_RELEASE);
-    AtomicStore(&g_original_gesture_back_touch_processor,
-                static_cast<void*>(nullptr));
     AtomicStore(&g_original_gesture_stub_back_handler,
-                static_cast<void*>(nullptr));
-    AtomicStore(&g_original_gesture_stub_pointer_handler,
                 static_cast<void*>(nullptr));
     AtomicStore(&g_original_contextual_long_press_handler,
                 static_cast<void*>(nullptr));
     AtomicStore(&g_contextual_search_invoke, static_cast<void*>(nullptr));
-    AtomicStore(&g_original_drawer_state_handler, static_cast<void*>(nullptr));
     if (profile->contextual_long_press_handler_offset != 0u) {
         __atomic_store_n(&g_contextual_long_press_hook_state, uint32_t{0},
                          __ATOMIC_RELEASE);
     }
-    if (profile->drawer_state_handler_offset != 0u) {
-        __atomic_store_n(&g_drawer_state_hook_state, uint32_t{0},
-                         __ATOMIC_RELEASE);
-    }
-    const bool repaired = InstallClaimedBusinessHooksForProfile(
-            base + profile->entry_offset, true);
-    __atomic_store_n(&g_business_repair_stage,
-                     repaired ? uint32_t{3} : uint32_t{5},
-                     __ATOMIC_RELEASE);
-    __atomic_fetch_add(repaired ? &g_business_repair_success_count
-                               : &g_business_repair_failure_count,
-                       uint32_t{1}, __ATOMIC_RELAXED);
+    InstallClaimedBusinessHooksForProfile(base + profile->entry_offset, true);
 }
 
 }  // namespace miui_home_hook::detail

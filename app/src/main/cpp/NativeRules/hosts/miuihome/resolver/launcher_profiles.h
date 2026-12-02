@@ -5,8 +5,11 @@
 
 namespace miui_home_profiles {
 
+// The runtime-resolved launcher profile (and the Dart feature profile copied from
+// it) carries the side-boundary business hook. The zero-initialized
+// broadcast-only profile reads as kNone.
 enum class BusinessHookTopology : uint8_t {
-    kLegacyThreeStage,
+    kNone,
     kSideBoundaryOnly,
 };
 
@@ -29,18 +32,6 @@ struct LauncherProfile {
     const uint8_t* side_handler_prologue;
     size_t side_handler_prologue_size;
     uintptr_t side_edge_field_offset;
-
-    uintptr_t pointer_handler_offset;
-    const uint8_t* pointer_handler_prologue;
-    size_t pointer_handler_prologue_size;
-    uintptr_t touch_processor_offset;
-    const uint8_t* touch_processor_prologue;
-    size_t touch_processor_prologue_size;
-    uintptr_t gesture_type_field_offset;
-
-    uintptr_t drawer_state_handler_offset;
-    const uint8_t* drawer_state_handler_prologue;
-    size_t drawer_state_handler_prologue_size;
 
     uintptr_t dart_snapshot_instructions_offset;
     uintptr_t dart_snapshot_build_id_offset;
@@ -78,15 +69,9 @@ struct LauncherProfile {
     // not a version/profile offset supplied by the manifest.
     uintptr_t xiaoai_bundle_bool_return_offset;
 
-    uintptr_t accepted_pilfer_return_offset;
-    uintptr_t home_pilfer_return_offset;
-    const uint8_t* accepted_pilfer_caller;
-    size_t accepted_pilfer_caller_size;
-
     uintptr_t rstring_vtable_offset;
     uintptr_t runtime_pointer_offset;
     uintptr_t runtime_state_offset;
-    uint32_t runtime_ready_value;
 
     // Dynamically resolved Dart AOT observation sites. These point to exact
     // four-instruction return epilogues; no Dart function entry is replaced.

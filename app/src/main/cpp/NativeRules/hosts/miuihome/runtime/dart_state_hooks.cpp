@@ -5,7 +5,21 @@
 // miui_home_hook_internal.h.
 #include "miui_home_hook_internal.h"
 
+#include <initializer_list>
+
 namespace miui_home_hook::detail {
+
+constexpr uint32_t kDartOverviewEnterRemapped = uint32_t{1} << 1u;
+constexpr uint32_t kDartOverviewExitRemapped = uint32_t{1} << 2u;
+static uint8_t* g_dart_app_base = nullptr;
+static uint32_t g_dart_drawer_install_in_flight = 0;
+static uint32_t g_dart_overview_install_in_flight = 0;
+static uint32_t g_dart_editing_install_in_flight = 0;
+static uint32_t g_contextual_home_hook_state = 0;
+static uint8_t* g_contextual_home_base = nullptr;
+static miui_home_dart_profile::ContextualActionSite g_contextual_home_site{};
+static uint8_t g_contextual_home_patched[16]{};
+static void* g_contextual_home_original = nullptr;
 
 constexpr uint32_t kDartReturnX22Epilogue[] = {
         0xaa1603e0u, 0xaa1d03efu, 0xa8c179fdu, 0xd65f03c0u};
@@ -481,42 +495,38 @@ bool RetireDartEpilogue(uint8_t* dart_base, uintptr_t offset) {
             RemoveInlineHook(dart_base + offset) == kHookSuccess;
 }
 
+// Starts repairing a remapped Dart state hook: claims the installed state (3 -> 0)
+// and retires every epilogue site, or marks the hook failed (6). On success the
+// caller clears its saved originals and reinstalls through `dart_handle`.
+bool BeginDartStateHookRepair(volatile uint32_t* hook_state,
+                              std::initializer_list<uintptr_t> sites,
+                              void** dart_handle) {
+    auto* dart_base = static_cast<uint8_t*>(AtomicLoad(&g_dart_app_base));
+    *dart_handle = AtomicLoad(&g_dart_app_handle);
+    uint32_t expected = 3u;
+    bool retired = dart_base != nullptr && *dart_handle != nullptr &&
+            __atomic_compare_exchange_n(hook_state, &expected, uint32_t{0},
+                                        false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    for (uintptr_t site : sites) retired = retired && RetireDartEpilogue(dart_base, site);
+    if (!retired) AtomicStore(hook_state, uint32_t{6});
+    return retired;
+}
+
 void RepairDartDrawerStateHookIfRemapped(
         const miui_home_profiles::LauncherProfile* profile,
         bool remap_detected) {
+    void* dart_handle = nullptr;
     if (!remap_detected || profile == nullptr ||
-            AtomicLoad(&g_drawer_state_hook_state) != uint32_t{3}) {
-        return;
-    }
-    auto* dart_base = static_cast<uint8_t*>(AtomicLoad(&g_dart_app_base));
-    void* dart_handle = AtomicLoad(&g_dart_app_handle);
-    __atomic_fetch_add(&g_dart_drawer_repair_attempt_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    AtomicStore(&g_dart_drawer_repair_stage, uint32_t{2});
-    uint32_t expected = 3u;
-    if (dart_base == nullptr || dart_handle == nullptr ||
-            !__atomic_compare_exchange_n(
-                    &g_drawer_state_hook_state, &expected, uint32_t{0},
-                    false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE) ||
-            !RetireDartEpilogue(
-                    dart_base,
-                    profile->dart_drawer_transition_epilogue_offset)) {
-        AtomicStore(&g_drawer_state_hook_state, uint32_t{6});
-        AtomicStore(&g_dart_drawer_repair_stage, uint32_t{5});
-        __atomic_fetch_add(&g_dart_drawer_repair_failure_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
+            AtomicLoad(&g_drawer_state_hook_state) != uint32_t{3} ||
+            !BeginDartStateHookRepair(&g_drawer_state_hook_state,
+                                      {profile->dart_drawer_transition_epilogue_offset},
+                                      &dart_handle)) {
         return;
     }
     AtomicStore(&miui_home_hyos_dart_drawer_epilogue_original,
                 static_cast<void*>(nullptr));
     const bool installed =
             TryInstallDartDrawerStateHook(dart_handle, profile);
-    AtomicStore(&g_dart_drawer_repair_stage,
-                installed ? uint32_t{3} : uint32_t{6});
-    __atomic_fetch_add(
-            installed ? &g_dart_drawer_repair_success_count
-                      : &g_dart_drawer_repair_failure_count,
-            uint32_t{1}, __ATOMIC_RELAXED);
     Log(installed ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR,
         installed ? "repaired remapped Dart ALL_APPS epilogue"
                   : "failed to repair remapped Dart ALL_APPS epilogue");
@@ -525,43 +535,19 @@ void RepairDartDrawerStateHookIfRemapped(
 void RepairDartEditingStateHookIfRemapped(
         const miui_home_profiles::LauncherProfile* profile,
         bool remap_detected) {
+    void* dart_handle = nullptr;
     if (!remap_detected || profile == nullptr ||
-            AtomicLoad(&g_editing_state_hook_state) != uint32_t{3}) {
-        return;
-    }
-    auto* dart_base = static_cast<uint8_t*>(AtomicLoad(&g_dart_app_base));
-    void* dart_handle = AtomicLoad(&g_dart_app_handle);
-    __atomic_fetch_add(&g_editing_dart_repair_attempt_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    AtomicStore(&g_editing_dart_repair_stage, uint32_t{2});
-    uint32_t expected = 3u;
-    bool retired = dart_base != nullptr && dart_handle != nullptr &&
-            __atomic_compare_exchange_n(
-                    &g_editing_state_hook_state, &expected, uint32_t{0},
-                    false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
-    const uintptr_t sites[] = {
-            profile->dart_home_surface_inactive_epilogue_offset,
-            profile->dart_home_surface_published_epilogue_offset};
-    for (uintptr_t site : sites) {
-        retired = retired && RetireDartEpilogue(dart_base, site);
-    }
-    if (!retired) {
-        AtomicStore(&g_editing_state_hook_state, uint32_t{6});
-        AtomicStore(&g_editing_dart_repair_stage, uint32_t{5});
-        __atomic_fetch_add(&g_editing_dart_repair_failure_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
+            AtomicLoad(&g_editing_state_hook_state) != uint32_t{3} ||
+            !BeginDartStateHookRepair(&g_editing_state_hook_state,
+                                      {profile->dart_home_surface_inactive_epilogue_offset,
+                                       profile->dart_home_surface_published_epilogue_offset},
+                                      &dart_handle)) {
         return;
     }
     memset(miui_home_hyos_dart_editing_epilogue_original, 0,
            sizeof(miui_home_hyos_dart_editing_epilogue_original));
     const bool installed =
             TryInstallDartEditingStateHook(dart_handle, profile);
-    AtomicStore(&g_editing_dart_repair_stage,
-                installed ? uint32_t{3} : uint32_t{6});
-    __atomic_fetch_add(
-            installed ? &g_editing_dart_repair_success_count
-                      : &g_editing_dart_repair_failure_count,
-            uint32_t{1}, __ATOMIC_RELAXED);
     Log(installed ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR,
         installed ? "repaired remapped Dart Home-surface epilogues"
                   : "failed to repair remapped Dart Home-surface epilogues");
@@ -572,31 +558,13 @@ void RepairDartOverviewStateHookIfRemapped(
         uint32_t remap_mask) {
     const uint32_t overview_mask = remap_mask &
             (kDartOverviewEnterRemapped | kDartOverviewExitRemapped);
+    void* dart_handle = nullptr;
     if (overview_mask == 0u || profile == nullptr ||
-            AtomicLoad(&g_overview_state_hook_state) != uint32_t{3}) {
-        return;
-    }
-    auto* dart_base = static_cast<uint8_t*>(AtomicLoad(&g_dart_app_base));
-    void* dart_handle = AtomicLoad(&g_dart_app_handle);
-    __atomic_fetch_add(&g_overview_dart_repair_attempt_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    AtomicStore(&g_overview_dart_repair_stage, uint32_t{2});
-    uint32_t expected = 3u;
-    const bool retired = dart_base != nullptr && dart_handle != nullptr &&
-            __atomic_compare_exchange_n(
-                    &g_overview_state_hook_state, &expected, uint32_t{0},
-                    false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE) &&
-            RetireDartEpilogue(
-                    dart_base,
-                    profile->dart_overview_enter_epilogue_offset) &&
-            RetireDartEpilogue(
-                    dart_base,
-                    profile->dart_overview_exit_epilogue_offset);
-    if (!retired) {
-        AtomicStore(&g_overview_state_hook_state, uint32_t{6});
-        AtomicStore(&g_overview_dart_repair_stage, uint32_t{5});
-        __atomic_fetch_add(&g_overview_dart_repair_failure_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
+            AtomicLoad(&g_overview_state_hook_state) != uint32_t{3} ||
+            !BeginDartStateHookRepair(&g_overview_state_hook_state,
+                                      {profile->dart_overview_enter_epilogue_offset,
+                                       profile->dart_overview_exit_epilogue_offset},
+                                      &dart_handle)) {
         return;
     }
     AtomicStore(&miui_home_hyos_dart_overview_enter_epilogue_original,
@@ -605,12 +573,6 @@ void RepairDartOverviewStateHookIfRemapped(
                 static_cast<void*>(nullptr));
     const bool installed =
             TryInstallDartOverviewStateHook(dart_handle, profile);
-    AtomicStore(&g_overview_dart_repair_stage,
-                installed ? uint32_t{3} : uint32_t{6});
-    __atomic_fetch_add(
-            installed ? &g_overview_dart_repair_success_count
-                      : &g_overview_dart_repair_failure_count,
-            uint32_t{1}, __ATOMIC_RELAXED);
     __android_log_print(installed ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR,
                         kLogTag, "%s Dart Overview epilogues mask=0x%x",
                         installed ? "repaired remapped"
@@ -691,99 +653,73 @@ void TryResolveAndInstallLoadedDartProfile(bool retry_rejected) {
     if (!retained) dlclose(dart_handle);
 }
 
+// How many of a route's profile fields are set; a route is all or nothing.
+struct FieldPresence {
+    uint32_t set;
+    uint32_t total;
+    bool any() const { return set != 0u; }
+    bool all() const { return set == total; }
+};
+
+template <typename... T>
+FieldPresence Presence(T... values) {
+    return {(uint32_t{values != T{}} + ...), uint32_t{sizeof...(T)}};
+}
+
+FieldPresence DartSnapshotPresence(const miui_home_profiles::LauncherProfile* p) {
+    return Presence(p->dart_snapshot_instructions_offset, p->dart_snapshot_build_id_offset,
+                    p->dart_snapshot_build_id, p->dart_snapshot_build_id_size);
+}
+
+// Admits a Dart state route whose profile fields are present: rejects an
+// incomplete profile (5) or a missing launcher-local loader hook (6), keeps an
+// already-installed hook, and otherwise installs now or once libapp.so loads.
+bool AdmitDartStateRoute(volatile uint32_t* hook_state, const char* name, bool complete,
+                         bool (*try_install)(void*, const miui_home_profiles::LauncherProfile*),
+                         const miui_home_profiles::LauncherProfile* profile) {
+    if (!complete) {
+        __atomic_store_n(hook_state, uint32_t{5}, __ATOMIC_RELEASE);
+        __android_log_print(ANDROID_LOG_ERROR, kLogTag,
+                            "Dart %s route rejected incomplete mixed profile", name);
+        return false;
+    }
+    if (AtomicLoad(&g_dart_loader_hook_state) != uint32_t{3}) {
+        __atomic_store_n(hook_state, uint32_t{6}, __ATOMIC_RELEASE);
+        __android_log_print(ANDROID_LOG_ERROR, kLogTag,
+                            "Dart %s route missing launcher-local loader hook", name);
+        return false;
+    }
+    // Launcher text and Flutter AOT can receive their final APK-backed
+    // remap together. Preserve an already-installed AOT lifecycle here;
+    // HookMotionGetActionForSlot performs the exact remap check immediately
+    // after the Launcher business repair and adopts the fallback boundary.
+    if (AtomicLoad(hook_state) == uint32_t{3}) return true;
+    __atomic_store_n(hook_state, uint32_t{1}, __ATOMIC_RELEASE);
+    void* dart_handle = AtomicLoad(&g_dart_app_handle);
+    return dart_handle == nullptr || try_install(dart_handle, profile);
+}
+
 bool InstallDrawerStateHook(
         uint8_t* base,
         const miui_home_profiles::LauncherProfile* profile) {
     if (base == nullptr || profile == nullptr) return false;
-    const bool has_dart_route =
-            profile->dart_snapshot_instructions_offset != 0u ||
-            profile->dart_snapshot_build_id_offset != 0u ||
-            profile->dart_snapshot_build_id != nullptr ||
-            profile->dart_snapshot_build_id_size != 0u ||
-            profile->dart_drawer_progress_end_offset != 0u ||
-            profile->dart_drawer_progress_end_prologue != nullptr ||
-            profile->dart_drawer_progress_end_prologue_size != 0u ||
-            profile->dart_drawer_transition_complete_offset != 0u ||
-            profile->dart_drawer_transition_complete_prologue != nullptr ||
-            profile->dart_drawer_transition_complete_prologue_size != 0u ||
-            profile->dart_all_apps_state_slot_offset != 0u ||
-            profile->dart_home_state_slot_offset != 0u;
-    if (has_dart_route) {
-        const bool complete =
-                profile->dart_snapshot_instructions_offset != 0u &&
-                profile->dart_snapshot_build_id_offset != 0u &&
-                profile->dart_snapshot_build_id != nullptr &&
-                profile->dart_snapshot_build_id_size != 0u &&
-                profile->dart_drawer_progress_end_offset != 0u &&
-                profile->dart_drawer_progress_end_prologue != nullptr &&
-                profile->dart_drawer_progress_end_prologue_size != 0u &&
-                profile->dart_drawer_transition_complete_offset != 0u &&
-                profile->dart_drawer_transition_complete_prologue != nullptr &&
-                profile->dart_drawer_transition_complete_prologue_size != 0u &&
-                profile->dart_all_apps_state_slot_offset != 0u &&
-                profile->dart_home_state_slot_offset != 0u;
-        if (!complete) {
-            __atomic_store_n(&g_drawer_state_hook_state, uint32_t{5},
-                             __ATOMIC_RELEASE);
-            Log(ANDROID_LOG_ERROR,
-                "Dart ALL_APPS route rejected incomplete mixed profile");
-            return false;
-        }
-        if (AtomicLoad(&g_dart_loader_hook_state) != uint32_t{3}) {
-            __atomic_store_n(&g_drawer_state_hook_state, uint32_t{6},
-                             __ATOMIC_RELEASE);
-            Log(ANDROID_LOG_ERROR,
-                "Dart ALL_APPS route missing launcher-local loader hook");
-            return false;
-        }
-        // Launcher text and Flutter AOT can receive their final APK-backed
-        // remap together. Preserve an already-installed AOT lifecycle here;
-        // HookMotionGetActionForSlot performs the exact remap check immediately
-        // after the Launcher business repair and adopts the fallback boundary.
-        if (AtomicLoad(&g_drawer_state_hook_state) == uint32_t{3}) {
-            return true;
-        }
-        __atomic_store_n(&g_drawer_state_hook_state, uint32_t{1},
-                         __ATOMIC_RELEASE);
-        void* dart_handle = AtomicLoad(&g_dart_app_handle);
-        return dart_handle == nullptr ||
-                TryInstallDartDrawerStateHook(dart_handle, profile);
+    const FieldPresence snapshot = DartSnapshotPresence(profile);
+    const FieldPresence route = Presence(
+            profile->dart_drawer_progress_end_offset,
+            profile->dart_drawer_progress_end_prologue,
+            profile->dart_drawer_progress_end_prologue_size,
+            profile->dart_drawer_transition_complete_offset,
+            profile->dart_drawer_transition_complete_prologue,
+            profile->dart_drawer_transition_complete_prologue_size,
+            profile->dart_all_apps_state_slot_offset,
+            profile->dart_home_state_slot_offset);
+    if (snapshot.any() || route.any()) {
+        return AdmitDartStateRoute(&g_drawer_state_hook_state, "ALL_APPS",
+                                   snapshot.all() && route.all(),
+                                   TryInstallDartDrawerStateHook, profile);
     }
-    const bool absent = profile->drawer_state_handler_offset == 0u &&
-            profile->drawer_state_handler_prologue == nullptr &&
-            profile->drawer_state_handler_prologue_size == 0u;
-    if (absent) {
-        __atomic_store_n(&g_drawer_state_hook_state, uint32_t{2},
-                         __ATOMIC_RELEASE);
-        return true;
-    }
-    if (profile->drawer_state_handler_offset == 0u ||
-            profile->drawer_state_handler_prologue == nullptr ||
-            profile->drawer_state_handler_prologue_size == 0u ||
-            !MatchesCode(base, profile->drawer_state_handler_offset,
-                         profile->drawer_state_handler_prologue,
-                         profile->drawer_state_handler_prologue_size)) {
-        __atomic_store_n(&g_drawer_state_hook_state, uint32_t{5},
-                         __ATOMIC_RELEASE);
-        Log(ANDROID_LOG_ERROR,
-            "native drawer-state route rejected profile fingerprint");
-        return false;
-    }
-    __atomic_store_n(&g_drawer_state_hook_state, uint32_t{1},
+    __atomic_store_n(&g_drawer_state_hook_state, uint32_t{2},
                      __ATOMIC_RELEASE);
-    if (InstallInlineHook(
-                base + profile->drawer_state_handler_offset,
-                reinterpret_cast<void*>(HookDrawerStateHandler),
-                &g_original_drawer_state_handler) != kHookSuccess ||
-            AtomicLoad(&g_original_drawer_state_handler) == nullptr) {
-        __atomic_store_n(&g_drawer_state_hook_state, uint32_t{6},
-                         __ATOMIC_RELEASE);
-        Log(ANDROID_LOG_ERROR, "native drawer-state hook failed");
-        return false;
-    }
-    __atomic_store_n(&g_drawer_state_hook_state, uint32_t{3},
-                     __ATOMIC_RELEASE);
-    Log(ANDROID_LOG_INFO, "installed exact native ALL_APPS state bridge");
     return true;
 }
 
@@ -791,40 +727,17 @@ bool InstallOverviewStateHook(
         uint8_t* base,
         const miui_home_profiles::LauncherProfile* profile) {
     if (base == nullptr || profile == nullptr) return false;
-    const bool has_dart_route =
-            profile->dart_overview_enter_offset != 0u ||
-            profile->dart_overview_enter_prologue != nullptr ||
-            profile->dart_overview_enter_prologue_size != 0u ||
-            profile->dart_overview_exit_offset != 0u ||
-            profile->dart_overview_exit_prologue != nullptr ||
-            profile->dart_overview_exit_prologue_size != 0u;
-    if (has_dart_route) {
-        const bool complete =
-                profile->dart_snapshot_instructions_offset != 0u &&
-                profile->dart_snapshot_build_id_offset != 0u &&
-                profile->dart_snapshot_build_id != nullptr &&
-                profile->dart_snapshot_build_id_size != 0u &&
-                profile->dart_overview_enter_offset != 0u &&
-                profile->dart_overview_enter_prologue != nullptr &&
-                profile->dart_overview_enter_prologue_size != 0u &&
-                profile->dart_overview_exit_offset != 0u &&
-                profile->dart_overview_exit_prologue != nullptr &&
-                profile->dart_overview_exit_prologue_size != 0u;
-        if (!complete || AtomicLoad(&g_dart_loader_hook_state) != uint32_t{3}) {
-            __atomic_store_n(&g_overview_state_hook_state, uint32_t{5},
-                             __ATOMIC_RELEASE);
-            Log(ANDROID_LOG_ERROR,
-                "Dart Overview route rejected incomplete mixed profile");
-            return false;
-        }
-        if (AtomicLoad(&g_overview_state_hook_state) == uint32_t{3}) {
-            return true;
-        }
-        __atomic_store_n(&g_overview_state_hook_state, uint32_t{1},
-                         __ATOMIC_RELEASE);
-        void* dart_handle = AtomicLoad(&g_dart_app_handle);
-        return dart_handle == nullptr ||
-                TryInstallDartOverviewStateHook(dart_handle, profile);
+    const FieldPresence route = Presence(
+            profile->dart_overview_enter_offset,
+            profile->dart_overview_enter_prologue,
+            profile->dart_overview_enter_prologue_size,
+            profile->dart_overview_exit_offset,
+            profile->dart_overview_exit_prologue,
+            profile->dart_overview_exit_prologue_size);
+    if (route.any()) {
+        return AdmitDartStateRoute(&g_overview_state_hook_state, "Overview",
+                                   DartSnapshotPresence(profile).all() && route.all(),
+                                   TryInstallDartOverviewStateHook, profile);
     }
     if (NeedsDartFeatureResolution(profile) &&
             AtomicLoad(&g_dart_profile_resolve_state) <

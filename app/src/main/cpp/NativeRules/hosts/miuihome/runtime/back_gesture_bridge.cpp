@@ -1,11 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// Back-gesture arbitration with SystemUI: return-home handoff, runtime status query, the arbiter bridge, the back-stream identity of the current touch, input-monitor pilfer and the gesture stub handlers.
+// Back-gesture arbitration with SystemUI: return-home handoff, runtime status query, the arbiter bridge, the back-stream identity of the current touch, and the side gesture stub handler.
 // Split from miui_home_native_hook.cpp; shared declarations are in
 // miui_home_hook_internal.h.
 #include "miui_home_hook_internal.h"
 
 namespace miui_home_hook::detail {
+
+struct PendingDownIdentity {
+    int32_t event_id;
+    int64_t down_time;
+    int32_t device_id;
+    int32_t source;
+    uint32_t edge;
+    float raw_y;
+    bool valid;
+};
+
+using GestureStubBackHandlerFn = void (*)(void*, void*);
+struct OwnedBackStreamIdentity {
+    PendingDownIdentity down;
+    bool valid;
+};
+constexpr char kRuntimeStatusResponseAction[] =
+        "com.takekazex.hypertweak.backgesture.action.RUNTIME_STATUS_REPLY";
+constexpr char kRuntimeStatusQueryExtra[] = "status_query";
+constexpr char kRuntimeStatusNonceExtra[] = "status_nonce";
+static uint32_t g_arbiter_bridge_hook_state = 0;
+static uint32_t g_arbiter_query_attempts = 0;
+static volatile uint32_t g_runtime_status_last_state = 0;
 
 namespace {
 
@@ -14,7 +37,6 @@ namespace {
 thread_local PendingDownIdentity g_pending_down{};
 thread_local bool g_systemui_owns_back_stream = false;
 thread_local OwnedBackStreamIdentity g_owned_back_stream{};
-thread_local uintptr_t g_last_motion_event = 0u;
 
 }  // namespace
 
@@ -111,10 +133,6 @@ int64_t CaptureRuntimeStatusQuery(void* intent) {
 
 bool HandleRuntimeStatusQuery(int64_t nonce) {
     if (nonce <= 0) return false;
-    __atomic_fetch_add(&g_runtime_status_query_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    __atomic_store_n(&g_runtime_status_last_nonce,
-                     static_cast<uint64_t>(nonce), __ATOMIC_RELEASE);
     // A Xiaomi desktop update can remap Flutter's libapp.so inside the
     // framework-owned HYOS process without recreating the native entry.  If
     // the first scan ran against an intermediate image, retry once from the
@@ -132,10 +150,6 @@ bool HandleRuntimeStatusQuery(int64_t nonce) {
     const bool profile_resolved = profile != nullptr && g_launcher_base != nullptr;
     const bool dynamic_profile = profile_resolved &&
             StringsEqual(profile->id, "runtime-side-v1");
-    const bool contextual_dynamic = profile_resolved &&
-            profile->contextual_long_press_handler_offset != 0u &&
-            profile->contextual_search_invoke_offset != 0u &&
-            dynamic_profile;
     const uint32_t business_state = AtomicLoad(&g_business_hook_state);
     const uint32_t bridge_state = AtomicLoad(&g_arbiter_bridge_hook_state);
     const auto* feature_profile = CurrentDartFeatureProfile();
@@ -144,7 +158,6 @@ bool HandleRuntimeStatusQuery(int64_t nonce) {
             NeedsDartFeatureResolution(profile);
     const bool drawer_required = profile_resolved &&
             (dart_features_required ||
-             feature_profile->drawer_state_handler_offset != 0u ||
              feature_profile->dart_drawer_transition_complete_offset != 0u);
     const bool overview_required = profile_resolved &&
             (dart_features_required ||
@@ -213,8 +226,6 @@ bool HandleRuntimeStatusQuery(int64_t nonce) {
                            profile_resolved) ||
             !AddBundleBool(response, "status_native_profile_dynamic",
                            dynamic_profile) ||
-            !AddBundleBool(response, "status_native_contextual_dynamic",
-                           contextual_dynamic) ||
             !AddBundleBool(response, "status_native_drawer_state_ready",
                            drawer_ready) ||
             !AddBundleBool(response, "status_native_overview_state_ready",
@@ -255,14 +266,6 @@ bool HandleRuntimeStatusQuery(int64_t nonce) {
             !AddBundleI32(response, "status_native_business_state",
                           business_state) ||
             !AddBundleI32(response, "status_native_bridge_state", bridge_state) ||
-            !AddBundleI32(response, "status_native_drawer_state_hook",
-                          AtomicLoad(&g_drawer_state_hook_state)) ||
-            !AddBundleI32(response, "status_native_overview_state_hook",
-                          AtomicLoad(&g_overview_state_hook_state)) ||
-            !AddBundleI32(response, "status_native_editing_state_hook",
-                          AtomicLoad(&g_editing_state_hook_state)) ||
-            !AddBundleI32(response, "status_native_xiaoai_state_hook",
-                          AtomicLoad(&g_xiaoai_state_hook_state)) ||
             !AddBundleI32(response, "status_native_xiaoai_candidates",
                           AtomicLoad(&g_dynamic_xiaoai_candidate_count)) ||
             !AddBundleI32(response, "status_native_receiver_state",
@@ -275,10 +278,6 @@ bool HandleRuntimeStatusQuery(int64_t nonce) {
                                            response);
     __atomic_store_n(&g_runtime_status_last_state,
                      sent ? uint32_t{1} : uint32_t{4}, __ATOMIC_RELEASE);
-    if (sent) {
-        __atomic_fetch_add(&g_runtime_status_response_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
-    }
     __android_log_print(sent ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR, kLogTag,
             "runtime status response sent=%u nonce=%lld state=%u send_state=%u result=%u options=%u",
             sent ? 1u : 0u, static_cast<long long>(nonce),
@@ -444,39 +443,6 @@ bool SameDownIdentity(const PendingDownIdentity& first,
             first.source == second.source && first.edge == second.edge;
 }
 
-bool CurrentMotionMatchesOwnedStream(void* monitor) {
-    if (!g_systemui_owns_back_stream || !g_owned_back_stream.valid ||
-            monitor == nullptr || g_last_motion_event == 0u) {
-        return false;
-    }
-    MotionEventLongFn get_down_time = reinterpret_cast<MotionEventLongFn>(
-            AtomicLoad(&g_motion_get_down_time));
-    MotionEventIntFn get_device_id = reinterpret_cast<MotionEventIntFn>(
-            AtomicLoad(&g_motion_get_device_id));
-    MotionEventIntFn get_source = reinterpret_cast<MotionEventIntFn>(
-            AtomicLoad(&g_motion_get_source));
-    if (get_down_time == nullptr || get_device_id == nullptr ||
-            get_source == nullptr) {
-        return false;
-    }
-    void* event = reinterpret_cast<void*>(g_last_motion_event);
-    const PendingDownIdentity& down = g_owned_back_stream.down;
-    // MotionEvent.getId() identifies one MotionEvent object, not the whole
-    // pointer stream. MOVE/UP/CANCEL therefore have different event IDs from
-    // the authenticated DOWN. Stream continuity is the immutable downTime,
-    // device and source tuple; eventId remains part of DOWN authentication
-    // only.
-    const bool same_stream = get_down_time(event) == down.down_time &&
-            get_device_id(event) == down.device_id &&
-            get_source(event) == down.source;
-    if (!same_stream) return false;
-    const uintptr_t monitor_identity = reinterpret_cast<uintptr_t>(monitor);
-    if (g_owned_back_stream.monitor == 0u) {
-        g_owned_back_stream.monitor = monitor_identity;
-    }
-    return g_owned_back_stream.monitor == monitor_identity;
-}
-
 bool CurrentEventMatchesOwnedStream(void* event) {
     if (!g_systemui_owns_back_stream || !g_owned_back_stream.valid ||
             event == nullptr) {
@@ -498,63 +464,6 @@ bool CurrentEventMatchesOwnedStream(void* event) {
             get_source(event) == down.source;
 }
 
-void HandleInputMonitorPilfer(void* monitor, uintptr_t return_pc) {
-    uintptr_t caller_base = 0u;
-    const miui_home_profiles::LauncherProfile* caller_profile = nullptr;
-    InputMonitorPilferFn original = nullptr;
-    for (uint32_t index = 0u; index < kLauncherInputSlotCount; ++index) {
-        LauncherInputHookSlot& slot = g_launcher_input_slots[index];
-        const uintptr_t base = AtomicLoad(&slot.base);
-        const auto* profile = AtomicLoad(&slot.profile);
-        if (AtomicLoad(&slot.state) == uint32_t{3} && profile != nullptr &&
-                return_pc >= base &&
-                return_pc - base < profile->image_span) {
-            caller_base = base;
-            caller_profile = profile;
-            original = reinterpret_cast<InputMonitorPilferFn>(
-                    AtomicLoad(&slot.original_pilfer));
-            break;
-        }
-    }
-    if (original == nullptr) {
-        original = reinterpret_cast<InputMonitorPilferFn>(
-                AtomicLoad(&g_original_input_monitor_pilfer));
-    }
-    __atomic_fetch_add(&g_pilfer_hook_count, uint32_t{1}, __ATOMIC_RELAXED);
-    const uintptr_t offset_base = caller_base != 0u
-            ? caller_base : reinterpret_cast<uintptr_t>(g_launcher_base);
-    if (caller_profile == nullptr) caller_profile = CurrentLauncherProfile();
-    const intptr_t return_offset = offset_base == 0u
-            ? intptr_t{-1}
-            : static_cast<intptr_t>(return_pc - offset_base);
-
-    const bool exact_primary_return = offset_base != 0u &&
-            caller_profile != nullptr &&
-            caller_profile->accepted_pilfer_return_offset != 0u &&
-            return_offset == static_cast<intptr_t>(
-                    caller_profile->accepted_pilfer_return_offset);
-    const bool exact_caller_fingerprint = caller_profile != nullptr &&
-            caller_profile->accepted_pilfer_caller != nullptr &&
-            caller_profile->accepted_pilfer_caller_size != 0u &&
-            return_pc >= 8u &&
-            memcmp(reinterpret_cast<const void*>(return_pc - 8u),
-                   caller_profile->accepted_pilfer_caller,
-                   caller_profile->accepted_pilfer_caller_size) == 0;
-    const bool ordinary_back_boundary = exact_primary_return ||
-            exact_caller_fingerprint;
-    if ((ordinary_back_boundary ||
-            (caller_profile != nullptr &&
-             caller_profile->home_pilfer_return_offset != 0u &&
-             return_offset == static_cast<intptr_t>(
-                    caller_profile->home_pilfer_return_offset))) &&
-            CurrentMotionMatchesOwnedStream(monitor)) {
-        __atomic_fetch_add(&g_owned_stream_pilfer_suppressed_count,
-                           uint32_t{1}, __ATOMIC_RELAXED);
-        return;
-    }
-    if (original != nullptr) original(monitor);
-}
-
 void HookGestureStubBackHandler(void* stub_window, void* event) {
     GestureStubBackHandlerFn original =
             reinterpret_cast<GestureStubBackHandlerFn>(
@@ -564,10 +473,6 @@ void HookGestureStubBackHandler(void* stub_window, void* event) {
                     AtomicLoad(&g_original_motion_get_action_masked));
     const int32_t action = event != nullptr && get_action_masked != nullptr
             ? get_action_masked(event) : -1;
-    __atomic_fetch_add(&g_stub_back_handler_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    __atomic_store_n(&g_stub_back_action_last,
-                     static_cast<uint32_t>(action), __ATOMIC_RELAXED);
     uint32_t stub_edge = 0xffffffffu;
     const auto* profile = CurrentLauncherProfile();
     if (stub_window != nullptr && profile != nullptr &&
@@ -576,18 +481,6 @@ void HookGestureStubBackHandler(void* stub_window, void* event) {
                 *reinterpret_cast<const uint8_t*>(
                 reinterpret_cast<const uint8_t*>(stub_window) +
                 profile->side_edge_field_offset));
-        __atomic_store_n(&g_stub_back_edge_last, stub_edge, __ATOMIC_RELAXED);
-    }
-    volatile uint32_t* counter = nullptr;
-    switch (action) {
-        case 0: counter = &g_stub_back_down_count; break;
-        case 1: counter = &g_stub_back_up_count; break;
-        case 2: counter = &g_stub_back_move_count; break;
-        case 3: counter = &g_stub_back_cancel_count; break;
-        default: break;
-    }
-    if (counter != nullptr) {
-        __atomic_fetch_add(counter, uint32_t{1}, __ATOMIC_RELAXED);
     }
     if (action < 0 || event == nullptr) {
         if (original != nullptr) original(stub_window, event);
@@ -599,8 +492,6 @@ void HookGestureStubBackHandler(void* stub_window, void* event) {
         // Re-capture the immutable identity here instead of relying on an
         // earlier shared GestureInputMonitor call on the same thread.
         CaptureMotionAction(event, action);
-        __atomic_fetch_add(&g_accepted_processor_down_count,
-                           uint32_t{1}, __ATOMIC_RELAXED);
         if (!g_pending_down.valid || stub_edge > 1u ||
                 g_pending_down.edge != stub_edge) {
             if (original != nullptr) original(stub_window, event);
@@ -616,14 +507,7 @@ void HookGestureStubBackHandler(void* stub_window, void* event) {
             return;
         }
         if (PublishAcceptedDown(stub_edge)) {
-            __atomic_fetch_add(&g_accepted_processor_publish_count,
-                               uint32_t{1}, __ATOMIC_RELAXED);
             g_systemui_owns_back_stream = true;
-            g_owned_back_stream.monitor = 0u;
-            g_owned_back_stream.motion_event =
-                    reinterpret_cast<uintptr_t>(event);
-            g_owned_back_stream.generation =
-                    AtomicLoad(&g_systemui_arbiter_generation);
             g_owned_back_stream.down = g_pending_down;
             g_owned_back_stream.valid = true;
             g_pending_down.valid = false;
@@ -643,98 +527,10 @@ void HookGestureStubBackHandler(void* stub_window, void* event) {
         return;
     }
 
-    // Returning to UiWindow::on_window_motion_event preserves its native
-    // cleanup while preventing only GestureInputBackHelper::on_touch_event,
-    // Xiaomi's arrow, injection, and direct OPEN-break path for this exact
-    // SystemUI-owned physical stream.
-    __atomic_fetch_add(&g_gesture_processor_suppressed_count,
-                       uint32_t{1}, __ATOMIC_RELAXED);
-    __atomic_fetch_add(&g_gesture_processor_boundary_return_count,
-                       uint32_t{1}, __ATOMIC_RELAXED);
     if (action == 1 || action == 3) {
         g_systemui_owns_back_stream = false;
         g_owned_back_stream.valid = false;
     }
-}
-
-void HookGestureStubPointerHandler(void* stub, void* event,
-                                   void* state, uint32_t mode) {
-    __atomic_fetch_add(&g_gesture_processor_entry_count, uint32_t{1},
-                       __ATOMIC_RELAXED);
-    GestureStubPointerHandlerFn original =
-            reinterpret_cast<GestureStubPointerHandlerFn>(
-                    AtomicLoad(&g_original_gesture_stub_pointer_handler));
-    MotionEventIntFn get_action_masked =
-            reinterpret_cast<MotionEventIntFn>(
-                    AtomicLoad(&g_original_motion_get_action_masked));
-    const int32_t action = event != nullptr && get_action_masked != nullptr
-            ? get_action_masked(event) : -1;
-
-    if (action == 0) {
-        // This outer routine is the shared GestureInputMonitor dispatcher,
-        // not a side-only GestureStub entry. It sees Home as well as Back.
-        // Retain transparent classification evidence and identity continuity,
-        // but never claim from this shared path. The side-only GestureStubView
-        // handler owns publication. Always run the unified Rust borrow unlock.
-        CaptureMotionAction(event, action);
-    }
-
-    if (original != nullptr) original(stub, event, state, mode);
-    if (action == 0 && state != nullptr) {
-        const uint32_t post_type = *reinterpret_cast<const uint32_t*>(
-                reinterpret_cast<const uint8_t*>(state) + 0x140u);
-        __atomic_store_n(&g_outer_down_post_type_last, post_type,
-                         __ATOMIC_RELAXED);
-        volatile uint32_t* counter = nullptr;
-        switch (post_type) {
-            case 0u: counter = &g_outer_down_post_type_0_count; break;
-            case 1u: counter = &g_outer_down_post_type_1_count; break;
-            case 2u: counter = &g_outer_down_post_type_2_count; break;
-            case 3u: counter = &g_outer_down_post_type_3_count; break;
-            default: break;
-        }
-        if (counter != nullptr) {
-            __atomic_fetch_add(counter, uint32_t{1}, __ATOMIC_RELAXED);
-        }
-    }
-    if (AtomicLoad(&g_arbiter_bridge_hook_state) == uint32_t{3} &&
-            AtomicLoad(&g_systemui_arbiter_generation) <= 0) {
-        TryQuerySystemUiArbiter(2u);
-    }
-}
-
-void HookGestureBackTouchProcessor(void* processor, void* event, void* state) {
-    GestureBackTouchProcessorFn original =
-            reinterpret_cast<GestureBackTouchProcessorFn>(
-                    AtomicLoad(&g_original_gesture_back_touch_processor));
-    const auto* profile = CurrentLauncherProfile();
-    const uint32_t gesture_type = processor == nullptr || profile == nullptr ||
-            profile->gesture_type_field_offset == 0u
-            ? uint32_t{0}
-            : *reinterpret_cast<const uint32_t*>(
-                    reinterpret_cast<const uint8_t*>(processor) +
-                    profile->gesture_type_field_offset);
-    __atomic_store_n(&g_inner_gesture_type_last, gesture_type,
-                     __ATOMIC_RELAXED);
-    if (gesture_type == 1u) {
-        __atomic_fetch_add(&g_inner_gesture_type_1_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
-    } else if (gesture_type == 2u) {
-        __atomic_fetch_add(&g_inner_gesture_type_2_count, uint32_t{1},
-                           __ATOMIC_RELAXED);
-    }
-
-    // The shared trigger_gesture dispatcher is Home/monitoring state, not the
-    // accepted side Back boundary. Keep it fully native even for an owned
-    // GestureStubView stream.
-    if (original != nullptr) original(processor, event, state);
-}
-
-// The MotionEvent the launcher's action getters read last on this thread; the
-// pilfer path uses it. Only the getters record it, not the gesture stub paths
-// that also call CaptureMotionAction.
-void RecordLastMotionEvent(void* event) {
-    g_last_motion_event = reinterpret_cast<uintptr_t>(event);
 }
 
 void CaptureMotionAction(void* event, int32_t action) {
