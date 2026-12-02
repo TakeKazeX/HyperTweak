@@ -57,7 +57,7 @@
       "NotificationWhitelistBypassHooker",
       "SystemUiBubbleNotificationWhitelistHooker",
       "NotificationBlockFoldHooker",
-      "StatusBarHideSilentHooker",
+      "NotificationIconLevelHooker",
       "FreeformBlurTransitionHooker",
       "MotionCuesFreeformHooker"
     ]
@@ -108,7 +108,7 @@
       "NotificationWhitelistBypassHooker",
       "SystemUiBubbleNotificationWhitelistHooker",
       "NotificationBlockFoldHooker",
-      "StatusBarHideSilentHooker",
+      "NotificationIconLevelHooker",
       "FreeformBlurTransitionHooker"
     ]
   },

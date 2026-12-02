@@ -295,7 +295,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("notification_header_weather_region", "Boolean", false),
         DebugSetting("notification_header_weather_type", "Int", com.takekazex.hypertweak.settings.contract.NotificationHeaderModel.WEATHER_CONDITION),
         DebugSetting("notification_heads_up_mini_bar_hidden", "Boolean", false),
-        DebugSetting("notification_icon_filter_mode", "Int", 0),
+        DebugSetting("notification_icon_filter_mode", "Int", com.takekazex.hypertweak.settings.contract.NotificationIconLevel.NATIVE),
         DebugSetting("notification_mini_window", "Boolean", false),
         DebugSetting("notification_monet_text_color", "Boolean", false),
         DebugSetting("notification_more_settings", "Boolean", false),

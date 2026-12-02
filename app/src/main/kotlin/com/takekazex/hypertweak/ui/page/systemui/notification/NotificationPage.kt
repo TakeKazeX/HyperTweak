@@ -6,6 +6,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.takekazex.hypertweak.R
+import com.takekazex.hypertweak.settings.contract.NotificationIconLevel
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettings
@@ -33,7 +34,7 @@ fun NotificationPage(
     var notifMiniWindow by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, false) }
     var notifHeadsUpBarHidden by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, false) }
     var notifBlockFold by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BLOCK_FOLD, settingsStore::putBoolean) { settingsStore.systemUi.notificationBlockFold() }
-    var iconFilterMode by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, settingsStore::putInt) { com.takekazex.hypertweak.settings.contract.NotificationIconPolicy.normalize(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, 0)) }
+    var iconLevel by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, settingsStore::putInt) { NotificationIconLevel.normalize(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, NotificationIconLevel.NATIVE)) }
     NotificationMenuLayout(stringResource(R.string.settings_system_ui_section_notifications), onBack) {
         MissingScopeCard("com.xiaomi.barrage")
         AppSection(title = stringResource(R.string.settings_system_ui_section_notifications)) {
@@ -77,14 +78,16 @@ fun NotificationPage(
                 title = stringResource(R.string.settings_notification_block_fold_title),
                 summary = stringResource(R.string.settings_notification_block_fold_summary)
             )
+            val iconLevelLabels = NotificationIconLevel.OPTIONS.map { stringResource(iconLevelLabel(it)) }
+            val iconLevelIndex = NotificationIconLevel.OPTIONS.indexOf(iconLevel).coerceAtLeast(0)
             OverlayDropdownPreference(
                 title = stringResource(R.string.notification_icon_threshold_title),
-                summary = stringResource(if (iconFilterMode == 0) R.string.notification_icon_hyperos else R.string.notification_icon_aosp),
+                summary = iconLevelLabels[iconLevelIndex],
                 showValue = false,
-                items = listOf(stringResource(R.string.notification_icon_hyperos), stringResource(R.string.notification_icon_aosp)),
-                selectedIndex = iconFilterMode,
+                items = iconLevelLabels,
+                selectedIndex = iconLevelIndex,
                 onSelectedIndexChange = { index ->
-                    iconFilterMode = index
+                    iconLevel = NotificationIconLevel.OPTIONS[index]
                 }
             )
         }
@@ -192,4 +195,11 @@ private fun NotificationMenuLayout(title: String, onBack: () -> Unit, content: @
     ) {
         content()
     }
+}
+
+private fun iconLevelLabel(level: Int): Int = when (level) {
+    NotificationIconLevel.HIDE_MIN -> R.string.notification_icon_level_hide_min
+    NotificationIconLevel.HIDE_LOW -> R.string.notification_icon_level_hide_low
+    NotificationIconLevel.HIGH_ONLY -> R.string.notification_icon_level_high_only
+    else -> R.string.notification_icon_level_native
 }

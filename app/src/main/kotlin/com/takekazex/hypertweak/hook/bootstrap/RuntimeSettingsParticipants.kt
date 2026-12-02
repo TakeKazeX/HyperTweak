@@ -14,7 +14,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.media.MultiSessionMediaIslan
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardSwipeHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMiniWindowHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationWhitelistBypassHooker
-import com.takekazex.hypertweak.hook.rules.systemui.StatusBarHideSilentHooker
+import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationIconLevelHooker
 import com.takekazex.hypertweak.hook.rules.systemui.freeform.FreeformBlurTransitionHooker
 import com.takekazex.hypertweak.hook.rules.systemui.freeform.MotionCuesFreeformHooker
 import com.takekazex.hypertweak.hook.rules.systemui.RecentsStatusBarHooker
@@ -361,7 +361,7 @@ internal object RuntimeSettingsParticipants {
             if (processName == "com.android.systemui") actions.aod() else true
         }
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_ICONS) { _ ->
-            StatusBarHideSilentHooker.refreshSettings()
+            NotificationIconLevelHooker.refreshSettings()
             true
         }
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_MINI_WINDOW) { _ ->

@@ -39,7 +39,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMin
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMonetTextColorHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationWhitelistBypassHooker
 import com.takekazex.hypertweak.hook.rules.systemui.ProxyLaunchHooker
-import com.takekazex.hypertweak.hook.rules.systemui.StatusBarHideSilentHooker
+import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationIconLevelHooker
 import com.takekazex.hypertweak.hook.rules.systemui.SystemUIPluginHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.SystemUiBubbleNotificationWhitelistHooker
 import com.takekazex.hypertweak.hook.rules.systemui.SystemUiScreenshotSoundHooker
@@ -103,11 +103,10 @@ internal object SystemUiHookPlan {
                 hook { SystemUiFreeformHooker }
                 hook { NotificationWhitelistBypassHooker }
                 hook { SystemUiBubbleNotificationWhitelistHooker }
-                // Notification fold suppression (its own switch) and the status-bar "silent
-                // notification" classifier. Its explicit two-mode icon filter is delivered live;
-                // the channel-settings repair still belongs to the Settings process.
+                // Notification fold suppression (its own switch) and the status-bar notification
+                // icon level (native by default, delivered live).
                 hook { NotificationBlockFoldHooker }
-                hook { StatusBarHideSilentHooker }
+                hook { NotificationIconLevelHooker }
                 // 多任务过渡模糊: the WM Shell multitasking classes reach this process through the
                 // `com.miui.wm.shell` shared library declared in SystemUI's manifest, so the plain
                 // SystemUI class loader resolves them (same channel as HideBottomBarHooker's

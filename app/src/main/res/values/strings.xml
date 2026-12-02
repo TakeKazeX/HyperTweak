@@ -1788,8 +1788,10 @@
     <string name="notification_batch_preview">Scan result · apps: %1$d · eligible channels: %2$d · skipped: %3$d · failed: %4$d</string>
     <string name="notification_batch_result">Finished · apps: %1$d · channels: %2$d · skipped: %3$d · failed: %4$d</string>
     <string name="notification_batch_error">Some settings may already have changed. Check root access and system compatibility, then scan again.</string>
-    <string name="notification_icon_hyperos">HyperOS (hide Default and below)</string>
-    <string name="notification_icon_aosp">AOSP (hide Low and below)</string>
+    <string name="notification_icon_level_native">Native (show all)</string>
+    <string name="notification_icon_level_hide_min">Hide Trivial (AOSP default)</string>
+    <string name="notification_icon_level_hide_low">Hide Low and below (AOSP hide silent)</string>
+    <string name="notification_icon_level_high_only">High only</string>
     <string name="notification_media_section">Notifications and media</string>
     <string name="notification_batch_failed_title">Operation failed</string>
     <string name="notification_batch_partial_title">Some settings could not be changed</string>

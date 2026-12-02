@@ -1,4 +1,4 @@
-package com.takekazex.hypertweak.hook.rules.systemui
+package com.takekazex.hypertweak.hook.rules.systemui.notification
 
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
@@ -7,10 +7,7 @@ import com.takekazex.hypertweak.hook.base.cachedPublicField
 import com.takekazex.hypertweak.hook.base.cachedPublicMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
-import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationIconFilterContract
-import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationModelCopy
-import com.takekazex.hypertweak.settings.contract.NotificationIconPolicy
-
+import com.takekazex.hypertweak.settings.contract.NotificationIconLevel
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
@@ -23,14 +20,18 @@ import com.takekazex.hypertweak.hook.base.dex.DexFeature
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 
-/** Native silent-icon repair plus an explicit status-bar-only importance threshold.
- * Channel settings, notification sound, AOD and shelf policies remain host-owned.
+/** Status-bar notification icon level ([NotificationIconLevel]).
+ *
+ * Native HyperOS shows every importance. A non-native level rewrites `ActiveNotificationModel.isSilent`
+ * from the channel importance and, for the status-bar call only, makes the shared icon predicate
+ * reject silent models regardless of the system "hide silent notifications" flag. AOD, shelf,
+ * channel settings and notification sound stay host-owned. Until the DEX predicate is prepared the
+ * host keeps its native behavior.
  */
-object StatusBarHideSilentHooker : StaticHooker() {
+object NotificationIconLevelHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
-    private val settingNotificationMoreSettings by hookSetting(false) { Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MORE_SETTINGS, false) }
-    private val settingNotificationIconFilterMode by hookSetting(0) {
-        Preferences.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, 0)
+    private val settingLevel by hookSetting(NotificationIconLevel.NATIVE) {
+        NotificationIconLevel.normalize(Preferences.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, NotificationIconLevel.NATIVE))
     }
 
     init {
@@ -39,12 +40,12 @@ object StatusBarHideSilentHooker : StaticHooker() {
         }
     }
 
-    private const val TAG = "HideSilent"
+    private const val TAG = "NotifIconLevel"
     private const val BUILDER =
         "com.android.systemui.statusbar.notification.domain.interactor.ActiveNotificationsStoreBuilder"
     private val main = generationMainHandler()
     private val pipelines = instanceTracker()
-    private var threshold by generationState { -1 }
+    private var level by generationState { NotificationIconLevel.NATIVE }
     private var ready by generationState { false }
     @Volatile
     private var retired = false
@@ -53,8 +54,6 @@ object StatusBarHideSilentHooker : StaticHooker() {
     private var builderField: Field? by generationState { null }
     private var schedule: Method? by generationState { null }
     private val calls = ThreadLocal.withInitial { java.util.ArrayDeque<Pair<Any, Boolean>>() }
-
-    private var enabled by generationState { false }
 
     private var rankingField: Field? by generationState { null }
     private var getImportance: Method? by generationState { null }
@@ -68,8 +67,7 @@ object StatusBarHideSilentHooker : StaticHooker() {
     override fun onHook() {
         if (!isMainProcess) return
         retired = false
-        enabled = settingNotificationMoreSettings
-        threshold = NotificationIconPolicy.threshold(settingNotificationIconFilterMode)
+        level = settingLevel
         val builderClass = BUILDER.toClassOrNull() ?: run {
             DebugLog.hookSkipped(TAG, BUILDER, "class not found")
             return
@@ -89,9 +87,9 @@ object StatusBarHideSilentHooker : StaticHooker() {
             return
         }
 
-        toModel.hook("notification_more_settings_silent_filter") {
+        toModel.hook("notification_icon_level_model") {
             after { param ->
-                if (retired || (!enabled && !(ready && threshold >= 0))) return@after
+                if (retired || !ready || level == NotificationIconLevel.NATIVE) return@after
                 HookFailurePolicy.open(TAG, "toModel.isSilent", Unit) {
                     val entry = param.args.getOrNull(0) ?: return@open
                     val model = param.result ?: return@open
@@ -99,7 +97,7 @@ object StatusBarHideSilentHooker : StaticHooker() {
                     // instead of treating it as importance 0, which would hide the icon.
                     val ranking = rankingField?.get(entry) ?: return@open
                     val importance = getImportance?.invoke(ranking) as? Int ?: return@open
-                    val silent = NotificationIconPolicy.silent(importance, if (ready) threshold else -1, enabled) ?: return@open
+                    val silent = NotificationIconLevel.silent(importance, level) ?: return@open
                     param.result = copier?.withFlag(model, silent) ?: model
                 }
             }
@@ -108,7 +106,7 @@ object StatusBarHideSilentHooker : StaticHooker() {
         builderField = pipeline?.cachedDeclaredField("mShadeListBuilder", accessible = true)
         schedule = builderField?.type?.cachedDeclaredMethod("scheduleRebuild", Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, accessible = true)
         observeInstances("com.android.systemui.statusbar.notification.collection.NotifPipeline", pipelines)
-        prepareDexTargets("notification icon threshold", resolve = {
+        prepareDexTargets("notification icon level", resolve = {
             val apk = requireNotNull(hookParam.appInfo?.sourceDir)
             DexRuntime.resolve(
                 feature = object : DexFeature { override val id = "systemui.notification_icon_filter"; override val schema = 1 },
@@ -123,10 +121,10 @@ object StatusBarHideSilentHooker : StaticHooker() {
             val ambient = HostAccess.requireDeclaredField(owner, target.ambientFlag, accessible = true)
             val silent = HostAccess.requireDeclaredField(owner, target.silentFlag, accessible = true)
             target.callers.forEach { (type, name) -> deoptimize(type.toClass().cachedDeclaredMethod(name, Any::class.java, accessible = false)) }
-            invoke.hook("notification_icon_threshold_predicate") {
+            invoke.hook("notification_icon_level_predicate") {
                 before { param ->
                     HookFailurePolicy.open(TAG, "scope status-bar filter", Unit) {
-                        if (!retired && threshold >= 0 && !ambient.getBoolean(param.thisObject)) {
+                        if (!retired && level != NotificationIconLevel.NATIVE && !ambient.getBoolean(param.thisObject)) {
                             val original = silent.getBoolean(param.thisObject)
                             val stack = calls.get() ?: return@open
                             stack.push(param.thisObject to original)
@@ -146,14 +144,13 @@ object StatusBarHideSilentHooker : StaticHooker() {
             }
             ready = true
             refreshSettings()
-            DebugLog.hookRegistered(TAG, "native status-bar threshold predicate")
+            DebugLog.hookRegistered(TAG, "status-bar icon level predicate")
         })
     }
 
     fun refreshSettings() {
         Preferences.invalidateRuntimeReadCache()
-        enabled = settingNotificationMoreSettings
-        threshold = NotificationIconPolicy.threshold(settingNotificationIconFilterMode)
+        level = settingLevel
         main.post { if (!retired) requestRebuild() }
     }
 

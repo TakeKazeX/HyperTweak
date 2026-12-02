@@ -1777,8 +1777,10 @@
     <string name="notification_batch_preview">扫描到 %1$d 个应用、%2$d 个符合条件的渠道；跳过 %3$d 项，失败 %4$d 项</string>
     <string name="notification_batch_result">处理完成：%1$d 个应用、%2$d 个渠道；跳过 %3$d 项，失败 %4$d 项</string>
     <string name="notification_batch_error">操作未完成，部分设置可能已修改。请检查 Root 授权或系统兼容性后重新扫描。</string>
-    <string name="notification_icon_hyperos">HyperOS（隐藏高及以下）</string>
-    <string name="notification_icon_aosp">AOSP（隐藏中及以下）</string>
+    <string name="notification_icon_level_native">原生（全部显示）</string>
+    <string name="notification_icon_level_hide_min">隐藏「低」（AOSP 默认）</string>
+    <string name="notification_icon_level_hide_low">隐藏「中」及以下（AOSP 隐藏静音通知）</string>
+    <string name="notification_icon_level_high_only">仅显示「紧急」</string>
     <string name="notification_media_section">通知与媒体</string>
     <string name="notification_batch_failed_title">操作失败</string>
     <string name="notification_batch_partial_title">部分设置未完成</string>
