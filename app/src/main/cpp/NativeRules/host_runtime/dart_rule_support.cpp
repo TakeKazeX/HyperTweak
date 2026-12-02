@@ -141,7 +141,7 @@ bool ResolveDartSites(void* dart_handle, const dart::TargetSpec& spec,
     // anything reads it, so the registry never searches an unvalidated mapping.
     uint8_t* base = nullptr;
     const uint8_t* build_id = nullptr;
-    if (!MiuiHomeHyosResolveDartImage(dart_handle, &base, &build_id) ||
+    if (!HostResolveDartImage(dart_handle, &base, &build_id) ||
             base == nullptr) {
         out->reason = "dart_image_unresolved";
         return false;

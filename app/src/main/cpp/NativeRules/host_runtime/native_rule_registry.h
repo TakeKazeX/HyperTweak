@@ -61,6 +61,11 @@ struct NativeRuleDescriptor {
 
 struct NativeHostRules {
     const char* host;  // package name, for diagnostics
+    // True only in the host's own app process (not its spawner or helpers).
+    bool (*is_host_process)();
+    // The Dart AOT library, for the dlopen(RTLD_NOLOAD) fallback when the image
+    // loaded before the library observer.
+    const char* dart_library_name;
     const NativeRuleDescriptor* rules;
     size_t count;
     const NativeRuleDescriptor* const* prepare_order;
@@ -115,7 +120,8 @@ constexpr bool NativeRuleOrderCovers(const NativeHostRules& host,
     return true;
 }
 constexpr bool ValidNativeHostRules(const NativeHostRules& host) {
-    return host.count <= kMaxNativeRules &&
+    return host.is_host_process != nullptr && host.dart_library_name != nullptr &&
+           host.dart_library_name[0] != '\0' && host.count <= kMaxNativeRules &&
            ValidNativeSettingSpecs(host.settings, host.setting_count) &&
            NativeRuleOrderCovers(host, host.prepare_order, host.prepare_count, true) &&
            NativeRuleOrderCovers(host, host.reset_order, host.reset_count, false);

@@ -38,7 +38,7 @@ def main():
         subprocess.run([
             'clang++', '-std=c++17', '-O2', '-Wall', '-Wextra', '-Werror',
             *includes, *native_include_flags(NATIVE), str(pathlib.Path(__file__).with_name('launcher_profile_target_test.cpp')),
-            str(NATIVE / 'resolver/runtime_profile_resolver.cpp'), '-o', str(executable),
+            str(NATIVE / 'hosts/miuihome/resolver/runtime_profile_resolver.cpp'), '-o', str(executable),
         ], check=True)
         for fixture in sys.argv[1:]:
             subprocess.run([str(executable), str(pathlib.Path(fixture).resolve())], check=True)

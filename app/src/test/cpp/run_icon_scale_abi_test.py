@@ -12,7 +12,7 @@ from unicorn.arm64_const import *
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('compiler')
 args = parser.parse_args()
-source = Path(__file__).resolve().parents[2] / 'main/cpp/NativeRules/rules/icon_scale_hook.S'
+source = Path(__file__).resolve().parents[2] / 'main/cpp/NativeRules/hosts/miuihome/rules/icon_scale_hook.S'
 with tempfile.TemporaryDirectory(prefix='ht-icon-abi-') as tmp:
     root = Path(tmp)
     stub = root / 'stub.S'

@@ -7,7 +7,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2] / "main/cpp/NativeRules"
 with tempfile.TemporaryDirectory(prefix="ht-transport-") as temp:
-    for directory, name in (("transport", "broadcast_transport"), ("runtime", "dart_state_publisher")):
+    for directory, name in (("hosts/miuihome/transport", "broadcast_transport"), ("hosts/miuihome/runtime", "dart_state_publisher")):
         binary = Path(temp) / name
         subprocess.run(["clang++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined",
                         *native_include_flags(root), str(root / directory / f"{name}.cpp"),

@@ -221,8 +221,87 @@ def discarded_run_catching(source):
     return count + len(IGNORE_FAILURE.findall(code))
 
 
+# Native payload layers under app/src/main/cpp/NativeRules. Includes are by basename through -I,
+# so each quoted include is resolved through a basename index; an ambiguous basename fails.
+NATIVE_ROOT = ROOT / "app/src/main/cpp/NativeRules"
+NATIVE_SUFFIXES = {".cpp", ".h", ".inc", ".S"}
+# Layer -> layers it may include. `hosts/<name>` may include every shared layer and itself.
+NATIVE_ALLOWED = {
+    "platform": {"platform"},
+    "dart": {"dart"},
+    "host_runtime": {"platform", "dart", "host_runtime"},
+}
+NATIVE_SHARED = tuple(NATIVE_ALLOWED)
+# The Dart engine must stay host-compilable (tools/dart_probe builds it on the desktop).
+DART_FORBIDDEN_SYSTEM = re.compile(r'^(android/|jni\.h$|link\.h$|sys/system_properties\.h$)')
+NATIVE_INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
+NATIVE_COMMENT = re.compile(r'/\*[\s\S]*?\*/|//[^\n]*')
+HOST_TOKEN = re.compile(r'MiuiHome|miui_home')
+# (shared file, token) pairs kept for an external contract.
+HOST_TOKEN_ALLOWED = {
+    ("platform/lsposed_hook_backend.cpp", "MiuiHomeHyosMadvise"),  # logcat tag read by existing diagnostics
+}
+
+
+def native_layer(relative):
+    """Layer of a path relative to NativeRules: a shared layer, `hosts/<name>`, or None (tools, root)."""
+    parts = relative.split("/")
+    if parts[0] in NATIVE_ALLOWED and len(parts) > 1:
+        return parts[0]
+    if parts[0] == "hosts" and len(parts) > 2:
+        return "hosts/" + parts[1]
+    return None
+
+
+def native_include_allowed(layer, target):
+    if layer is None or target is None:
+        return True
+    if layer in NATIVE_ALLOWED:
+        return target in NATIVE_ALLOWED[layer]
+    return target in NATIVE_SHARED or target == layer
+
+
+def native_violations(relative, source, index):
+    """`index` maps include basenames to the NativeRules-relative paths that define them."""
+    layer = native_layer(relative)
+    found = []
+    for match in NATIVE_INCLUDE.finditer(source):
+        line = source.count("\n", 0, match.start()) + 1
+        kind, name = match[1], match[2]
+        if kind == "<":
+            if layer == "dart" and DART_FORBIDDEN_SYSTEM.match(name):
+                found.append((line, f"platform header <{name}> in the host-compilable dart layer"))
+            continue
+        paths = index.get(name.rsplit("/", 1)[-1], [])
+        if len(paths) > 1:
+            found.append((line, f"ambiguous include {name}: {', '.join(sorted(paths))}"))
+        elif paths and not native_include_allowed(layer, native_layer(paths[0])):
+            found.append((line, f"forbidden {layer} -> {native_layer(paths[0])} ({paths[0]})"))
+    if layer in NATIVE_SHARED:
+        code = NATIVE_COMMENT.sub(lambda m: "\n" * m[0].count("\n"), source)
+        for match in HOST_TOKEN.finditer(code):
+            start = code.rfind("\n", 0, match.start()) + 1
+            end = code.find("\n", match.end())
+            word = re.match(r'\w*', code[match.start():])[0]
+            if (relative, word) in HOST_TOKEN_ALLOWED:
+                continue
+            found.append((code.count("\n", 0, match.start()) + 1,
+                          f"host name {word} in shared layer {layer}: {code[start:end].strip()[:80]}"))
+    return found
+
+
+def native_failures():
+    files = sorted(p for p in NATIVE_ROOT.rglob("*") if p.suffix in NATIVE_SUFFIXES)
+    index = {}
+    for path in files:
+        index.setdefault(path.name, []).append(path.relative_to(NATIVE_ROOT).as_posix())
+    return [f"{path.relative_to(ROOT)}:{line}: {message}"
+            for path in files
+            for line, message in native_violations(path.relative_to(NATIVE_ROOT).as_posix(), path.read_text(), index)]
+
+
 def main():
-    failures = []
+    failures = native_failures()
     discarded = 0
     for language in ("kotlin", "java"):
         base = ROOT / f"app/src/main/{language}/com/takekazex/hypertweak"
@@ -264,7 +343,7 @@ def main():
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1
-    print("Architecture source boundaries passed (Kotlin and Java, including hook internals).")
+    print("Architecture source boundaries passed (Kotlin and Java, including hook internals; native layers).")
     return 0
 
 

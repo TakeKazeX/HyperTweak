@@ -15,7 +15,7 @@ static FILE* GridTestOpen(const char*,const char*) {
  rewind(file);return file;
 }
 #define fopen GridTestOpen
-#include "../../main/cpp/NativeRules/rules/desktop_grid_rule.cpp"
+#include "../../main/cpp/NativeRules/hosts/miuihome/rules/desktop_grid_rule.cpp"
 #undef fopen
 #include <cstdarg>
 using namespace hypertweak::native;

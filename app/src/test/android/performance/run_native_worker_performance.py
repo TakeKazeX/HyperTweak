@@ -13,7 +13,7 @@ out=a.output.resolve()
 if out.is_relative_to(root): p.error('output must be outside repository')
 out.mkdir(parents=True,exist_ok=True)
 source=Path(__file__).with_name('native_worker_performance.cpp')
-current=root/'app/src/main/cpp/NativeRules/runtime'
+current=root/'app/src/main/cpp/NativeRules/hosts/miuihome/runtime'
 records={}
 def run(*cmd):return subprocess.run(list(map(str,cmd)),check=True,capture_output=True,text=True).stdout
 for name,path in [('a',a.before.resolve()),('b',current)]:

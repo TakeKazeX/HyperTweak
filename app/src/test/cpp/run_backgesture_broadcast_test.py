@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 native = Path(__file__).resolve().parents[2] / "main/cpp/NativeRules"
-source = (native / "miui_home_native_hook.cpp").read_text()
+source = (native / "hosts/miuihome/miui_home_native_hook.cpp").read_text()
 start = source.index("bool InstallBroadcastIntentWithFeatureGot(")
 body = source[start:source.index("bool SendNativeBroadcast(const char* action, void* extras) {", start)]
 preamble = r'''

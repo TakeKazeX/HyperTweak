@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-TABLE = ROOT / "app/src/main/cpp/NativeRules/rules/launcher_rule_table.cpp"
+TABLE = ROOT / "app/src/main/cpp/NativeRules/hosts/miuihome/rules/launcher_rule_table.cpp"
 PUBLISHER = ROOT / "app/src/main/kotlin/com/takekazex/hypertweak/hook/nativebridge/NativeRuleStatePublisher.kt"
 SNAPSHOT = ROOT / "app/src/main/kotlin/com/takekazex/hypertweak/hook/nativebridge/NativeRuleStateSnapshot.kt"
 # Carrier extras that are transport metadata, not settings.

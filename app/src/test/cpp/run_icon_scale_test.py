@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='ht-icon-test-') as temporary:
         sources = [Path(__file__).with_name(name + '_test.cpp')]
         host = name in ('icon_scale_target', 'icon_scale_rule')
         if host:
-            sources += [native / 'resolver/dart_image.cpp', native / 'resolver/dart_target_spec.cpp', native / 'resolver/dart_targets.cpp']
+            sources += [native / 'dart/dart_image.cpp', native / 'dart/dart_target_spec.cpp', native / 'hosts/miuihome/resolver/dart_targets.cpp']
         subprocess.run([args.compiler, '-std=c++17', '-g', '-Wall', '-Wextra', '-Werror',
                         '-fsanitize=address,undefined', *native_include_flags(native),
                         *map(str, sources), '-o', str(executable)], check=True)

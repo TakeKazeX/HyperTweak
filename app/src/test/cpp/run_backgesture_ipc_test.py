@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-source = (root / "main/cpp/NativeRules/miui_home_native_hook.cpp").read_text()
+source = (root / "main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp").read_text()
 java = root / "main/java/com/takekazex/hypertweak/hook/rules/backgesture"
 core = (java / "hooks/core/HookRuntimeCore.java").read_text()
 protocol = (java / "NativeHookStatusProtocol.java").read_text()
@@ -160,5 +160,5 @@ with tempfile.TemporaryDirectory(prefix="ht-backgesture-ipc-") as temp:
     cpp, binary = Path(temp) / "test.cpp", Path(temp) / "test"
     cpp.write_text(preamble + f'constexpr char kInputArbiterGenerationExtra[] = "{key}";\n' + observe + marker + records + handoff + tests)
     subprocess.run(["clang++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                    "-fsanitize=address,undefined", "-I", str(root / "main/cpp/NativeRules/runtime"), str(cpp), "-o", str(binary)], check=True)
+                    "-fsanitize=address,undefined", "-I", str(root / "main/cpp/NativeRules/hosts/miuihome/runtime"), str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

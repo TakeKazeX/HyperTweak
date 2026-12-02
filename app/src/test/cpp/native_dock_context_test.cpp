@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "../../main/cpp/NativeRules/rules/dock_native_rule.cpp"
+#include "../../main/cpp/NativeRules/hosts/miuihome/rules/dock_native_rule.cpp"
 #include <cassert>
 #include <vector>
 using namespace hypertweak::native;
@@ -12,7 +12,7 @@ void HyperTweakNativeDockGlassCenter(){}
 void HyperTweakNativeDockGlassWrap(){}
 void HyperTweakNativeDockIdle(){}
 }
-bool MiuiHomeHyosResolveDartImage(void*,uint8_t**,const uint8_t**){return false;}
+bool HostResolveDartImage(void*,uint8_t**,const uint8_t**){return false;}
 int InstallInlineHook(void*,void*,void**){return 1;}
 int RemoveInlineHook(void*){return 1;}
 namespace hypertweak::native {

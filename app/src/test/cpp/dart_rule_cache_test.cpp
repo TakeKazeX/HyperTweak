@@ -25,14 +25,14 @@ std::map<std::string, std::vector<uint8_t>> records;
 std::map<void*, std::vector<uint8_t>> hooks;
 unsigned installs = 0u;
 }
-bool MiuiHomeHyosResolveDartImage(void*, uint8_t** base, const uint8_t** build) {
+bool HostResolveDartImage(void*, uint8_t** base, const uint8_t** build) {
     if (!image_ready) return false;
     *base = snapshot.data();
     *build = identity;
     return true;
 }
-void* MiuiHomeHyosCurrentDartHandle() { return reinterpret_cast<void*>(1); }
-bool MiuiHomeHyosDartRangeHasFlags(const uint8_t* base, uintptr_t offset, size_t size, uint32_t flags) {
+void* HostCurrentDartHandle() { return reinterpret_cast<void*>(1); }
+bool HostDartRangeHasFlags(const uint8_t* base, uintptr_t offset, size_t size, uint32_t flags) {
     dart::Image image{};
     return base == snapshot.data() && dart::ParseImage(base, &image) &&
            dart::Contains(image, offset, size, flags);

@@ -11,6 +11,6 @@ with tempfile.TemporaryDirectory(prefix='ht-native-dock-context-') as temporary:
     subprocess.run(['clang++', '-std=c++17', '-g', '-Wall', '-Wextra', '-Werror',
                     '-fsanitize=address,undefined', *native_include_flags(native),
                     str(Path(__file__).with_name('native_dock_context_test.cpp')),
-                    str(native / 'resolver/dart_image.cpp'), str(native / 'resolver/dart_target_spec.cpp'), str(native / 'resolver/dart_targets.cpp'),
+                    str(native / 'dart/dart_image.cpp'), str(native / 'dart/dart_target_spec.cpp'), str(native / 'hosts/miuihome/resolver/dart_targets.cpp'),
                     '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

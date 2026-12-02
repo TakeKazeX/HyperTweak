@@ -32,6 +32,7 @@
 #include "xiaoai_gesture_rule.h"
 
 extern "C" void HyperTweakSetContextualSearchLongPress(bool enabled);
+extern "C" bool HyperTweakIsLauncherProcess();
 
 namespace hypertweak::native {
 namespace {
@@ -344,7 +345,7 @@ bool PollGridStorage() {
 }
 
 constexpr NativeHostRules kLauncherRules = {
-    "com.miui.home", kRules, kRuleCount,
+    "com.miui.home", HyperTweakIsLauncherProcess, "libapp.so", kRules, kRuleCount,
     kPrepareOrder, sizeof(kPrepareOrder) / sizeof(kPrepareOrder[0]),
     kResetOrder, sizeof(kResetOrder) / sizeof(kResetOrder[0]),
     PrepareDesktopGridStorage, DesktopGridReadbackDelay, PollGridStorage,
@@ -356,6 +357,15 @@ static_assert(ValidNativeHostRules(kLauncherRules),
 }  // namespace
 
 const NativeHostRules& CurrentNativeHostRules() { return kLauncherRules; }
+
+}  // namespace hypertweak::native
+
+// The native store lives in the host's own DE directory.
+extern "C" const char* HyperTweakNativeStorePackage() {
+    return hypertweak::native::CurrentNativeHostRules().host;
+}
+
+namespace hypertweak::native {
 
 // The launcher-Java JNI fallback (NativeRules.applyRuleSwitches*). Keys it does
 // not carry take their defaults, as the positional call always passed them.

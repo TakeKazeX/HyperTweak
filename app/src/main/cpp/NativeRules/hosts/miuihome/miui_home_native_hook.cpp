@@ -4529,7 +4529,7 @@ void RefreshContextualSearchConfig() {
 }  // namespace
 
 
-void* MiuiHomeHyosCurrentDartHandle() {
+void* HostCurrentDartHandle() {
     return g_dart_app_handle;
 }
 

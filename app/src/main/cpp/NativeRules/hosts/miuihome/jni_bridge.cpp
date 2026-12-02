@@ -62,7 +62,7 @@ jstring BuildStatus(JNIEnv* env) {
 
 }  // namespace
 
-// Defined in miui_home_native_hook.cpp, which owns the contextual-search gate.
+// Defined in hosts/miuihome/miui_home_native_hook.cpp, which owns the contextual-search gate.
 extern "C" void HyperTweakSetContextualSearchLongPress(bool enabled);
 
 extern "C" JNIEXPORT jstring JNICALL

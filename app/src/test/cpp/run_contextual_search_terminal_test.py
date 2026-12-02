@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[4]
-source = (root / 'app/src/main/cpp/NativeRules/miui_home_native_hook.cpp').read_text()
+source = (root / 'app/src/main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp').read_text()
 start = source.index('void HookContextualLongPressHandler(')
 end = source.index('\n// SfAnim CLOSE_TO_HOME', start)
 body = source[start:end]
@@ -77,6 +77,6 @@ with tempfile.TemporaryDirectory(prefix='ht-cts-terminal-') as temp:
     cpp, binary = Path(temp) / 'test.cpp', Path(temp) / 'test'
     cpp.write_text(preamble + body + tests)
     subprocess.run(['clang++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
-                    '-fsanitize=address,undefined', '-I', str(root / 'app/src/main/cpp/NativeRules/runtime'),
+                    '-fsanitize=address,undefined', '-I', str(root / 'app/src/main/cpp/NativeRules/hosts/miuihome/runtime'),
                     str(cpp), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

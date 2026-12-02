@@ -37,8 +37,8 @@ def main():
             subprocess.run([str(executable)], check=True)
         executable = folder / 'contracts'
         subprocess.run([*common, str(TESTS / 'backgesture_0130_contract_test.cpp'),
-                        str(NATIVE / 'resolver/runtime_profile_resolver.cpp'),
-                        str(NATIVE / 'resolver/dart_runtime_resolver.cpp'), '-o', str(executable)], check=True)
+                        str(NATIVE / 'hosts/miuihome/resolver/runtime_profile_resolver.cpp'),
+                        str(NATIVE / 'hosts/miuihome/resolver/dart_runtime_resolver.cpp'), '-o', str(executable)], check=True)
         subprocess.run([str(executable), *map(str, map(Path.resolve, map(Path, sys.argv[1:])))], check=True)
 
 if __name__ == '__main__':

@@ -9,7 +9,7 @@
 using namespace hypertweak::native::dart;
 namespace fixture {
 using namespace hypertweak::native::dart;
-#include "../../main/cpp/NativeRules/rules/icon_scale_patterns.inc"
+#include "../../main/cpp/NativeRules/hosts/miuihome/rules/icon_scale_patterns.inc"
 }
 
 int main(int argc,char** argv) {

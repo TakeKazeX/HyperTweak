@@ -7,7 +7,7 @@
 #include <cstring>
 #include <cstdio>
 using namespace hypertweak::native;
-#include "../../main/cpp/NativeRules/rules/icon_scale_gate_target.inc"
+#include "../../main/cpp/NativeRules/hosts/miuihome/rules/icon_scale_gate_target.inc"
 int main(int argc,char** argv) {
  assert(argc==2);std::ifstream in(argv[1],std::ios::binary);
  std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(in),{});

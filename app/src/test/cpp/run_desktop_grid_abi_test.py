@@ -6,7 +6,7 @@ from elftools.elf.elffile import ELFFile
 from unicorn import Uc,UC_ARCH_ARM64,UC_MODE_ARM,UC_HOOK_CODE
 from unicorn.arm64_const import *
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('compiler');args=p.parse_args()
-source=Path(__file__).resolve().parents[2]/'main/cpp/NativeRules/rules/desktop_grid_hook.S'
+source=Path(__file__).resolve().parents[2]/'main/cpp/NativeRules/hosts/miuihome/rules/desktop_grid_hook.S'
 def reg(i):return UC_ARM64_REG_X0+i if i<29 else UC_ARM64_REG_X29 if i==29 else UC_ARM64_REG_X30
 def cmp_flags(a,b):
  result=(a-b)&0xffffffff

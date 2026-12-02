@@ -443,7 +443,7 @@ bool PrepareNativeDockRule(void* handle) {
     if (!NativeDockRequested()) return true;
     uint8_t* base = nullptr;
     const uint8_t* identity = nullptr;
-    if (!MiuiHomeHyosResolveDartImage(handle, &base, &identity) ||
+    if (!HostResolveDartImage(handle, &base, &identity) ||
         !ValidDartCacheIdentity(identity)) return Failure("dart_image_unresolved");
     {
         Lock guard(true);
@@ -481,7 +481,7 @@ bool ApplyNativeDockRule(void* handle) {
     if (!guard.acquired) return false;
     uint8_t* base = nullptr;
     const uint8_t* identity = nullptr;
-    if (!MiuiHomeHyosResolveDartImage(handle, &base, &identity) ||
+    if (!HostResolveDartImage(handle, &base, &identity) ||
         !SameImage(base, identity)) {
         Passivate();
         if (AnyOwned()) return Failure("dock_image_changed");

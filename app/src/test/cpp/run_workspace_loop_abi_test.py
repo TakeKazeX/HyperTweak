@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='ht-workspace-loop-abi-') as directory:
         f'hypertweak_workspace_loop_{n}: .zero 8' for n in cells))
     binary = root / 'shim.so'
     subprocess.run([a.compiler, '--target=aarch64-linux-android35', '-shared', '-nostdlib', '-Wl,--no-undefined',
-                    str(native / 'rules/workspace_loop_hook.S'), str(root / 'data.S'), '-o', str(binary)], check=True)
+                    str(native / 'hosts/miuihome/rules/workspace_loop_hook.S'), str(root / 'data.S'), '-o', str(binary)], check=True)
     with binary.open('rb') as f:
         elf = ELFFile(f)
         segments = [(s['p_vaddr'], s['p_memsz'], s.data()) for s in elf.iter_segments() if s['p_type'] == 'PT_LOAD']

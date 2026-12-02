@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-#include "../../main/cpp/NativeRules/rules/icon_scale_rule.cpp"
+#include "../../main/cpp/NativeRules/hosts/miuihome/rules/icon_scale_rule.cpp"
 #include <cassert>
 #include <fstream>
 #include <iterator>

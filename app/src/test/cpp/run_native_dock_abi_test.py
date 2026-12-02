@@ -193,7 +193,7 @@ HyperTweakNativeDockAtIdle:
 """)
     binary = root / 'shim.so'
     subprocess.run([args.compiler, '--target=aarch64-linux-android36', '-shared', '-nostdlib',
-                    '-Wl,--no-undefined', str(native / 'rules/dock_native_hook.S'),
+                    '-Wl,--no-undefined', str(native / 'hosts/miuihome/rules/dock_native_hook.S'),
                     str(stub), '-o', str(binary)], check=True)
     with binary.open('rb') as stream:
         elf = ELFFile(stream)

@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-source = (Path(__file__).resolve().parents[2] / "main/cpp/NativeRules/miui_home_native_hook.cpp").read_text()
+source = (Path(__file__).resolve().parents[2] / "main/cpp/NativeRules/hosts/miuihome/miui_home_native_hook.cpp").read_text()
 a = source.index("int64_t CaptureRuntimeStatusQuery(void* intent) {")
 b = source.index("bool HandleRuntimeStatusQuery(int64_t nonce) {", a)
 capture = source[a:b]

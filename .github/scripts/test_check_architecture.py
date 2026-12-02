@@ -1,5 +1,6 @@
 import unittest
-from check_architecture import (discarded_run_catching, dispatcher_violations, executor_violations, first_match_violation, hook_unit,
+from check_architecture import (native_failures, native_violations,
+                                discarded_run_catching, dispatcher_violations, executor_violations, first_match_violation, hook_unit,
                                 hook_violations, host_name_violations, renderer_violations, violations)
 
 
@@ -52,6 +53,50 @@ import com.takekazex.hypertweak.hook.Preferences
         self.assertEqual([(1, "util")], violations("settings", "import com.takekazex.hypertweak.util.RestartUtils"))
         self.assertEqual([], violations("app", "import com.takekazex.hypertweak.hook.Preferences"))
         self.assertEqual([], violations("ui", "import com.takekazex.hypertweak.settings.contract.SettingsValues"))
+
+
+class NativeLayerTest(unittest.TestCase):
+    index = {
+        "native_store.h": ["platform/native_store.h"],
+        "dart_image.h": ["dart/dart_image.h"],
+        "native_rule_registry.h": ["host_runtime/native_rule_registry.h"],
+        "launcher_profiles.h": ["hosts/miuihome/resolver/launcher_profiles.h"],
+        "gallery_rules.h": ["hosts/gallery/gallery_rules.h"],
+        "twice.h": ["dart/twice.h", "hosts/miuihome/twice.h"],
+    }
+
+    def messages(self, relative, source):
+        return [message for _, message in native_violations(relative, source, self.index)]
+
+    def test_shared_layers_include_downward_only(self):
+        self.assertEqual([], self.messages("host_runtime/a.cpp", '#include "native_store.h"\n#include "dart_image.h"\n'))
+        self.assertEqual(1, len(self.messages("platform/a.cpp", '#include "dart_image.h"\n')))
+        self.assertEqual(1, len(self.messages("dart/a.cpp", '#include "native_rule_registry.h"\n')))
+        self.assertEqual(1, len(self.messages("host_runtime/a.cpp", '#include "launcher_profiles.h"\n')))
+
+    def test_hosts_reach_shared_layers_but_not_each_other(self):
+        source = '#include "native_store.h"\n#include "native_rule_registry.h"\n#include "launcher_profiles.h"\n'
+        self.assertEqual([], self.messages("hosts/miuihome/rules/a.cpp", source))
+        self.assertEqual(1, len(self.messages("hosts/miuihome/a.cpp", '#include "gallery_rules.h"\n')))
+        self.assertEqual([], self.messages("tools/dart_probe.cpp", '#include "launcher_profiles.h"\n'))
+
+    def test_ambiguous_basename_fails(self):
+        self.assertEqual(1, len(self.messages("hosts/miuihome/a.cpp", '#include "twice.h"\n')))
+
+    def test_dart_layer_stays_host_compilable(self):
+        self.assertEqual(1, len(self.messages("dart/a.cpp", "#include <android/log.h>\n")))
+        self.assertEqual([], self.messages("dart/a.cpp", "#include <string.h>\n"))
+        self.assertEqual([], self.messages("host_runtime/a.cpp", "#include <android/log.h>\n"))
+
+    def test_host_names_stay_out_of_shared_code(self):
+        self.assertEqual(1, len(self.messages("host_runtime/a.cpp", "bool MiuiHomeHyosThing();\n")))
+        self.assertEqual([], self.messages("host_runtime/a.cpp", "// defined in hosts/miuihome (MiuiHome)\n"))
+        self.assertEqual([], self.messages("hosts/miuihome/a.cpp", "bool MiuiHomeHyosThing();\n"))
+        self.assertEqual([], self.messages("platform/lsposed_hook_backend.cpp", 'constexpr char kTag[] = "MiuiHomeHyosMadvise";\n'))
+        self.assertEqual(1, len(self.messages("platform/other.cpp", 'constexpr char kTag[] = "MiuiHomeHyosMadvise";\n')))
+
+    def test_current_tree_passes(self):
+        self.assertEqual([], native_failures())
 
 
 class HookBoundaryTest(unittest.TestCase):

@@ -7,13 +7,19 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+// Defined by the host payload: the package whose DE directory holds the store.
+extern "C" const char* HyperTweakNativeStorePackage();
+
 namespace hypertweak::native {
 namespace {
 int OpenStore(bool create) {
     const uid_t uid = getuid();
     if (uid < 10000u) return -1; // Never create root-owned files in the spawner.
-    char path[128];
-    snprintf(path, sizeof(path), "/data/user_de/%u/com.miui.home", uid / 100000u);
+    const char* package = HyperTweakNativeStorePackage();
+    if (package == nullptr || package[0] == '\0' || strchr(package, '/') != nullptr) return -1;
+    char path[160];
+    const int length = snprintf(path, sizeof(path), "/data/user_de/%u/%s", uid / 100000u, package);
+    if (length <= 0 || static_cast<size_t>(length) >= sizeof(path)) return -1;
     int parent = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
     if (parent < 0) return -1;
     struct stat info{};

@@ -15,9 +15,9 @@ optimization = ['-Oz', '-flto=thin'] if args.size_optimized else ['-O2']
 snapshot = args.snapshot.resolve(strict=True)
 repository = Path(__file__).resolve().parents[4]
 native = repository / 'app/src/main/cpp/NativeRules'
-sources = ['runtime/dart_rule_support.cpp', 'runtime/dart_resolution_cache.cpp', 'resolver/dart_image.cpp',
-           'resolver/dart_target_spec.cpp', 'resolver/dart_targets.cpp', 'rules/clear_button_rule.cpp', 'rules/folder_columns_rule.cpp', 'rules/assistant_widget_rule.cpp',
-           'rules/widget_stack_rule.cpp']
+sources = ['host_runtime/dart_rule_support.cpp', 'host_runtime/dart_resolution_cache.cpp', 'dart/dart_image.cpp',
+           'dart/dart_target_spec.cpp', 'hosts/miuihome/resolver/dart_targets.cpp', 'hosts/miuihome/rules/clear_button_rule.cpp', 'hosts/miuihome/rules/folder_columns_rule.cpp', 'hosts/miuihome/rules/assistant_widget_rule.cpp',
+           'hosts/miuihome/rules/widget_stack_rule.cpp']
 with tempfile.TemporaryDirectory(prefix='hypertweak-native-cache-') as output:
     binary = Path(output) / 'native-rule-cache-test'
     subprocess.run([args.compiler, '-std=c++17', *optimization, '-Wall', '-Wextra', '-Werror',

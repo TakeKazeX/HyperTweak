@@ -18,7 +18,6 @@
 #include <stdlib.h>
 
 extern "C" void HyperTweakSetContextualSearchLongPress(bool enabled);
-extern "C" bool HyperTweakIsLauncherProcess();
 extern "C" bool HyperTweakNotifyNativeRulePrepared();
 namespace hypertweak::native {
 namespace {
@@ -46,7 +45,7 @@ uint32_t g_identity_pid = 0u;
 
 void PublishRuntimeIdentity() {
 #ifdef HYPERTWEAK_NATIVE_VERSION
-    if (!HyperTweakIsLauncherProcess() || getuid() < 10000u) return;
+    if (!CurrentNativeHostRules().is_host_process() || getuid() < 10000u) return;
     pthread_mutex_lock(&g_settings_lock);
     if (g_runtime_initialized && g_identity_pid != static_cast<uint32_t>(getpid())) {
         char stat[2048]{};
@@ -158,7 +157,7 @@ bool Prepare() {
     if (handle == nullptr) {
         // Fallback for an AOT image loaded before our observer. Keep this one
         // reference for the process lifetime; ready inputs never repeat dlopen.
-        handle = dlopen("libapp.so", RTLD_NOW | RTLD_NOLOAD);
+        handle = dlopen(host.dart_library_name, RTLD_NOW | RTLD_NOLOAD);
         if (handle == nullptr) return false;
         pthread_mutex_lock(&g_settings_lock);
         if (g_dart_handle == nullptr) g_dart_handle = handle;
@@ -248,7 +247,7 @@ void ObserveNativeRuleDartLibrary(void* handle) {
 bool ReceiveNativeRuleSettings(const NativeSettingValues& values, int64_t revision) {
     const NativeHostRules& host = CurrentNativeHostRules();
     NativeSettingValues next = values;
-    if (!HyperTweakIsLauncherProcess() || revision < 0 ||
+    if (!host.is_host_process() || revision < 0 ||
         !NormalizeNativeSettings(host.settings, host.setting_count, &next)) return false;
     next.present = host.setting_count >= 32u ? ~0u : (1u << host.setting_count) - 1u;
     pthread_mutex_lock(&g_settings_lock);
@@ -291,7 +290,7 @@ bool ReceiveNativeRuleSettings(const NativeSettingValues& values, int64_t revisi
     return true;
 }
 void ApplyPreparedNativeRules() {
-    if (!HyperTweakIsLauncherProcess() || NativeRuleLibraryQueryActive()) return;
+    if (!CurrentNativeHostRules().is_host_process() || NativeRuleLibraryQueryActive()) return;
     void* handle = NativeRuleCurrentDartHandle();
     const NativeHostRules& host = CurrentNativeHostRules();
     for (size_t index = 0u; index < host.count; ++index)
@@ -309,7 +308,7 @@ void ApplyPreparedNativeRules() {
     RequestNativeRulePreparation();
 }
 void RequestNativeRulePreparation() {
-    if (NativeRuleLibraryQueryActive() || !HyperTweakIsLauncherProcess()) return;
+    if (NativeRuleLibraryQueryActive() || !CurrentNativeHostRules().is_host_process()) return;
     pthread_mutex_lock(&g_settings_lock);
     const bool queue = g_gate.Queue(Now());
     pthread_mutex_unlock(&g_settings_lock);

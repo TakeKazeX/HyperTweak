@@ -6,7 +6,7 @@ from elftools.elf.elffile import ELFFile
 from unicorn import Uc,UC_ARCH_ARM64,UC_MODE_ARM
 from unicorn.arm64_const import *
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('compiler');a=p.parse_args()
-source=Path(__file__).resolve().parents[2]/'main/cpp/NativeRules/rules/icon_scale_scope_hook.S'
+source=Path(__file__).resolve().parents[2]/'main/cpp/NativeRules/hosts/miuihome/rules/icon_scale_scope_hook.S'
 def reg(i):return UC_ARM64_REG_X0+i if i<29 else UC_ARM64_REG_X29 if i==29 else UC_ARM64_REG_X30
 def bits(v):return struct.unpack('<Q',struct.pack('<d',v))[0]
 with tempfile.TemporaryDirectory(prefix='ht-icon-scope-abi-') as tmp:

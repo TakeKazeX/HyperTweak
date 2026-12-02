@@ -225,7 +225,7 @@ bool RemoveInstalledHooks() {
         if (targets[i] == nullptr) continue;
         const uintptr_t address = reinterpret_cast<uintptr_t>(targets[i]);
         if (g_target_base == nullptr || address < base ||
-            !MiuiHomeHyosDartRangeHasFlags(g_target_base, address - base, 16u, 5u) ||
+            !HostDartRangeHasFlags(g_target_base, address - base, 16u, 5u) ||
             (memcmp(targets[i], g_installed_patch[i], 16u) != 0 &&
              memcmp(targets[i], g_original_sites[i], 16u) != 0)) return false;
     }
@@ -258,7 +258,7 @@ bool OpenHookOwnedOrOriginal() {
     const uintptr_t address = reinterpret_cast<uintptr_t>(g_open_target);
     const uintptr_t base = reinterpret_cast<uintptr_t>(g_open_base);
     return g_open_base != nullptr && address >= base &&
-           MiuiHomeHyosDartRangeHasFlags(g_open_base, address - base, 16u, 5u) &&
+           HostDartRangeHasFlags(g_open_base, address - base, 16u, 5u) &&
            (memcmp(g_open_target, g_open_patch, 16u) == 0 ||
             memcmp(g_open_target, g_open_original, 16u) == 0);
 }
@@ -311,7 +311,7 @@ void* ResolveHandleForApply(void* supplied_handle, bool* close_handle) {
     if (supplied_handle != nullptr) return supplied_handle;
     if (void* current = NativeRuleCurrentDartHandle()) return current;
     if (g_last_dart_handle != nullptr) return g_last_dart_handle;
-    void* current = MiuiHomeHyosCurrentDartHandle();
+    void* current = HostCurrentDartHandle();
     if (current != nullptr) return current;
     return nullptr; // Only the preparation worker may query the loader.
 }

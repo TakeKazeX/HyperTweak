@@ -89,7 +89,7 @@ bool MatchesLauncherProfile(
 using namespace hypertweak::native::mapped;
 using namespace hypertweak::native::identity;
 
-bool MiuiHomeHyosResolveDartImage(void* dart_handle, uint8_t** base_out,
+bool HostResolveDartImage(void* dart_handle, uint8_t** base_out,
                                   const uint8_t** build_id_out) {
     if (dart_handle == nullptr || base_out == nullptr ||
             build_id_out == nullptr) {
@@ -124,7 +124,7 @@ bool MiuiHomeHyosResolveDartImage(void* dart_handle, uint8_t** base_out,
     return true;
 }
 
-bool MiuiHomeHyosDartRangeHasFlags(const uint8_t* base, uintptr_t offset,
+bool HostDartRangeHasFlags(const uint8_t* base, uintptr_t offset,
                                    size_t size, uint32_t required_flags) {
     return DartMappedRangeHasFlags(base, offset, size, required_flags);
 }

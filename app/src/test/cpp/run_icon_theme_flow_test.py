@@ -47,7 +47,7 @@ if(!r.resolved||!r.verified)return 3;printf("%zx",r.sites[1].offset);}
 ''')
     executable = root / 'probe'
     subprocess.run(['clang++', '-std=c++17', *native_include_flags(native), str(probe),
-                    str(native / 'resolver/dart_image.cpp'), str(native / 'resolver/dart_target_spec.cpp'), str(native / 'resolver/dart_targets.cpp'),
+                    str(native / 'dart/dart_image.cpp'), str(native / 'dart/dart_target_spec.cpp'), str(native / 'hosts/miuihome/resolver/dart_targets.cpp'),
                     '-o', str(executable)], check=True)
     offset = int(subprocess.check_output([str(executable), str(a.snapshot.resolve())]), 16)
     data = a.snapshot.read_bytes()
@@ -73,7 +73,7 @@ g_icon_theme_refresh_continue: .xword 0
 ''')
     binary = root / 'shim'
     subprocess.run([a.compiler, '-nostdlib', '-static', '-Wl,-e,HyperTweakIconThemeRefreshHook',
-                    str(native / 'rules/icon_theme_hook.S'), str(stub), '-o', str(binary)], check=True)
+                    str(native / 'hosts/miuihome/rules/icon_theme_hook.S'), str(stub), '-o', str(binary)], check=True)
     with binary.open('rb') as stream:
         elf = ELFFile(stream)
         symbols = {s.name: s['st_value'] for s in elf.get_section_by_name('.symtab').iter_symbols()}

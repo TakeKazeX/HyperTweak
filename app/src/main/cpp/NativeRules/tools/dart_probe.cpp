@@ -10,8 +10,8 @@
 // round trip, and can prove fail-closed behaviour with --mutate.
 //
 // Build (host, from app/src/main/cpp/NativeRules):
-//   clang++ -std=c++17 -O2 -Wall -Wextra -Werror -I resolver -I rules \
-//     -o /tmp/dart_probe tools/dart_probe.cpp resolver/dart_image.cpp resolver/dart_target_spec.cpp resolver/dart_targets.cpp
+//   clang++ -std=c++17 -O2 -Wall -Wextra -Werror -I dart -I hosts/miuihome/resolver -I hosts/miuihome/rules \
+//     -o /tmp/dart_probe tools/dart_probe.cpp dart/dart_image.cpp dart/dart_target_spec.cpp hosts/miuihome/resolver/dart_targets.cpp
 //
 // The rules/ include directory supplies the *_target.inc files that dart_targets.cpp
 // includes; resolver/ alone is not enough after the native source split.

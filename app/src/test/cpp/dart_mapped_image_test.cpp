@@ -36,7 +36,7 @@ int main() {
     header->e_machine = EM_X86_64;
     assert(!DartMappedRangeHasFlags(image, 128, 4, PF_X));
     assert(!DartBlTargets(image, 128, 144));
-    assert(!MiuiHomeHyosResolveDartImage(nullptr, nullptr, nullptr));
+    assert(!HostResolveDartImage(nullptr, nullptr, nullptr));
     assert(!IsLauncherLibraryPath("/data/local/tmp/libapp_launcher.so"));
     assert(IsLauncherLibraryPath("libapp_launcher.so"));
     assert(!IsDartLibraryPath("libapp.so.fake"));

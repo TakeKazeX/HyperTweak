@@ -137,7 +137,7 @@ void* ResolveHandleForApply(void* supplied_handle, bool* close_handle) {
     if (supplied_handle != nullptr) return supplied_handle;
     if (void* current = NativeRuleCurrentDartHandle()) return current;
     if (g_last_dart_handle != nullptr) return g_last_dart_handle;
-    void* handle = MiuiHomeHyosCurrentDartHandle();
+    void* handle = HostCurrentDartHandle();
     if (handle != nullptr) return handle;
     return nullptr; // Only the preparation worker may query the loader.
 }
@@ -180,7 +180,7 @@ bool ApplyClearButtonRule(void* dart_handle) {
         const uintptr_t address = reinterpret_cast<uintptr_t>(g_target);
         const uintptr_t base = reinterpret_cast<uintptr_t>(g_target_base);
         if (g_target_base == nullptr || address < base ||
-            !MiuiHomeHyosDartRangeHasFlags(g_target_base, address - base, 16u, 5u) ||
+            !HostDartRangeHasFlags(g_target_base, address - base, 16u, 5u) ||
             (memcmp(g_target, g_installed_patch, 16u) != 0 &&
              memcmp(g_target, g_original_site, 16u) != 0)) {
             SetReason("foreign_patch_detected");

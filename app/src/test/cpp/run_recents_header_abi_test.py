@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix='ht-recents-header-abi-') as directory:
     (root / 'data.S').write_text('\n'.join(data) + '\n')
     binary = root / 'shim.so'
     subprocess.run([a.compiler, '--target=aarch64-linux-android35', '-shared', '-nostdlib', '-Wl,--no-undefined',
-                    str(native / 'rules/recents_header_hook.S'), str(root / 'data.S'), '-o', str(binary)], check=True)
+                    str(native / 'hosts/miuihome/rules/recents_header_hook.S'), str(root / 'data.S'), '-o', str(binary)], check=True)
     with binary.open('rb') as f:
         elf = ELFFile(f)
         segments = [(s['p_vaddr'], s['p_memsz'], s.data()) for s in elf.iter_segments() if s['p_type'] == 'PT_LOAD']
