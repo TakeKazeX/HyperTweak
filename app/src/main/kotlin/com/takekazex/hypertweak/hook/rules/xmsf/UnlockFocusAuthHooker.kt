@@ -14,31 +14,12 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
 /**
- * Unlocks the Super Island whitelist signature verification in
- * com.xiaomi.xmsf, mirroring HyperCeiler's `UnlockFoucsAuth` (reference copied to
- * reverse/cache/hyperceiler-ref/UnlockFoucsAuth.kt).
+ * Unlocks XMSF focus authentication at AuthSession's error dispatch.
  *
- * Mechanism, verified on OS4.0.0.21.XPMCNXM (`reverse/cache/xmsf-os4-device/`): xmsf publishes the
- * "auth" system service (`com.xiaomi.xms.auth.IAuthService`, SERVICE_NAME "auth"; AIDL in base.apk,
- * implementation in the split_auth.apk) whose `AuthManager.innerAuth` flow fetches per-package
- * AuthData (package + scope + appType) from Xiaomi's server and verifies the caller app's
- * signatures (`AuthManager.a` → `PkgUtils.a`, comparing `PackageInfo.signatures` against the
- * server-provided list). Every failure funnels into `AuthSession`'s error dispatch (jadx name
- * `b(AuthError)`: public final, one arg, returns Bundle, sends `result_code = errorCode` through
- * `onAuthResult`); the success path is `h()` (public final, no args, returns the
- * `result_code = 0` / "Auth is successful" Bundle).
- *
- * The hook before-forces the error dispatch to return the success Bundle (with the AuthError's int
- * error-code field zeroed, mirroring upstream), so the signature check passes for every app. The
- * switch is read live in the callback; the hook attaches unconditionally.
- *
- * Resolution is by reflection, not DexKit: on this build the two classes keep their names
- * (`com.xiaomi.xms.auth.AuthSession` / `AuthError` are referenced directly by the binder code and
- * survive in the dex string pool), only the method names are R8-renamed, so matching by the
- * signature shape (public final + parameter count + Bundle return, single match) is deterministic
- * and fail-closed. DexKit-by-apk-path would not work here anyway: the auth library ships in
- * split_auth.apk, which `DexKitBridge.create(sourceDir)` (base.apk only) never scans. The target
- * methods are deoptimized so ART cannot AOT-inline the error dispatch past the hook.
+ * Older hosts expose a no-argument success method. Newer hosts inline success into
+ * AuthManager.innerAuth, so reproduce its verified Bundle and callback contract instead.
+ * Targets are selected by unique signatures and field types, including split_auth classes.
+ * The switch owns hook installation through the shared runtime-settings lifecycle.
  */
 object UnlockFocusAuthHooker : StaticHooker() {
     override val installPolicy = InstallPolicy.WHEN_ENABLED
@@ -55,8 +36,11 @@ object UnlockFocusAuthHooker : StaticHooker() {
 
     private class Targets(
         val errorDispatch: Method,
-        val success: Method,
-        val errorCode: Field
+        val success: Method?,
+        val errorCode: Field,
+        val request: Field?,
+        val callback: Field?,
+        val deliver: Method?
     )
 
     override fun onHook() {
@@ -75,8 +59,23 @@ object UnlockFocusAuthHooker : StaticHooker() {
                         return@open
                     }
                     val error = param.args[0] ?: return@open
-                    HookFailurePolicy.open("UnlockFocusAuth", "clear error code", Unit) { targets.errorCode.set(error, 0) }
-                    param.result = targets.success.invoke(param.thisObject)
+                    val session = param.thisObject
+                    val success = targets.success
+                    if (success != null) {
+                        targets.errorCode.setInt(error, 0)
+                        param.result = success.invoke(session)
+                    } else {
+                        val request = checkNotNull(targets.request).get(session) as? Bundle ?: return@open
+                        val result = Bundle().apply {
+                            putInt("result_code", 0)
+                            putString("result_msg", "Auth is successful")
+                            putBundle("result_auth_params", request)
+                        }
+                        val receiver = checkNotNull(targets.callback).get(session)
+                        // Native success supports synchronous callers without a callback.
+                        if (receiver != null) checkNotNull(targets.deliver).invoke(receiver, result)
+                        param.result = result
+                    }
                 }
             }
         }
@@ -97,10 +96,32 @@ object UnlockFocusAuthHooker : StaticHooker() {
                 it.parameterTypes[0] == error
         }.singleOrNull() ?: return null
 
-        val success = session.declaredMethods.filter {
+        val successes = session.declaredMethods.filter {
             Modifier.isPublic(it.modifiers) && Modifier.isFinal(it.modifiers) &&
                 it.parameterCount == 0 && it.returnType == Bundle::class.java
-        }.singleOrNull() ?: return null
+        }
+        if (successes.size > 1) return null
+        val success = successes.singleOrNull()
+        var request: Field? = null
+        var callback: Field? = null
+        var deliver: Method? = null
+        if (success == null) {
+            request = session.declaredFields.filter {
+                !Modifier.isStatic(it.modifiers) && it.type == Bundle::class.java
+            }.singleOrNull() ?: return null
+            val callbackType = Class.forName(
+                "com.xiaomi.xms.auth.IAuthServiceCallback", false, classLoader
+            )
+            callback = session.declaredFields.filter {
+                !Modifier.isStatic(it.modifiers) && it.type == callbackType
+            }.singleOrNull() ?: return null
+            deliver = callbackType.declaredMethods.filter {
+                it.returnType == Void.TYPE &&
+                    it.parameterTypes.toList() == listOf(Bundle::class.java)
+            }.singleOrNull() ?: return null
+            request.isAccessible = true
+            callback.isAccessible = true
+        }
 
         val errorCode = error.declaredFields.filter {
             it.type == Int::class.javaPrimitiveType
@@ -114,11 +135,12 @@ object UnlockFocusAuthHooker : StaticHooker() {
             Modifier.isStatic(it.modifiers) && it.parameterCount == 3 &&
                 it.parameterTypes[0] == session &&
                 it.parameterTypes[1] == Int::class.javaPrimitiveType &&
+                it.parameterTypes[2] == String::class.java &&
                 it.returnType == Bundle::class.java
         }.singleOrNull()?.let { helper ->
             HookFailurePolicy.open("UnlockFocusAuth", "deoptimize helper", Unit) { deoptimize(helper) }
         }
 
-        return Targets(errorDispatch, success, errorCode)
+        return Targets(errorDispatch, success, errorCode, request, callback, deliver)
     }
 }

@@ -225,3 +225,20 @@ refreshed through `GATED_FEATURES`.
   singleton returned by the static getter with the `QSB.SearchEngineVersionableData` lock
   literal. The host keeps its downloaded file, or `assets/websearch-default/searchengineNew.json`
   without one, and the server can no longer push `resetSearchEngineData`.
+
+
+## XMSF focus authentication
+
+`UnlockFocusAuthHooker` owns its hooks through WHEN_ENABLED and the shared live-settings
+dispatcher in every XMSF process. Resolve the unique public final AuthError-to-Bundle
+dispatch and deoptimize it plus the structural static (AuthSession, int, String)-to-Bundle
+helper. Hosts with a unique no-argument success Bundle method retain that path.
+On the supplied XMSF 7.6.0-C auth split (SHA-256
+`b92fede4c66bc92b129f598f303eeb6f1ff30827e1c6236003bb05c521c33a6d`),
+success is inlined in AuthManager.innerAuth. Resolve the unique instance Bundle and
+IAuthServiceCallback fields by type, return result_code=0, result_msg=Auth is successful,
+and the original request as result_auth_params, and deliver the same Bundle through
+the callback's unique void(Bundle) method when present. Reject ambiguous contracts.
+No living notification state is owned. Disable/reset removes the hook for future requests,
+and hot reload/upgrade reinstalls it through BaseHooker. Existing failed notifications need
+reposting by their app. A successful hook registration does not establish visible islands.
