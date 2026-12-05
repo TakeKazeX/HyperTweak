@@ -75,6 +75,13 @@ fun SliderPercentagePage(
                 onSelectedIndexChange = { appSettings.sliderSamePercentageStyle = it == 1 },
                 enabled = appSettings.sliderDisplayMode != 0
             )
+            SwitchPreference(
+                title = stringResource(R.string.slider_percentage_follow_icon_color),
+                summary = stringResource(R.string.slider_percentage_follow_icon_color_summary),
+                checked = appSettings.sliderFollowIconColor,
+                onCheckedChange = { appSettings.sliderFollowIconColor = it },
+                enabled = appSettings.sliderDisplayMode != 0 && appSettings.sliderSamePercentageStyle
+            )
             OverlayDropdownPreference(
                 title = stringResource(R.string.slider_percentage_popup_style),
                 summary = stringResource(R.string.slider_percentage_popup_style_summary),

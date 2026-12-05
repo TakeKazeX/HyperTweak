@@ -14,7 +14,8 @@ import java.util.WeakHashMap
  * holder's `topText`; every write goes through [render], which captures the host baseline first.
  */
 internal class ControlCenterPercentage(private val session: SliderPercentageHooker) : HookComponent(session) {
-    private class Entry(val kind: LabelKind, label: TextView, slider: SeekBar?) {
+    private class Entry(val kind: LabelKind, owner: Any, label: TextView, slider: SeekBar?) {
+        val owner = WeakReference(owner)
         val label = WeakReference(label)
         val slider = WeakReference(slider)
     }
@@ -60,7 +61,7 @@ internal class ControlCenterPercentage(private val session: SliderPercentageHook
                 val label = topText(param.thisObject) ?: return@after
                 val entry = labelEntries[label] ?: return@after
                 if (session.policy.controlCenter(entry.kind.brightness)) {
-                    session.style.controlCenter(label, entry.kind, session.policy, force = true, covered = covered(label, entry))
+                    session.style.controlCenter(label, entry.kind, session.policy, force = true, covered = covered(label, entry), neutralIcon = neutralIcon(entry))
                 }
             }
         }
@@ -82,7 +83,10 @@ internal class ControlCenterPercentage(private val session: SliderPercentageHook
         }?.hook {
             after { param -> if (param.args[0] == true) render(param.thisObject, force = true) }
         }
-        type.declaredMethods.filter { it.name == "updateIconProgress" }.forEach { method ->
+        type.declaredMethods.filter { method ->
+            method.name == "updateIconProgress" && method.returnType == Void.TYPE &&
+                method.parameterCount == if (kind.brightness) 1 else 2
+        }.forEach { method ->
             method.hook { after { param -> render(param.thisObject, force = false) } }
         }
     }
@@ -115,7 +119,7 @@ internal class ControlCenterPercentage(private val session: SliderPercentageHook
             val toggle = HostAccess.requirePublicField(binding.javaClass, "toggleSlider", accessible = true).get(binding) ?: return
             val label = HostAccess.requirePublicField(toggle.javaClass, "topText", accessible = true).get(toggle) as? TextView ?: return
             val slider = HostAccess.requirePublicField(toggle.javaClass, "slider", accessible = true).get(toggle) as? SeekBar
-            track(delegate, Entry(LabelKind.EXPANDED_BRIGHTNESS, label, slider))
+            track(delegate, Entry(LabelKind.EXPANDED_BRIGHTNESS, delegate, label, slider))
         }.onFailure { DebugLog.w(TAG, "Cannot track expanded brightness", it) }
     }
 
@@ -166,7 +170,7 @@ internal class ControlCenterPercentage(private val session: SliderPercentageHook
         val previous = entries[controller]?.label?.get()
         // A recycled holder: the previous label returns to the host before the new one is used.
         if (previous != null && previous !== label) session.labels.restore(previous)
-        return Entry(kind, label, slider).also { track(controller, it) }
+        return Entry(kind, controller, label, slider).also { track(controller, it) }
     }
 
     private fun track(controller: Any, entry: Entry) {
@@ -189,8 +193,17 @@ internal class ControlCenterPercentage(private val session: SliderPercentageHook
             session.labels.capture(label, geometry = false)
             if (label.visibility != View.VISIBLE) label.visibility = View.VISIBLE
             (percent ?: percentOf(controller, entry))?.let { setPercentIfChanged(label, it) }
-            session.style.controlCenter(label, entry.kind, session.policy, force, covered(label, entry))
+            session.style.controlCenter(label, entry.kind, session.policy, force, covered(label, entry), neutralIcon(entry))
         }.onFailure { DebugLog.w(TAG, "Cannot render ${entry.kind} percentage", it) }
+    }
+
+    private fun neutralIcon(entry: Entry): Boolean {
+        if (!session.policy.followsIconColor) return false
+        val owner = entry.owner.get() ?: return false
+        return runCatching {
+            val state = HostAccess.readDeclared(owner, "currentColorState") as? Enum<*>
+            state?.name == "NORMAL" && state.declaringJavaClass.name == ICON_COLOR_STATE
+        }.getOrDefault(false)
     }
 
     /**
@@ -286,6 +299,7 @@ internal class ControlCenterPercentage(private val session: SliderPercentageHook
     }
 
     companion object {
+        private const val ICON_COLOR_STATE = "miui.systemui.controlcenter.widget.SliderConfig\$ColorState"
         private const val TAG = "SliderPercentage"
         const val CC_BRIGHTNESS = "miui.systemui.controlcenter.panel.main.brightness.BrightnessSliderController"
         const val CC_VOLUME = "miui.systemui.controlcenter.panel.main.volume.VolumeSliderController"

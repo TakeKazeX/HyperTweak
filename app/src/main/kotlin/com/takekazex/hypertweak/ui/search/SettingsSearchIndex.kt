@@ -367,6 +367,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SliderPercentage, -1, R.string.tweaks_slider_show_percentage_title, 0, R.string.slider_percentage_display, 0),
     SearchEntry(Route.SliderPercentage, -1, R.string.tweaks_slider_show_percentage_title, 0, R.string.slider_percentage_values, R.string.slider_percentage_values_summary),
     SearchEntry(Route.SliderPercentage, -1, R.string.tweaks_slider_show_percentage_title, 0, R.string.slider_percentage_color, 0),
+    SearchEntry(Route.SliderPercentage, -1, R.string.tweaks_slider_show_percentage_title, 0, R.string.slider_percentage_follow_icon_color, R.string.slider_percentage_follow_icon_color_summary),
     SearchEntry(Route.SliderPercentage, -1, R.string.tweaks_slider_show_percentage_title, 0, R.string.slider_percentage_popup_style, R.string.slider_percentage_popup_style_summary),
     SearchEntry(Route.SliderPercentage, -1, R.string.tweaks_slider_show_percentage_title, 0, R.string.slider_percentage_popup_position, 0),
     SearchEntry(Route.SliderPercentage, -1, R.string.tweaks_slider_show_percentage_title, 0, R.string.slider_percentage_typography, R.string.slider_percentage_typography_summary),

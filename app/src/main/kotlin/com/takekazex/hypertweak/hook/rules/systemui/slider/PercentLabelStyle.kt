@@ -42,15 +42,23 @@ internal class PercentLabelStyle(private val labels: PercentLabels, private val 
      * tells whether the slider's white fill reaches the label: there the host's own top-text
      * colour is used (it is drawn for that fill), above the fill a light text reads on the track.
      */
-    fun controlCenter(label: TextView, kind: LabelKind, policy: SliderPercentagePolicy, force: Boolean, covered: Boolean) {
+    fun controlCenter(
+        label: TextView,
+        kind: LabelKind,
+        policy: SliderPercentagePolicy,
+        force: Boolean,
+        covered: Boolean,
+        neutralIcon: Boolean
+    ) {
         val state = labels[label]?.textBaseline
-        val blend = if (policy.unifiedColor) LabelBaseline.BLEND_UNIFIED else LabelBaseline.BLEND_CLEARED
+        val neutral = if (neutralIcon) hostColor(label.context, "toggle_slider_icon_color") else null
+        val blend = if (policy.unifiedColor && neutral == null) LabelBaseline.BLEND_UNIFIED else LabelBaseline.BLEND_CLEARED
         val writeBlend = force || state?.blend != blend
-        val color = if (!policy.unifiedColor) {
+        val color = if (!policy.unifiedColor || neutral != null) {
             if (writeBlend) label.clearMiBlur()
             label.isActivated = state?.activated ?: false
             label.isSelected = state?.selected ?: false
-            if (covered) state?.colors?.defaultColor ?: SliderPercentageColors.CC_ON_FILL else SliderPercentageColors.CC_ON_TRACK
+            neutral ?: if (covered) state?.colors?.defaultColor ?: SliderPercentageColors.CC_ON_FILL else SliderPercentageColors.CC_ON_TRACK
         } else {
             val active = activeColor(label.context, kind)
             label.isActivated = true
@@ -77,10 +85,14 @@ internal class PercentLabelStyle(private val labels: PercentLabels, private val 
         }
     }
 
-    fun popup(label: TextView, policy: SliderPercentagePolicy) {
-        val color = if (policy.unifiedColor) ACTIVE_BLUE else SliderPercentageColors.popup(VolumeBadgePolicy.isDark(label.context)).text
-        if (label.currentTextColor != color || label.textColors.isStateful) label.setTextColor(color)
+    fun popup(label: TextView, policy: SliderPercentagePolicy, iconColor: Int? = null) {
+        popupColor(label, policy, iconColor)
         typography(label, policy, POPUP_TYPEFACE)
+    }
+
+    fun popupColor(label: TextView, policy: SliderPercentagePolicy, iconColor: Int?) {
+        val color = iconColor ?: if (policy.unifiedColor) ACTIVE_BLUE else SliderPercentageColors.popup(VolumeBadgePolicy.isDark(label.context)).text
+        if (label.currentTextColor != color || label.textColors.isStateful) label.setTextColor(color)
     }
 
     /** Weight over [base], size relative to the host size; defaults while the custom option is off. */
@@ -101,6 +113,11 @@ internal class PercentLabelStyle(private val labels: PercentLabels, private val 
             state?.weight = config.weight
         }
     }
+
+    fun hostColor(context: Context, name: String): Int? = runCatching {
+        val id = ResourceLookup.identifier(context, name, "color", PLUGIN)
+        if (id == 0) null else context.getColor(id)
+    }.getOrNull()
 
     private fun activeColor(context: Context, kind: LabelKind): Int = activeColors.getOrPut(kind) {
         runCatching {

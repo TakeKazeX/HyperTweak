@@ -2073,6 +2073,8 @@
     <string name="slider_percentage_volume_only">Volume only</string>
     <string name="slider_percentage_normal">Normal</string>
     <string name="slider_percentage_unified">Unified color</string>
+    <string name="slider_percentage_follow_icon_color">Follow slider icon color</string>
+    <string name="slider_percentage_follow_icon_color_summary">Use the slider icon’s neutral color at low brightness or volume.</string>
     <string name="slider_percentage_inside">Inside</string>
     <string name="slider_percentage_outside">Outside</string>
     <string name="slider_percentage_popup_style">Popup volume percentage style</string>

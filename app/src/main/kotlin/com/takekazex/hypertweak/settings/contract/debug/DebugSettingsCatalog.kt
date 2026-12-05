@@ -466,6 +466,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("systemui_ls_hide_carrier_two", "Boolean", false),
         DebugSetting("systemui_remove_island_placeholder", "Boolean", false),
         DebugSetting("systemui_slider_percentage_display_mode", "Int", 0),
+        DebugSetting("systemui_slider_percentage_follow_icon_color", "Boolean", false),
         DebugSetting("systemui_slider_percentage_popup_position", "Int", 1),
         DebugSetting("systemui_slider_percentage_popup_style", "Int", 0),
         DebugSetting("systemui_slider_percentage_size_percent", "Int", com.takekazex.hypertweak.settings.contract.SliderPercentageTypography.DEFAULT_SIZE_PERCENT),

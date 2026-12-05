@@ -2038,6 +2038,8 @@
     <string name="slider_percentage_volume_only">仅音量</string>
     <string name="slider_percentage_normal">普通</string>
     <string name="slider_percentage_unified">统一颜色</string>
+    <string name="slider_percentage_follow_icon_color">低值时跟随图标颜色</string>
+    <string name="slider_percentage_follow_icon_color_summary">亮度或音量较低时，百分比随滑块图标切换为中性色。</string>
     <string name="slider_percentage_inside">显示在内</string>
     <string name="slider_percentage_outside">显示在外</string>
     <string name="slider_percentage_popup_style">弹出音量百分比样式</string>

@@ -74,6 +74,7 @@ internal class AppSettingsState(val storage: AppSettingsStore) {
     var sliderPopupStyle by persisted(SystemUiSettingsKeys.KEY_SLIDER_POPUP_STYLE, storage::putInt) { storage.getInt(SystemUiSettingsKeys.KEY_SLIDER_POPUP_STYLE, 0).coerceIn(0, 2) }
     var sliderPopupPosition by persisted(SystemUiSettingsKeys.KEY_SLIDER_POPUP_POSITION, storage::putInt) { storage.getInt(SystemUiSettingsKeys.KEY_SLIDER_POPUP_POSITION, 1).coerceIn(0, 1) }
     var sliderSamePercentageStyle by persisted(SystemUiSettingsKeys.KEY_SLIDER_SAME_PERCENTAGE_STYLE, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_SLIDER_SAME_PERCENTAGE_STYLE, false) }
+    var sliderFollowIconColor by persisted(SystemUiSettingsKeys.KEY_SLIDER_FOLLOW_ICON_COLOR, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_SLIDER_FOLLOW_ICON_COLOR, false) }
     var ccEditEnabled by persisted(SystemUiSettingsKeys.KEY_CC_EDIT_ENABLED, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_CC_EDIT_ENABLED, false) }
     var paModelSpoofEnabled by persisted(PlatformSettingsKeys.KEY_PA_MODEL_SPOOF, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_PA_MODEL_SPOOF, false) }
     var mediaCardHideAppIcon by persisted(SystemUiSettingsKeys.KEY_MEDIA_CARD_HIDE_APP_ICON, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_MEDIA_CARD_HIDE_APP_ICON, false) }
@@ -158,6 +159,7 @@ internal class AppSettingsState(val storage: AppSettingsStore) {
             PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR -> hideGestureBar
             SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT -> gestureBarRaiseLayout
             SystemUiSettingsKeys.KEY_SLIDER_SAME_PERCENTAGE_STYLE -> sliderSamePercentageStyle
+            SystemUiSettingsKeys.KEY_SLIDER_FOLLOW_ICON_COLOR -> sliderFollowIconColor
             PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS -> showInSettings
             PlatformSettingsKeys.KEY_SHOW_GOOGLE_SERVICES_IN_SETTINGS -> showGoogleServicesInSettings
             PlatformSettingsKeys.KEY_SETTINGS_GLOBAL_INTERFACE -> settingsGlobalInterface

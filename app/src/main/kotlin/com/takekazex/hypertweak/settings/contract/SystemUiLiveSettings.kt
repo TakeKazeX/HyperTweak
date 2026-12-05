@@ -57,6 +57,7 @@ internal object SystemUiLiveSettings {
         SystemUiSettingsKeys.KEY_SLIDER_POPUP_STYLE,
         SystemUiSettingsKeys.KEY_SLIDER_SHOW_PERCENTAGE,
         SystemUiSettingsKeys.KEY_SLIDER_SAME_PERCENTAGE_STYLE,
+        SystemUiSettingsKeys.KEY_SLIDER_FOLLOW_ICON_COLOR,
         SystemUiSettingsKeys.KEY_SLIDER_TYPOGRAPHY,
         SystemUiSettingsKeys.KEY_SLIDER_SIZE_PERCENT,
         SystemUiSettingsKeys.KEY_SLIDER_WEIGHT,
