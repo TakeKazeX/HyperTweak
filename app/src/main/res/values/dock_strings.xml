@@ -1,6 +1,6 @@
 <resources>
     <string name="dock_title">Dock background</string>
-    <string name="dock_summary">Keep the phone Dock and its animations, and draw its background with the launcher’s own HyperOS glass.</string>
+    <string name="dock_summary">Keep the phone Dock and its animations. The native background follows the system material on supported launcher versions.</string>
     <string name="dock_preview_icons">Sample icons stay in place while you adjust the background. The desktop follows the system theme.</string>
     <string name="dock_height">Height</string>
     <string name="dock_horizontal">Horizontal margin</string>

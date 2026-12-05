@@ -114,7 +114,7 @@ Native settings have two event paths: framework remote preference callbacks and 
 
 This is the only Dock background style; the old WMS Surface style is retired. It keeps
 the phone Hotseat with its own animation, edit, recents and size behavior, and replaces
-only the background child with the Launcher's HyperOS 4 glass, wrapped in the Hotseat's
+only the background child with the Launcher's native material, wrapped in the Hotseat's
 own unlock animation widget so it enters with the icons. The settings key and native
 option bit keep their historical `native_pad_dock` names.
 
@@ -177,7 +177,7 @@ Five glass gates and one scheduler idle shim install as a bank. Track selections
 per native Dart Thread identity: Launcher settings and Home can use separate
 eligible engines on the same UI thread. A single process-wide owner makes them
 steal selection at every idle frame and repeatedly reassemble the whole tree.
-Each admitted engine has its own 0x208-byte (`GLASS_FRAMES_SIZE`) construction/diagnostic frame bank and
+Each admitted engine has its own 0x210-byte (`GLASS_FRAMES_SIZE`) construction/diagnostic frame bank and
 one-shot geometry/remap recovery bit. Preserve those identities during bank repair;
 passive admission checks ready, disable restores each engine once, and fork clears
 the bank. Store no managed references. The fixed 16-entry bank rejects additional
@@ -192,7 +192,7 @@ between host fragments:
 2. Return gate, stage 1 (same thread, result class EdgeInsets): opens the Padding
    builder frame returning to the Hotseat site with the insets in its live padding
    slot, then the glass strategy frame returning into the Padding child call, and
-   enters the glass arm.
+   enters the selected material arm.
 3. Return gate, stage 2 (result class Padding): opens an item builder frame whose
    saved PC is the Hotseat site, keeps the Padding in its child slot (every other
    tagged slot null), and performs the center call on the captured controller with
@@ -205,6 +205,14 @@ between host fragments:
    the wrapper's item-cell flag (field 0x27, stored `true` by the host), pops the
    frame and returns the wrapper to the Hotseat site, where the return gate resumes
    the Hotseat code. Any other stage or result replays and resumes.
+
+The material resolver follows the mode-1 branch and verifies that its own allocation
+and frame reads match the classic blur constructor. It also decodes the raw
+system-material static slot from the observer's paired read and write. The idle
+shim samples that slot for each Dart engine and reassembles once after a change
+in selected arm. Dart Smi 0 selects classic blur. Unsupported values, uninitialized
+slots and ambiguous contracts keep the glass arm. Refresh runs on the next eligible
+Launcher frame and waits for an active Dock drag to end.
 
 The flag matters: with it set, `_UnlockWidgetState.isCurrentScreen` needs item info
 (container −101…−106) or a matching screen id, so a wrapper without info logs

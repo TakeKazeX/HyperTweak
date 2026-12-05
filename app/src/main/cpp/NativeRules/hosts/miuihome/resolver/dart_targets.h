@@ -215,6 +215,9 @@ struct NativeDockGlassLayout {
     uintptr_t factory_return;  // return PC of the Hotseat background call
     uintptr_t glass_entry;
     uintptr_t strategy_frame;
+    uintptr_t classic_entry;
+    uint32_t material_table_field;
+    uint32_t material_static_slot;
     // Stock words displaced by the return gate, replayed with decoded operands.
     int32_t resume_list_slot;
     int32_t resume_result_slot;

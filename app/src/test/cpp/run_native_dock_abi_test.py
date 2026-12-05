@@ -26,7 +26,7 @@ null, heap = 0x123400001, 1
 true, false = null + 0x20, null + 0x30
 returns = ['glass_skip', 'glass_continue', 'glass_stub', 'glass_entry', 'glass_return', 'reassemble']
 destinations = {name: 0x300000 + 4 * index for index, name in enumerate(returns)}
-data_names = ['ready', 'requested', 'recovery', 'glass_field', 'mock_root'] + returns
+data_names = ['ready', 'requested', 'recovery', 'glass_field', 'mock_root', 'material_slot', 'material_table_field'] + returns
 # NativeDockGlassFrames (dock_native_rule.cpp); the host layout is the 9239 one.
 FRAMES = {'resume_continue': 0x00, 'resume_list': 0x08, 'resume_result': 0x10, 'resume_length': 0x18,
           'constraints_arg': 0x20, 'max_height': 0x28, 'insets_entry': 0x30, 'insets_frame': 0x38,
@@ -43,8 +43,8 @@ FRAMES = {'resume_continue': 0x00, 'resume_list': 0x08, 'resume_result': 0x10, '
           'observed_first': 0x190, 'observed_last': 0x198, 'observed_built': 0x1a0,
           'static_table': 0x1a8, 'sentinel_pool': 0x1b0, 'flag_static': 0x1b8, 'flag_field': 0x1c0,
           'config_static': 0x1c8, 'config_rx': 0x1d0, 'rx_value': 0x1d8, 'cell_field': 0x1e0,
-          'alt_cell_field': 0x1e8, 'cell_extra': 0x1f0, 'observed_cell': 0x1f8, 'center_target': 0x200}
-FRAMES_SIZE = 0x208
+          'alt_cell_field': 0x1e8, 'cell_extra': 0x1f0, 'observed_cell': 0x1f8, 'center_target': 0x200, 'material_entry': 0x208}
+FRAMES_SIZE = 0x210
 resume, insets_entry, padding_return = 0x300040, 0x300060, 0x300070
 center_target, center_return, center_continue = 0x300080, 0x300090, 0x3000a0
 wrap_entry, title_continue = 0x3000b0, 0x3000c0
@@ -287,17 +287,18 @@ HyperTweakNativeDockAtIdle:
         assert field(vm, symbols, 'observed_items') == (count if counted else 0), (count, columns, width)
         assert field(vm, symbols, 'observed_built') == 0 and field(vm, symbols, 'stage') == 1
     # Return gate, stage 1: Padding frame returning to the Hotseat, glass frame returning into it.
-    vm = machine(segments, symbols, thread, frames={'stage': 1, 'thread': thread})
-    vm.reg_write(gpr[0], insets_object)
-    padding_fp = dart_sp - 16
-    glass_fp = padding_fp - 0x20 - 16
-    run(vm, symbols, 'GlassReturn', destinations['glass_entry'],
-        {9: 2, 10: insets_cid, 11: 0x20, 15: glass_fp - 0x20, 17: 1, 29: glass_fp, 30: padding_return},
-        ((padding_fp, frame), (padding_fp + 8, resume - 16), (padding_fp - 8, insets_object),
-         (padding_fp - 0x10, null), (padding_fp - 0x20, null), (glass_fp, padding_fp),
-         (glass_fp + 8, padding_return), (glass_fp - 8, null), (glass_fp - 0x20, bits(28.0))),
-        {0: bits(28.0)}, keep_flags=False)
-    assert field(vm, symbols, 'stage') == 2
+    for material in (0, 0x300080):
+        vm = machine(segments, symbols, thread, frames={'stage': 1, 'thread': thread, 'material_entry': material})
+        vm.reg_write(gpr[0], insets_object)
+        padding_fp = dart_sp - 16
+        glass_fp = padding_fp - 0x20 - 16
+        run(vm, symbols, 'GlassReturn', material or destinations['glass_entry'],
+            {9: material, 10: insets_cid, 11: 0x20, 15: glass_fp - 0x20, 17: 1, 29: glass_fp, 30: padding_return},
+            ((padding_fp, frame), (padding_fp + 8, resume - 16), (padding_fp - 8, insets_object),
+             (padding_fp - 0x10, null), (padding_fp - 0x20, null), (glass_fp, padding_fp),
+             (glass_fp + 8, padding_return), (glass_fp - 8, null), (glass_fp - 0x20, bits(28.0))),
+            {0: bits(28.0)}, keep_flags=False)
+        assert field(vm, symbols, 'stage') == 2
     # Everything else resumes the displaced Hotseat code and clears the stage.
     stock = 0x23c001
     for stage, owner_thread, result, keep in ((0, 0, stock, True), (1, thread + 8, insets_object, False),
@@ -448,5 +449,16 @@ HyperTweakNativeDockAtIdle:
                  recovery=1 << other, mock_root=root_element)
     run(vm, symbols, 'Idle', 0x300100,
         {0: null, 15: frame + 16, 29: 0x212100, 30: 0x300100})
+    # Selected engines take the slow idle path only when the host style changes.
+    material_table = thread + 0x100
+    for style, entry in ((0, 0), (2, 0), (0, 0x300080), (2, 0x300080)):
+        vm = machine(segments, symbols, thread, ready=1, requested=1, mock_root=root_element,
+                     material_slot=0x10, material_table_field=0x78, frames={'material_entry': entry})
+        vm.mem_write(thread + 0x78, pack(material_table))
+        vm.mem_write(material_table + 0x10, pack(0x7600000000 | style))
+        tail = (style == 0) != bool(entry)
+        run(vm, symbols, 'Idle', destinations['reassemble'] if tail else 0x300100,
+            {0: null, 15: frame + 16, 29: 0x212100, 30: 0x300100,
+             **({1: root_element} if tail else {})})
 print('PASS: Dock glass branch, scoped factory insets, adaptive width, Padding and unlock-wrapper return '
       'chain, center and wrap gates, item diagnostics, resume, idle recovery and ABI preservation')

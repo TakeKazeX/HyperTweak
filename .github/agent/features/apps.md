@@ -105,8 +105,8 @@ MediaStore fields with `ScreenshotFrameResolver`, using operand roles and call r
 No APK hash allowlist, version mapping, or obfuscated member table is used. Missing or ambiguous
 contracts prevent save enrollment. `SCREENSHOT_APK` runs bytecode and renamed/duplicate/missing
 contract tests against a real APK. `FRAMEWORK_JAR` checks IME root contracts.
-The Dock background is the native Dock glass only: the phone Hotseat stays and only its
-background becomes the Launcher's own HyperOS 4 glass, entering with the unlock animation.
+The phone Hotseat background uses the Launcher’s native material and enters with the unlock
+animation. On supported versions it follows the system’s classic blur and glass setting.
 The page has one switch (`launcher_native_pad_dock`), a live preview and the glass size
 card (an adaptive width switch, then height with 0 = fill, horizontal margin, bottom offset,
 radius) backed by `launcher_native_dock_glass`; slider drags drive the preview, releases write

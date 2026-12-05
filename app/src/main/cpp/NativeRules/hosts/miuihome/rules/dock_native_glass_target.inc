@@ -833,6 +833,65 @@ bool DecodeWrap(const Image& image, uintptr_t gate, uintptr_t center, uintptr_t 
     return false;
 }
 
+// The second strategy arm consumes the same synthetic frame as the glass arm.
+// The later basic-blur arm reads the Dock state and cannot use that frame.
+constexpr uint32_t kClassicArm[] = {
+    0x91400361, 0xf9400021, 0x1e6e1001, 0x94000000,
+    0xfc5e03a0, 0xfc00b000, 0x91400364, 0xf9400084,
+    0xb8013004, 0x1e6e1001, 0xfc017001,
+    kDartRestoreFrame, kDartPopFrame, kDartReturn,
+};
+constexpr uint32_t kClassicArmMasks[] = {
+    kAddHigh, kLoad, ~0u, kCall, ~0u, ~0u, kAddHigh, kLoad,
+    ~0u, ~0u, ~0u, ~0u, ~0u, ~0u,
+};
+
+// The material observer stores the Secure setting's raw value in a Dart
+// static slot before updating the launcher's reactive state. Match both the
+// previous-value read and the write followed by the reactive update.
+constexpr uint32_t kMaterialRead[] = {
+    0xf81f03a2, 0xf9403f40, 0xf9400000, 0xf9402370,
+    0x6b10001f, 0x54000081, 0x91400362, 0xf9400042, 0x94000000,
+    0xf85f03a2, 0x93417c41, 0x36000002, 0xf8407041,
+    0x93417c03, 0x36000000, 0xf8407003, 0xeb01007f,
+};
+constexpr uint32_t kMaterialReadMasks[] = {
+    ~0u, kLoad, kLoad, ~0u, ~0u, kConditional, kAddHigh, kLoad, kCall,
+    ~0u, ~0u, kTest, ~0u, ~0u, kTest, ~0u, ~0u,
+};
+constexpr uint32_t kMaterialWrite[] = {
+    0xf85f03a2, 0xf9403f40, 0xf9000002, 0xf9403f40,
+    0xf9400000, 0xf9402370, 0x6b10001f, 0x54000081,
+    0x91400362, 0xf9400042, 0x94000000, 0xaa0003e1,
+    0xf85f03a2, 0x94000000,
+};
+constexpr uint32_t kMaterialWriteMasks[] = {
+    ~0u, kLoad, kLoad, kLoad, kLoad, ~0u, ~0u, kConditional,
+    kAddHigh, kLoad, kCall, ~0u, ~0u, kCall,
+};
+
+void DecodeMaterial(const Image& image, uintptr_t glass, NativeDockGlassLayout* out) {
+    uintptr_t classic = 0, stub = 0, glass_stub = 0, read = 0, write = 0;
+    uint32_t classic_cid = 0, glass_cid = 0;
+    if (!BranchTarget(glass - 4, InsnAt(image, glass - 4), &classic) ||
+        classic <= glass + 44 || classic - glass > 0x100 ||
+        !MatchBytes(image, classic, Words(kClassicArm, kClassicArmMasks), kExec) ||
+        !Calls(image, classic + 12, &stub) || !Calls(image, glass, &glass_stub) ||
+        !DecodeAllocationStubCid(image, stub, &classic_cid) ||
+        !DecodeAllocationStubCid(image, glass_stub, &glass_cid) || classic_cid == glass_cid ||
+        !FindOne(image, Words(kMaterialRead, kMaterialReadMasks), &read) ||
+        !FindBytesForward(image, read + sizeof(kMaterialRead), 0x120,
+                          Words(kMaterialWrite, kMaterialWriteMasks), &write) ||
+        InsnAt(image, read + 4) != InsnAt(image, write + 4) ||
+        InsnAt(image, write + 4) != InsnAt(image, write + 12)) return;
+    const uint32_t slot = (InsnAt(image, read + 8) >> 10u) & 0xfffu;
+    if (!slot || slot != ((InsnAt(image, write + 8) >> 10u) & 0xfffu) ||
+        slot == ((InsnAt(image, write + 16) >> 10u) & 0xfffu)) return;
+    out->material_table_field = ((InsnAt(image, read + 4) >> 10u) & 0xfffu) * 8u;
+    out->material_static_slot = slot * 8u;
+    out->classic_entry = classic;
+}
+
 bool Decode(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t glass,
             uintptr_t insets, uintptr_t padding, uintptr_t center, uintptr_t wrap,
             NativeDockGlassLayout* out) {
@@ -982,7 +1041,10 @@ const SiteSpec kSites[] = {
 bool DecodeNativeDockGlass(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t glass,
                            uintptr_t insets, uintptr_t padding, uintptr_t center, uintptr_t wrap,
                            NativeDockGlassLayout* out) {
-    return out && native_dock_glass::Decode(image, gate, factory, glass, insets, padding, center, wrap, out);
+    if (!out || !native_dock_glass::Decode(image, gate, factory, glass, insets, padding, center, wrap, out))
+        return false;
+    native_dock_glass::DecodeMaterial(image, glass, out);
+    return true;
 }
 
 const TargetSpec kNativeDockGlassTarget{

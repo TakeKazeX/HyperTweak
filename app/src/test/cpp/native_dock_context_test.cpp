@@ -67,6 +67,21 @@ int main(){
  SetNativeDockEnabled(true);
  assert(idle(a)==a.root&&!idle(a));assert(idle(b)==b.root&&!idle(b));
  assert(g_native_dock_context_frames[0].height==68&&g_native_dock_context_frames[1].height==68);
+ // A style change rebuilds only the engine whose host setting changed.
+ plan.glass.classic_entry=0x100;
+ plan.glass.material_table_field=16;
+ plan.glass.material_static_slot=40;
+ write(a.table+40,uintptr_t{0x7600000000});
+ write(b.table+40,uintptr_t{2});
+ assert(idle(a)==a.root&&!idle(a));assert(!idle(b));
+ assert(g_native_dock_context_frames[0].material_entry==0x100);
+ write(a.table+40,uintptr_t{2});write(b.table+40,uintptr_t{0});
+ assert(idle(b)==b.root&&!idle(b));assert(idle(a)==a.root&&!idle(a));
+ assert(!g_native_dock_context_frames[0].material_entry);
+ assert(g_native_dock_context_frames[1].material_entry==0x100);
+ write(b.table+40,sentinel);
+ assert(idle(b)==b.root&&!idle(b));
+ plan.glass.classic_entry=0;
  // Remap recovery and disable are consumed once by each original engine.
  Passivate(true);assert(!idle(a));g_native_dock_ready=1;
  assert(idle(a)==a.root&&!idle(a));assert(idle(b)==b.root&&!idle(b));

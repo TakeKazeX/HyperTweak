@@ -25,6 +25,8 @@ DOCK_SHARED uintptr_t g_native_dock_glass_skip = 0;
 DOCK_SHARED uintptr_t g_native_dock_glass_continue = 0;
 DOCK_SHARED uintptr_t g_native_dock_glass_stub = 0;
 DOCK_SHARED uintptr_t g_native_dock_glass_entry = 0;
+DOCK_SHARED uintptr_t g_native_dock_material_slot = 0;
+DOCK_SHARED uintptr_t g_native_dock_material_table_field = 0;
 DOCK_SHARED uintptr_t g_native_dock_glass_return = 0;
 DOCK_SHARED uintptr_t g_native_dock_reassemble = 0;
 
@@ -99,6 +101,7 @@ struct NativeDockGlassFrames {
     double observed_cell;  // diagnostics only
     // Direct center callee; 0 selects the switchable call through center_call.
     uintptr_t center_target;
+    uintptr_t material_entry;
 };
 static_assert(offsetof(NativeDockGlassFrames, resume_continue) == 0x00);
 static_assert(offsetof(NativeDockGlassFrames, insets_entry) == 0x30);
@@ -120,12 +123,13 @@ static_assert(offsetof(NativeDockGlassFrames, observed_built) == 0x1a0);
 static_assert(offsetof(NativeDockGlassFrames, static_table) == 0x1a8);
 static_assert(offsetof(NativeDockGlassFrames, cell_extra) == 0x1f0);
 static_assert(offsetof(NativeDockGlassFrames, center_target) == 0x200);
-static_assert(sizeof(NativeDockGlassFrames) == 0x208);
+static_assert(offsetof(NativeDockGlassFrames, material_entry) == 0x208);
+static_assert(sizeof(NativeDockGlassFrames) == 0x210);
 DOCK_SHARED NativeDockGlassFrames g_native_dock_glass_frames{
     0, 0, 0, 0, 0, 0, 0, 0, {0, 0, 0, 0}, 0, 0, 0, 0, 0, 95.0, 5.0, 5.0, 24.0, 4096.0, 0, 0, 0.0,  // kNativeDockGlassDefault
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, {0.0, 0.0}, 0,
     0, 0, 0, 0, 0.0, 0.0, 0, 0.0, 0.0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, 0, 0,
 };
 
 // Native Thread identities only; no retained managed objects. Each isolate owns
@@ -311,6 +315,8 @@ void PublishContinuations() {
     g_native_dock_glass_continue = reinterpret_cast<uintptr_t>(plan.sites[kGlassBranch].address) + kPatchSize;
     g_native_dock_glass_stub = base + glass.factory_stub;
     g_native_dock_glass_entry = base + glass.glass_entry;
+    g_native_dock_material_slot = glass.material_static_slot;
+    g_native_dock_material_table_field = glass.material_table_field;
     g_native_dock_glass_return = base + glass.factory_return;
     g_native_dock_reassemble = plan.reassemble;
     auto& frames = g_native_dock_glass_frames;
@@ -551,7 +557,17 @@ extern "C" DOCK_SHARED uintptr_t HyperTweakNativeDockAtIdle(uintptr_t thread, ui
     }
     const bool selected = slot != kNativeDockContextCount;
     if (!enable && !selected) return 0;
-    if (enable && selected && !(__atomic_load_n(&g_native_dock_recovery, __ATOMIC_ACQUIRE) & (1u << slot))) return 0;
+    uintptr_t material_entry = 0;
+    if (enable && plan.glass.classic_entry) {
+        const auto material_table = Read<uintptr_t>(thread + plan.glass.material_table_field);
+        // The host decodes compressed Dart Smis from the low word.
+        // Smi 0 selects classic blur; other values keep the glass arm.
+        if (material_table && Read<uint32_t>(material_table + plan.glass.material_static_slot) == 0)
+            material_entry = reinterpret_cast<uintptr_t>(plan.base) + plan.glass.classic_entry;
+    }
+    const bool material_changed = selected && g_native_dock_context_frames[slot].material_entry != material_entry;
+    if (enable && selected && !material_changed &&
+        !(__atomic_load_n(&g_native_dock_recovery, __ATOMIC_ACQUIRE) & (1u << slot))) return 0;
     if (!selected) slot = empty;
     // Bounded native identities; never evict another living engine and start
     // a rebuild cycle. An exhausted bank leaves additional engines native.
@@ -581,6 +597,7 @@ extern "C" DOCK_SHARED uintptr_t HyperTweakNativeDockAtIdle(uintptr_t thread, ui
         frames = g_native_dock_glass_frames;
         frames.stage = 0;
         frames.thread = 0;
+        frames.material_entry = material_entry;
     }
     __atomic_store_n(&g_native_dock_owners[slot], enable ? thread : uintptr_t{0}, __ATOMIC_RELEASE);
     __atomic_fetch_and(&g_native_dock_recovery, ~(1u << slot), __ATOMIC_ACQ_REL);
@@ -595,7 +612,7 @@ extern "C" DOCK_SHARED uintptr_t HyperTweakNativeDockAtIdle(uintptr_t thread, ui
     __atomic_load(&frames.columns, &columns, __ATOMIC_RELAXED);
     LogInfo("native Dock glass %s: rebuilding Launcher elements (area %.1fx%.1f, center %.1f,%.1f, "
             "adaptive %u/%.0f columns, cell %.1f, items %zu, built %zu centers %.1f..%.1f)",
-            enable ? (selected ? "geometry" : "selected") : "released", width, area, center_x, center_y,
+            enable ? (selected ? (material_changed ? "material" : "geometry") : "selected") : "released", width, area, center_x, center_y,
             static_cast<unsigned>(__atomic_load_n(&frames.adaptive, __ATOMIC_RELAXED)), columns, cell,
             static_cast<size_t>(__atomic_load_n(&frames.observed_items, __ATOMIC_RELAXED)),
             static_cast<size_t>(__atomic_load_n(&frames.observed_built, __ATOMIC_RELAXED)), first, last);

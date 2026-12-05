@@ -116,7 +116,8 @@ dock_entry HyperTweakNativeDockGlassBranch
 .equ GLASS_CELL_EXTRA, 0x1f0
 .equ GLASS_OBSERVED_CELL, 0x1f8
 .equ GLASS_CENTER_TARGET, 0x200
-.equ GLASS_FRAMES_SIZE, 0x208  // sizeof(NativeDockGlassFrames)
+.equ GLASS_MATERIAL_ENTRY, 0x208
+.equ GLASS_FRAMES_SIZE, 0x210  // sizeof(NativeDockGlassFrames)
 
 .macro glass_owned_frame fail
     // Only the item builder frame this module opened returns to the Hotseat
@@ -367,6 +368,10 @@ dock_entry HyperTweakNativeDockGlassReturn
     stur d0, [x29, #-0x20]
     mov x9, #2
     str x9, [x16, #GLASS_STAGE]
+    ldr x9, [x16, #GLASS_MATERIAL_ENTRY]
+    cbz x9, .Ldefault_material
+    br x9
+.Ldefault_material:
     dock_branch g_native_dock_glass_entry
 .Lglass_padding:
     ldr x10, [x16, #GLASS_PADDING_CID]
@@ -527,9 +532,29 @@ dock_entry HyperTweakNativeDockIdle
         adrp x16, g_native_dock_recovery
         add x16, x16, :lo12:g_native_dock_recovery
         ldar w16, [x16]
-        tbz w16, #\index, .Lidle_stock
-        b .Lidle_check
+        tbnz w16, #\index, .Lidle_check
+        dock_load x16, g_native_dock_material_slot
+        cbz x16, .Lidle_stock
+        str x17, [sp, #-16]!
+        dock_load x17, g_native_dock_material_table_field
+        ldr x17, [x26, x17]
+        cbz x17, .Lidle_glass\index
+        ldr w16, [x17, x16]
+        cbnz w16, .Lidle_glass\index
+        dock_load x16, g_native_dock_context_frames+(\index*GLASS_FRAMES_SIZE)+GLASS_MATERIAL_ENTRY
+        cbz x16, .Lidle_material_changed
+        b .Lidle_material_stock
+.Lidle_glass\index:
+        dock_load x16, g_native_dock_context_frames+(\index*GLASS_FRAMES_SIZE)+GLASS_MATERIAL_ENTRY
+        cbnz x16, .Lidle_material_changed
+        b .Lidle_material_stock
     .endr
+.Lidle_material_changed:
+    ldr x17, [sp], #16
+    b .Lidle_check
+.Lidle_material_stock:
+    ldr x17, [sp], #16
+    b .Lidle_stock
 .Lidle_disable:
     dock_owner .Lidle_check
     b .Lidle_stock
