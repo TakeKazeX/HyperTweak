@@ -31,7 +31,10 @@ object NotificationMaxNumberHooker : StaticHooker() {
 
     init {
         hostRecovery(HostRecoveryPhase.ICONS, icons = true) {
-            recoverExistingViews(it.views)
+            if (enabled || restoreNativeLimit) {
+                recoverExistingViews(it.views)
+                restoreNativeLimit = false
+            }
         }
     }
 
@@ -41,6 +44,15 @@ object NotificationMaxNumberHooker : StaticHooker() {
 
     private var enabled by generationState { false }
     private var maximum by generationState { NotificationIconLimit.DEFAULT }
+
+    @Volatile private var restoreNativeLimit = false
+
+    override fun saveHotReloadState(): Any = enabled || restoreNativeLimit
+
+    override fun restoreHotReloadState(state: Any?) {
+        // A disabled replacement still needs one native emission if its predecessor overrode it.
+        restoreNativeLimit = state == true && !enabled
+    }
 
     override fun onPrepareHotReload() {
         maximum = NotificationIconLimit.DEFAULT
