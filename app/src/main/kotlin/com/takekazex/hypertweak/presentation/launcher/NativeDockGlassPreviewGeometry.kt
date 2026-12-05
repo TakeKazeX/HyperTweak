@@ -27,7 +27,7 @@ internal object NativeDockGlassPreviewGeometry {
         // Same insets as the native factory: side margins, the bottom offset, and a top inset that
         // leaves the configured height; height 0 fills the area above the bottom offset.
         val available = (AREA_HEIGHT_DP - geometry.bottom).coerceAtLeast(0f) * density
-        val panelHeight = (if (geometry.height == 0) available else min(geometry.height * density, available)).roundToInt()
+        val panelHeight = (if (geometry.height == 0) available else geometry.height * density).roundToInt()
         // Adaptive: one cell narrower per missing icon, half on each side, as the native factory.
         val missing = COLUMNS - iconCount(geometry)
         val margin = (geometry.effectiveMargin * density + missing * cell(width, density) / 2).roundToInt().coerceAtMost(width / 2)

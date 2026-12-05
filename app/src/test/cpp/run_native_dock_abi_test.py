@@ -225,7 +225,7 @@ HyperTweakNativeDockAtIdle:
     dart_sp = frame - 0x80
     fp = dart_sp - 16
     caller = destinations['glass_return']
-    for area, height, top in ((98.0, 72.0, 18.0), (98.0, 0.0, 0.0), (60.0, 72.0, 0.0), (float('inf'), 72.0, 0.0)):
+    for area, height, top in ((98.0, 72.0, 18.0), (98.0, 0.0, 0.0), (60.0, 72.0, -20.0), (102.0, 150.0, -56.0), (float('inf'), 72.0, 0.0)):
         vm = machine(segments, symbols, thread, frames={'height': bits(height)}, area=area)
         run(vm, symbols, 'GlassFactory', insets_entry,
             {9: 1, 10: constraints, 11: 0x20, 15: fp - 0x20, 29: fp},

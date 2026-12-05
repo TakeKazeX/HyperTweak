@@ -411,8 +411,8 @@ bool SetNativeDockGlassGeometry(uint32_t packed) {
     const uintptr_t adaptive = (packed & kNativeDockGlassAdaptive) ? 1u : 0u;
     bool changed = __atomic_exchange_n(&frames.adaptive, adaptive, __ATOMIC_ACQ_REL) != adaptive;
     // The adaptive width owns the side margin: it is the default one around a full row.
-    const uint32_t margin = adaptive ? (kNativeDockGlassDefault >> 8u) & 0xffu : (packed >> 8u) & 0xffu;
-    const double values[] = {static_cast<double>(packed & 0x7fu), static_cast<double>(margin),
+    const uint32_t margin = adaptive ? (kNativeDockGlassDefault >> 8u) & 0xffu : (packed >> 8u) & 0x7fu;
+    const double values[] = {static_cast<double>(NativeDockGlassHeight(packed)), static_cast<double>(margin),
                              static_cast<double>((packed >> 16u) & 0xffu), static_cast<double>(packed >> 24u)};
     double* const targets[] = {&frames.height, &frames.margin, &frames.bottom, &frames.radius};
     for (size_t index = 0; index < 4; ++index) {

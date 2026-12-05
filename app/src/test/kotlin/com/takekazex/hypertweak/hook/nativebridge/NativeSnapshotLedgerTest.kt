@@ -160,7 +160,7 @@ class NativeSnapshotLedgerTest {
         assertEquals(custom, NativeSnapshotLedger().apply { restore(previous.save()) }.latest())
         assertEquals(custom.copy(revision = 2, dockGlass = NativeDockGlassGeometry.DEFAULT_PACKED),
             NativeRuleMutation.apply(custom, PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, NativeDockGlassGeometry.DEFAULT_PACKED, 2))
-        assertTrue(runCatching { NativeRuleMutation.apply(custom, PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, 121, 2) }.isFailure)
+        assertTrue(runCatching { NativeRuleMutation.apply(custom, PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, 0x8017, 2) }.isFailure)
         assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to (65 shl 24)) })
         assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to -1) })
         assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to 1L) })
@@ -175,8 +175,11 @@ class NativeSnapshotLedgerTest {
         assertEquals(packed, NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to packed) }!!.dockGlass)
         assertEquals(packed, NativeRuleMutation.apply(NativeRuleStateSnapshot(false, 3, false),
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, packed, 1).dockGlass)
-        // The flag is no height: 0x80 | 121 still carries an out-of-range height.
-        assertNull(NativeDockGlassGeometry.unpack(0x80 or 121))
+        for (height in listOf(120, 121, 127, 128, 150)) for (enabled in listOf(false, true)) {
+            val geometry = adaptive.copy(height = height, adaptive = enabled)
+            assertEquals(geometry, NativeDockGlassGeometry.unpack(geometry.pack()))
+        }
+        assertNull(NativeDockGlassGeometry.unpack(0x8097))
     }
     @Test fun `launcher layout margins survive reload in slot 25 and reject malformed values`() {
         val margins = LauncherLayoutMargins(top = -12, bottom = 40)

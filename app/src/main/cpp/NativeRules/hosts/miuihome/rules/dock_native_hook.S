@@ -194,7 +194,7 @@ dock_entry HyperTweakNativeDockGlassFactory
     b.ne 3f
     fmov d4, d5                     // height 0: fill above the bottom offset
 3:
-    fmaxnm d4, d4, d5
+    // A negative top inset extends the glass above the Hotseat, keeping its bottom anchored.
     ldr d6, [x16, #GLASS_LIMIT]
     fcmp d4, d6
     b.lt 4f

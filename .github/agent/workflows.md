@@ -170,7 +170,7 @@ geometry/remap recovery and disable restoration must stay independent. Cover a
 disable/re-enable before the next frame, missing HomePage state, fork reset and
 full-bank rejection without evicting a selected engine. ABI checks include peer
 frame preservation and a pending geometry bit belonging only to another engine.
-It executes the branch, factory (insets for fill, clamped and unbounded heights;
+It executes the branch, factory (insets for fill, explicit overflow and unbounded heights;
 adaptive margins for fewer, full, overfull and empty rows, both cell flag values, a
 foreign list class, missing columns, non-finite width and a missing table, flag holder,
 config holder or Rx value),

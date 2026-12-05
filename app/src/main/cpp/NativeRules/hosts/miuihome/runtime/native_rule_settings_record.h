@@ -28,8 +28,7 @@ struct NativeRuleSettingsRecord {
 };
 static_assert(sizeof(NativeRuleSettingsRecord) == 20u);
 // Native Dock glass geometry, packed as height | margin << 8 | bottom << 16 |
-// radius << 24 in logical pixels. Every byte stays below 128, except that bit 7
-// of the height byte selects the adaptive width (NativeDockGlassGeometry.adaptive).
+// radius << 24 in logical pixels. Bit 7 selects adaptive width; bit 15 carries height bit 7.
 constexpr uint32_t kNativeDockGlassSchema = 1u;
 constexpr uint32_t kNativeDockGlassAdaptive = 0x80u;
 constexpr uint32_t kNativeDockGlassDefault = 95u | (5u << 8u) | (5u << 16u) | (24u << 24u);  // NativeDockGlassGeometry.DEFAULT
@@ -39,8 +38,12 @@ struct NativeDockGlassRecord {
     uint32_t checksum;
 };
 static_assert(sizeof(NativeDockGlassRecord) == 12u);
+constexpr uint32_t NativeDockGlassHeight(uint32_t packed) {
+    return (packed & 0x7fu) | ((packed >> 8u) & 0x80u);
+}
 inline bool ValidNativeDockGlassGeometry(int64_t packed) {
-    return packed >= 0 && packed <= 0x7f7f7fff && (static_cast<uint32_t>(packed) & 0x80808000u) == 0u;
+    return packed >= 0 && packed <= 0x7f7fffff && (static_cast<uint32_t>(packed) & 0x80800000u) == 0u &&
+           NativeDockGlassHeight(static_cast<uint32_t>(packed)) <= 150u;
 }
 inline uint32_t NativeDockGlassChecksum(const NativeDockGlassRecord& record) {
     return 0x48544447u ^ record.schema ^ (record.geometry * 0x9e3779b9u);
