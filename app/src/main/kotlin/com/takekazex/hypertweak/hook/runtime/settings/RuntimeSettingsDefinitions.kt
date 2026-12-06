@@ -169,6 +169,10 @@ internal object RuntimeSettingsDefinitions {
             com.takekazex.hypertweak.settings.contract.MiSettingsSettingsKeys.PACKAGE,
             com.takekazex.hypertweak.settings.contract.MiSettingsSettingsKeys.POWERKEEPER_PACKAGE,
         ), strict = setOf(com.takekazex.hypertweak.settings.contract.MiSettingsSettingsKeys.KEY_PER_APP_REFRESH_RATES)),
+        RuntimeSettingsGroups.FLIP_OUTER_SCREEN to Group(
+            setOf("android", com.takekazex.hypertweak.settings.contract.FlipSettingsKeys.PACKAGE),
+            strict = setOf(com.takekazex.hypertweak.settings.contract.FlipSettingsKeys.KEY_OUTER_SCREEN_ALL_APPS),
+        ),
         RuntimeSettingsGroups.MIRROR_SEND_APP to Group(setOf("com.xiaomi.mirror"), strict = setOf(PlatformSettingsKeys.KEY_MILINK_UNLOCK_SEND_APP)),
         RuntimeSettingsGroups.MODULE_ENTRY to Group(setOf("com.android.settings"), strict = setOf(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS)),
         RuntimeSettingsGroups.IME to Group(imeTargets, keys = setOf( PlatformSettingsKeys.KEY_AOSP_IME_ENABLED, PlatformSettingsKeys.KEY_AOSP_IME_PACKAGES, PlatformSettingsKeys.KEY_AOSP_IME_MIUI_IME_LIST, PlatformSettingsKeys.KEY_AOSP_IME_RAISE_STYLE, PlatformSettingsKeys.KEY_AOSP_IME_NAV_BAR_START, PlatformSettingsKeys.KEY_AOSP_IME_NAV_BAR_END, ), strict = setOf(PlatformSettingsKeys.KEY_AOSP_IME_ENABLED, PlatformSettingsKeys.KEY_AOSP_IME_MIUI_IME_LIST)),

@@ -49,6 +49,7 @@ fun TweaksScreenContent(
     onNavigateToSms: () -> Unit,
     onNavigateToScreenRecorder: () -> Unit,
     onNavigateToScreenshot: () -> Unit,
+    onNavigateToFlip: () -> Unit,
     onNavigateToDownloadManager: () -> Unit,
     onNavigateToSecurityCenter: () -> Unit,
     onNavigateToAospRestore: () -> Unit,
@@ -153,6 +154,23 @@ fun TweaksScreenContent(
                 },
                 onClick = onNavigateToScreenshot
             )
+            // Outer-screen settings exist only on flip phones, which ship the outer launcher.
+            val context = LocalContext.current
+            val flip = remember(context) { com.takekazex.hypertweak.util.device.FlipDevice.isFlip(context) }
+            if (flip) {
+                ArrowPreference(
+                    title = stringResource(R.string.flip_title),
+                    summary = stringResource(R.string.flip_page_summary),
+                    startAction = {
+                        ApplicationIcon(
+                            packageName = com.takekazex.hypertweak.settings.contract.FlipSettingsKeys.PACKAGE,
+                            modifier = Modifier.padding(end = 6.dp),
+                            contentDescription = stringResource(R.string.flip_title),
+                        )
+                    },
+                    onClick = onNavigateToFlip
+                )
+            }
             ArrowPreference(
                 title = stringResource(R.string.screen_recorder_title),
                 summary = stringResource(R.string.screen_recorder_summary),

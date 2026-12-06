@@ -2265,4 +2265,9 @@
     <string name="search_title">Search</string>
     <string name="search_hint">Search settings</string>
     <string name="search_no_results">No matching settings</string>
+    <string name="flip_title">Flip Outer Screen</string>
+    <string name="flip_page_summary">Outer screen apps on flip phones</string>
+    <string name="flip_outer_screen_section">Outer screen</string>
+    <string name="flip_outer_screen_all_apps_title">Allow All Apps on the Outer Screen</string>
+    <string name="flip_outer_screen_all_apps_summary">Any app can be added to and opened on the outer screen instead of only supported ones. Apps that Xiaomi or the app itself explicitly blocks stay blocked. The add-app list updates the next time you open it.</string>
 </resources>

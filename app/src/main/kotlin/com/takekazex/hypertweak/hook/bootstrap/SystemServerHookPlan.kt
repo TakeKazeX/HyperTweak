@@ -80,6 +80,8 @@ internal object SystemServerHookPlan {
         // Stops the framework's periodic theme DRM re-validation from restoring the default theme
         // when a locally imported (third-party) theme is applied.
         hook { ThemeDrmRevalidationHooker }
+        // Flip outer screen: lets unlisted apps run there instead of the fold interception.
+        hook { com.takekazex.hypertweak.hook.rules.flip.FlipInterceptHooker }
         if (imeEnabled) {
             add(imeStep())
         }

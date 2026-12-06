@@ -79,6 +79,9 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
                 onBack = { navController.pop() }
             )
         }
+        entry<Route.Flip> {
+            com.takekazex.hypertweak.ui.page.flip.FlipPage(onBack = { navController.pop() })
+        }
         entry<Route.Market> {
             com.takekazex.hypertweak.ui.page.market.MarketPage(onBack = { navController.pop() })
         }

@@ -7,12 +7,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.ui.chrome.AppSection
+import com.takekazex.hypertweak.ui.page.Route
 import com.takekazex.hypertweak.ui.search.SearchEntry
 import com.takekazex.hypertweak.ui.search.SearchGroup
 import com.takekazex.hypertweak.ui.search.SearchItem
@@ -25,9 +27,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun rememberSearchItems(): List<SearchItem> {
     val resources = LocalResources.current
+    val context = LocalContext.current
     return remember(resources) {
         fun text(id: Int) = if (id == 0) "" else resources.getString(id)
-        SettingsSearchIndex.map {
+        // The outer-screen page exists only on flip phones.
+        val flip = com.takekazex.hypertweak.util.device.FlipDevice.isFlip(context)
+        SettingsSearchIndex.filter { flip || it.route != Route.Flip }.map {
             SearchItem(it, text(it.title), text(it.summary), text(it.page), text(it.section))
         }
     }

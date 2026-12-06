@@ -63,6 +63,7 @@
         <package android:name="com.android.htmlviewer" />
         <!-- Restart target for the native launcher rules (recents clear button, folder columns). -->
         <package android:name="com.miui.home" />
+        <package android:name="com.miui.fliphome" />
         <package android:name="com.miui.aod" />
         <package android:name="com.miui.securitycenter" />
         <package android:name="com.miui.securitycore" />

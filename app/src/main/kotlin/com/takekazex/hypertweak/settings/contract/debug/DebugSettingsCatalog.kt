@@ -93,6 +93,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("exit_power_save_when_charging", "Boolean", false),
         DebugSetting("extend_unlock_fix", "Boolean", false),
         DebugSetting("fcm_live_enabled", "Boolean", false),
+        DebugSetting("flip_outer_screen_all_apps", "Boolean", false),
         DebugSetting("floating_bar_style", "Int", 0),
         DebugSetting("focus_notification_unlock_whitelist", "Boolean", false),
         DebugSetting("folder_stack_preview", "Boolean", false),

@@ -18,6 +18,9 @@ internal object PackageHookPlan {
         if (packageName == com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.PACKAGE && processName == packageName) {
             hook { com.takekazex.hypertweak.hook.rules.market.MarketHooker }
         }
+        if (packageName == com.takekazex.hypertweak.settings.contract.FlipSettingsKeys.PACKAGE && processName == packageName) {
+            hook { com.takekazex.hypertweak.hook.rules.flip.FlipHomeAllAppsHooker }
+        }
         if (selectedIme) hook { AospImeHooker }
         if (packageName == com.takekazex.hypertweak.settings.contract.OtaNotificationReplay.VIEWER && processName == packageName) {
             hook { com.takekazex.hypertweak.hook.rules.htmlviewer.OtaNotificationReplayHooker }

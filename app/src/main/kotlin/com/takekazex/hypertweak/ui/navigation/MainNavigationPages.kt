@@ -48,6 +48,7 @@ internal fun NavEntryBuilder.mainPages(
                 onNavigateToSms = { navController.navigateTo(Route.Sms) },
                 onNavigateToScreenRecorder = { navController.navigateTo(Route.ScreenRecorder) },
                 onNavigateToScreenshot = { navController.navigateTo(Route.Screenshot) },
+                onNavigateToFlip = { navController.navigateTo(Route.Flip) },
                 onNavigateToSystemUi = {
                     navController.navigateTo(Route.SystemUi)
                 },

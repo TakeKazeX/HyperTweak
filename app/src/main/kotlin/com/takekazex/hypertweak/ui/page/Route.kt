@@ -30,6 +30,7 @@ sealed interface Route : NavKey {
     data object NotificationHeader : Route
     data object DownloadManager : Route
     data object Market : Route
+    data object Flip : Route
     data object Community : Route
     data object HtmlViewer : Route
     data object DefaultBrowser : Route
@@ -98,6 +99,7 @@ val Route.saveKey: String
         Route.NotificationHeader -> "NotificationHeader"
         Route.DownloadManager -> "DownloadManager"
         Route.Market -> "Market"
+        Route.Flip -> "Flip"
         Route.Community -> "Community"
         Route.HtmlViewer -> "HtmlViewer"
         Route.DefaultBrowser -> "DefaultBrowser"
@@ -161,6 +163,7 @@ fun routeFromSaveKey(key: String): Route? = when (key) {
     "NotificationHeader" -> Route.NotificationHeader
     "DownloadManager" -> Route.DownloadManager
     "Market" -> Route.Market
+    "Flip" -> Route.Flip
     "Community" -> Route.Community
     "HtmlViewer" -> Route.HtmlViewer
     "DefaultBrowser" -> Route.DefaultBrowser

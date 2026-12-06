@@ -38,6 +38,17 @@ class PackageHookPlanTest {
         assertFalse(names(PackageHookPlan.steps(pkg, pkg)).contains("AicrCopyDirectFreeformHooker"))
     }
 
+    @Test fun flipOuterScreenAppsRouteToFlipHomeAndSystemServer() {
+        val keys = com.takekazex.hypertweak.settings.contract.FlipSettingsKeys
+        val home = keys.PACKAGE
+        assertEquals(listOf("FlipHomeAllAppsHooker"), names(PackageHookPlan.steps(home, home)))
+        assertTrue(PackageHookPlan.steps(home, "$home:remote").isEmpty())
+        assertTrue(SystemServerHookPlan.steps(false).map { it.target.simpleName }.contains("FlipInterceptHooker"))
+        assertTrue(RuntimeSettingsGroups.owns(home, keys.KEY_OUTER_SCREEN_ALL_APPS))
+        assertTrue(RuntimeSettingsGroups.owns("android", keys.KEY_OUTER_SCREEN_ALL_APPS))
+        assertFalse(RuntimeSettingsGroups.owns("com.miui.home", keys.KEY_OUTER_SCREEN_ALL_APPS))
+    }
+
     @Test fun milinkSendAppAndClipboardRouteToTheirProcesses() {
         val keys = com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
         val milink = "com.milink.service"

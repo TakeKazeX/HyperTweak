@@ -12,6 +12,7 @@ internal object RuntimeSettingsGroups {
     const val MISETTINGS_REFRESH_RATE = "misettings.refresh_rate"
     const val APP_REFRESH_RATES = "display.app_refresh_rates"
     const val MIRROR_SEND_APP = "mirror.send_app"
+    const val FLIP_OUTER_SCREEN = "flip.outer_screen"
     const val MONET = "systemui.monet"
     const val MODULE_ENTRY = "settings.module_entry"
     const val ICONS = "systemui.icons"

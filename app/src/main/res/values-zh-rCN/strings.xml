@@ -2230,4 +2230,9 @@
     <string name="search_title">搜索</string>
     <string name="search_hint">搜索设置</string>
     <string name="search_no_results">没有找到相关设置</string>
+    <string name="flip_title">Flip 外屏</string>
+    <string name="flip_page_summary">小折叠机型的外屏应用</string>
+    <string name="flip_outer_screen_section">外屏</string>
+    <string name="flip_outer_screen_all_apps_title">外屏允许使用所有应用</string>
+    <string name="flip_outer_screen_all_apps_summary">所有应用都可以添加到外屏并在外屏打开，不再只限于适配应用。被小米或应用自身明确拦截的应用仍保持拦截。添加应用列表会在下次打开时更新。</string>
 </resources>
