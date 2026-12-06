@@ -82,7 +82,8 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
             if (layoutMargins != null && layoutMargins !is Int) return null
             val resolvedMargins = LauncherLayoutMargins.unpack(layoutMargins ?: LauncherLayoutMargins.DEFAULT_PACKED)?.pack() ?: return null
             val dockGlass = values[PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS]
-            if ((dockGlass != null && dockGlass !is Int) || NativeDockGlassGeometry.unpack(dockGlass ?: NativeDockGlassGeometry.DEFAULT_PACKED) == null) return null
+            if (dockGlass != null && dockGlass !is Int) return null
+            val resolvedDockGlass = NativeDockGlassGeometry.unpack(dockGlass ?: NativeDockGlassGeometry.DEFAULT_PACKED)?.pack() ?: return null
             // Reject the whole snapshot on any type mismatch; a partial read is never a default.
             if ((grid != null && grid !is Int) || (iconPercent != null && iconPercent !is Int) || (xiaoaiOptions != null && xiaoaiOptions !is Boolean) || (widgetStack != null && widgetStack !is Boolean) || (stack != null && stack !is Boolean) || (hidden != null && hidden !is Boolean) || (columns != null && columns !is Int) ||
                 (haptic != null && haptic !is Boolean) || (contextual != null && contextual !is Boolean) ||
@@ -96,7 +97,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
             val resolvedPercent = LauncherDesktopKeys.storedPercent(iconPercent ?: -1) ?: return null
             NativeRuleStateSnapshot(hidden ?: false, resolvedColumns, contextual ?: false,
                 resolvedRevision, resolvedEpoch, widgets ?: false, haptic ?: false, stack ?: false, widgetStack ?: false, xiaoaiOptions ?: false, resolvedPercent, grid ?: 0, themeMode ?: 0, themeColor ?: LauncherDesktopKeys.DEFAULT_ICON_COLOR, nativePadDock ?: false,
-                dockGlass ?: NativeDockGlassGeometry.DEFAULT_PACKED, smallWindowMenu ?: false, shareAppMenu ?: false, workspaceLoop ?: false,
+                resolvedDockGlass, smallWindowMenu ?: false, shareAppMenu ?: false, workspaceLoop ?: false,
                 headerCenter ?: false, headerHideIcon ?: false, headerHideTitle ?: false, badgeColor ?: false, folderLaunchClose ?: false,
                 resolvedMargins)
         }.getOrNull()

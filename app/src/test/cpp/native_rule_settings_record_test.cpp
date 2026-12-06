@@ -126,7 +126,13 @@ int main() {
     auto tampered = glass; tampered.geometry ^= 1u; assert(!RestoreNativeDockGlass(tampered));
     auto future = glass; future.schema = kNativeDockGlassSchema + 1u;
     future.checksum = NativeDockGlassChecksum(future); assert(!RestoreNativeDockGlass(future));
-    assert(NativeDockGlassHeight(0x8096u) == 150u && ValidNativeDockGlassGeometry(0x8096u));
+    assert(NativeDockGlassHeight(0x7fu) == 127u && ValidNativeDockGlassGeometry(0x7fu));
+    for (uint32_t legacy : {0x8000u, 0x8080u, 0x8016u, 0x8096u}) {
+        auto oversized = glass; oversized.geometry = geometry & ~0xffu;
+        oversized.geometry |= legacy;
+        oversized.checksum = NativeDockGlassChecksum(oversized);
+        assert(RestoreNativeDockGlass(oversized) && NativeDockGlassHeight(oversized.geometry) == 127u);
+    }
     assert(!ValidNativeDockGlassGeometry(0x8097u));
     for (uint32_t bit : {23u, 31u}) {
         auto wide = glass; wide.geometry |= 1u << bit; wide.checksum = NativeDockGlassChecksum(wide);

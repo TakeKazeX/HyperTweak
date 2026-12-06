@@ -224,7 +224,8 @@ Geometry is relative to the Hotseat LayoutBuilder area (about 102 dp on HyperOS 
 phones): left = right = margin, bottom = bottom offset, top = maxHeight −
 bottom − height. A negative top inset extends the background above the Hotseat. Height 0 fills the area, and an unbounded maxHeight (≥ 4096) gets
 no top inset. The setting `launcher_native_dock_glass` packs height | margin << 8 |
-bottom << 16 | radius << 24; bit 15 carries the high bit of the 0–150 dp height, preserving bit 7 as
+bottom << 16 | radius << 24; the supported height is 0–127 dp. Bit 15 is read only to clamp
+legacy 128–150 dp settings to 127 without changing the other fields. Bit 7 remains
 the adaptive width flag (`kNativeDockGlassAdaptive`, Kotlin `ADAPTIVE_BIT`), and
 the Kotlin `NativeDockGlassGeometry.DEFAULT` must equal the native `kNativeDockGlassDefault`. It
 travels in the native rule snapshot (`hypertweak_rule_dock_glass`, absent or malformed

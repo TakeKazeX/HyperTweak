@@ -175,9 +175,20 @@ class NativeSnapshotLedgerTest {
         assertEquals(packed, NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to packed) }!!.dockGlass)
         assertEquals(packed, NativeRuleMutation.apply(NativeRuleStateSnapshot(false, 3, false),
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, packed, 1).dockGlass)
-        for (height in listOf(120, 121, 127, 128, 150)) for (enabled in listOf(false, true)) {
+        for (height in listOf(120, 121, 127)) for (enabled in listOf(false, true)) {
             val geometry = adaptive.copy(height = height, adaptive = enabled)
             assertEquals(geometry, NativeDockGlassGeometry.unpack(geometry.pack()))
+        }
+        assertTrue(runCatching { adaptive.copy(height = 128) }.isFailure)
+        for (height in listOf(128, 150)) for (enabled in listOf(false, true)) {
+            val clamped = adaptive.copy(height = 127, adaptive = enabled)
+            val legacy = (clamped.pack() and 0x7f.inv()) or 0x8000 or (height and 0x7f)
+            assertEquals(clamped, NativeDockGlassGeometry.unpack(legacy))
+            assertEquals(clamped.pack(), NativeRuleStateSnapshot.read {
+                mapOf(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to legacy)
+            }!!.dockGlass)
+            assertEquals(clamped.pack(), NativeRuleMutation.apply(NativeRuleStateSnapshot(false, 3, false),
+                PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, legacy, 1).dockGlass)
         }
         assertNull(NativeDockGlassGeometry.unpack(0x8097))
     }
