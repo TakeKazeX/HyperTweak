@@ -686,8 +686,7 @@ object HideBottomBarHooker : StaticHooker() {
             // Undo AOT inlining in the animator that also writes the alpha.
             deoptimize(setAlpha)
             deoptimize(HostAccess.requireDeclaredMethod(handleClass, "onAttachedToWindow", accessible = false))
-            deoptimize(cl.loadClass("com.android.systemui.navigationbar.gestural.NavigationHandlePressAnimator\$2")
-                .cachedDeclaredMethod("onUpdate", Any::class.java, Collection::class.java, accessible = false))
+            deoptimizeHandleAlphaCallers(setAlpha, cl)
             setAlpha.hook {
                 before { param ->
                     if (!followGenerationActive || presentation.ownAlphaWrite.get() == true) return@before
@@ -705,6 +704,29 @@ object HideBottomBarHooker : StaticHooker() {
             }
         }.onFailure { DebugLog.hookFailed(TAG, "NavigationHandle native alpha preservation", it) }
     }
+
+    /**
+     * The press animator writes the handle alpha from an anonymous listener whose class index R8
+     * renumbers or merges between builds (`$2` became a merged `$1` on some OS4.0.4 builds), so
+     * its compiled callers are resolved from the DEX call graph instead of a class name. This only
+     * undoes inlining: a missing or empty result leaves the [hookHandleAlpha] hook in place.
+     */
+    private fun deoptimizeHandleAlphaCallers(setAlpha: java.lang.reflect.Method, cl: ClassLoader) {
+        val apk = hookParam.appInfo?.sourceDir ?: return
+        runCatching {
+            prepareDexContract("systemui.navigation_handle_alpha_callers", apk, compute = { bridge ->
+                val data = bridge.getMethodData(setAlpha) ?: return@prepareDexContract null
+                HandleAlphaCallers(com.takekazex.hypertweak.hook.rules.shared.InliningCallers.of(data, cl))
+            }, encode = { com.takekazex.hypertweak.hook.base.dex.DexContractMembers.encode("callers" to it.callers) },
+                decode = { HandleAlphaCallers(it.executables("callers")) },
+                install = { target ->
+                    target.callers.forEach(::deoptimize)
+                    DebugLog.d(TAG, "NavigationHandle alpha callers deoptimized count=${target.callers.size}")
+                })
+        }.onFailure { DebugLog.w(TAG, "NavigationHandle alpha caller deoptimization unavailable", it) }
+    }
+
+    private class HandleAlphaCallers(val callers: List<java.lang.reflect.Executable>)
 
     /** Observe the paired native attachment notifications; never alter surface ownership. */
     private fun hookAttachmentSampling(cl: ClassLoader) {

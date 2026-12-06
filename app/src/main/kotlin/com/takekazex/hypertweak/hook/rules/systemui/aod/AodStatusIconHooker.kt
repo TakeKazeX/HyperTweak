@@ -115,6 +115,9 @@ class AodStatusIconHooker : DynamicHooker() {
         }
     }
 
+    // Secondary AOD processes (for example :keyguardeditor) only prepare settings by design.
+    override val expectsHooks: Boolean get() = PlatformLevel.isOs4 && isMainProcess
+
     override fun onHook() {
         com.takekazex.hypertweak.hook.rules.systemui.aod.prepareAodIconSettingsSettings()
         retiring = false

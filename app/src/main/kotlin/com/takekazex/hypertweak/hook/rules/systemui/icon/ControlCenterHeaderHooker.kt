@@ -111,6 +111,9 @@ internal object ControlCenterHeaderHooker : IconRenderer() {
         }
     }
 
+    // Both header options off is a legitimate no-hook state; the policy fields above still refresh.
+    override val expectsHooks: Boolean get() = carrierLeft || hideDate
+
     override fun onHook() {
         carrierLeft = settingCcCarrierLeft
         hideDate = settingCcHideDate

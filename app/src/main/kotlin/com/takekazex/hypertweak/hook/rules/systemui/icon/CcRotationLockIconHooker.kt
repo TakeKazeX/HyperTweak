@@ -44,6 +44,9 @@ internal object CcRotationLockIconHooker : StaticHooker() {
         }
     }
 
+    // Inert outside the main process or with its switch off; anything else must install or report.
+    override val expectsHooks: Boolean get() = isMainProcess && enabled
+
     override fun onHook() {
         if (!isMainProcess || !enabled) return
         if (!IconManagerHooker.rotationSlotRoutingReady) {

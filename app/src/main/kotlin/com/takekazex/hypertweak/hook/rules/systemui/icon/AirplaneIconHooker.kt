@@ -25,6 +25,10 @@ internal object AirplaneIconHooker : IconRenderer() {
         }
     }
 
+    // With the mirror switch off the hooker is intentionally inert; a missing host member while it
+    // is on is still reported by the installation audit.
+    override val expectsHooks: Boolean get() = settingIconMirrorAirplane
+
     override fun onHook() {
         if (!settingIconMirrorAirplane) return
         val type = "com.android.systemui.statusbar.StatusBarIconView".toClassOrNull() ?: run { DebugLog.hookSkipped("AirplaneIconHooker", "com.android.systemui.statusbar.StatusBarIconView", "not found on host"); return }

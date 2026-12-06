@@ -347,7 +347,7 @@ object Preferences {
         val result = appCache.open {
             // A package-ready Context can arrive before credential storage is unlocked.
             // This is a normal deferral; retain the remote backend without touching CE files.
-            if (!context.isDeviceProtectedStorage &&
+            if (!context.isDeviceProtectedStorage && userServicePublished() &&
                 context.getSystemService(android.os.UserManager::class.java)?.isUserUnlocked == false) {
                 Result.success(null)
             } else com.takekazex.hypertweak.hook.base.OptionalAppCache.open(
@@ -363,6 +363,20 @@ object Preferences {
         cachedAppContext = cache.first
         localCachePrefs = cache.second
         return true
+    }
+
+    /**
+     * system_server loads the module from createSystemContext, before the `user` service exists;
+     * asking for UserManager then makes the framework log a WTF before it returns null. Probe the
+     * binder without blocking in system-UID processes; an unpublished service keeps the previous
+     * null-manager outcome (no lock state known), so behavior is unchanged apart from the WTF.
+     */
+    private fun userServicePublished(): Boolean {
+        if (android.os.Process.myUid() != android.os.Process.SYSTEM_UID) return true
+        return runCatching {
+            Class.forName("android.os.ServiceManager").getMethod("checkService", String::class.java)
+                .invoke(null, Context.USER_SERVICE) != null
+        }.getOrDefault(true)
     }
 
     /** Logging must never initialize storage, mirror settings, or log a backend failure. */
