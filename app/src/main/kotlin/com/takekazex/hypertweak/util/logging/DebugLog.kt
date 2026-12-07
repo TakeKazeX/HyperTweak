@@ -70,6 +70,8 @@ object DebugLog {
     /** Default threshold: drop VERBOSE/DEBUG, keep INFO and above. */
     const val DEFAULT_LEVEL = Log.INFO
 
+    private val pidString: String by lazy { Process.myPid().toString() }
+
     private val formatter = ThreadLocal.withInitial {
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     }
@@ -209,7 +211,7 @@ object DebugLog {
         val effective = if (priority == Log.INFO && message.startsWith("HOOK_OK")) Log.DEBUG else priority
         if (effective < currentThreshold()) return
         val record = LogRecord(
-            formatter.get()!!.format(Date()), levelName(effective), Process.myPid().toString(), scope,
+            formatter.get()!!.format(Date()), levelName(effective), pidString, scope,
             LogCodec.event(message, throwable != null), message.take(8000),
             throwable?.let { Log.getStackTraceString(it).trimEnd().take(16000) }.orEmpty(),
             processTag, if (xposed == null) "app" else "LSPosed"

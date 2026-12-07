@@ -7,6 +7,8 @@ import com.takekazex.hypertweak.hook.runtime.reload.HotReloadPackageState
 import com.takekazex.hypertweak.hook.runtime.reload.HotReloadPluginState
 import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsGroups
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * One module generation's view of its host process: identity, installed root hookers and the
@@ -19,6 +21,9 @@ internal class HookProcessState {
     var skipGoogleProcess = false
     var systemServerClassLoader: ClassLoader? = null
     @Volatile var generationRetired = false
+    val coldAttachInFlight = AtomicInteger(0)
+    val pendingSystemUiReady = AtomicReference<Pair<Context?, ClassLoader>?>(null)
+    val pendingSystemUiContext = AtomicReference<Context?>(null)
 
     val injectedPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
     val rootHookers: MutableSet<BaseHooker> = ConcurrentHashMap.newKeySet()

@@ -36,7 +36,11 @@ internal object PackageHookPlan {
     fun attach(context: ModuleContext, installIcons: () -> Unit, attach: (BaseHooker) -> Unit) {
         val selectedIme = AospImeConfig.shouldHookImePackage(context.packageName) &&
             ImeServiceProcess.hosts(context.packageName, context.processName)
-        for (step in steps(context.packageName, context.processName, selectedIme)) {
+        attachSteps(steps(context.packageName, context.processName, selectedIme), installIcons, attach)
+    }
+
+    fun attachSteps(steps: List<HookStep>, installIcons: () -> Unit, attach: (BaseHooker) -> Unit) {
+        for (step in steps) {
             when (step) {
                 is HookStep.Install<*> -> attach(step.create())
                 HookStep.Icons -> installIcons()

@@ -45,7 +45,11 @@ class HookEntry : XposedModule() {
             settings.initPreferences()
             DebugLog.ensureSession()
             DebugLog.d("HookEntry", "module loaded process=${state.processName} isSystemServer=${state.isSystemServer}")
-            settings.publishNativeRuleSwitches()
+            if (state.processName == "com.android.systemui") {
+                com.takekazex.hypertweak.hook.base.dex.DexRuntime.background { settings.publishNativeRuleSwitches() }
+            } else {
+                settings.publishNativeRuleSwitches()
+            }
         } catch (t: Throwable) {
             DebugLog.e("HookEntry", "module load handling failed", t)
         }
@@ -117,7 +121,7 @@ class HookEntry : XposedModule() {
             if (param.packageName == "com.android.systemui") {
                 val appContext = state.packageStates[param.packageName]?.appContext
                     ?: HostContext.appContextOrNull
-                ProcessLifecycleHooks.onSystemUiPackageReady(appContext, param.classLoader)
+                dispatcher.onSystemUiPackageReady(appContext, param.classLoader)
             }
         } catch (t: Throwable) {
             DebugLog.e("HookEntry", "package ready handling failed package=${param.packageName}", t)

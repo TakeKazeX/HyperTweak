@@ -42,10 +42,10 @@ internal class HotReloadOrchestrator(
             "HookEntry",
             "hot reloading old generation process=$processName packages=${state.packageStates.size} roots=${state.rootHookers.size}"
         )
-        if (DexRuntime.isResolving) {
+        if (DexRuntime.isResolving || state.coldAttachInFlight.get() != 0) {
             DebugLog.w(
                 "HookEntry",
-                "deferred hot reload during active DEX resolution process=$processName"
+                "deferred hot reload during active DEX resolution or cold attach process=$processName"
             )
             return false
         }

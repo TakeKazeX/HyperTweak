@@ -49,6 +49,25 @@ import com.takekazex.hypertweak.hook.rules.systemui.island.flashlight.Flashlight
 
 /** Host-owned installation order; factories run only when the caller installs the plan. */
 internal object SystemUiHookPlan {
+    /**
+     * Ultra-early hooks that must attach synchronously during `onPackageLoaded` before
+     * `Application.onCreate()` and Dagger start constructing SystemUI services or loading plugins.
+     */
+    private val EARLY_TARGETS = setOf(
+        RestartBroadcastHooker::class.java,
+        com.takekazex.hypertweak.hook.base.ViewVisibilityRouter::class.java,
+        com.takekazex.hypertweak.hook.base.ResourceValueRouter::class.java,
+        AODHooker::class.java,
+        SystemUIPluginHooker::class.java,
+        AospSystemUiPluginBlockHooker::class.java,
+    )
+
+    fun earlySteps(packageName: String): List<HookStep> =
+        steps(packageName, packageName).filter { it is HookStep.Install<*> && it.target in EARLY_TARGETS }
+
+    fun deferredSteps(packageName: String, processName: String): List<HookStep> =
+        steps(packageName, processName).filterNot { it is HookStep.Install<*> && it.target in EARLY_TARGETS }
+
     fun steps(packageName: String, processName: String): List<HookStep> = buildList {
         when (packageName) {
             "com.android.systemui" -> {

@@ -37,25 +37,25 @@ internal class HookRegistrar(private val owner: BaseHooker) {
 
     fun hook(executable: Executable, hookId: String?, managed: Boolean, block: HookFactory.() -> Unit): XposedInterface.HookHandle {
         val id = hookId ?: defaultHookId(executable)
-        val target = formatExecutable(executable)
+        val debugEnabled = DebugLog.isEnabled(android.util.Log.DEBUG)
         // Deoptimizing a hook target only interprets its original body; inlining is undone at the
         // caller. One line per hooker names the first such target, so intentional cases (a target
         // that itself inlines another hooked method) stay visible without flooding the log.
-        if (executable is Method && executable in deoptimizedTargets && !selfDeoptimizationReported) {
+        if (debugEnabled && executable is Method && executable in deoptimizedTargets && !selfDeoptimizationReported) {
             selfDeoptimizationReported = true
-            DebugLog.d(owner.hookerName) { "self-deoptimized hook target $target (first of this hooker)" }
+            DebugLog.d(owner.hookerName) { "self-deoptimized hook target ${formatExecutable(executable)} (first of this hooker)" }
         }
         return try {
             val replacementMap = replacementHandles
             val oldHandle = replacementMap?.firstForTarget(id, executable)
             val handle = if (oldHandle != null) {
-                replaceOldHandle(oldHandle, target, id, block).also {
+                replaceOldHandle(oldHandle, id, block).also {
                     replacementMap.markHandled(oldHandle)
                 }
             } else installHook(executable, id, block)
-            registerHandle(handle, target, managed)
+            registerHandle(handle, if (debugEnabled) formatExecutable(executable) else null, managed)
         } catch (t: Throwable) {
-            DebugLog.hookFailed(owner.hookerName, target, t)
+            DebugLog.hookFailed(owner.hookerName, formatExecutable(executable), t)
             throw t
         }
     }
@@ -75,7 +75,7 @@ internal class HookRegistrar(private val owner: BaseHooker) {
      * The framework's Boolean result is preserved; a thrown failure is logged and reads as false.
      */
     fun deoptimize(executable: Executable): Boolean {
-        deoptimizedTargets += executable
+        if (DebugLog.isEnabled(android.util.Log.DEBUG)) deoptimizedTargets += executable
         return runCatching {
             owner.module.deoptimize(executable)
         }.onFailure { t ->
@@ -85,10 +85,10 @@ internal class HookRegistrar(private val owner: BaseHooker) {
 
     private fun registerHandle(
         handle: XposedInterface.HookHandle,
-        target: String,
+        target: String?,
         managed: Boolean
     ): XposedInterface.HookHandle {
-        DebugLog.hookRegistered(owner.hookerName, "$target id=${handle.id}")
+        if (target != null) DebugLog.hookRegistered(owner.hookerName, "$target id=${handle.id}")
         registrations++
         if (!managed) return handle
         return own(handle)
@@ -109,13 +109,14 @@ internal class HookRegistrar(private val owner: BaseHooker) {
 
     private fun replaceOldHandle(
         oldHandle: XposedInterface.HookHandle,
-        target: String,
         hookId: String,
         block: HookFactory.() -> Unit
     ): XposedInterface.HookHandle {
         val factory = HookFactory(oldHandle.executable).apply { id(hookId); block() }
         val replacement = oldHandle.replaceHook(factory.buildHooker(owner.hookerName))
-        DebugLog.hookRegistered(owner.hookerName, "$target id=$hookId replaced=true")
+        if (DebugLog.isEnabled(android.util.Log.DEBUG)) {
+            DebugLog.hookRegistered(owner.hookerName, "${formatExecutable(oldHandle.executable)} id=$hookId replaced=true")
+        }
         return replacement
     }
 

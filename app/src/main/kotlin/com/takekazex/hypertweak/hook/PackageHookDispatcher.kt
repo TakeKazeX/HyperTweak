@@ -79,10 +79,37 @@ internal class PackageHookDispatcher(
 
     /** Cold startup and hot reload must publish the same host environment to every consumer. */
     private fun onSystemUiContextReady(context: Context) {
+        if (state.coldAttachInFlight.get() > 0) {
+            // Never block the main thread waiting on HT-ColdAttach: hookers inside HT-ColdAttach
+            // may legitimately call HostAccess.onMain, which would deadlock a main-thread await.
+            state.pendingSystemUiContext.set(context)
+            if (state.coldAttachInFlight.get() == 0) {
+                state.pendingSystemUiContext.getAndSet(null)?.let(::deliverSystemUiContextReady)
+            }
+            return
+        }
+        deliverSystemUiContextReady(context)
+    }
+
+    private fun deliverSystemUiContextReady(context: Context) {
         ProcessLifecycleHooks.beforeSystemUiContextAttached()
         settings.attachNativePublisher(context)
         settings.attachContext(context)
         ProcessLifecycleHooks.onSystemUiContextReady(context)
+    }
+
+    fun onSystemUiPackageReady(appContext: Context?, classLoader: ClassLoader) {
+        if (state.coldAttachInFlight.get() > 0) {
+            state.pendingSystemUiReady.set(appContext to classLoader)
+            // Re-check in case HT-ColdAttach finished between our check and the store.
+            if (state.coldAttachInFlight.get() == 0) {
+                state.pendingSystemUiReady.getAndSet(null)?.let { pending ->
+                    ProcessLifecycleHooks.onSystemUiPackageReady(pending.first, pending.second)
+                }
+            }
+            return
+        }
+        ProcessLifecycleHooks.onSystemUiPackageReady(appContext, classLoader)
     }
 
     fun onRestoredPackageReady(
@@ -157,12 +184,56 @@ internal class PackageHookDispatcher(
 
         // The icon ports are keyed by the module instance; retirement releases the same owner.
         if (packageName == "com.android.systemui") com.takekazex.hypertweak.hook.bootstrap.SystemUiIconPorts.bind(module)
-        PackageHookPlan.attach(ctx, installIcons = {
-            systemUiSettings.iconHookers().forEach { attachHooker(it, classLoader, ctx, replacementHandles) }
-            // Compare the first full boot snapshot with the values used at installation.
-            systemUiSettings.recordInstalledIcons()
-        }) { hooker ->
-            attachHooker(hooker, classLoader, ctx, replacementHandles)
+        if (packageName == "com.android.systemui" && replacementHandles == null && isFirstPackage) {
+            // Attach only the 6 ultra-early hookers synchronously on the main thread; run the
+            // remaining 68 hookers + icon pipeline on a high-priority worker thread in parallel
+            // with SystemUIApplication.onCreate() and Dagger initialization.
+            val early = com.takekazex.hypertweak.hook.bootstrap.SystemUiHookPlan.earlySteps(packageName)
+            val deferred = com.takekazex.hypertweak.hook.bootstrap.SystemUiHookPlan.deferredSteps(packageName, processName)
+            PackageHookPlan.attachSteps(early, installIcons = {}) { hooker ->
+                attachHooker(hooker, classLoader, ctx, null)
+            }
+            state.coldAttachInFlight.incrementAndGet()
+            val apkPath = appInfo?.sourceDir?.takeIf { it.isNotBlank() }
+            Thread({
+                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+                    .onFailure { DebugLog.d("HookEntry") { "cold attach priority unavailable: ${it.message}" } }
+                val bgSession = apkPath?.let(com.takekazex.hypertweak.hook.base.dex.DexRuntime::beginSession)
+                try {
+                    PackageHookPlan.attachSteps(deferred, installIcons = {
+                        systemUiSettings.iconHookers().forEach { attachHooker(it, classLoader, ctx, null) }
+                        systemUiSettings.recordInstalledIcons()
+                    }) { hooker ->
+                        attachHooker(hooker, classLoader, ctx, null)
+                    }
+                } catch (t: Throwable) {
+                    DebugLog.e("HookEntry", "cold attach failed package=$packageName", t)
+                } finally {
+                    bgSession?.close()
+                    state.coldAttachInFlight.decrementAndGet()
+                    state.pendingSystemUiReady.getAndSet(null)?.let { pending ->
+                        if (!state.generationRetired) {
+                            runCatching { ProcessLifecycleHooks.onSystemUiPackageReady(pending.first, pending.second) }
+                                .onFailure { DebugLog.e("HookEntry", "deferred package-ready failed", it) }
+                        }
+                    }
+                    state.pendingSystemUiContext.getAndSet(null)?.let { pendingContext ->
+                        if (!state.generationRetired) {
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                if (!state.generationRetired) deliverSystemUiContextReady(pendingContext)
+                            }
+                        }
+                    }
+                }
+            }, "HT-ColdAttach").apply { isDaemon = true }.start()
+        } else {
+            PackageHookPlan.attach(ctx, installIcons = {
+                systemUiSettings.iconHookers().forEach { attachHooker(it, classLoader, ctx, replacementHandles) }
+                // Compare the first full boot snapshot with the values used at installation.
+                systemUiSettings.recordInstalledIcons()
+            }) { hooker ->
+                attachHooker(hooker, classLoader, ctx, replacementHandles)
+            }
         }
         } finally {
             sharedSession?.close()

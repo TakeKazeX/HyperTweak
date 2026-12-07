@@ -25,7 +25,14 @@ internal class FullAodDozingSource(
     }
 
     fun read(): Boolean? {
-        val manager = owner ?: getImpl.invoke(null, api)?.also(::bind) ?: return null
+        val manager = owner ?: run {
+            val main = runCatching {
+                val mainLooper = android.os.Looper.getMainLooper()
+                mainLooper == null || mainLooper === android.os.Looper.myLooper()
+            }.getOrDefault(true)
+            if (!main) return null
+            getImpl.invoke(null, api)?.also(::bind)
+        } ?: return null
         return dozing.getBoolean(manager)
     }
 
