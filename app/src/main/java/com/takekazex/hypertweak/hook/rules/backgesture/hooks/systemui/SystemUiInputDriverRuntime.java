@@ -4,7 +4,7 @@ import com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.MiuiHaptic
 import com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.MiuiStyleBackArrowOverlay;
 
 import com.takekazex.hypertweak.hook.Preferences;
-import com.takekazex.hypertweak.hook.rules.shared.PrivilegedRunningTasks;
+import com.takekazex.hypertweak.hook.base.PrivilegedRunningTasks;
 
 import android.app.ActivityManager;
 import android.content.Context;

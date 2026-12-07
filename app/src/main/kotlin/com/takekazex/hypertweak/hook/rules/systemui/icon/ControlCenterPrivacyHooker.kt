@@ -35,6 +35,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.ref.WeakReference
@@ -49,6 +50,9 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 object ControlCenterPrivacyHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingCcPrivacyEnabled by hookSetting(false) { Preferences.iconConfig().boolean(SystemUiSettingsKeys.KEY_CC_PRIVACY_ENABLED) }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled(): Boolean = settingCcPrivacyEnabled
     private val settingCcPrivacyCenter by hookSetting(true) { Preferences.iconConfig().boolean(SystemUiSettingsKeys.KEY_CC_PRIVACY_CENTER) }
     private val settingCcPrivacyBackground by hookSetting(false) {
         Preferences.iconConfig().boolean(SystemUiSettingsKeys.KEY_CC_PRIVACY_BACKGROUND)

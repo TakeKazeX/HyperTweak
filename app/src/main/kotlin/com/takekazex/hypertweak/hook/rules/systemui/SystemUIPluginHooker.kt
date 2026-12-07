@@ -53,10 +53,18 @@ object SystemUIPluginHooker : StaticHooker() {
     private val settingAppVolume by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME, false)
     }
+    private val settingSliderPercentEnabled by hookSetting(false) {
+        com.takekazex.hypertweak.settings.contract.SliderPercentagePolicy.read(
+            Preferences::getBoolean, Preferences::getInt
+        ).display != 0
+    }
+    private val settingCcCornerEnabled by hookSetting(false) {
+        Preferences.getBoolean(SystemUiSettingsKeys.KEY_CC_CORNER_ENABLED, false)
+    }
 
     private data class PluginHookSession(
-        val sliderPercentHooker: SliderPercentageHooker,
-        val cornerHooker: ControlCenterCornerHooker,
+        var sliderPercentHooker: SliderPercentageHooker? = null,
+        var cornerHooker: ControlCenterCornerHooker? = null,
         val volumeKeyHooker: ControlCenterVolumeKeyHooker,
         val tileMessageHooker: TileStateMessageHooker,
         val editButtonHooker: ControlCenterEditButtonHooker,
@@ -75,8 +83,12 @@ object SystemUIPluginHooker : StaticHooker() {
         var appVolumeHooker: AppVolumeHooker? = null,
         val mediaSuperIslandWhitelistHooker: MediaSuperIslandWhitelistHooker,
         /** The plugin's own loader; optional sub-hookers attach with the same one. */
-        val classLoader: ClassLoader
+        val classLoader: ClassLoader,
+        val appContext: Context? = null,
+        val pluginApkPath: String = "",
     ) {
+        fun attachSliderPercent(hooker: SliderPercentageHooker?) { sliderPercentHooker = hooker }
+        fun attachCorner(hooker: ControlCenterCornerHooker?) { cornerHooker = hooker }
         fun attachLayout(hooker: ControlCenterLayoutHooker?) { layoutHooker = hooker }
         fun attachCardResize(hooker: ControlCenterCardResizeHooker?) { cardResizeHooker = hooker }
         fun attachMediaDeviceIcon(hooker: MediaPlayerDeviceIconHooker?) { mediaDeviceIconHooker = hooker }
@@ -127,8 +139,6 @@ object SystemUIPluginHooker : StaticHooker() {
     fun reloadControlCenterSettings(): Boolean {
         activeSessions.sessions().forEach { session ->
             runCatching {
-                session.sliderPercentHooker.refreshSettings()
-                session.cornerHooker.refreshSettings()
                 session.tileMessageHooker.refreshSettings()
                 session.editButtonHooker.refreshSettings()
                 session.securityFooterHooker.refreshSettings()
@@ -138,12 +148,15 @@ object SystemUIPluginHooker : StaticHooker() {
             // committed value for the surfaces that are already on screen.
             runCatching { ensureOptionalHookers(session) }
                 .onFailure { DebugLog.w("SystemUIPlugin", "optional plugin hooks attach failed", it) }
-            listOf(session.layoutHooker, session.cardResizeHooker, session.mediaDeviceIconHooker,
+            listOf(session.sliderPercentHooker, session.cornerHooker,
+                session.layoutHooker, session.cardResizeHooker, session.mediaDeviceIconHooker,
                 session.deviceCenterSingleRowHooker, session.appVolumeHooker)
                 .filterNotNull()
                 .forEach { hooker ->
                     runCatching {
                         when (hooker) {
+                            is SliderPercentageHooker -> hooker.refreshSettings()
+                            is ControlCenterCornerHooker -> hooker.refreshSettings()
                             is ControlCenterLayoutHooker -> hooker.refreshSettings()
                             is ControlCenterCardResizeHooker -> hooker.refreshSettings()
                             is MediaPlayerDeviceIconHooker -> hooker.refreshSettings()
@@ -184,6 +197,20 @@ object SystemUIPluginHooker : StaticHooker() {
             val hooker = DeviceCenterSingleRowHooker()
             runCatching { attach(hooker, loader) }.onSuccess { session.attachDeviceCenterSingleRow(hooker) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach device-center single-row hook", it) }
+        }
+        if (settingSliderPercentEnabled && session.sliderPercentHooker == null) {
+            val hooker = SliderPercentageHooker()
+            runCatching { attach(hooker, loader) }.onSuccess { session.attachSliderPercent(hooker) }
+                .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach slider-percent plugin hook", it) }
+        }
+        if (settingCcCornerEnabled && session.cornerHooker == null) {
+            val hooker = if (session.appContext != null && session.pluginApkPath.isNotEmpty()) {
+                ControlCenterCornerHooker(session.appContext, session.pluginApkPath)
+            } else {
+                ControlCenterCornerHooker()
+            }
+            runCatching { attach(hooker, loader) }.onSuccess { session.attachCorner(hooker) }
+                .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach corner plugin hook", it) }
         }
         if (appVolume && session.appVolumeHooker == null) {
             val hooker = AppVolumeHooker()
@@ -288,8 +315,14 @@ object SystemUIPluginHooker : StaticHooker() {
                         }
                         val session = activeSessions.release(pluginInstance)
                         if (session != null) {
-                            ignoreFailure { session.sliderPercentHooker.prepareForHotReload() }
-                            ignoreFailure { session.cornerHooker.prepareForHotReload() }
+                            session.sliderPercentHooker?.let { slider ->
+                                ignoreFailure { slider.prepareForHotReload() }
+                                detach(slider)
+                            }
+                            session.cornerHooker?.let { corner ->
+                                ignoreFailure { corner.prepareForHotReload() }
+                                detach(corner)
+                            }
                             session.layoutHooker?.let { layout ->
                                 ignoreFailure { layout.prepareForHotReload() }
                                 detach(layout)
@@ -337,8 +370,6 @@ object SystemUIPluginHooker : StaticHooker() {
                             runCatching { session.securityFooterHooker.prepareForHotReload() }
                                 .onFailure { DebugLog.w("SystemUIPlugin", "security-footer retirement failed", it) }
                             detach(session.securityFooterHooker)
-                            detach(session.sliderPercentHooker)
-                            detach(session.cornerHooker)
                         }
                     }
                 }
@@ -418,12 +449,6 @@ object SystemUIPluginHooker : StaticHooker() {
     }.getOrNull()
 
     private fun createPluginSession(state: HotReloadPluginState): PluginHookSession {
-        val hooker = SliderPercentageHooker()
-        val cornerHooker = if (state.appContext != null && state.pluginApkPath.isNotEmpty()) {
-            ControlCenterCornerHooker(state.appContext, state.pluginApkPath)
-        } else {
-            ControlCenterCornerHooker()
-        }
         val volumeKeyHooker = ControlCenterVolumeKeyHooker()
         val superIslandHooker = ControlCenterSuperIslandHooker()
         val threeIslandHooker = ThreeIslandHooker(state.pluginApkPath, classLoader)
@@ -434,8 +459,6 @@ object SystemUIPluginHooker : StaticHooker() {
         // The optional sub-hookers are created only when their switch is already on at session
         // creation; [ensureOptionalHookers] attaches the missing ones on the first live enable.
         return PluginHookSession(
-                sliderPercentHooker = hooker,
-                cornerHooker = cornerHooker,
                 volumeKeyHooker = volumeKeyHooker,
                 tileMessageHooker = TileStateMessageHooker(),
                 editButtonHooker = ControlCenterEditButtonHooker(),
@@ -448,8 +471,20 @@ object SystemUIPluginHooker : StaticHooker() {
                 lottieResumeHooker = IslandLottieResumeHooker(),
                 flashlightHooker = IslandFlashlightHooker(),
                 mediaSuperIslandWhitelistHooker = mediaSuperIslandWhitelistHooker,
-                classLoader = state.classLoader
+                classLoader = state.classLoader,
+                appContext = state.appContext,
+                pluginApkPath = state.pluginApkPath,
             ).also { session ->
+                if (settingSliderPercentEnabled) {
+                    session.sliderPercentHooker = SliderPercentageHooker()
+                }
+                if (settingCcCornerEnabled) {
+                    session.cornerHooker = if (state.appContext != null && state.pluginApkPath.isNotEmpty()) {
+                        ControlCenterCornerHooker(state.appContext, state.pluginApkPath)
+                    } else {
+                        ControlCenterCornerHooker()
+                    }
+                }
                 if (settingCcEditEnabled || settingCcResizeEnabled) {
                     session.layoutHooker = ControlCenterLayoutHooker()
                 }
@@ -508,14 +543,18 @@ object SystemUIPluginHooker : StaticHooker() {
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach island flashlight panel", it) }
             runCatching { attach(superIslandHooker, state.classLoader) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach Control Center Super Island hook", it) }
-            runCatching { attach(hooker, state.classLoader) }
-                .onFailure { t ->
-                    DebugLog.e("SystemUIPlugin", "failed to attach slider-percent plugin hook", t)
-                }
-            runCatching { attach(cornerHooker, state.classLoader) }
-                .onFailure { t ->
-                    DebugLog.e("SystemUIPlugin", "failed to attach corner plugin hook", t)
-                }
+            hooker?.let {
+                runCatching { attach(it, state.classLoader) }
+                    .onFailure { t ->
+                        DebugLog.e("SystemUIPlugin", "failed to attach slider-percent plugin hook", t)
+                    }
+            }
+            cornerHooker?.let {
+                runCatching { attach(it, state.classLoader) }
+                    .onFailure { t ->
+                        DebugLog.e("SystemUIPlugin", "failed to attach corner plugin hook", t)
+                    }
+            }
             runCatching { attach(session.tileMessageHooker, state.classLoader) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach tile-message duration", it) }
             runCatching { attach(session.editButtonHooker, state.classLoader) }

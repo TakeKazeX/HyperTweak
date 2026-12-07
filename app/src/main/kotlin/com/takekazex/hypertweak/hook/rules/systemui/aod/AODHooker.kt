@@ -49,7 +49,15 @@ object AODHooker : StaticHooker() {
     private var cacheChangedAtAttach by generationState { false }
     private val dozeCallbacks = generationMainResource(mutableListOf<Array<Any>>()) { it.clear() }
     private var dozeCallbackTypes: Map<String, Class<*>> by generationState { emptyMap() }
-    private data class PreparedTargets(val callers: List<Executable>, val callbacks: Map<String, Class<*>>)
+    private var managerClass: Class<*>? by generationState { null }
+    private var managerDeoptimized by generationState { false }
+    private var pendingCallers: List<Executable> by generationState { emptyList() }
+    private var callersDeoptimized by generationState { false }
+    private data class PreparedTargets(
+        val callers: List<Executable>,
+        val callbacks: Map<String, Class<*>>,
+        val callersDeoptimized: Boolean = false,
+    )
 
     fun isFullscreenSupported(): Boolean = nativeSupport || enabled
 
@@ -86,6 +94,7 @@ object AODHooker : StaticHooker() {
             "com.android.keyguard.panel.KeyguardPanelViewController" to "initDeductedImageScale"
         ).forEach { (name, method) -> name.toClassOrNull()?.declaredMethods?.filter { it.name == method }?.forEach(::deoptimize) }
         MANAGER.toClassOrNull()?.let { type ->
+            managerClass = type
             type.declaredConstructors.forEach { constructor ->
                 deoptimize(constructor)
                 constructor.hook { after { param ->
@@ -98,7 +107,11 @@ object AODHooker : StaticHooker() {
                     } }
                 } }
             }
-            type.declaredMethods.forEach(::deoptimize)
+            // Only deoptimize all manager methods when full-AOD capability is active; while
+            // dormant, SUPPORT_FULL_AOD keeps its native value and no inlined constant is stale.
+            if (isFullscreenSupported()) {
+                deoptimizeManagerMethods(type)
+            }
             // Keep the native manager dormant when the unlock is off. Its wallpaper callback
             // must not persist "unsupported" over the user's full-AOD settings merely because
             // we prepared a manager instead of the original empty implementation.
@@ -142,6 +155,10 @@ object AODHooker : StaticHooker() {
         val changed = next != enabled
         enabled = next
         capabilities.forEach { StaticFieldWriter.setBoolean(it, isFullscreenSupported()) }
+        if (isFullscreenSupported()) {
+            managerClass?.let(::deoptimizeManagerMethods)
+            deoptimizePendingCallers()
+        }
         recoverManager()
         if (isFullscreenSupported()) prepareDozeCallbacks()
         managers.keys.toList().forEach { applyManager(it, recomputePolicy = changed && isFullscreenSupported()) }
@@ -151,6 +168,21 @@ object AODHooker : StaticHooker() {
             cacheChangedAtAttach = false
         }
         DebugLog.i("AOD", "capability applied module=$enabled native=$nativeSupport managers=${managers.size}")
+    }
+
+    private fun deoptimizeManagerMethods(type: Class<*>) {
+        if (managerDeoptimized) return
+        managerDeoptimized = true
+        type.declaredMethods.forEach(::deoptimize)
+    }
+
+    private fun deoptimizePendingCallers() {
+        if (callersDeoptimized) return
+        val callers = pendingCallers
+        if (callers.isEmpty()) return
+        callersDeoptimized = true
+        pendingCallers = emptyList()
+        callers.forEach(::deoptimize)
     }
 
     /** Select the real native implementation once, even for a default-off process startup. */
@@ -240,11 +272,42 @@ object AODHooker : StaticHooker() {
                         }
                     }
                     PreparedTargets(members.executables("callers"), callbacks)
-                })
+                })?.let { prepared ->
+                    // Deoptimize the ~91 interface callers on HT-DexPrepare when full-AOD is active
+                    // so we never block the SystemUI main thread for ~200 ms during publish.
+                    if (isFullscreenSupported() && !generationRetired) {
+                        prepared.callers.forEach(::deoptimize)
+                        prepared.copy(callersDeoptimized = true)
+                    } else {
+                        prepared
+                    }
+                }
             }, install = { prepared ->
-                prepared.callers.forEach(::deoptimize)
+                if (prepared.callersDeoptimized) {
+                    callersDeoptimized = true
+                } else if (!callersDeoptimized) {
+                    if (isFullscreenSupported()) {
+                        prepared.callers.forEach(::deoptimize)
+                        callersDeoptimized = true
+                    } else {
+                        pendingCallers = prepared.callers
+                    }
+                }
                 dozeCallbackTypes = prepared.callbacks
-                if (isFullscreenSupported()) prepareDozeCallbacks()
+                if (isFullscreenSupported()) {
+                    // During cold startup, SystemUI has not built DozeServiceHostInjector yet;
+                    // calling InterfacesImplManager.getImpl eagerly forces Dagger to construct it
+                    // inside our publish callback (~193 ms). Defer to main-looper idle so native
+                    // startup runs first (and already registers both callbacks when capability-on).
+                    if (managers.isNotEmpty()) {
+                        prepareDozeCallbacks()
+                    } else {
+                        Looper.myQueue().addIdleHandler {
+                            if (!generationRetired && isFullscreenSupported()) prepareDozeCallbacks()
+                            false
+                        }
+                    }
+                }
             })
         }
     }

@@ -14,6 +14,7 @@ import android.view.ViewParent
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.util.platform.ResourceLookup
@@ -32,6 +33,9 @@ object LockscreenBottomTextHooker : StaticHooker() {
     private val settingLockscreenBottomText by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOTTOM_TEXT, false)
     }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled(): Boolean = settingLockscreenBottomText
     private val settingLockscreenBottomTextMask by hookSetting(LockscreenBottomTextOptions.DEFAULT_MASK) {
         Preferences.getInt(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOTTOM_TEXT_MASK, LockscreenBottomTextOptions.DEFAULT_MASK)
     }

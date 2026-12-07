@@ -98,6 +98,8 @@ public abstract class SystemUiPreparedTransitionRuntime extends SystemUiNavigati
             preparedBackTargetArrival = new AtomicReference<>();
     protected volatile XposedInterface.Invoker<?, Method>
             preparedBackStartAnimationInvoker;
+    protected final java.util.concurrent.atomic.AtomicInteger systemUiDexResolutionInFlight =
+            new java.util.concurrent.atomic.AtomicInteger();
     protected volatile boolean preparedBackTargetArrivalHookReady;
     protected volatile boolean preparedBackTerminalHookReady;
     protected volatile String preparedBackRunnerDexContainer;
@@ -108,22 +110,46 @@ public abstract class SystemUiPreparedTransitionRuntime extends SystemUiNavigati
                     BACK_ANIMATION_CONTROLLER, false, classLoader);
             Class<?> runnerStub = Class.forName(
                     "android.window.IBackAnimationRunner$Stub", false, classLoader);
-            Method onAnimationStart = Build.VERSION.SDK_INT >= ANDROID_17_API_LEVEL
-                    ? resolvePreparedBackTargetArrivalWithDexKit(
-                    classLoader, controllerClass, runnerStub)
-                    : requireExactDeclaredMethod(
+            if (Build.VERSION.SDK_INT >= ANDROID_17_API_LEVEL) {
+                Method cached = resolvePreparedBackTargetArrivalWithDexKit(
+                        classLoader, controllerClass, runnerStub, true);
+                if (cached != null) {
+                    installPreparedBackTargetArrivalHook(cached, controllerClass, runnerStub);
+                    return;
+                }
+                // Cold cache: never hash or scan Shell jar synchronously on the SystemUI main thread.
+                systemUiDexResolutionInFlight.incrementAndGet();
+                boolean queued = DexRuntime.INSTANCE.background(() -> {
+                    try {
+                        if (!acceptingBackInputInstalls) return kotlin.Unit.INSTANCE;
+                        Method resolved = resolvePreparedBackTargetArrivalWithDexKit(
+                                classLoader, controllerClass, runnerStub, false);
+                        if (resolved != null && acceptingBackInputInstalls) {
+                            installPreparedBackTargetArrivalHook(resolved, controllerClass, runnerStub);
+                        }
+                    } catch (Throwable throwable) {
+                        preparedBackTargetArrivalHookReady = false;
+                        moduleLog(Log.ERROR, TAG,
+                                "Failed to hook prepared-back remote-target arrival handoff",
+                                throwable);
+                    } finally {
+                        systemUiDexResolutionInFlight.decrementAndGet();
+                    }
+                    return kotlin.Unit.INSTANCE;
+                });
+                if (!queued) {
+                    systemUiDexResolutionInFlight.decrementAndGet();
+                    preparedBackTargetArrivalHookReady = false;
+                    moduleLog(Log.WARN, TAG, "Prepared-back arrival preparation queue unavailable");
+                }
+                return;
+            }
+            Method onAnimationStart = requireExactDeclaredMethod(
                     Class.forName(BACK_ANIMATION_CONTROLLER + "$3", false, classLoader),
                     "onAnimationStart", "void",
                     "[Landroid.view.RemoteAnimationTarget;", IBinder.class.getName(),
                     "android.window.IBackAnimationFinishedCallback");
-            Class<?> adapterClass = onAnimationStart.getDeclaringClass();
-            validatePreparedBackTargetArrivalAdapter(
-                    adapterClass, controllerClass, runnerStub);
-            registerHook(onAnimationStart, "systemui_back_prepared_target_arrival", this::onPreparedBackTargetArrival);
-            preparedBackTargetArrivalHookReady = true;
-            moduleLog(Log.INFO, TAG,
-                    "Hooked prepared-back remote-target arrival handoff"
-                            + ", adapter=" + adapterClass.getName());
+            installPreparedBackTargetArrivalHook(onAnimationStart, controllerClass, runnerStub);
         } catch (Throwable throwable) {
             preparedBackTargetArrivalHookReady = false;
             moduleLog(Log.ERROR, TAG,
@@ -132,8 +158,25 @@ public abstract class SystemUiPreparedTransitionRuntime extends SystemUiNavigati
         }
     }
 
+    private void installPreparedBackTargetArrivalHook(
+            Method onAnimationStart, Class<?> controllerClass, Class<?> runnerStub) throws Throwable {
+        Class<?> adapterClass = onAnimationStart.getDeclaringClass();
+        validatePreparedBackTargetArrivalAdapter(adapterClass, controllerClass, runnerStub);
+        registerHook(onAnimationStart, "systemui_back_prepared_target_arrival", this::onPreparedBackTargetArrival);
+        preparedBackTargetArrivalHookReady = true;
+        moduleLog(Log.INFO, TAG,
+                "Hooked prepared-back remote-target arrival handoff"
+                        + ", adapter=" + adapterClass.getName());
+    }
+
     protected Method resolvePreparedBackTargetArrivalWithDexKit(
             ClassLoader classLoader, Class<?> controllerClass, Class<?> runnerStub)
+            throws Throwable {
+        return resolvePreparedBackTargetArrivalWithDexKit(classLoader, controllerClass, runnerStub, false);
+    }
+
+    protected Method resolvePreparedBackTargetArrivalWithDexKit(
+            ClassLoader classLoader, Class<?> controllerClass, Class<?> runnerStub, boolean cacheOnly)
             throws Throwable {
         // BackAnimationController lives in a shared Shell jar on Android 17. Resolve the
         // actual loaded container, while the common runtime owns native loading and lifetime.
@@ -145,7 +188,7 @@ public abstract class SystemUiPreparedTransitionRuntime extends SystemUiNavigati
                     @Override public int getSchema() { return 1; }
                 }, dexContainer,
                 dexCacheDirectory(context),
-                false, false, null, session -> session.dexKit(bridge -> {
+                cacheOnly, false, null, session -> session.dexKit(bridge -> {
             Method match = null;
             FindMethod query = FindMethod.create().matcher(
                     MethodMatcher.create()
@@ -185,6 +228,7 @@ public abstract class SystemUiPreparedTransitionRuntime extends SystemUiNavigati
             }
         });
         if (resolved == null) {
+            if (cacheOnly) return null;
             throw new NoSuchMethodException(
                     "No exact BackAnimationController runner adapter found");
         }
@@ -203,6 +247,15 @@ public abstract class SystemUiPreparedTransitionRuntime extends SystemUiNavigati
         String cached = loadedDexContainers.get(targetClass);
         if (cached != null && !cached.isEmpty()) {
             return cached;
+        }
+        // O(1) ART fast path: Class.dexCache.location directly holds the owning APK/JAR path
+        // (optionally suffixed with "!classesN.dex"), avoiding DexFile.entries() full-table scans.
+        String fastPath = resolveDexContainerFromDexCache(targetClass);
+        if (fastPath != null) {
+            loadedDexContainers.put(targetClass, fastPath);
+            moduleLog(Log.INFO, TAG,
+                    "Resolved prepared-back runner dex container=" + fastPath);
+            return fastPath;
         }
         String targetName = targetClass.getName();
         List<String> matches = new ArrayList<>();
@@ -247,6 +300,23 @@ public abstract class SystemUiPreparedTransitionRuntime extends SystemUiNavigati
         moduleLog(Log.INFO, TAG,
                 "Resolved prepared-back runner dex container=" + cached);
         return cached;
+    }
+
+    private String resolveDexContainerFromDexCache(Class<?> targetClass) {
+        try {
+            Object dexCache = readField(targetClass, "dexCache");
+            if (dexCache == null) return null;
+            Object locationObj = readField(dexCache, "location");
+            if (!(locationObj instanceof String)) return null;
+            String location = (String) locationObj;
+            int bang = location.indexOf('!');
+            if (bang > 0) location = location.substring(0, bang);
+            if (!location.isEmpty() && new java.io.File(location).isFile()) {
+                return location;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     protected static boolean dexFileDeclaresClass(Object dexFile, String targetName)

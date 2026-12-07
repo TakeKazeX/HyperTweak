@@ -10,6 +10,7 @@ import android.view.ViewTreeObserver
 import android.widget.TextView
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.util.logging.DebugLog
@@ -26,6 +27,9 @@ object LockscreenDateHooker : StaticHooker() {
     private val settingHideLockscreenDate by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_HIDE_LOCKSCREEN_DATE, false)
     }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled(): Boolean = settingHideLockscreenDate
 
     init {
         hostRecovery(HostRecoveryPhase.WINDOWS) {

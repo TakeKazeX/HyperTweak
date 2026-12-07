@@ -16,7 +16,9 @@ import android.widget.TextView
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.hook.base.HostContext
 import com.takekazex.hypertweak.hook.base.ViewVisibilityRouter
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Field
@@ -54,9 +56,39 @@ object NotificationHeaderHooker : StaticHooker() {
     }
     private val settingGetNotificationHeaderTimeScale by hookSetting(1f) { Preferences.getFloat(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_TIME_SCALE, 1f) }
 
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+
+    override fun isFeatureEnabled(): Boolean =
+        settingNotificationHeaderHideCarrier ||
+            settingNotificationHeaderHideTime ||
+            settingNotificationHeaderHideDate ||
+            settingNotificationHeaderDateAboveTime ||
+            NotificationHeaderModel.normalizeAlignment(settingNotificationHeaderDateAlignment) != NotificationHeaderModel.ALIGN_START ||
+            NotificationHeaderModel.normalizeAlignment(settingNotificationHeaderTimeAlignment) != NotificationHeaderModel.ALIGN_START ||
+            NotificationHeaderModel.normalizeTimeScale(settingGetNotificationHeaderTimeScale) != NotificationHeaderModel.DEFAULT_TIME_SCALE
+
     init {
         hostRecovery(HostRecoveryPhase.HEADERS) {
             it.headers = recoverExistingHosts(it.component, it.views)
+        }
+    }
+
+    override fun recoverHotReloadHosts() {
+        val app = hookParam.appContext ?: HostContext.appContextOrNull ?: return
+        val component = HostAccess.read(app, "mSysUIComponent")
+            ?: HostAccess.read(app, "mInitializer")?.let { HostAccess.invoke(it, "getSysUIComponent") }
+        HostAccess.onMain {
+            val views = mutableListOf<View>()
+            fun collect(view: View) {
+                views += view
+                if (view is ViewGroup) {
+                    for (index in 0 until view.childCount) collect(view.getChildAt(index))
+                }
+            }
+            guarded("window views recovery") {
+                android.view.inspector.WindowInspector.getGlobalWindowViews().forEach(::collect)
+            }
+            recoverExistingHosts(component, views)
         }
     }
 
@@ -298,13 +330,21 @@ object NotificationHeaderHooker : StaticHooker() {
         // .HEADER owns these keys). Every entry point re-reads the current options through
         // layoutController and [hasHeaderWork], so a first enable, a size change or a disable is
         // applied by [refreshSettings] to the living header instead of needing a restart.
-        generatedCallbacks = hookParam.appInfo?.sourceDir?.let {
-            NotificationHeaderCallbacks.resolve(it, dexCacheDirectory, classLoader, hookParam.appInfo)
-        }
-
         installHeaderHooks()
         installClockSizeHooks()
         installHeaderHeightAccounting()
+        hookParam.appInfo?.sourceDir?.let { apkPath ->
+            prepareCachedDexTargets(
+                name = "systemui.notification_header_callbacks",
+                resolve = {
+                    NotificationHeaderCallbacks.resolve(apkPath, dexCacheDirectory, classLoader, hookParam.appInfo)
+                },
+                install = { callbacks ->
+                    generatedCallbacks = callbacks
+                    installGeneratedCallbackHooks(callbacks)
+                }
+            )
+        }
         DebugLog.hookRegistered(
             TAG,
             "new-control-center header carrier=$hideCarrier time=$hideTime date=$hideDate " +
@@ -483,33 +523,6 @@ object NotificationHeaderHooker : StaticHooker() {
     }
 
     private fun installHeaderHeightAccounting() {
-        generatedCallbacks?.notificationExpansion?.let { method ->
-            method.hook {
-                after { guarded("notification expansion height") {
-                    if (layoutController.onNativeExpansionChanged()) {
-                        refreshNotificationTopPadding()
-                    }
-                    syncShadeHeaderClipHeight()
-                } }
-            }
-        } ?: DebugLog.hookSkipped(TAG, "notification expansion callback", "unique DexKit target not found")
-
-        generatedCallbacks?.combinedExpansion?.let { method ->
-            method.hook {
-                after { param -> guarded("header stretch translation") {
-                    val owner = readOuter(param.thisObject, COMBINED_EXPAND_CONTROLLER_CLASS)
-                        ?: return@guarded
-                    val lazy = read(owner, "headerController") ?: return@guarded
-                    val combined = invokeNoArgs(lazy, "get") ?: return@guarded
-                    val root = read(combined, "notificationHeaderView") as? ViewGroup
-                        ?: return@guarded
-                    val translation = (param.args.firstOrNull() as? Number)?.toFloat() ?: 0f
-                    layoutController.updateStretchTranslation(root, translation)
-                    syncShadeHeaderClipHeight()
-                } }
-            }
-        } ?: DebugLog.hookSkipped(TAG, "combined header stretch callback", "unique DexKit target not found")
-
         installNotificationTopPaddingHook()
         installShadeHeaderClipHooks()
 
@@ -526,8 +539,37 @@ object NotificationHeaderHooker : StaticHooker() {
                     } }
                 }
             }
+    }
 
-        generatedCallbacks?.combinedHeaderConfiguration?.let { method ->
+    private fun installGeneratedCallbackHooks(callbacks: NotificationHeaderCallbacks.GeneratedCallbacks) {
+        callbacks.notificationExpansion?.let { method ->
+            method.hook {
+                after { guarded("notification expansion height") {
+                    if (layoutController.onNativeExpansionChanged()) {
+                        refreshNotificationTopPadding()
+                    }
+                    syncShadeHeaderClipHeight()
+                } }
+            }
+        } ?: DebugLog.hookSkipped(TAG, "notification expansion callback", "unique DexKit target not found")
+
+        callbacks.combinedExpansion?.let { method ->
+            method.hook {
+                after { param -> guarded("header stretch translation") {
+                    val owner = readOuter(param.thisObject, COMBINED_EXPAND_CONTROLLER_CLASS)
+                        ?: return@guarded
+                    val lazy = read(owner, "headerController") ?: return@guarded
+                    val combined = invokeNoArgs(lazy, "get") ?: return@guarded
+                    val root = read(combined, "notificationHeaderView") as? ViewGroup
+                        ?: return@guarded
+                    val translation = (param.args.firstOrNull() as? Number)?.toFloat() ?: 0f
+                    layoutController.updateStretchTranslation(root, translation)
+                    syncShadeHeaderClipHeight()
+                } }
+            }
+        } ?: DebugLog.hookSkipped(TAG, "combined header stretch callback", "unique DexKit target not found")
+
+        callbacks.combinedHeaderConfiguration?.let { method ->
             deoptimize(method)
             method.hook {
                 before { param -> guarded("shade header configuration before") {
@@ -543,9 +585,20 @@ object NotificationHeaderHooker : StaticHooker() {
                     endHostLayoutReset(root)
                     syncShadeHeaderClipHeight()
                 } }
-                }
-        }
-        ?: DebugLog.hookSkipped(TAG, "combined header configuration callback", "unique DexKit target not found")
+            }
+        } ?: DebugLog.hookSkipped(TAG, "combined header configuration callback", "unique DexKit target not found")
+
+        callbacks.expandConfiguration?.let { method ->
+            deoptimize(method)
+            method.hook {
+                after { param -> guarded("clock size config") {
+                    readOuter(param.thisObject, EXPAND_CONTROLLER_CLASS)?.let { controller ->
+                        clockSizing.applyClockSize(controller)
+                        replayExpansion(controller)
+                    }
+                } }
+            }
+        } ?: DebugLog.hookSkipped(TAG, "expand-controller configuration callback", "unique DexKit target not found")
     }
 
     private fun installShadeHeaderClipHooks() {
@@ -748,18 +801,6 @@ object NotificationHeaderHooker : StaticHooker() {
                 clockSizing.applyClockSize(param.thisObject)
             } }
         }
-
-        generatedCallbacks?.expandConfiguration?.let { method ->
-            deoptimize(method)
-            method.hook {
-                after { param -> guarded("clock size config") {
-                    readOuter(param.thisObject, EXPAND_CONTROLLER_CLASS)?.let { controller ->
-                        clockSizing.applyClockSize(controller)
-                        replayExpansion(controller)
-                    }
-                } }
-            }
-        } ?: DebugLog.hookSkipped(TAG, "expand-controller configuration callback", "unique DexKit target not found")
 
         CLOCK_CLASS.toClassOrNull()?.declaredMethods
             ?.filter { it.name == "updateTime" && it.parameterCount == 0 }

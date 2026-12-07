@@ -86,18 +86,22 @@ object RegionSamplingHooker : StaticHooker() {
             DebugLog.hookSkippedDebug(TAG, "RegionSampling", "mode $mode not active")
             return
         }
-        val transformClass = resolveTransformClass()
-        if (transformClass == null) {
-            DebugLog.hookSkipped(TAG, "RegionSampling transform", "unique DexKit target not found")
-            return
-        }
-        val invoke = transformClass.samplingBridge() ?: return
-        deoptimize(invoke)
-        val forced = mode == 1
-        invoke.hook {
-            after { param -> if (param.result is Boolean) param.result = forced }
-        }
-        DebugLog.i(TAG, "RegionSampling installed: mode=$mode forced=$forced")
+        prepareCachedDexTargets(
+            name = TRANSFORM_CACHE_KEY,
+            resolve = ::resolveTransformClass,
+            install = { transformClass ->
+                val invoke = transformClass.samplingBridge() ?: run {
+                    DebugLog.hookSkipped(TAG, "RegionSampling transform", "sampling bridge not found")
+                    return@prepareCachedDexTargets
+                }
+                deoptimize(invoke)
+                val forced = mode == 1
+                invoke.hook {
+                    after { param -> if (param.result is Boolean) param.result = forced }
+                }
+                DebugLog.i(TAG, "RegionSampling installed: mode=$mode forced=$forced")
+            }
+        )
     }
 
     private fun resolveTransformClass(): Class<*>? {

@@ -15,6 +15,7 @@ import android.util.SparseIntArray
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
 import org.luckypray.dexkit.DexKitBridge
@@ -30,6 +31,10 @@ object ImmediateMonetRefreshHooker : StaticHooker() {
     private val settingImmediateMonetRefresh by hookSetting(SystemUiSettingsKeys.DEFAULT_IMMEDIATE_MONET_REFRESH) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_IMMEDIATE_MONET_REFRESH, SystemUiSettingsKeys.DEFAULT_IMMEDIATE_MONET_REFRESH)
     }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+
+    override fun isFeatureEnabled(): Boolean = settingImmediateMonetRefresh
 
     private const val SCOPE = "ImmediateMonetRefresh"
     private const val CONTROLLER_CLASS = "com.android.systemui.theme.ThemeOverlayController"
@@ -88,9 +93,6 @@ object ImmediateMonetRefreshHooker : StaticHooker() {
             return
         }
         controllerClass = controllerType
-        val callbacks = hookParam.appInfo?.sourceDir?.let(::resolveGeneratedCallbacks)
-        themeOverlayCallback = callbacks?.themeOverlay
-        miuiWallpaperCallback = callbacks?.miuiWallpaper
         handleWallpaperColorsMethod = HostSelect.method(controllerType) {
             name("handleWallpaperColors")
             params(WallpaperColors::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
@@ -111,13 +113,24 @@ object ImmediateMonetRefreshHooker : StaticHooker() {
             after { param -> rememberController(param.thisObject) }
         }
 
-        var colorHookCount = 0
-        if (hookThemeOverlayListener(controllerType)) colorHookCount++
-        if (hookMiuiWallpaperCallback()) colorHookCount++
-        if (colorHookCount == 0) {
+        val apkPath = hookParam.appInfo?.sourceDir ?: run {
             DebugLog.hookSkipped(SCOPE, CONTROLLER_CLASS, "no wallpaper color callback found")
-            clearResolvedMembers()
+            return
         }
+        prepareCachedDexTargets(
+            name = "systemui.monet_callbacks",
+            resolve = { resolveGeneratedCallbacks(apkPath) },
+            install = { callbacks ->
+                themeOverlayCallback = callbacks.themeOverlay
+                miuiWallpaperCallback = callbacks.miuiWallpaper
+                var colorHookCount = 0
+                if (hookThemeOverlayListener(controllerType)) colorHookCount++
+                if (hookMiuiWallpaperCallback()) colorHookCount++
+                if (colorHookCount == 0) {
+                    DebugLog.hookSkipped(SCOPE, CONTROLLER_CLASS, "no wallpaper color callback found")
+                }
+            }
+        )
     }
 
     fun refreshSettings(): Boolean = HostAccess.onMain {

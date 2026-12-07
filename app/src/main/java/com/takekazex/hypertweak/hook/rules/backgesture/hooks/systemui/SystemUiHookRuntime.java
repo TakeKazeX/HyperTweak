@@ -1459,31 +1459,37 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
         Field mode = model.getDeclaredField("mode");
         systemUiDexResolutionInFlight.incrementAndGet();
         try {
-            return com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.query(resolveDexContainerForLoadedClass(owner), dex -> {
-                Method result = null;
-                for (MethodData candidate : dex.findMethod(FindMethod.create()
-                        .searchPackages("com.android.systemui.statusbar.data.repository")
-                        .matcher(MethodMatcher.create().name("invokeSuspend").paramCount(1)))) {
-                    boolean writesMode = false;
-                    for (org.luckypray.dexkit.result.UsingFieldData field : candidate.getUsingFields())
-                        if (field.getUsingType() == org.luckypray.dexkit.result.FieldUsingType.Write
-                                && field.getField().getFieldInstance(loader).equals(mode))
-                            writesMode = true;
-                    if (!writesMode) continue;
-                    Class<?> reducer = candidate.getMethodInstance(loader).getDeclaringClass();
-                    if (!reducer.getName().startsWith(repository + "$")
-                            || reducer.getDeclaredField("this$0").getType() != owner
-                            || reducer.getDeclaredField("L$1").getType() != Object.class
-                            || reducer.getDeclaredField("label").getType() != int.class) continue;
-                    Method invoke = reducer.getDeclaredMethod("invoke", Object.class, Object.class, Object.class);
-                    if (invoke.getReturnType() != Object.class) continue;
-                    if (result != null)
-                        throw new NoSuchMethodException("Ambiguous native status appearance reducer");
-                    result = invoke;
-                }
-                if (result == null) throw new NoSuchMethodException("Native status appearance array reducer");
-                return result;
-            });
+            java.util.List<Method> resolved = com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.resolveMethods(
+                    "backgesture.status_bar_appearance_reducer",
+                    resolveDexContainerForLoadedClass(owner),
+                    dexCacheDirectory(null),
+                    loader,
+                    dex -> {
+                        Method result = null;
+                        for (MethodData candidate : dex.findMethod(FindMethod.create()
+                                .searchPackages("com.android.systemui.statusbar.data.repository")
+                                .matcher(MethodMatcher.create().name("invokeSuspend").paramCount(1)))) {
+                            boolean writesMode = false;
+                            for (org.luckypray.dexkit.result.UsingFieldData field : candidate.getUsingFields())
+                                if (field.getUsingType() == org.luckypray.dexkit.result.FieldUsingType.Write
+                                        && field.getField().getFieldInstance(loader).equals(mode))
+                                    writesMode = true;
+                            if (!writesMode) continue;
+                            Class<?> reducer = candidate.getMethodInstance(loader).getDeclaringClass();
+                            if (!reducer.getName().startsWith(repository + "$")
+                                    || reducer.getDeclaredField("this$0").getType() != owner
+                                    || reducer.getDeclaredField("L$1").getType() != Object.class
+                                    || reducer.getDeclaredField("label").getType() != int.class) continue;
+                            Method invoke = reducer.getDeclaredMethod("invoke", Object.class, Object.class, Object.class);
+                            if (invoke.getReturnType() != Object.class) continue;
+                            if (result != null)
+                                throw new NoSuchMethodException("Ambiguous native status appearance reducer");
+                            result = invoke;
+                        }
+                        if (result == null) throw new NoSuchMethodException("Native status appearance array reducer");
+                        return java.util.Collections.singletonList(result);
+                    });
+            return resolved.get(0);
         } finally {
             systemUiDexResolutionInFlight.decrementAndGet();
         }

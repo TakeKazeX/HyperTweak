@@ -7,6 +7,7 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Field
@@ -80,6 +81,9 @@ object AospVolumeHapticHooker : StaticHooker() {
     private const val STATE_DRAG_HANDLE_DRAGGING = "DRAG_HANDLE_DRAGGING"
 
     private val enabled get() = settingAospVolumePanel && settingAospVolumeHapticMiui
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled(): Boolean = enabled
 
     // Cached reflection (hot path: every volume change).
     private var hapticUtil: Any? by generationState { null }

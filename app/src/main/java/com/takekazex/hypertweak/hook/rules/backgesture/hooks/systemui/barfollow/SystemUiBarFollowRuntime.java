@@ -24,8 +24,6 @@ import com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.RecentsOpe
 
 /** OS4 Recents lifecycle and optional bar adaptation. Never enables native multi-bar mode. */
 public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.SystemUiReturnHomePreviewRuntime {
-    protected final java.util.concurrent.atomic.AtomicInteger systemUiDexResolutionInFlight =
-            new java.util.concurrent.atomic.AtomicInteger();
     private static final String RECENTS = "com.android.wm.shell.recents.RecentsTransitionHandler";
     protected static final String BAR_PREPARE = "systemui_recents_bar_follow_prepare_common";
     protected static final String BAR_START = "systemui_recents_bar_follow_start";
@@ -179,39 +177,45 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
         final Method ownedDirection = direction;
         systemUiDexResolutionInFlight.incrementAndGet();
         try {
-            com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.query(resolveBarFollowDexContainer(controller), dex -> {
-                java.util.List<MethodData> matches = dex.findMethod(FindMethod.create().matcher(
-                        MethodMatcher.create().declaredClass(controller.getName()).name(ownedDirection.getName()).paramCount(1)));
-                if (matches.size() != 1) throw new NoSuchMethodException("Recents direction DEX identity");
-                MethodData target = matches.get(0);
-                if (target.getUsingFields().size() != 1
-                        || target.getUsingFields().get(0).getUsingType() != FieldUsingType.Write
-                        || !target.getUsingFields().get(0).getField().getFieldInstance(loader)
-                        .equals(controller.getDeclaredField("mWillFinishToHome")))
-                    throw new NoSuchMethodException("Recents direction no longer owns its native field");
-                java.util.List<MethodData> callers = target.getCallers();
-                if (callers.size() != 1) throw new NoSuchMethodException("Ambiguous Recents direction bridge");
-                MethodData bridgeData = callers.get(0);
-                Method bridge = bridgeData.getMethodInstance(loader);
-                if (bridge.getDeclaringClass() != controller || bridge.getReturnType() != void.class
-                        || !java.lang.reflect.Modifier.isStatic(bridge.getModifiers())
-                        || !java.util.Arrays.equals(bridge.getParameterTypes(), new Class<?>[]{controller, boolean.class}))
-                    throw new NoSuchMethodException("Recents direction bridge contract");
-                java.util.List<MethodData> dispatchers = bridgeData.getCallers();
-                if (dispatchers.size() != 1) throw new NoSuchMethodException("Ambiguous Recents direction dispatcher");
-                Method run = dispatchers.get(0).getMethodInstance(loader);
-                Class<?> runnable = run.getDeclaringClass();
-                if (!Runnable.class.isAssignableFrom(runnable) || !run.getName().equals("run")
-                        || run.getParameterCount() != 0 || run.getReturnType() != void.class
-                        || runnable.getDeclaredField("f$0").getType() != controller
-                        || runnable.getDeclaredField("f$1").getType() != boolean.class
-                        || runnable.getDeclaredField("$r8$classId").getType() != int.class)
-                    throw new NoSuchMethodException("Recents direction Runnable ownership");
-                if (!deoptimize(bridge) || !deoptimize(run))
+            java.util.List<Method> callers = com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.resolveMethods(
+                    "backgesture.recents_bar_reuse_callers",
+                    resolveBarFollowDexContainer(controller),
+                    dexCacheDirectory(null),
+                    loader,
+                    dex -> {
+                        java.util.List<MethodData> matches = dex.findMethod(FindMethod.create().matcher(
+                                MethodMatcher.create().declaredClass(controller.getName()).name(ownedDirection.getName()).paramCount(1)));
+                        if (matches.size() != 1) throw new NoSuchMethodException("Recents direction DEX identity");
+                        MethodData target = matches.get(0);
+                        if (target.getUsingFields().size() != 1
+                                || target.getUsingFields().get(0).getUsingType() != FieldUsingType.Write
+                                || !target.getUsingFields().get(0).getField().getFieldInstance(loader)
+                                .equals(controller.getDeclaredField("mWillFinishToHome")))
+                            throw new NoSuchMethodException("Recents direction no longer owns its native field");
+                        java.util.List<MethodData> directCallers = target.getCallers();
+                        if (directCallers.size() != 1) throw new NoSuchMethodException("Ambiguous Recents direction bridge");
+                        MethodData bridgeData = directCallers.get(0);
+                        Method bridge = bridgeData.getMethodInstance(loader);
+                        if (bridge.getDeclaringClass() != controller || bridge.getReturnType() != void.class
+                                || !java.lang.reflect.Modifier.isStatic(bridge.getModifiers())
+                                || !java.util.Arrays.equals(bridge.getParameterTypes(), new Class<?>[]{controller, boolean.class}))
+                            throw new NoSuchMethodException("Recents direction bridge contract");
+                        java.util.List<MethodData> dispatchers = bridgeData.getCallers();
+                        if (dispatchers.size() != 1) throw new NoSuchMethodException("Ambiguous Recents direction dispatcher");
+                        Method run = dispatchers.get(0).getMethodInstance(loader);
+                        Class<?> runnable = run.getDeclaringClass();
+                        if (!Runnable.class.isAssignableFrom(runnable) || !run.getName().equals("run")
+                                || run.getParameterCount() != 0 || run.getReturnType() != void.class
+                                || runnable.getDeclaredField("f$0").getType() != controller
+                                || runnable.getDeclaredField("f$1").getType() != boolean.class
+                                || runnable.getDeclaredField("$r8$classId").getType() != int.class)
+                            throw new NoSuchMethodException("Recents direction Runnable ownership");
+                        return java.util.Arrays.asList(bridge, run);
+                    });
+            for (Method caller : callers) {
+                if (!deoptimize(caller))
                     throw new IllegalStateException("Recents direction callers could not be deoptimized");
-
-return Boolean.TRUE;
-});
+            }
         } finally { systemUiDexResolutionInFlight.decrementAndGet(); }
         direction.setAccessible(true);
         if (!present.contains(BAR_REUSE_DIRECTION)) registerHook(direction, BAR_REUSE_DIRECTION, this::handoffRecentsBarReuse);
@@ -226,55 +230,62 @@ return Boolean.TRUE;
     private void hookRecentsBarTargets(ClassLoader loader, Class<?> controller, Set<String> present)
             throws Throwable {
         systemUiDexResolutionInFlight.incrementAndGet();
-        try { com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.query(resolveBarFollowDexContainer(controller), dex -> {
-            Class<?> runner = Class.forName("com.android.wm.shell.recents.IRecentsAnimationRunner", false, loader);
-            Class<?> targetArray = java.lang.reflect.Array.newInstance(Class.forName(
-                    "android.view.RemoteAnimationTarget", false, loader), 0).getClass();
-            Method nativeAppeared = runner.getDeclaredMethod("onTasksAppeared",
-                    targetArray, TransitionInfo.class);
-            MethodData selected = null;
-            for (MethodData candidate : dex.findMethod(FindMethod.create().matcher(
-                    MethodMatcher.create().declaredClass(controller.getName()).paramCount(2)))) {
-                if (!candidate.isMethod()) continue;
-                Method method = candidate.getMethodInstance(loader);
-                if (method.getReturnType() != void.class || java.lang.reflect.Modifier.isStatic(method.getModifiers())
-                        || !java.util.Arrays.equals(method.getParameterTypes(),
-                        new Class<?>[]{java.util.ArrayList.class, TransitionInfo.class})) continue;
-                boolean invokesNative = false;
-                for (MethodData invoked : candidate.getInvokes())
-                    if (invoked.getDeclaredClassName().equals(runner.getName())
-                            && invoked.getMethodInstance(loader).equals(nativeAppeared)) invokesNative = true;
-                if (!invokesNative) continue;
-                if (selected != null) throw new NoSuchMethodException("Ambiguous native appeared-target dispatch");
-                selected = candidate;
-            }
-            if (selected == null) throw new NoSuchMethodException("Native appeared-target dispatch");
-            java.util.List<MethodData> bridges = selected.getCallers();
-            if (bridges.size() != 1) throw new NoSuchMethodException("Ambiguous appeared-target bridge");
-            Method bridge = bridges.get(0).getMethodInstance(loader);
-            if (bridge.getDeclaringClass() != controller || bridge.getReturnType() != void.class
-                    || !java.lang.reflect.Modifier.isStatic(bridge.getModifiers())
-                    || !java.util.Arrays.equals(bridge.getParameterTypes(),
-                    new Class<?>[]{controller, java.util.ArrayList.class, TransitionInfo.class}))
-                throw new NoSuchMethodException("Native appeared-target bridge contract");
-            java.util.List<MethodData> dispatchers = bridges.get(0).getCallers();
-            if (dispatchers.size() != 1) throw new NoSuchMethodException("Ambiguous appeared-target Runnable");
-            Method run = dispatchers.get(0).getMethodInstance(loader);
-            Class<?> runnable = run.getDeclaringClass();
-            if (!Runnable.class.isAssignableFrom(runnable) || !run.getName().equals("run")
-                    || run.getReturnType() != void.class || run.getParameterCount() != 0
-                    || runnable.getDeclaredField("f$0").getType() != controller
-                    || runnable.getDeclaredField("f$1").getType() != Object.class
-                    || runnable.getDeclaredField("f$2").getType() != Object.class
-                    || runnable.getDeclaredField("$r8$classId").getType() != int.class
-                    || !deoptimize(bridge) || !deoptimize(run))
+        try {
+            java.util.List<Method> resolved = com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.resolveMethods(
+                    "backgesture.recents_bar_targets",
+                    resolveBarFollowDexContainer(controller),
+                    dexCacheDirectory(null),
+                    loader,
+                    dex -> {
+                        Class<?> runner = Class.forName("com.android.wm.shell.recents.IRecentsAnimationRunner", false, loader);
+                        Class<?> targetArray = java.lang.reflect.Array.newInstance(Class.forName(
+                                "android.view.RemoteAnimationTarget", false, loader), 0).getClass();
+                        Method nativeAppeared = runner.getDeclaredMethod("onTasksAppeared",
+                                targetArray, TransitionInfo.class);
+                        MethodData selected = null;
+                        for (MethodData candidate : dex.findMethod(FindMethod.create().matcher(
+                                MethodMatcher.create().declaredClass(controller.getName()).paramCount(2)))) {
+                            if (!candidate.isMethod()) continue;
+                            Method method = candidate.getMethodInstance(loader);
+                            if (method.getReturnType() != void.class || java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                                    || !java.util.Arrays.equals(method.getParameterTypes(),
+                                    new Class<?>[]{java.util.ArrayList.class, TransitionInfo.class})) continue;
+                            boolean invokesNative = false;
+                            for (MethodData invoked : candidate.getInvokes())
+                                if (invoked.getDeclaredClassName().equals(runner.getName())
+                                        && invoked.getMethodInstance(loader).equals(nativeAppeared)) invokesNative = true;
+                            if (!invokesNative) continue;
+                            if (selected != null) throw new NoSuchMethodException("Ambiguous native appeared-target dispatch");
+                            selected = candidate;
+                        }
+                        if (selected == null) throw new NoSuchMethodException("Native appeared-target dispatch");
+                        java.util.List<MethodData> bridges = selected.getCallers();
+                        if (bridges.size() != 1) throw new NoSuchMethodException("Ambiguous appeared-target bridge");
+                        Method bridge = bridges.get(0).getMethodInstance(loader);
+                        if (bridge.getDeclaringClass() != controller || bridge.getReturnType() != void.class
+                                || !java.lang.reflect.Modifier.isStatic(bridge.getModifiers())
+                                || !java.util.Arrays.equals(bridge.getParameterTypes(),
+                                new Class<?>[]{controller, java.util.ArrayList.class, TransitionInfo.class}))
+                            throw new NoSuchMethodException("Native appeared-target bridge contract");
+                        java.util.List<MethodData> dispatchers = bridges.get(0).getCallers();
+                        if (dispatchers.size() != 1) throw new NoSuchMethodException("Ambiguous appeared-target Runnable");
+                        Method run = dispatchers.get(0).getMethodInstance(loader);
+                        Class<?> runnable = run.getDeclaringClass();
+                        if (!Runnable.class.isAssignableFrom(runnable) || !run.getName().equals("run")
+                                || run.getReturnType() != void.class || run.getParameterCount() != 0
+                                || runnable.getDeclaredField("f$0").getType() != controller
+                                || runnable.getDeclaredField("f$1").getType() != Object.class
+                                || runnable.getDeclaredField("f$2").getType() != Object.class
+                                || runnable.getDeclaredField("$r8$classId").getType() != int.class)
+                            throw new NoSuchMethodException("Native appeared-target Runnable contract");
+                        return java.util.Arrays.asList(selected.getMethodInstance(loader), bridge, run);
+                    });
+            if (resolved.size() != 3 || !deoptimize(resolved.get(1)) || !deoptimize(resolved.get(2)))
                 throw new IllegalStateException("Native appeared-target caller could not be fenced");
-            Method method = selected.getMethodInstance(loader);
+            Method method = resolved.get(0);
             method.setAccessible(true);
             if (!present.contains(BAR_REUSE_TARGETS)) registerHook(method, BAR_REUSE_TARGETS, this::observeRecentsBarTargets);
-
-return Boolean.TRUE;
-}); } finally { systemUiDexResolutionInFlight.decrementAndGet(); }
+        } finally { systemUiDexResolutionInFlight.decrementAndGet(); }
     }
 
     private void hookRecentsOpenFinish(ClassLoader loader, Class<?> controller, Set<String> present)
@@ -291,30 +302,40 @@ return Boolean.TRUE;
         Method finish = requireExactDeclaredMethod(controller, "onFinishInner", "void",
                 "android.window.WindowContainerTransaction");
         systemUiDexResolutionInFlight.incrementAndGet();
-        try { com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.query(resolveBarFollowDexContainer(controller), dex -> {
-            java.util.List<MethodData> matches = dex.findMethod(FindMethod.create().matcher(
-                    MethodMatcher.create().declaredClass(controller.getName()).name(finish.getName()).paramCount(1)));
-            if (matches.size() != 1) throw new NoSuchMethodException("Recents finish DEX identity");
-            MethodData target = matches.get(0);
-            boolean cleanup = false, callback = false;
-            for (MethodData invoked : target.getInvokes()) {
-                if (invoked.getDeclaredClassName().equals(controller.getName())
-                        && invoked.getName().equals("cleanUp")) cleanup = true;
-                if (invoked.getDeclaredClassName().equals(
-                        "com.android.wm.shell.transition.Transitions$TransitionFinishCallback")
-                        && invoked.getName().equals("onTransitionFinished")) callback = true;
-            }
-            if (!cleanup || !callback) throw new NoSuchMethodException("Recents finish no longer owns cleanup/callback");
-            for (MethodData caller : target.getCallers()) {
-                if (!deoptimize(caller.getMethodInstance(loader)))
+        try {
+            java.util.List<Method> callers = com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.resolveMethods(
+                    "backgesture.recents_open_finish_callers",
+                    resolveBarFollowDexContainer(controller),
+                    dexCacheDirectory(null),
+                    loader,
+                    dex -> {
+                        java.util.List<MethodData> matches = dex.findMethod(FindMethod.create().matcher(
+                                MethodMatcher.create().declaredClass(controller.getName()).name(finish.getName()).paramCount(1)));
+                        if (matches.size() != 1) throw new NoSuchMethodException("Recents finish DEX identity");
+                        MethodData target = matches.get(0);
+                        boolean cleanup = false, callback = false;
+                        for (MethodData invoked : target.getInvokes()) {
+                            if (invoked.getDeclaredClassName().equals(controller.getName())
+                                    && invoked.getName().equals("cleanUp")) cleanup = true;
+                            if (invoked.getDeclaredClassName().equals(
+                                    "com.android.wm.shell.transition.Transitions$TransitionFinishCallback")
+                                    && invoked.getName().equals("onTransitionFinished")) callback = true;
+                        }
+                        if (!cleanup || !callback) throw new NoSuchMethodException("Recents finish no longer owns cleanup/callback");
+                        java.util.LinkedHashSet<Method> resolved = new java.util.LinkedHashSet<>();
+                        for (MethodData caller : target.getCallers()) {
+                            resolved.add(caller.getMethodInstance(loader));
+                            for (MethodData dispatcher : caller.getCallers()) {
+                                resolved.add(dispatcher.getMethodInstance(loader));
+                            }
+                        }
+                        return new java.util.ArrayList<>(resolved);
+                    });
+            for (Method caller : callers) {
+                if (!deoptimize(caller))
                     throw new IllegalStateException("Recents finish caller not deoptimized");
-                for (MethodData dispatcher : caller.getCallers())
-                    if (!deoptimize(dispatcher.getMethodInstance(loader)))
-                        throw new IllegalStateException("Recents finish dispatcher not deoptimized");
             }
-
-return Boolean.TRUE;
-}); } finally { systemUiDexResolutionInFlight.decrementAndGet(); }
+        } finally { systemUiDexResolutionInFlight.decrementAndGet(); }
         if (!present.contains(RECENTS_OPEN_FINISH)) registerHook(finish, RECENTS_OPEN_FINISH, this::observeRecentsOpenFinish);
         if (!present.contains(RECENTS_OPEN_FINISH_START)) registerHook(start, RECENTS_OPEN_FINISH_START, this::observeRecentsOpenFinishStart);
         if (!present.contains(RECENTS_OPEN_FINISH_CONSUMED)) registerHook(consumed, RECENTS_OPEN_FINISH_CONSUMED, this::observeRecentsOpenFinishConsumed);
@@ -940,20 +961,28 @@ return Boolean.TRUE;
             throw new NoSuchMethodException("Native Home status-bar bind contract changed");
         systemUiDexResolutionInFlight.incrementAndGet();
         try {
-            com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.query(resolveBarFollowDexContainer(binder), dex -> {
-                java.util.List<MethodData> matches = dex.findMethod(FindMethod.create().matcher(
-                        MethodMatcher.create().declaredClass(binder.getName()).name("bind").paramCount(4)));
-                if (matches.size() != 1 || !matches.get(0).getMethodInstance(loader).equals(bind))
-                    throw new NoSuchMethodException("Native Home bind DEX identity changed");
-                java.util.List<MethodData> callers = matches.get(0).getCallers();
-                if (callers.isEmpty()) throw new NoSuchMethodException("Native Home bind caller missing");
-                for (MethodData caller : callers) {
-                    if (!deoptimize(caller.getMethodInstance(loader)))
-                        throw new IllegalStateException("Native Home bind caller could not be deoptimized");
-                }
-
-return Boolean.TRUE;
-});
+            java.util.List<Method> callers = com.takekazex.hypertweak.hook.rules.backgesture.BackGestureDexQueries.resolveMethods(
+                    "backgesture.home_bar_bind_callers",
+                    resolveBarFollowDexContainer(binder),
+                    dexCacheDirectory(null),
+                    loader,
+                    dex -> {
+                        java.util.List<MethodData> matches = dex.findMethod(FindMethod.create().matcher(
+                                MethodMatcher.create().declaredClass(binder.getName()).name("bind").paramCount(4)));
+                        if (matches.size() != 1 || !matches.get(0).getMethodInstance(loader).equals(bind))
+                            throw new NoSuchMethodException("Native Home bind DEX identity changed");
+                        java.util.List<MethodData> directCallers = matches.get(0).getCallers();
+                        if (directCallers.isEmpty()) throw new NoSuchMethodException("Native Home bind caller missing");
+                        java.util.LinkedHashSet<Method> resolved = new java.util.LinkedHashSet<>();
+                        for (MethodData caller : directCallers) {
+                            resolved.add(caller.getMethodInstance(loader));
+                        }
+                        return new java.util.ArrayList<>(resolved);
+                    });
+            for (Method caller : callers) {
+                if (!deoptimize(caller))
+                    throw new IllegalStateException("Native Home bind caller could not be deoptimized");
+            }
         } finally { systemUiDexResolutionInFlight.decrementAndGet(); }
         if (!present.contains(BAR_HOME_BOUND)) registerHook(bind, BAR_HOME_BOUND, this::homeBarBound);
         moduleLog(Log.INFO, TAG, "Native Home status-bar bind readiness hook ready");
