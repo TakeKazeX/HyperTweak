@@ -190,7 +190,9 @@ object FreeformBlurTransitionHooker : StaticHooker() {
             DebugLog.hookSkipped(TAG, "freeform blur transition", "no target resolved")
             return
         }
-        refreshSettings()
+        syncFrameworkHooks()
+        nativeCapabilities.forEach { (field, original) -> StaticFieldWriter.setBoolean(field, original || enabled) }
+        DebugLog.i(TAG, "settings applied enabled=$enabled capabilityCaches=${nativeCapabilities.size}")
         DebugLog.i(
             TAG,
             "freeform blur transition armed: gates=$gates cover=$cover smooth=$smooth"

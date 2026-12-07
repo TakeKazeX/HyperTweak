@@ -68,7 +68,8 @@ object SecurityCenterSidebarHooker : DynamicHooker() {
                     if (!retired) runCatching { track(view) }.onFailure { DebugLog.w(TAG, "handle capture failed", it) }
                 }
             } }
-            refreshSettings()
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) refreshSettings()
+            else main.post { refreshSettings() }
             DebugLog.hookRegistered(TAG, "three-state sidebar handle")
         })
     }

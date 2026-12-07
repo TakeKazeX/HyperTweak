@@ -29,33 +29,6 @@ import com.takekazex.hypertweak.hook.base.BaseHooker
 
 /** Ordered boot-classpath installation; lifecycle remains owned by HookEntry. */
 internal object SystemServerHookPlan {
-    /**
-     * Bootstrap/core-service hooks that must attach synchronously in `onSystemServerStarting`
-     * before `startBootstrapServices()` / `startCoreServices()` construct SystemConfig, PMS,
-     * DisplayPolicy, WMS/ATMS, and dark-mode services. User-interaction and post-boot hooks
-     * attach in parallel on `HT-ColdAttach`.
-     */
-    private val EARLY_TARGETS = setOf(
-        SystemServerReadinessHooker::class.java,
-        SystemServerFreeformHooker::class.java,
-        ForceSplitScreenHooker::class.java,
-        AospBackSystemHooker::class.java,
-        SystemConfigHooker::class.java,
-        GestureBarTransitionHooker::class.java,
-        com.takekazex.hypertweak.hook.rules.system.PackageManagerHooker::class.java,
-        AonRuntimeGateHooker::class.java,
-        AdaptiveRefreshRuntimeHooker::class.java,
-        com.takekazex.hypertweak.hook.rules.system.DarkModeScheduleHooker::class.java,
-        ForceDarkAppListHooker::class.java,
-        AospImeSystemHooker::class.java,
-    )
-
-    fun earlySteps(imeEnabled: Boolean): List<HookStep.Install<*>> =
-        steps(imeEnabled).filter { it.target in EARLY_TARGETS }
-
-    fun deferredSteps(imeEnabled: Boolean): List<HookStep.Install<*>> =
-        steps(imeEnabled).filterNot { it.target in EARLY_TARGETS }
-
     fun steps(imeEnabled: Boolean): List<HookStep.Install<*>> = buildList<HookStep> {
         hook { SystemServerReadinessHooker }
         hook { SystemServerFreeformHooker }

@@ -193,16 +193,6 @@ class PackageHookPlanTest {
             assertEquals("$pkg split count mismatch", all.size, early.size + deferred.size)
             assertEquals("$pkg split set mismatch", all.toSet(), (names(early) + names(deferred)).toSet())
         }
-
-        val allServer = names(SystemServerHookPlan.steps(true))
-        val earlyServer = names(SystemServerHookPlan.earlySteps(true))
-        val deferredServer = names(SystemServerHookPlan.deferredSteps(true))
-        assertTrue(earlyServer.isNotEmpty())
-        assertTrue(deferredServer.isNotEmpty())
-        assertEquals(allServer.size, earlyServer.size + deferredServer.size)
-        assertEquals(allServer.toSet(), (earlyServer + deferredServer).toSet())
-        assertTrue("SystemServerReadinessHooker" in earlyServer)
-        assertTrue("PackageManagerHooker" in earlyServer)
     }
 
     @Test fun restartOnlyProcessesMatchShellScopes() {

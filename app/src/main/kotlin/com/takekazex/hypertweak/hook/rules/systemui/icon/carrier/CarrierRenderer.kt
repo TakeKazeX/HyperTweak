@@ -23,6 +23,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.icon.EndpointKind
 import com.takekazex.hypertweak.hook.rules.systemui.icon.FrameUpdateGate
 import com.takekazex.hypertweak.hook.rules.systemui.icon.HandoverCoordinator
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconHostPorts
+import com.takekazex.hypertweak.hook.rules.systemui.icon.IconMainThread
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconRenderer
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconTunerFlows
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconTunerOptions
@@ -199,7 +200,7 @@ internal object CarrierRenderer : IconRenderer() {
     internal val panelVisible get() = PanelHub.state.visible
 
     fun onPackageReady(context: Context) {
-        HostAccess.onMain { bindEnvironment(context) }
+        IconMainThread.run { bindEnvironment(context) }
     }
 
     override fun saveHotReloadState(): Any = onMainBlocking {
@@ -299,7 +300,7 @@ internal object CarrierRenderer : IconRenderer() {
             else handover.applyHandoverGuarded(if (panelVisible) progress else 0f)
         })
         NetworkHub.subscribe(this, ::onMobileState)
-        hostContext?.let { context -> HostAccess.onMain { bindEnvironment(context) } }
+        hostContext?.let { context -> IconMainThread.run { bindEnvironment(context) } }
         DebugLog.hookRegistered(TAG, "control-center two-line carrier block")
     }
 

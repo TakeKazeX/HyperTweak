@@ -109,7 +109,8 @@ object RecentsStatusBarHooker : DynamicHooker() {
             }
         }
         bars = StatusBars(classLoader.loadClass(STATUS_BAR_WINDOW), viewType)
-        refreshSettings()
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) refreshSettings()
+        else main.post { refreshSettings() }
         DebugLog.hookRegistered(TAG, "recents status bar fade via ${wrapper.name}")
     }
 

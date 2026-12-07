@@ -26,6 +26,7 @@ object MotionCuesFreeformHooker : DynamicHooker() {
     private const val TYPE_VOLUME_OVERLAY = 2020
     private val enabled by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_MOTION_CUES_FREEFORM_FIX, false) }
     private var windows: OverlayWindows? by generationState { null }
+    private val main by lazy { generationMainHandler() }
 
     init {
         hostRecovery(HostRecoveryPhase.WINDOWS) { refreshSettings() }
@@ -58,7 +59,8 @@ object MotionCuesFreeformHooker : DynamicHooker() {
                 }
             }
             windows = resolved
-            refreshSettings()
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) refreshSettings()
+            else main.post { refreshSettings() }
             DebugLog.hookRegistered(TAG, "Motion Cues overlay touchable insets")
         })
     }

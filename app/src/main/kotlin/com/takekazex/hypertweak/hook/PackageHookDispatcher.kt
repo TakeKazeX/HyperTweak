@@ -153,26 +153,10 @@ internal class PackageHookDispatcher(
             isSystemServer = true,
             appContext = null
         )
-        if (replacementHandles == null) {
-            val early = SystemServerHookPlan.earlySteps(imeEnabled = true)
-            val deferred = SystemServerHookPlan.deferredSteps(imeEnabled = true)
-            early.forEach { attachHooker(it.create(), classLoader, ctx, null) }
-            if (deferred.isNotEmpty()) {
-                state.coldAttachInFlight.incrementAndGet()
-                Thread({
-                    runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
-                        .onFailure { DebugLog.d("HookEntry") { "cold attach priority unavailable: ${it.message}" } }
-                    try {
-                        deferred.forEach { attachHooker(it.create(), classLoader, ctx, null) }
-                    } catch (t: Throwable) {
-                        DebugLog.e("HookEntry", "system_server cold attach failed", t)
-                    } finally {
-                        state.coldAttachInFlight.decrementAndGet()
-                    }
-                }, "HT-ColdAttach").apply { isDaemon = true }.start()
-            }
-            return
-        }
+        // Always attach synchronously on system_server's main looper thread: hookers that touch
+        // framework/MIUI stubs (e.g. WindowManagerServiceStub.<clinit> -> new Handler()) will
+        // permanently poison class initialization if triggered on a non-looper worker thread,
+        // crashing system_server on boot and tripping Zygisk safe mode.
         SystemServerHookPlan.attach { hooker ->
             attachHooker(hooker, classLoader, ctx, replacementHandles)
         }
