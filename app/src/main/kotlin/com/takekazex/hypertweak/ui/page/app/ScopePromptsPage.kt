@@ -18,7 +18,7 @@ import com.takekazex.hypertweak.util.scope.ScopePrompt
 import com.takekazex.hypertweak.util.scope.ScopePromptAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Info

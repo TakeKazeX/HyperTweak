@@ -18,8 +18,8 @@ import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.dialog.AppWindowDialog
 import com.takekazex.hypertweak.util.platform.NotificationBannerBatchController
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 

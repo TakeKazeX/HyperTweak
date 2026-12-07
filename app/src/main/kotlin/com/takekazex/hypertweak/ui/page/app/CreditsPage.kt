@@ -11,7 +11,7 @@ import com.takekazex.hypertweak.BuildConfig
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 
 @Composable
 fun CreditsPage(

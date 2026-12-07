@@ -30,7 +30,7 @@ import com.takekazex.hypertweak.ui.components.dialog.AppWindowDialog
 import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 
 @Composable

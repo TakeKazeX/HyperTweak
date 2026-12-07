@@ -22,8 +22,8 @@ import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.util.platform.DeveloperSettings
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 @Composable
 fun DeveloperSettingsPage(onBack: () -> Unit) {

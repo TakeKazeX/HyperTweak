@@ -122,7 +122,7 @@ class AppSettingsStateTest {
         store.backup.clearAllSettings()
         state.reload()
         assertEquals(0, state.appLanguage)
-        assertEquals(1, state.appBlurMode)
+        assertEquals(AppSettingsKeys.DEFAULT_APP_BLUR_MODE, state.appBlurMode)
         assertEquals(1f, state.pageScale)
         // Effective migration readers stay authoritative even when raw settings are absent.
         assertTrue(state.hideFingerprintAod)
@@ -139,5 +139,20 @@ class AppSettingsStateTest {
         assertTrue(state.currentTweakValue("secondary_page_key"))
         store.putInt("secondary_selector", 7)
         assertEquals(7, state.currentTweakValueInt("secondary_selector"))
+    }
+
+    @Test fun `unset blur mode defaults to progressive on OS4 and uniform on OS3 while honoring explicit values`() {
+        val store = MemoryAppSettings()
+        val os4State = AppSettingsState(store)
+        assertEquals(AppSettingsKeys.DEFAULT_APP_BLUR_MODE, os4State.appBlurMode)
+
+        store.putInt(AppSettingsKeys.KEY_APP_UI_STYLE, 0)
+        os4State.reload()
+        assertEquals(AppSettingsKeys.DEFAULT_APP_BLUR_MODE_OS3, os4State.appBlurMode)
+
+        store.putInt(AppSettingsKeys.KEY_APP_BLUR_MODE, 0)
+        store.putInt(AppSettingsKeys.KEY_APP_UI_STYLE, 1)
+        os4State.reload()
+        assertEquals(0, os4State.appBlurMode)
     }
 }

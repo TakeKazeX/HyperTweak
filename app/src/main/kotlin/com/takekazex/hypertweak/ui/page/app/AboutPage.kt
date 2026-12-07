@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,7 +78,10 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.takekazex.hypertweak.ui.search.LocalSearchHighlightController
+import com.takekazex.hypertweak.ui.search.SearchHighlightController
+import com.takekazex.hypertweak.ui.search.SearchLazyHighlightEffect
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val AboutContentWidth = 600.dp
@@ -131,6 +135,7 @@ fun AboutPage(
         animationSpec = tween(durationMillis = 200),
         label = "aboutTitleAlpha",
     )
+    val highlightController = remember { SearchHighlightController() }
     AppPage(
         title = stringResource(R.string.about_title),
         onBack = onBack,
@@ -140,19 +145,22 @@ fun AboutPage(
         contentScrolled = collapsed,
         titleAlpha = { titleAlpha.value },
     ) { innerPadding ->
-        AboutContentBody(
-            innerPadding = innerPadding,
-            topAppBarScrollBehavior = topAppBarScrollBehavior,
-            lazyListState = lazyListState,
-            scrollProgressProvider = { scrollProgress },
-            onLogoHeightChanged = { logoHeightPx = it },
-            onViewSourceCode = onViewSourceCode,
-            onJoinTelegramGroup = onJoinTelegramGroup,
-            onNavigateToCredits = onNavigateToCredits,
-            onNavigateToDebug = onNavigateToDebug,
-            onNavigateToUpdate = onNavigateToUpdate,
-            updateManager = updateManager,
-        )
+        SearchLazyHighlightEffect(controller = highlightController, listState = lazyListState)
+        CompositionLocalProvider(LocalSearchHighlightController provides highlightController) {
+            AboutContentBody(
+                innerPadding = innerPadding,
+                topAppBarScrollBehavior = topAppBarScrollBehavior,
+                lazyListState = lazyListState,
+                scrollProgressProvider = { scrollProgress },
+                onLogoHeightChanged = { logoHeightPx = it },
+                onViewSourceCode = onViewSourceCode,
+                onJoinTelegramGroup = onJoinTelegramGroup,
+                onNavigateToCredits = onNavigateToCredits,
+                onNavigateToDebug = onNavigateToDebug,
+                onNavigateToUpdate = onNavigateToUpdate,
+                updateManager = updateManager,
+            )
+        }
     }
 }
 

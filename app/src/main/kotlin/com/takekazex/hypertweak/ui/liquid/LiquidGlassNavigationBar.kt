@@ -439,9 +439,12 @@ internal fun IosLiquidGlassNavigationBar(
             modifier = Modifier
                 .onSizeChanged { rowWidthPx = it.width.toFloat() }
                 .layout { measurable, constraints ->
+                    // Match the official Miuix floating bar margins (24dp each side) and wide-screen cap (344dp).
                     val max = constraints.maxWidth.toFloat()
-                    val alone = minOf(max * 0.8f, 340.dp.toPx())
-                    val withAction = minOf(max - 32.dp.toPx(), 340.dp.toPx() + LiquidActionSlot.toPx())
+                    val horizontalMargins = 48.dp.toPx()
+                    val available = (max - horizontalMargins).coerceAtLeast(0f)
+                    val alone = minOf(available, 344.dp.toPx())
+                    val withAction = minOf(available, 344.dp.toPx() + LiquidActionSlot.toPx())
                         .coerceAtLeast(alone)
                     val width = lerp(alone, withAction, actionProgress).roundToInt()
                     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))

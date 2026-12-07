@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.stringResource
 import com.takekazex.hypertweak.R
+import com.takekazex.hypertweak.ui.search.searchHighlight
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -186,6 +187,7 @@ fun AppDropdownPreference(
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onSelectedIndexChange: ((Int) -> Unit)? = null,
 ) {
+    val highlighted = modifier.searchHighlight(title)
     if (LocalAppUiStyle.current == AppUiStyle.Os4) {
         GlassDropdownPreference(
             onSelectedIndexChange = { onSelectedIndexChange?.invoke(it) },
@@ -193,7 +195,7 @@ fun AppDropdownPreference(
             selectedIndex = selectedIndex,
             title = title,
             backdrop = LocalPageBackdrop.current,
-            modifier = modifier,
+            modifier = highlighted,
             enabled = enabled,
             showValue = showValue,
             renderInRootScaffold = renderInRootScaffold,
@@ -211,7 +213,7 @@ fun AppDropdownPreference(
             items = items,
             selectedIndex = selectedIndex,
             title = title,
-            modifier = modifier,
+            modifier = highlighted,
             titleColor = titleColor,
             summary = summary,
             summaryColor = summaryColor,
@@ -245,7 +247,7 @@ fun AppDropdownPreference(
     OverlayDropdownPreference(
         entry = entry,
         title = title,
-        modifier = modifier,
+        modifier = modifier.searchHighlight(title),
         summary = summary,
         startAction = startAction,
         enabled = enabled,

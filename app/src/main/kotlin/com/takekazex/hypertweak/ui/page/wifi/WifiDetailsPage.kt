@@ -10,7 +10,7 @@ import com.takekazex.hypertweak.ui.app.rememberStoredSetting
 import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdownPreference
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.util.platform.PlatformLevel
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 @Composable
 fun WifiDetailsControls() {

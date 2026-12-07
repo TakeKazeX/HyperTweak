@@ -1,7 +1,5 @@
 package com.takekazex.hypertweak.ui.navigation
 
-import androidx.compose.animation.*
-import androidx.compose.runtime.*
 import com.takekazex.hypertweak.ui.page.Route
 import com.takekazex.hypertweak.ui.page.app.AboutPage
 import com.takekazex.hypertweak.ui.page.app.AppShortcutsPage
@@ -17,78 +15,57 @@ import com.takekazex.hypertweak.ui.page.diagnostics.LogsPage
 import com.takekazex.hypertweak.ui.page.diagnostics.WirelessAdbPage
 import com.takekazex.hypertweak.ui.page.platform.HiddenFeaturesPage
 import com.takekazex.hypertweak.ui.page.update.UpdatePage
-import top.yukonga.miuix.kmp.nav.core.*
+import top.yukonga.miuix.kmp.nav.core.NavController
+import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 
 internal fun NavEntryBuilder.toolsPages(settings: NavigationSettings, navController: NavController) {
     with(settings) {
-        entry<Route.Appearance> {
-            AppearancePage(
-                onBack = { navController.pop() },
-            )
+        routeEntry<Route.Appearance> {
+            AppearancePage(onBack = { navController.pop() })
         }
-        entry<Route.ScopePrompts> {
-            ScopePromptsPage(
-                onBack = { navController.pop() }
-            )
+        routeEntry<Route.ScopePrompts> {
+            ScopePromptsPage(onBack = { navController.pop() })
         }
-        entry<Route.BackupRestore> {
+        routeEntry<Route.BackupRestore> {
             BackupRestorePage(
                 onBack = { navController.pop() },
                 onClearAllSettings = onClearAllSettings,
-                onSettingsRestored = onSettingsRestored
+                onSettingsRestored = onSettingsRestored,
             )
         }
-        entry<Route.About> {
+        routeEntry<Route.About> {
             AboutPage(
-                onBack = {
-                    navController.pop()
-                },
+                onBack = { navController.pop() },
                 onViewSourceCode = onViewSourceCode,
                 onJoinTelegramGroup = onJoinTelegramGroup,
-                onNavigateToCredits = {
-                    navController.navigateTo(Route.Credits)
-                },
-                onNavigateToDebug = {
-                    navController.navigateTo(Route.Debug)
-                },
-                onNavigateToUpdate = {
-                    navController.navigateTo(Route.Update)
-                },
-                updateManager = updateManager
+                onNavigateToCredits = { navController.navigateTo(Route.Credits) },
+                onNavigateToDebug = { navController.navigateTo(Route.Debug) },
+                onNavigateToUpdate = { navController.navigateTo(Route.Update) },
+                updateManager = updateManager,
             )
         }
-        entry<Route.Update> {
+        routeEntry<Route.Update> {
             UpdatePage(
                 onBack = { navController.pop() },
-                manager = updateManager
+                manager = updateManager,
             )
         }
-        entry<Route.Credits> {
-            CreditsPage(
-                onBack = {
-                    navController.pop()
-                }
-            )
+        routeEntry<Route.Credits> {
+            CreditsPage(onBack = { navController.pop() })
         }
-        entry<Route.HiddenFeatures> {
+        routeEntry<Route.HiddenFeatures> {
             HiddenFeaturesPage(
-                onBack = {
-                    navController.pop()
-                },
-                onNavigateToDeveloperSettings = {
-                    navController.navigateTo(Route.DeveloperSettings)
-                }
+                onBack = { navController.pop() },
+                onNavigateToDeveloperSettings = { navController.navigateTo(Route.DeveloperSettings) },
             )
         }
-        entry<Route.AppShortcuts> {
+        routeEntry<Route.AppShortcuts> {
             AppShortcutsPage(
-                onBack = {
-                    navController.pop()
-                },
-                onShortcutsChanged = onShortcutsChanged
+                onBack = { navController.pop() },
+                onShortcutsChanged = onShortcutsChanged,
             )
         }
-        entry<Route.Debug> {
+        routeEntry<Route.Debug> {
             DebugPage(
                 onBack = { navController.pop() },
                 onNavigateToLogs = { navController.navigateTo(Route.DebugLogs) },
@@ -97,34 +74,26 @@ internal fun NavEntryBuilder.toolsPages(settings: NavigationSettings, navControl
                 hotReloadTargets = hotReloadTargets,
                 hotReloadReport = hotReloadReport,
                 onHotReload = onHotReload,
-                onRestartAllScopes = onRestartAllScopes
+                onRestartAllScopes = onRestartAllScopes,
             )
         }
-        entry<Route.DeveloperSettings> {
-            DeveloperSettingsPage(
-                onBack = { navController.pop() }
-            )
+        routeEntry<Route.DeveloperSettings> {
+            DeveloperSettingsPage(onBack = { navController.pop() })
         }
-        entry<Route.WirelessAdb> {
+        routeEntry<Route.WirelessAdb> {
             WirelessAdbPage(onBack = { navController.pop() })
         }
-        entry<Route.DebugLogs> {
-            LogsPage(
-                onBack = {
-                    navController.pop()
-                }
-            )
+        routeEntry<Route.DebugLogs> {
+            LogsPage(onBack = { navController.pop() })
         }
-        entry<Route.DeviceInfo> {
+        routeEntry<Route.DeviceInfo> {
             DeviceInfoPage(
                 onBack = { navController.pop() },
-                onBatteryInfo = { navController.navigateTo(Route.BatteryInfo) }
+                onBatteryInfo = { navController.navigateTo(Route.BatteryInfo) },
             )
         }
-        entry<Route.BatteryInfo> {
-            BatteryInfoPage(
-                onBack = { navController.pop() }
-            )
+        routeEntry<Route.BatteryInfo> {
+            BatteryInfoPage(onBack = { navController.pop() })
         }
     }
 }

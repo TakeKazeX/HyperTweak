@@ -34,7 +34,7 @@ import com.takekazex.hypertweak.ui.theme.StatusTone
 import com.takekazex.hypertweak.ui.theme.statusColors
 import com.takekazex.hypertweak.util.device.deviceModel
 import com.takekazex.hypertweak.util.restart.RestartScopeSelection
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -45,7 +45,7 @@ import top.yukonga.miuix.kmp.icon.glass.Error
 import top.yukonga.miuix.kmp.icon.glass.Refresh
 import top.yukonga.miuix.kmp.icon.glass.Update
 import top.yukonga.miuix.kmp.icon.glass.Widget
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 

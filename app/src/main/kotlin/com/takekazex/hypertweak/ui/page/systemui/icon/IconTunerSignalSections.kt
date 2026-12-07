@@ -33,7 +33,7 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal fun duoSizes(percents: List<Int>) = DuoSizes(

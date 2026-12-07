@@ -41,7 +41,7 @@ import com.takekazex.hypertweak.util.update.UpdateManager
 import com.takekazex.hypertweak.util.update.UpdateNetworkPolicy
 import com.takekazex.hypertweak.util.update.UpdateProxyMode
 import com.takekazex.hypertweak.util.update.UpdateUiState
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card

@@ -20,8 +20,8 @@ import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Power-save overrides and battery automation. */

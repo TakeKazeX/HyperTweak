@@ -24,7 +24,7 @@ import com.takekazex.hypertweak.ui.chrome.AppTextButton as TextButton
 import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
 import com.takekazex.hypertweak.ui.state.LocalDownloadXlCleanup
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 /** Download Manager UI and provider tweaks kept together on a dedicated second-level page. */
 @Composable

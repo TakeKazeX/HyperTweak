@@ -11,9 +11,9 @@ import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.edgeStroke
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Persisted IDs follow this declaration order; uniform blur preserves the previous default. */
+/** Persisted IDs follow this declaration order; OS4 defaults to progressive blur. */
 enum class AppBlurMode { Off, Uniform, Progressive }
-val LocalAppBlurMode = staticCompositionLocalOf { AppBlurMode.Uniform }
+val LocalAppBlurMode = staticCompositionLocalOf { AppBlurMode.Progressive }
 
 /** Applies uniform blur when the global blur setting is enabled. */
 @Composable

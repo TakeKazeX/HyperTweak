@@ -32,7 +32,7 @@ import top.yukonga.miuix.kmp.icon.glass.PrivacySecurity
 import top.yukonga.miuix.kmp.icon.glass.Ram
 import top.yukonga.miuix.kmp.icon.glass.SettingsOutline
 import top.yukonga.miuix.kmp.icon.glass.Widget
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable

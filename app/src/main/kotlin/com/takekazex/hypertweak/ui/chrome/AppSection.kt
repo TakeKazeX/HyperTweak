@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.takekazex.hypertweak.ui.search.LocalCurrentSectionTitle
+import com.takekazex.hypertweak.ui.search.searchSectionAnchor
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 
@@ -21,7 +24,10 @@ fun AppSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (title != null) SmallTitle(title)
-    Card(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Column(Modifier.fillMaxWidth(), content = content)
+    val cardModifier = if (title != null) modifier.searchSectionAnchor(title) else modifier
+    Card(cardModifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        CompositionLocalProvider(LocalCurrentSectionTitle provides title) {
+            Column(Modifier.fillMaxWidth(), content = content)
+        }
     }
 }

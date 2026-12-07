@@ -19,7 +19,7 @@ import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
 import com.takekazex.hypertweak.util.platform.AnalyticsPackageControl
 import com.takekazex.hypertweak.util.platform.PlatformLevel
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 @Composable
 internal fun AnalyticsSection(refreshActive: Boolean) {

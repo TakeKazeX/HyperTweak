@@ -14,7 +14,7 @@ import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.util.diagnostics.DebugAccessSession
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 @Composable
 internal fun DebugAccessSection() {

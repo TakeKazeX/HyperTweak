@@ -21,10 +21,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 
 @Composable
 fun DeviceInfoPage(onBack: () -> Unit, onBatteryInfo: () -> Unit) {

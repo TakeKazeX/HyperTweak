@@ -12,7 +12,7 @@ import com.takekazex.hypertweak.ui.app.rememberStoredSetting
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
 import com.takekazex.hypertweak.util.platform.PlatformLevel
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 /** Screen timeout (Settings), refresh-rate list and per-app refresh rate (MiSettings/PowerKeeper) switches. */
 @Composable

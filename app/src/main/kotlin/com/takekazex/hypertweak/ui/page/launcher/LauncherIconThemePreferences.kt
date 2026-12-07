@@ -21,7 +21,7 @@ import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdo
 import com.takekazex.hypertweak.ui.chrome.AppOverlayDialog as OverlayDialog
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.preference.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 
 @Composable
 internal fun LauncherIconThemePreferences() {

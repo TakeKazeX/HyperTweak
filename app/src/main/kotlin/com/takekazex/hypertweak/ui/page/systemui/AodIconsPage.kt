@@ -13,7 +13,7 @@ import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdo
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 /** AOD-only battery, Duo, and percentage controls. */
 @Composable

@@ -24,7 +24,7 @@ import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
 import com.takekazex.hypertweak.ui.page.platform.PurificationAppPage
 import com.takekazex.hypertweak.util.diagnostics.DebugSettingsEvents
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 @Composable
 internal fun PhrasePage(onBack: () -> Unit) {

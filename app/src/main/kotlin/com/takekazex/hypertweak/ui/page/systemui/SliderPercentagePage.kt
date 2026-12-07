@@ -22,11 +22,11 @@ import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
 import com.takekazex.hypertweak.ui.components.slider.SliderEditState
 import com.takekazex.hypertweak.ui.components.slider.rememberSliderEdit
 import kotlin.math.roundToInt
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Brightness/volume slider percentages: where they show, their colours, popup capsule and typography. */

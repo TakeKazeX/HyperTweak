@@ -77,4 +77,25 @@ class NavigationStateTest {
         assertEquals(listOf(Route.Main), restoreNavigationRoutes(emptyList()))
     }
 
+    @Test fun reorganizedSubmenuRoutesRoundTripThroughSaveKeys() {
+        val routes = listOf(
+            Route.SystemSettings,
+            Route.PersonalAssistant,
+            Route.Bluetooth,
+            Route.PowerKeeper,
+            Route.SystemUiLockscreen,
+            Route.SystemUiControlCenter,
+            Route.SystemUiVolumePanel,
+            Route.SystemUiNavigationBar,
+            Route.LauncherRecents,
+            Route.LauncherBackGesture,
+            Route.SecurityAppDetails,
+            Route.SecuritySidebar,
+            Route.SecurityBattery,
+            Route.SecurityChecks,
+            Route.SecurityPrivacy,
+        )
+        assertEquals(routes, restoreNavigationRoutes(routes.map { it.saveKey }))
+    }
+
 }

@@ -77,6 +77,8 @@ for name in retired_icon_keys:
     keys.pop('IconSettingsKeys.' + name, None)
 
 # Reviewed defaults for settings read through shared helper loops/migration readers.
+# Missing app_blur_mode defaults to progressive (2) on OS4 (the default style) and uniform (1) on OS3.
+reads['AppSettingsKeys.KEY_APP_BLUR_MODE'] = ('Int', 'com.takekazex.hypertweak.settings.contract.AppSettingsKeys.DEFAULT_APP_BLUR_MODE', 0)
 # Missing display mode inherits the legacy boolean; the fresh-install default is off.
 reads['SystemUiSettingsKeys.KEY_SLIDER_DISPLAY_MODE'] = ('Int', '0', 0)
 # SliderPercentageTypography.read() reads through boolean/integer lambdas.

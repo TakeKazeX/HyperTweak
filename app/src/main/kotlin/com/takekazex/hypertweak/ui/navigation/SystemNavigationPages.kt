@@ -1,12 +1,14 @@
 package com.takekazex.hypertweak.ui.navigation
 
-import androidx.compose.animation.*
-import androidx.compose.runtime.*
 import com.takekazex.hypertweak.ui.page.Route
 import com.takekazex.hypertweak.ui.page.systemui.AodIconsPage
 import com.takekazex.hypertweak.ui.page.systemui.SliderPercentagePage
 import com.takekazex.hypertweak.ui.page.systemui.SuperIslandPage
 import com.takekazex.hypertweak.ui.page.systemui.SystemUIPage
+import com.takekazex.hypertweak.ui.page.systemui.SystemUiControlCenterPage
+import com.takekazex.hypertweak.ui.page.systemui.SystemUiLockscreenPage
+import com.takekazex.hypertweak.ui.page.systemui.SystemUiNavigationBarPage
+import com.takekazex.hypertweak.ui.page.systemui.SystemUiVolumePanelPage
 import com.takekazex.hypertweak.ui.page.systemui.controlcenter.ControlCenterIconRowsPage
 import com.takekazex.hypertweak.ui.page.systemui.controlcenter.PrivacyIndicatorPage
 import com.takekazex.hypertweak.ui.page.systemui.icon.CellularTypeNamesPage
@@ -15,79 +17,85 @@ import com.takekazex.hypertweak.ui.page.systemui.icon.IconTunerPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.MediaCardPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationHeaderPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationPage
-import top.yukonga.miuix.kmp.nav.core.*
+import top.yukonga.miuix.kmp.nav.core.NavController
+import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 
 internal fun NavEntryBuilder.systemPages(settings: NavigationSettings, navController: NavController) {
     with(settings) {
-        entry<Route.PrivacyIndicator> {
+        routeEntry<Route.PrivacyIndicator> {
             PrivacyIndicatorPage(onBack = { navController.pop() })
         }
-        entry<Route.IconTuner> {
+        routeEntry<Route.IconTuner> {
             IconTunerPage(
                 onBack = { navController.pop() },
                 onNavigateToIconOrder = { navController.navigateTo(Route.IconOrder) },
                 onNavigateToIconRows = { navController.navigateTo(Route.ControlCenterIconRows) },
-                onNavigateToTypeNames = { navController.navigateTo(Route.CellularTypeNames) }
+                onNavigateToTypeNames = { navController.navigateTo(Route.CellularTypeNames) },
             )
         }
-        entry<Route.CellularTypeNames> {
+        routeEntry<Route.CellularTypeNames> {
             CellularTypeNamesPage(onBack = { navController.pop() })
         }
-        entry<Route.ControlCenterIconRows> {
+        routeEntry<Route.ControlCenterIconRows> {
             ControlCenterIconRowsPage(onBack = { navController.pop() })
         }
-        entry<Route.IconOrder> {
-            IconOrderPage(
-                onBack = { navController.pop() }
-            )
+        routeEntry<Route.IconOrder> {
+            IconOrderPage(onBack = { navController.pop() })
         }
-        entry<Route.SystemUi> {
+        routeEntry<Route.SystemUi> {
             SystemUIPage(
                 onBack = { navController.pop() },
-                onNavigateToChargingDetail = {
-                    navController.navigateTo(Route.ChargingDetail)
-                },
-                onNavigateToLockscreenBottomText = {
-                    navController.navigateTo(Route.LockscreenBottomText)
-                },
+                onNavigateToSuperIsland = { navController.navigateTo(Route.SuperIsland) },
                 onNavigateToNotifications = { navController.navigateTo(Route.Notifications) },
                 onNavigateToMediaCard = { navController.navigateTo(Route.MediaCard) },
-                onNavigateToIconTuner = {
-                    navController.navigateTo(Route.IconTuner)
-                },
+                onNavigateToLockscreen = { navController.navigateTo(Route.SystemUiLockscreen) },
+                onNavigateToControlCenter = { navController.navigateTo(Route.SystemUiControlCenter) },
+                onNavigateToVolumePanel = { navController.navigateTo(Route.SystemUiVolumePanel) },
+                onNavigateToNavigationBar = { navController.navigateTo(Route.SystemUiNavigationBar) },
+                onNavigateToIconTuner = { navController.navigateTo(Route.IconTuner) },
                 onNavigateToPrivacyIndicator = { navController.navigateTo(Route.PrivacyIndicator) },
-                onNavigateToAodIcons = { navController.navigateTo(Route.AodIcons) },
-                onNavigateToSliderPercentage = { navController.navigateTo(Route.SliderPercentage) }
             )
         }
-        entry<Route.AodIcons> {
+        routeEntry<Route.SystemUiLockscreen> {
+            SystemUiLockscreenPage(
+                onBack = { navController.pop() },
+                onNavigateToAodIcons = { navController.navigateTo(Route.AodIcons) },
+                onNavigateToChargingDetail = { navController.navigateTo(Route.ChargingDetail) },
+                onNavigateToLockscreenBottomText = { navController.navigateTo(Route.LockscreenBottomText) },
+            )
+        }
+        routeEntry<Route.SystemUiControlCenter> {
+            SystemUiControlCenterPage(
+                onBack = { navController.pop() },
+                onNavigateToSliderPercentage = { navController.navigateTo(Route.SliderPercentage) },
+            )
+        }
+        routeEntry<Route.SystemUiVolumePanel> {
+            SystemUiVolumePanelPage(onBack = { navController.pop() })
+        }
+        routeEntry<Route.SystemUiNavigationBar> {
+            SystemUiNavigationBarPage(onBack = { navController.pop() })
+        }
+        routeEntry<Route.AodIcons> {
             AodIconsPage(onBack = { navController.pop() })
         }
-        entry<Route.SliderPercentage> {
-            SliderPercentagePage(
-                onBack = { navController.pop() },
-            )
+        routeEntry<Route.SliderPercentage> {
+            SliderPercentagePage(onBack = { navController.pop() })
         }
-        entry<Route.Notifications> {
+        routeEntry<Route.Notifications> {
             NotificationPage(
                 onBack = { navController.pop() },
                 onNavigateToNotificationHeader = { navController.navigateTo(Route.NotificationHeader) },
             )
         }
-        entry<Route.MediaCard> {
-            MediaCardPage(onBack = { navController.pop() },
-            )
+        routeEntry<Route.MediaCard> {
+            MediaCardPage(onBack = { navController.pop() })
         }
-        entry<Route.NotificationHeader> {
-            NotificationHeaderPage(
-                onBack = { navController.pop() }
-            )
+        routeEntry<Route.NotificationHeader> {
+            NotificationHeaderPage(onBack = { navController.pop() })
         }
-        entry<Route.SuperIsland> {
-            SuperIslandPage(
-                onBack = { navController.pop() },
-            )
+        routeEntry<Route.SuperIsland> {
+            SuperIslandPage(onBack = { navController.pop() })
         }
-
     }
 }

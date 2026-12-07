@@ -13,7 +13,7 @@ import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.page.platform.PurificationAppPage
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 /** Bottom-bar switches; every entry hides one host tab and defaults off. */
 private val tabSwitches = listOf(

@@ -31,7 +31,7 @@ import com.takekazex.hypertweak.util.update.UpdateChannel
 import com.takekazex.hypertweak.util.update.UpdateError
 import com.takekazex.hypertweak.util.update.UpdateInfo
 import com.takekazex.hypertweak.util.update.UpdateUiState
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator

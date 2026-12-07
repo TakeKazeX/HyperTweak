@@ -30,7 +30,7 @@ import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.chrome.AppTextButton as TextButton
 import com.takekazex.hypertweak.ui.chrome.appPageScroll
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 /**
  * Per-network-type label overrides behind the icon tuner's 自定义类型文字 row.

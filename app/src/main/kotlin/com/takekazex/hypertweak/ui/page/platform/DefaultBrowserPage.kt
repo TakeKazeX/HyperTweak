@@ -25,8 +25,8 @@ import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
 import com.takekazex.hypertweak.ui.page.home.ApplicationIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 private const val MISHARE = "com.miui.mishare.connectivity"
 private const val TAPLUS = "com.miui.contentextension"

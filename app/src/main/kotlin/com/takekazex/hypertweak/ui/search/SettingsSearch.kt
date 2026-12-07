@@ -4,9 +4,12 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.takekazex.hypertweak.ui.page.Route
 import java.util.Locale
 
@@ -14,7 +17,8 @@ import java.util.Locale
  * One searchable settings row, generated into [SettingsSearchIndex].
  *
  * [tab] is the main-pager tab for [Route.Main], or the in-page tab of a tabbed page; -1 opens the
- * page as it is. String ids are 0 when the row has no page, section or summary text.
+ * page as it is. String ids are 0 when the row has no page, section or summary text. [isPage] is
+ * true when the entry represents a destination page itself rather than a specific row on it.
  */
 internal class SearchEntry(
     val route: Route,
@@ -23,6 +27,7 @@ internal class SearchEntry(
     @param:StringRes val section: Int,
     @param:StringRes val title: Int,
     @param:StringRes val summary: Int,
+    val isPage: Boolean = false,
 )
 
 /** A [SearchEntry] with its texts resolved in the current locale. */
@@ -81,17 +86,60 @@ private val Whitespace = Regex("\\s+")
 
 private fun String.searchKey(): String = trim().lowercase(Locale.ROOT).replace(Whitespace, " ")
 
-/** In-page tab a search result asked a tabbed page to show; the page consumes it. */
+/** A specific row a search result asked its destination page to scroll to and highlight. */
+internal data class SearchTarget(
+    val requestId: Long,
+    val route: Route,
+    val tab: Int,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val sectionRes: Int,
+)
+
+/**
+ * Coordinates search-result landing: in-page tab switching for tabbed pages plus scrolling to and
+ * highlighting the matched preference row on its destination page.
+ */
 internal object SearchLanding {
     private val requests = mutableStateMapOf<Route, Int>()
+    private var nextRequestId = 1L
+
+    var pendingTarget by mutableStateOf<SearchTarget?>(null)
+        private set
+
+    fun request(entry: SearchEntry) {
+        if (entry.tab >= 0) requests[entry.route] = entry.tab else requests.remove(entry.route)
+        pendingTarget = if (!entry.isPage && entry.title != 0) {
+            SearchTarget(
+                requestId = nextRequestId++,
+                route = entry.route,
+                tab = entry.tab,
+                titleRes = entry.title,
+                sectionRes = entry.section,
+            )
+        } else {
+            null
+        }
+    }
 
     fun request(route: Route, tab: Int) {
         if (tab >= 0) requests[route] = tab else requests.remove(route)
+        pendingTarget = null
     }
 
     fun pending(route: Route): Int? = requests[route]
 
     fun consume(route: Route): Int? = requests.remove(route)
+
+    fun consumeTarget(requestId: Long) {
+        if (pendingTarget?.requestId == requestId) {
+            pendingTarget = null
+        }
+    }
+
+    internal fun resetForTest() {
+        requests.clear()
+        pendingTarget = null
+    }
 }
 
 /**

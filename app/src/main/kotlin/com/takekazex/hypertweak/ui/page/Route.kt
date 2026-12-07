@@ -63,6 +63,21 @@ sealed interface Route : NavKey {
     data object BatteryInfo : Route
     data object Update : Route
     data object Search : Route
+    data object SystemSettings : Route
+    data object PersonalAssistant : Route
+    data object Bluetooth : Route
+    data object PowerKeeper : Route
+    data object SystemUiLockscreen : Route
+    data object SystemUiControlCenter : Route
+    data object SystemUiVolumePanel : Route
+    data object SystemUiNavigationBar : Route
+    data object LauncherRecents : Route
+    data object LauncherBackGesture : Route
+    data object SecurityAppDetails : Route
+    data object SecuritySidebar : Route
+    data object SecurityBattery : Route
+    data object SecurityChecks : Route
+    data object SecurityPrivacy : Route
 }
 
 /**
@@ -132,6 +147,21 @@ val Route.saveKey: String
         Route.BatteryInfo -> "BatteryInfo"
         Route.Update -> "Update"
         Route.Search -> "Search"
+        Route.SystemSettings -> "SystemSettings"
+        Route.PersonalAssistant -> "PersonalAssistant"
+        Route.Bluetooth -> "Bluetooth"
+        Route.PowerKeeper -> "PowerKeeper"
+        Route.SystemUiLockscreen -> "SystemUiLockscreen"
+        Route.SystemUiControlCenter -> "SystemUiControlCenter"
+        Route.SystemUiVolumePanel -> "SystemUiVolumePanel"
+        Route.SystemUiNavigationBar -> "SystemUiNavigationBar"
+        Route.LauncherRecents -> "LauncherRecents"
+        Route.LauncherBackGesture -> "LauncherBackGesture"
+        Route.SecurityAppDetails -> "SecurityAppDetails"
+        Route.SecuritySidebar -> "SecuritySidebar"
+        Route.SecurityBattery -> "SecurityBattery"
+        Route.SecurityChecks -> "SecurityChecks"
+        Route.SecurityPrivacy -> "SecurityPrivacy"
     }
 
 /** Inverse of [saveKey]; returns null for an unknown key so a stale save cannot crash restore. */
@@ -196,5 +226,20 @@ fun routeFromSaveKey(key: String): Route? = when (key) {
     "BatteryInfo" -> Route.BatteryInfo
     "Update" -> Route.Update
     "Search" -> Route.Search
+    "SystemSettings" -> Route.SystemSettings
+    "PersonalAssistant" -> Route.PersonalAssistant
+    "Bluetooth" -> Route.Bluetooth
+    "PowerKeeper" -> Route.PowerKeeper
+    "SystemUiLockscreen" -> Route.SystemUiLockscreen
+    "SystemUiControlCenter" -> Route.SystemUiControlCenter
+    "SystemUiVolumePanel" -> Route.SystemUiVolumePanel
+    "SystemUiNavigationBar" -> Route.SystemUiNavigationBar
+    "LauncherRecents" -> Route.LauncherRecents
+    "LauncherBackGesture" -> Route.LauncherBackGesture
+    "SecurityAppDetails" -> Route.SecurityAppDetails
+    "SecuritySidebar" -> Route.SecuritySidebar
+    "SecurityBattery" -> Route.SecurityBattery
+    "SecurityChecks" -> Route.SecurityChecks
+    "SecurityPrivacy" -> Route.SecurityPrivacy
     else -> null
 }

@@ -21,8 +21,8 @@ import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.scope.MissingScopeCard
 import com.takekazex.hypertweak.ui.page.home.ApplicationIcon
 import com.takekazex.hypertweak.util.platform.PlatformLevel
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 /** Existing hook settings keep their MainActivity state and restart callbacks. */
 @Composable
@@ -58,21 +58,21 @@ fun PurificationPage(
         )
         AppSection {
             Column {
-                top.yukonga.miuix.kmp.preference.ArrowPreference(
+                ArrowPreference(
                     title = stringResource(R.string.market_title),
                     startAction = {
                         com.takekazex.hypertweak.ui.page.home.ApplicationIcon(
                             packageName = "com.xiaomi.market", modifier = Modifier.padding(end = 6.dp),
                             contentDescription = stringResource(R.string.market_title))
                     }, onClick = onNavigateToMarket)
-                top.yukonga.miuix.kmp.preference.ArrowPreference(
+                ArrowPreference(
                     title = stringResource(R.string.community_title),
                     startAction = {
                         com.takekazex.hypertweak.ui.page.home.ApplicationIcon(
                             packageName = "com.xiaomi.vipaccount", modifier = Modifier.padding(end = 6.dp),
                             contentDescription = stringResource(R.string.community_title))
                     }, onClick = onNavigateToCommunity)
-                top.yukonga.miuix.kmp.preference.ArrowPreference(
+                ArrowPreference(
                     title = stringResource(R.string.xiaomi_search_title),
                     startAction = {
                         com.takekazex.hypertweak.ui.page.home.ApplicationIcon(

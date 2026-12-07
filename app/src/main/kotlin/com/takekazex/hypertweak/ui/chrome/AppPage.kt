@@ -38,12 +38,19 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.ui.effect.rememberContentReady
+import com.takekazex.hypertweak.ui.search.LocalCurrentTab
+import com.takekazex.hypertweak.ui.search.LocalSearchHighlightController
+import com.takekazex.hypertweak.ui.search.SearchHighlightController
+import com.takekazex.hypertweak.ui.search.SearchLazyHighlightEffect
+import com.takekazex.hypertweak.ui.search.SearchScrollEffect
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -143,6 +150,7 @@ fun AppScrollPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val highlightController = remember { SearchHighlightController() }
     AppPage(
         title = title,
         onBack = onBack,
@@ -155,17 +163,30 @@ fun AppScrollPage(
         snackbarHost = snackbarHost,
     ) { padding ->
         val direction = LocalLayoutDirection.current
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
-                .appPageScroll(scrollBehavior)
-                .verticalScroll(scrollState, overscrollEffect = null),
-            verticalArrangement = verticalArrangement,
-        ) {
-            Spacer(Modifier.height(padding.calculateTopPadding() + ContentTopGap))
-            content()
-            Spacer(Modifier.height(maxOf(padding.calculateBottomPadding(), bottomInset) + ContentBottomGap))
+        val density = LocalDensity.current
+        val topPaddingPx = with(density) { (padding.calculateTopPadding() + ContentTopGap).toPx() }
+        val bottomPaddingPx = with(density) { (maxOf(padding.calculateBottomPadding(), bottomInset) + ContentBottomGap).toPx() }
+        SearchScrollEffect(
+            controller = highlightController,
+            scrollState = scrollState,
+            scrollBehavior = scrollBehavior,
+            topPaddingPx = { topPaddingPx },
+            bottomPaddingPx = { bottomPaddingPx },
+        )
+        CompositionLocalProvider(LocalSearchHighlightController provides highlightController) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
+                    .onGloballyPositioned { highlightController.viewportCoords = it }
+                    .appPageScroll(scrollBehavior)
+                    .verticalScroll(scrollState, overscrollEffect = null),
+                verticalArrangement = verticalArrangement,
+            ) {
+                Spacer(Modifier.height(padding.calculateTopPadding() + ContentTopGap))
+                content()
+                Spacer(Modifier.height(maxOf(padding.calculateBottomPadding(), bottomInset) + ContentBottomGap))
+            }
         }
     }
 }
@@ -252,23 +273,41 @@ fun AppTabPagerPage(
         },
     ) { padding ->
         val direction = LocalLayoutDirection.current
+        val density = LocalDensity.current
+        val topPaddingPx = with(density) { (padding.calculateTopPadding() + ContentTopGap).toPx() }
+        val bottomPaddingPx = with(density) { (padding.calculateBottomPadding() + ContentBottomGap).toPx() }
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
             beyondViewportPageCount = tabs.lastIndex,
             key = { it },
         ) { index ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
-                    .appPageScroll(scrollBehavior)
-                    .verticalScroll(scrollStates[index], overscrollEffect = null),
+            val tabController = remember(index) { SearchHighlightController() }
+            CompositionLocalProvider(
+                LocalCurrentTab provides index,
+                LocalSearchHighlightController provides tabController,
             ) {
-                Spacer(Modifier.height(padding.calculateTopPadding() + ContentTopGap))
-                header()
-                page(index)
-                Spacer(Modifier.height(padding.calculateBottomPadding() + ContentBottomGap))
+                SearchScrollEffect(
+                    controller = tabController,
+                    scrollState = scrollStates[index],
+                    scrollBehavior = scrollBehavior,
+                    topPaddingPx = { topPaddingPx },
+                    bottomPaddingPx = { bottomPaddingPx },
+                    isActiveTab = pagerState.settledPage == index,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
+                        .onGloballyPositioned { tabController.viewportCoords = it }
+                        .appPageScroll(scrollBehavior)
+                        .verticalScroll(scrollStates[index], overscrollEffect = null),
+                ) {
+                    Spacer(Modifier.height(padding.calculateTopPadding() + ContentTopGap))
+                    header()
+                    page(index)
+                    Spacer(Modifier.height(padding.calculateBottomPadding() + ContentBottomGap))
+                }
             }
         }
     }
@@ -289,6 +328,7 @@ fun AppLazyPage(
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val highlightController = remember { SearchHighlightController() }
     AppPage(
         title = title,
         onBack = onBack,
@@ -300,13 +340,16 @@ fun AppLazyPage(
         topBarBottom = topBarBottom,
         snackbarHost = snackbarHost,
     ) { padding ->
-        LazyColumn(
-            state = state,
-            modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior),
-            contentPadding = padding.withGaps(),
-            overscrollEffect = null,
-            content = content,
-        )
+        SearchLazyHighlightEffect(controller = highlightController, listState = state)
+        CompositionLocalProvider(LocalSearchHighlightController provides highlightController) {
+            LazyColumn(
+                state = state,
+                modifier = Modifier.fillMaxSize().appPageScroll(scrollBehavior),
+                contentPadding = padding.withGaps(),
+                overscrollEffect = null,
+                content = content,
+            )
+        }
     }
 }
 

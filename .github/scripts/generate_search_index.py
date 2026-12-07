@@ -20,7 +20,7 @@ ROW_CALLEES = {
     'ChargingFieldSwitch', 'TokenSizeRow', 'TypographySlider', 'DockSlider', 'CardSizeRow',
     'CornerRadiusRow',
 }
-PAGE_CALLEES = {'AppScrollPage', 'AppLazyPage', 'AppPage'}
+PAGE_CALLEES = {'AppScrollPage', 'AppLazyPage', 'AppTabPagerPage', 'AppPage', 'PurificationAppPage', 'NotificationMenuLayout'}
 SECTION_CALLEE = 'AppSection'
 
 # The main pager tabs are not routes; results open Route.Main on that tab.
@@ -158,7 +158,7 @@ def load():
     nav, opens = {}, {}  # page composable -> route; page callback -> route it opens
     for p in sorted((UI / 'navigation').glob('*.kt')):
         t = strip(p.read_text())
-        for m in re.finditer(r'entry<Route\.(\w+)>\s*\{', t):
+        for m in re.finditer(r'(?:routeEntry|entry)<Route\.(\w+)>\s*\{', t):
             body = t[m.end():match_close(t, m.end() - 1)]
             c = re.search(r'([A-Za-z_][\w.]*)\s*\(', body)
             if c: nav[c[1].rsplit('.', 1)[-1]] = m[1]
@@ -201,7 +201,14 @@ def page_title(funcs, name):
     for m in re.finditer(r'\b(\w+)\s*\(', t[s:e]):
         if m[1] in PAGE_CALLEES:
             o = s + m.end() - 1
-            return string_arg(t, o, match_close(t, o), 'title')
+            c = match_close(t, o)
+            named = string_arg(t, o, c, 'title')
+            if named:
+                return named
+            # Support positional first stringResource(...) arg (e.g. PurificationAppPage / NotificationMenuLayout).
+            v = re.match(r'\s*stringResource\(\s*(?:id\s*=\s*)?R\.string\.(\w+)\s*\)', t[o + 1:c])
+            if v:
+                return v[1]
     return None
 
 
@@ -222,7 +229,7 @@ def main():
     for (route, tab), title in pages.items():
         if route == 'Main': continue
         seen.add((route, -1, title))
-        entries.append((route, -1, title, None, title, None))
+        entries.append((route, -1, title, None, title, None, True))
     for name, (p, s, e, t) in funcs.items():
         rows = []
         for m in re.finditer(r'(?<![\w.])title\s*=\s*', t[s:e]):
@@ -253,11 +260,12 @@ def main():
                 # A row that opens another page leads to that page, not to the row.
                 if opened in EXCLUDED_ROUTES: continue
                 r, tb = (opened, -1) if opened else route_by_title.get(title, (route, tab))
-                pg = pages.get((r, tb)) if (r, tb) != (route, tab) else page
-                sec = None if (r, tb) != (route, tab) else section
+                redirected = (r, tb) != (route, tab)
+                pg = pages.get((r, tb)) if redirected else page
+                sec = None if redirected else section
                 if (r, tb, title) in seen: continue
                 seen.add((r, tb, title))
-                entries.append((r, tb, pg, sec, title, summary))
+                entries.append((r, tb, pg, sec, title, summary, redirected))
     if errors:
         sys.exit('\n'.join(errors))
 
@@ -272,8 +280,9 @@ def main():
         '/** Every searchable row in source order; 0 marks a missing page, section or summary. */',
         'internal val SettingsSearchIndex: List<SearchEntry> = listOf(',
     ]
-    for route, tab, page, section, title, summary in entries:
-        lines.append(f'    SearchEntry(Route.{route}, {tab}, {ref(page)}, {ref(section)}, {ref(title)}, {ref(summary)}),')
+    for route, tab, page, section, title, summary, is_page in entries:
+        tail = ', isPage = true' if is_page else ''
+        lines.append(f'    SearchEntry(Route.{route}, {tab}, {ref(page)}, {ref(section)}, {ref(title)}, {ref(summary)}{tail}),')
     lines.append(')')
     text = '\n'.join(lines) + '\n'
     if '--check' in sys.argv:

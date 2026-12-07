@@ -22,11 +22,11 @@ import com.takekazex.hypertweak.util.platform.SystemHelperFailure
 import com.takekazex.hypertweak.util.platform.SystemHelperPackageState
 import com.takekazex.hypertweak.util.platform.SystemHelperResult
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.BasicComponent
+import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Live package state is queried on every entry/resume and after every write; no preference mirror. */

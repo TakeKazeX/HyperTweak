@@ -1,13 +1,12 @@
 package com.takekazex.hypertweak.ui.navigation
 
-import androidx.compose.animation.*
-import androidx.compose.runtime.*
 import com.takekazex.hypertweak.ui.page.Route
 import com.takekazex.hypertweak.ui.page.home.MainPagerScreen
 import com.takekazex.hypertweak.ui.page.search.SearchPage
 import com.takekazex.hypertweak.ui.search.SearchEntry
 import com.takekazex.hypertweak.ui.search.SearchLanding
-import top.yukonga.miuix.kmp.nav.core.*
+import top.yukonga.miuix.kmp.nav.core.NavController
+import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 
 internal fun NavEntryBuilder.mainPages(
     settings: NavigationSettings,
@@ -15,18 +14,18 @@ internal fun NavEntryBuilder.mainPages(
     mainPagerState: com.takekazex.hypertweak.ui.liquid.MainPagerState,
     search: MainSearch,
 ) {
-    // A result opens its page; main-pager rows show the tab that holds them.
+    // A result opens its page, switches to its tab if tabbed, and scrolls to/highlights the row.
     fun openResult(entry: SearchEntry) {
+        SearchLanding.request(entry)
         if (entry.route == Route.Main) {
             navController.navigateTo(Route.Main)
             if (entry.tab >= 0) mainPagerState.animateToPage(entry.tab)
         } else {
-            SearchLanding.request(entry.route, entry.tab)
             navController.navigateTo(entry.route)
         }
     }
     with(settings) {
-        entry<Route.Main> {
+        routeEntry<Route.Main> {
             MainPagerScreen(
                 mainPagerState = mainPagerState,
                 backdrop = backdrop,
@@ -49,75 +48,40 @@ internal fun NavEntryBuilder.mainPages(
                 onNavigateToScreenRecorder = { navController.navigateTo(Route.ScreenRecorder) },
                 onNavigateToScreenshot = { navController.navigateTo(Route.Screenshot) },
                 onNavigateToFlip = { navController.navigateTo(Route.Flip) },
-                onNavigateToSystemUi = {
-                    navController.navigateTo(Route.SystemUi)
-                },
-                onNavigateToDownloadManager = {
-                    navController.navigateTo(Route.DownloadManager)
-                },
-                onNavigateToSuperIsland = { navController.navigateTo(Route.SuperIsland) },
+                onNavigateToSystemUi = { navController.navigateTo(Route.SystemUi) },
+                onNavigateToDownloadManager = { navController.navigateTo(Route.DownloadManager) },
                 onNavigateToPurification = { navController.navigateTo(Route.Purification) },
-                onNavigateToSecurityCenter = {
-                    navController.navigateTo(Route.SecurityCenter)
-                },
+                onNavigateToSystemSettings = { navController.navigateTo(Route.SystemSettings) },
+                onNavigateToPersonalAssistant = { navController.navigateTo(Route.PersonalAssistant) },
+                onNavigateToBluetooth = { navController.navigateTo(Route.Bluetooth) },
+                onNavigateToPowerKeeper = { navController.navigateTo(Route.PowerKeeper) },
+                onNavigateToSecurityCenter = { navController.navigateTo(Route.SecurityCenter) },
                 hideLauncherIcon = hideLauncherIcon,
                 onHideLauncherIconChange = onHideLauncherIconChange,
-                onNavigateToAbout = {
-                    navController.navigateTo(Route.About)
-                },
-                onNavigateToAppearance = {
-                    navController.navigateTo(Route.Appearance)
-                },
-                onNavigateToScopePrompts = {
-                    navController.navigateTo(Route.ScopePrompts)
-                },
-                onNavigateToBackupRestore = {
-                    navController.navigateTo(Route.BackupRestore)
-                },
-                onNavigateToHiddenFeatures = {
-                    navController.navigateTo(Route.HiddenFeatures)
-                },
-                onNavigateToAppShortcuts = {
-                    navController.navigateTo(Route.AppShortcuts)
-                },
+                onNavigateToAbout = { navController.navigateTo(Route.About) },
+                onNavigateToAppearance = { navController.navigateTo(Route.Appearance) },
+                onNavigateToScopePrompts = { navController.navigateTo(Route.ScopePrompts) },
+                onNavigateToBackupRestore = { navController.navigateTo(Route.BackupRestore) },
+                onNavigateToHiddenFeatures = { navController.navigateTo(Route.HiddenFeatures) },
+                onNavigateToAppShortcuts = { navController.navigateTo(Route.AppShortcuts) },
                 onNavigateToSystemFramework = { navController.navigateTo(Route.SystemFramework) },
-                onNavigateToAospRestore = {
-                    navController.navigateTo(Route.AospRestore)
-                },
-                onNavigateToGoogleServices = {
-                    navController.navigateTo(Route.GoogleServices)
-                },
-                onNavigateToIconTuner = {
-                    navController.navigateTo(Route.IconTuner)
-                },
-                onNavigateToGlassTuner = {
-                    navController.navigateTo(Route.GlassTuner)
-                },
-                onNavigateToCameraWatermark = {
-                    navController.navigateTo(Route.CameraWatermark)
-                },
-                onNavigateToExperimentalFeatures = {
-                    navController.navigateTo(Route.ExperimentalFeatures)
-                },
-                onNavigateToControlCenterCorner = {
-                    navController.navigateTo(Route.ControlCenterCorner)
-                },
-                onNavigateToControlCenterResize = {
-                    navController.navigateTo(Route.ControlCenterResize)
-                },
-                onNavigateToDeviceInfo = {
-                    navController.navigateTo(Route.DeviceInfo)
-                },
-                onNavigateToBatteryInfo = {
-                    navController.navigateTo(Route.BatteryInfo)
-                },
+                onNavigateToAospRestore = { navController.navigateTo(Route.AospRestore) },
+                onNavigateToGoogleServices = { navController.navigateTo(Route.GoogleServices) },
+                onNavigateToIconTuner = { navController.navigateTo(Route.IconTuner) },
+                onNavigateToGlassTuner = { navController.navigateTo(Route.GlassTuner) },
+                onNavigateToCameraWatermark = { navController.navigateTo(Route.CameraWatermark) },
+                onNavigateToExperimentalFeatures = { navController.navigateTo(Route.ExperimentalFeatures) },
+                onNavigateToControlCenterCorner = { navController.navigateTo(Route.ControlCenterCorner) },
+                onNavigateToControlCenterResize = { navController.navigateTo(Route.ControlCenterResize) },
+                onNavigateToDeviceInfo = { navController.navigateTo(Route.DeviceInfo) },
+                onNavigateToBatteryInfo = { navController.navigateTo(Route.BatteryInfo) },
                 onHotReload = onHotReload,
                 onRestartAllScopes = onRestartAllScopes,
                 onRestartScope = onRestartScope,
                 snackbarHostState = snackbarHostState,
             )
         }
-        entry<Route.Search> {
+        routeEntry<Route.Search> {
             SearchPage(
                 onBack = { navController.pop() },
                 onOpen = ::openResult,

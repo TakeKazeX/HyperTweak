@@ -27,8 +27,8 @@ import com.takekazex.hypertweak.ui.components.dialog.ScaleDialog
 import com.takekazex.hypertweak.ui.components.slider.rememberSliderEdit
 import com.takekazex.hypertweak.ui.theme.*
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Covers the glass dropdown's closing motion (200 ms fade, ~0.35 s bounds spring). */
@@ -48,10 +48,20 @@ fun AppearancePage(
         val style = pendingUiStyle ?: return@LaunchedEffect
         delay(UI_STYLE_SWITCH_DELAY_MS)
         appSettings.appUiStyle = style
+        if (!appSettings.storage.contains(com.takekazex.hypertweak.settings.contract.AppSettingsKeys.KEY_APP_BLUR_MODE)) {
+            appSettings.reload()
+        }
         pendingUiStyle = null
     }
     DisposableEffect(Unit) {
-        onDispose { pendingUiStyle?.let { appSettings.appUiStyle = it } }
+        onDispose {
+            pendingUiStyle?.let { style ->
+                appSettings.appUiStyle = style
+                if (!appSettings.storage.contains(com.takekazex.hypertweak.settings.contract.AppSettingsKeys.KEY_APP_BLUR_MODE)) {
+                    appSettings.reload()
+                }
+            }
+        }
     }
     val systemAccent = rememberDeviceAccentColor()
     val resolvedSeed = if (appSettings.seedColorHex == 0) systemAccent else appSettings.seedColorHex

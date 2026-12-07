@@ -22,7 +22,10 @@ internal class AppSettingsState(val storage: AppSettingsStore) {
     private fun <T : Any> persisted(key: String, put: (String, T) -> Unit, read: () -> T) =
         settings.preference(write = { value: T -> beforeWrite(key, value); put(key, value) }, read = read)
     var appLanguage by persisted(AppSettingsKeys.KEY_LANGUAGE, storage::putInt) { storage.getInt(AppSettingsKeys.KEY_LANGUAGE, 0) }
-    var appBlurMode by persisted(AppSettingsKeys.KEY_APP_BLUR_MODE, storage::putInt) { storage.getInt(AppSettingsKeys.KEY_APP_BLUR_MODE, 1).coerceIn(0, 2) }
+    var appBlurMode by persisted(AppSettingsKeys.KEY_APP_BLUR_MODE, storage::putInt) {
+        val uiStyle = storage.getInt(AppSettingsKeys.KEY_APP_UI_STYLE, AppSettingsKeys.DEFAULT_APP_UI_STYLE).coerceIn(0, 1)
+        storage.getInt(AppSettingsKeys.KEY_APP_BLUR_MODE, AppSettingsKeys.defaultAppBlurMode(uiStyle)).coerceIn(0, 2)
+    }
     var appUiStyle by persisted(AppSettingsKeys.KEY_APP_UI_STYLE, storage::putInt) { storage.getInt(AppSettingsKeys.KEY_APP_UI_STYLE, AppSettingsKeys.DEFAULT_APP_UI_STYLE).coerceIn(0, 1) }
     var themeMode by persisted(AppSettingsKeys.KEY_THEME_MODE, storage::putInt) { storage.getInt(AppSettingsKeys.KEY_THEME_MODE, 0) }
     var useMonet by persisted(AppSettingsKeys.KEY_USE_MONET, storage::putBoolean) { storage.getBoolean(AppSettingsKeys.KEY_USE_MONET, false) }

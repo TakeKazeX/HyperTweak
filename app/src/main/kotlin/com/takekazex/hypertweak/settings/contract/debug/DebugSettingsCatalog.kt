@@ -30,7 +30,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("aosp_power_menu", "Boolean", false),
         DebugSetting("aosp_volume_haptic_miui", "Boolean", false),
         DebugSetting("aosp_volume_panel", "Boolean", false),
-        DebugSetting("app_blur_mode", "Int", 1),
+        DebugSetting("app_blur_mode", "Int", com.takekazex.hypertweak.settings.contract.AppSettingsKeys.DEFAULT_APP_BLUR_MODE),
         DebugSetting("app_details_allow_disable", "Boolean", false),
         DebugSetting("app_details_hide_report", "Boolean", false),
         DebugSetting("app_details_icon_launch", "Boolean", false),

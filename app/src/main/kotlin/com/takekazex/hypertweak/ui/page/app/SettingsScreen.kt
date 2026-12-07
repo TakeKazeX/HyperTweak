@@ -12,8 +12,8 @@ import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdo
 import com.takekazex.hypertweak.ui.chrome.AppScrollPage
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
-import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.takekazex.hypertweak.ui.chrome.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
 @Composable
 fun SettingsScreenContent(

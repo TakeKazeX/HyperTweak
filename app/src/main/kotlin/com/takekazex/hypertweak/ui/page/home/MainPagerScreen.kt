@@ -14,10 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import androidx.compose.foundation.layout.Box
@@ -27,6 +29,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.takekazex.hypertweak.ui.chrome.LocalTopBarSearchExpanded
 import com.takekazex.hypertweak.ui.liquid.IosLiquidGlassActionButton
 import com.takekazex.hypertweak.ui.page.search.SettingsSearchOverlay
+import com.takekazex.hypertweak.ui.search.LocalCurrentTab
+import com.takekazex.hypertweak.ui.search.LocalIsActiveTab
 import com.takekazex.hypertweak.ui.search.SearchEntry
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import com.takekazex.hypertweak.settings.contract.HotReloadReport
@@ -102,8 +106,11 @@ internal fun MainPagerScreen(
     onNavigateToSecurityCenter: () -> Unit,
     hideLauncherIcon: Boolean,
     onHideLauncherIconChange: (Boolean) -> Unit,
-    onNavigateToSuperIsland: () -> Unit,
     onNavigateToPurification: () -> Unit,
+    onNavigateToSystemSettings: () -> Unit,
+    onNavigateToPersonalAssistant: () -> Unit,
+    onNavigateToBluetooth: () -> Unit,
+    onNavigateToPowerKeeper: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToScopePrompts: () -> Unit,
@@ -173,6 +180,10 @@ internal fun MainPagerScreen(
                 beyondViewportPageCount = 1
             ) { page ->
                 val isCurrent = page == pagerState.currentPage
+                CompositionLocalProvider(
+                    LocalCurrentTab provides page,
+                    LocalIsActiveTab provides (pagerState.settledPage == page),
+                ) {
                 when (page) {
                     0 -> {
                         if (isCurrent || contentReady) {
@@ -201,8 +212,11 @@ internal fun MainPagerScreen(
                                 onNavigateToSearch = topBarSearch,
                                 onNavigateToSystemLauncher = onNavigateToSystemLauncher,
                                 onNavigateToSystemUi = onNavigateToSystemUi,
-                                onNavigateToSuperIsland = onNavigateToSuperIsland,
                                 onNavigateToPurification = onNavigateToPurification,
+                                onNavigateToSystemSettings = onNavigateToSystemSettings,
+                                onNavigateToPersonalAssistant = onNavigateToPersonalAssistant,
+                                onNavigateToBluetooth = onNavigateToBluetooth,
+                                onNavigateToPowerKeeper = onNavigateToPowerKeeper,
                                 onNavigateToPhrase = onNavigateToPhrase,
                                 onNavigateToSms = onNavigateToSms,
                                 onNavigateToScreenRecorder = onNavigateToScreenRecorder,
@@ -237,6 +251,7 @@ internal fun MainPagerScreen(
                             )
                         }
                     }
+                }
                 }
             }
             }
@@ -287,27 +302,42 @@ private fun MainBottomBar(
             val glassItems = remember(navigationItems) {
                 navigationItems.map { GlassNavigationItem(icon = it.icon, label = it.label) }
             }
-            // Same footprint as the other floating bars: centered, 80% wide, at most 340dp.
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+            // Official Miuix GlassPage layout: 24dp horizontal inset, full available width on
+            // phones, and capped at 344dp + trailing action width on wide screens.
+            Box(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
                 GlassNavigationBar(
                     items = glassItems,
                     selectedIndex = selected,
                     onSelect = mainPagerState::animateToPage,
                     backdrop = if (blurActive) backdrop else null,
-                    modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.8f),
+                    modifier = Modifier.layout { measurable, constraints ->
+                        val actionWidth = (GlassNavigationBarDefaults.Height + GlassNavigationBarDefaults.ActionSpacing).roundToPx()
+                        val available = constraints.maxWidth - actionWidth + (10.dp * (glassItems.size - 1) - 6.dp).roundToPx()
+                        val width = if (constraints.hasBoundedWidth && available > 400.dp.roundToPx()) {
+                            constraints.constrainWidth(344.dp.roundToPx() + actionWidth)
+                        } else {
+                            constraints.maxWidth
+                        }
+                        val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                        layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+                    },
                     trailingAction = if (!showSearch) null else {
                         {
-                        GlassIconButton(
-                            onClick = onSearch,
-                            backdrop = if (blurActive) backdrop else null,
-                            size = GlassNavigationBarDefaults.Height,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Glass.Search,
-                                contentDescription = searchLabel,
-                                tint = MiuixTheme.colorScheme.onBackground,
-                            )
-                        }
+                            GlassIconButton(
+                                onClick = onSearch,
+                                backdrop = if (blurActive) backdrop else null,
+                                size = GlassNavigationBarDefaults.Height,
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.Glass.Search,
+                                    contentDescription = searchLabel,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
                         }
                     },
                 )
