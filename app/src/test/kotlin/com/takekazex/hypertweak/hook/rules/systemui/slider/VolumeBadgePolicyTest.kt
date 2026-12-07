@@ -45,4 +45,20 @@ class VolumeBadgePolicyTest {
         assertTrue(gray(dark.text) > 200)
         assertNotEquals(light.stroke, dark.stroke)
     }
+
+    @Test fun neutralOuterTextContrastsWithFlatAndFrostCapsulesInBothThemes() {
+        fun gray(color: Int) = ((color shr 16 and 0xFF) + (color shr 8 and 0xFF) + (color and 0xFF)) / 3
+        val lightText = VolumeBadgePolicy.neutralOuterText(dark = false)
+        val darkText = VolumeBadgePolicy.neutralOuterText(dark = true)
+        assertEquals(SliderPercentageColors.popup(false).text, lightText)
+        assertEquals(SliderPercentageColors.popup(true).text, darkText)
+        // Light mode flat/frost capsules are bright white; neutral text must stay dark.
+        assertTrue(gray(SliderPercentageColors.popup(false).background) > 200)
+        assertTrue(gray(VolumeBadgePolicy.frostBlend(false)[0]) > 200)
+        assertTrue(gray(lightText) < 80)
+        // Dark mode flat/frost capsules are dark grey; neutral text must stay bright.
+        assertTrue(gray(SliderPercentageColors.popup(true).background) < 80)
+        assertTrue(gray(VolumeBadgePolicy.frostBlend(true)[0]) < 80)
+        assertTrue(gray(darkText) > 200)
+    }
 }

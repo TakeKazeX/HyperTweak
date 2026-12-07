@@ -25,6 +25,13 @@ internal object VolumeBadgePolicy {
         3 // BlendModeToken.SRC_OVER.value, verified in the current plugin.
     )
 
+    /**
+     * Neutral text color for the outer capsule when following a low/muted icon. The capsule paints
+     * its own light or dark surface rather than the dark slider track, so it uses the capsule's
+     * themed text color instead of the slider icon's light-on-dark palette.
+     */
+    fun neutralOuterText(dark: Boolean): Int = SliderPercentageColors.popup(dark).text
+
     /** A themed plugin wrapper may keep a stale Configuration; read the running application's. */
     fun nightMode(context: Context): Int =
         (context.applicationContext ?: context).resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK

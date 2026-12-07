@@ -66,7 +66,7 @@ internal class VolumePanelPercentage(private val session: SliderPercentageHooker
                 val expanded = param.args[5] as? Boolean ?: false
                 text.setVisibilityIfChanged(if (policy.innerVolume(expanded, inCC)) View.VISIBLE else View.INVISIBLE)
                 // initColumn is the only host path that styles a column label; strip it again here.
-                styleText(text, inside = true, inCC = inCC, expanded = expanded, iconColor = neutralIconColor(text, self), forceDetach = true)
+                styleText(text, inside = true, inCC = inCC, expanded = expanded, iconColor = neutralIconColor(text, self, outer = false), forceDetach = true)
             }
         }
     }
@@ -102,13 +102,13 @@ internal class VolumePanelPercentage(private val session: SliderPercentageHooker
                 val column = param.args[1] ?: return@after
                 val expanded = expanded(controller)
                 val inCC = inControlCenter(controller)
+                val outer = policy.outerVolume(expanded, inCC) && column === activeColumn(controller)
                 val text = when {
                     policy.innerVolume(expanded, inCC) -> HostAccess.readDeclared(column, "superVolume")
-                    policy.outerVolume(expanded, inCC) && column === activeColumn(controller) ->
-                        HostAccess.readDeclared(controller, "mSuperVolume")
+                    outer -> HostAccess.readDeclared(controller, "mSuperVolume")
                     else -> null
                 } as? TextView ?: return@after
-                if (session.labels[text] != null) session.style.popupColor(text, policy, neutralIconColor(text, column))
+                if (session.labels[text] != null) session.style.popupColor(text, policy, neutralIconColor(text, column, outer))
             }
         }
         method("updateVolumeColumnH", COLUMN)?.hook {
@@ -188,7 +188,7 @@ internal class VolumePanelPercentage(private val session: SliderPercentageHooker
                 text.setVisibilityIfChanged(if (show) View.VISIBLE else View.INVISIBLE)
                 // A hidden inner label means the outer capsule is in charge: repaint it below.
                 if (show) {
-                    styleText(text, inside = true, inCC = inCC, expanded = expanded, iconColor = neutralIconColor(text, column))
+                    styleText(text, inside = true, inCC = inCC, expanded = expanded, iconColor = neutralIconColor(text, column, outer = false))
                 } else badgeApplied = false
             }
             val active = HostAccess.readDeclared(controller, "mActiveStream") as? Int
@@ -196,7 +196,7 @@ internal class VolumePanelPercentage(private val session: SliderPercentageHooker
             (HostAccess.readDeclared(controller, "mSuperVolume") as? TextView)?.let { text ->
                 setPercentIfChanged(text, percent)
                 text.setVisibilityIfChanged(View.VISIBLE)
-                session.style.popup(text, policy, neutralIconColor(text, column))
+                session.style.popup(text, policy, neutralIconColor(text, column, outer = true))
             }
             if (!badgeApplied) {
                 applyBadge(controller)
@@ -220,7 +220,7 @@ internal class VolumePanelPercentage(private val session: SliderPercentageHooker
                 outer -> if (policy.outerVolume(expanded, inCC)) View.VISIBLE else View.GONE
                 else -> if (policy.innerVolume(expanded, inCC)) View.VISIBLE else View.INVISIBLE
             })
-            styleText(text, inside = !outer, inCC = inCC, expanded = expanded, iconColor = neutralIconColor(text, column))
+            styleText(text, inside = !outer, inCC = inCC, expanded = expanded, iconColor = neutralIconColor(text, column, outer))
             true
         }.onFailure { DebugLog.w(TAG, "Cannot render super-volume percentage", it) }.getOrDefault(false)
     }
@@ -267,7 +267,7 @@ internal class VolumePanelPercentage(private val session: SliderPercentageHooker
             // initSuperVolumeColor writes the label's background and blur directly.
             badgeStyler.detachTextBackground(text, force = forceMaterial)
             badgeStyler.applyCapsule(background, expanded, loader(controller), policy.popupStyle)
-            session.style.popup(text, policy, neutralIconColor(text, activeColumn(controller)))
+            session.style.popup(text, policy, neutralIconColor(text, activeColumn(controller), outer = true))
             val visibility = if (policy.outerVolume(expanded, inCC)) View.VISIBLE else View.GONE
             listOf(background, text).forEach {
                 it.setVisibilityIfChanged(visibility)
@@ -379,16 +379,21 @@ internal class VolumePanelPercentage(private val session: SliderPercentageHooker
         return columns(controller).firstOrNull { columnStream(it) == active }
     }
 
-    /** Use the same low/mute state and flat palette as VolumeColumn.updateIconColor. */
-    private fun neutralIconColor(label: TextView, column: Any?): Int? {
+    /**
+     * Use the same low/mute state as VolumeColumn.updateIconColor. Inner labels follow the column's
+     * flat icon palette over the dark slider track; outer capsules use the themed popup text color
+     * so low/muted percentages stay legible over light flat/frost capsules as well as dark ones.
+     */
+    private fun neutralIconColor(label: TextView, column: Any?, outer: Boolean): Int? {
         if (!policy.followsIconColor || column == null) return null
         return runCatching {
             val low = HostAccess.declaredMethod(column.javaClass, "isLowRatio", accessible = true)
                 ?.invoke(column) as? Boolean ?: false
             val muted = HostAccess.declaredMethod(column.javaClass, "isMute", accessible = true)
                 ?.invoke(column) as? Boolean ?: false
-            if (!low && !muted) return null
-            val dialog = HostAccess.readDeclared(column, "isNeedShowDialog") as? Boolean ?: return null
+            if (!low && !muted) return@runCatching null
+            if (outer) return@runCatching VolumeBadgePolicy.neutralOuterText(VolumeBadgePolicy.isDark(label.context))
+            val dialog = HostAccess.readDeclared(column, "isNeedShowDialog") as? Boolean ?: return@runCatching null
             val name = when {
                 dialog && low -> "miui_volume_expand_button_color_blur_light"
                 dialog -> "miui_volume_expand_button_color_blur"
