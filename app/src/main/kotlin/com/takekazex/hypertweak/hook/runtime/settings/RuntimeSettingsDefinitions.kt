@@ -217,6 +217,7 @@ internal object RuntimeSettingsDefinitions {
         RuntimeSettingsGroups.CONTROL_CENTER_PLUGIN to Group(systemUi, keys = SystemUiLiveSettings.CONTROL_CENTER_PLUGIN_KEYS),
         RuntimeSettingsGroups.CONTROL_CENTER_PRIVACY to Group(systemUi, keys = controlCenterPrivacyKeys),
         RuntimeSettingsGroups.CONTROL_CENTER_CELLULAR to Group(systemUi, strict = setOf(SystemUiSettingsKeys.KEY_CC_CELLULAR_FIVEG_TOGGLE)),
+        RuntimeSettingsGroups.CONTROL_CENTER_STYLE to Group(systemUi + "com.android.settings", strict = setOf(SystemUiSettingsKeys.KEY_CONTROL_CENTER_UNLOCK_CLASSIC_STYLE)),
         RuntimeSettingsGroups.GLASS to Group(systemUi, keys = SystemUiLiveSettings.GLASS_KEYS),
         // The battery monitor lives in SystemUI; charging itself is handled by the AOD/battery rules.
         RuntimeSettingsGroups.LOCKSCREEN to Group(systemUi, keys = SystemUiLiveSettings.LOCKSCREEN_KEYS),

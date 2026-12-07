@@ -80,6 +80,8 @@ internal object RuntimeSettingsGroups {
     const val CONTROL_CENTER_PRIVACY = "systemui.control_center_privacy"
     /** Per-SIM 5G switches in the host cellular detail page. */
     const val CONTROL_CENTER_CELLULAR = "systemui.control_center_cellular"
+    /** Classic / new Control Center style unlock across SystemUI and Settings. */
+    const val CONTROL_CENTER_STYLE = "systemui.control_center_style"
     /** Glass material tuner coefficients read from the resource/View funnels. */
     const val GLASS = "systemui.glass"
     /** Automatic power saving, its threshold and charging exit. */

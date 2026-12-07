@@ -430,6 +430,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SystemUiControlCenter, -1, R.string.tweaks_control_center_title, R.string.tweaks_control_center_title, R.string.cc_hide_edit_button_title, R.string.cc_hide_edit_button_summary),
     SearchEntry(Route.SystemUiControlCenter, -1, R.string.tweaks_control_center_title, R.string.tweaks_control_center_title, R.string.cc_hide_security_footer_title, R.string.cc_hide_security_footer_summary),
     SearchEntry(Route.SystemUiControlCenter, -1, R.string.tweaks_control_center_title, R.string.tweaks_control_center_title, R.string.cc_cellular_5g_toggle_title, R.string.cc_cellular_5g_toggle_summary),
+    SearchEntry(Route.SystemUiControlCenter, -1, R.string.tweaks_control_center_title, R.string.tweaks_control_center_title, R.string.cc_unlock_classic_style_title, R.string.cc_unlock_classic_style_summary),
     SearchEntry(Route.SystemUiVolumePanel, -1, R.string.volume_panel_section, R.string.volume_panel_section, R.string.app_volume_title, 0),
     SearchEntry(Route.SystemUiVolumePanel, -1, R.string.volume_panel_section, R.string.volume_panel_section, R.string.app_volume_auto_expand_title, R.string.app_volume_auto_expand_summary),
     SearchEntry(Route.SystemUiVolumePanel, -1, R.string.volume_panel_section, R.string.volume_panel_section, R.string.app_volume_percent_title, R.string.app_volume_percent_summary),

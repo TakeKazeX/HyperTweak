@@ -85,6 +85,8 @@ internal object SettingsAppHookPlan {
                 if (main) hook { com.takekazex.hypertweak.hook.rules.settings.LinkTurboAppsHooker }
                 // The screen timeout keeps "Never" on OLED panels.
                 if (main) hook { com.takekazex.hypertweak.hook.rules.settings.NeverScreenTimeoutHooker }
+                // Classic / new Control Center style entry and search index visibility.
+                hook { com.takekazex.hypertweak.hook.rules.settings.ControlCenterStyleSettingsHooker }
             }
         }
     }

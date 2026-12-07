@@ -103,6 +103,7 @@ internal object SystemUiHookPlan {
                 hook { ExtendUnlockHooker }
                 hook { ProxyLaunchHooker }
                 hook { com.takekazex.hypertweak.hook.rules.systemui.controlcenter.CellularDetailFiveGHooker }
+                hook { com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterStyleHooker }
                 hook { UnlockClipboardHooker }
                 hook { HideBottomBarHooker }
                 add(HookStep.Icons)
