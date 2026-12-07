@@ -33,6 +33,7 @@ internal object NativeRuleMutation {
             PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON -> base.copy(recentsHeaderHideIcon = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE -> base.copy(recentsHeaderHideTitle = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR -> base.copy(badgeColor = value as Boolean, revision = revision)
+            PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET -> base.copy(clockWidget = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE -> base.copy(folderLaunchClose = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS -> base.copy(dockGlass = requireNotNull(NativeDockGlassGeometry.unpack(value as Int)) { "invalid Dock glass geometry" }.pack(), revision = revision)
             PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS -> base.copy(layoutMargins = requireNotNull(LauncherLayoutMargins.unpack(value as Int)) { "invalid launcher layout margins" }.pack(), revision = revision)

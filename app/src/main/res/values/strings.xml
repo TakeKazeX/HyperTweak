@@ -2302,4 +2302,7 @@
     <string name="security_center_checks_menu_summary">Root checks, USB install intercept and permission confirmation</string>
     <string name="security_center_privacy_applock_title">Privacy &amp; App Lock</string>
     <string name="security_center_privacy_applock_menu_summary">Privacy entries, anti-peeping, camera assistant and App Lock PIN scramble</string>
+    <string name="desktop_widgets_section">Widgets</string>
+    <string name="desktop_clock_widget">Hide status bar clock</string>
+    <string name="desktop_clock_widget_summary">Hide the time while a Xiaomi clock widget is visible on the Home screen</string>
 </resources>

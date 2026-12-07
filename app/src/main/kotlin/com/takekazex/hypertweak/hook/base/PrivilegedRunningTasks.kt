@@ -1,4 +1,4 @@
-package com.takekazex.hypertweak.hook.rules.shared
+package com.takekazex.hypertweak.hook.base
 
 import android.app.ActivityManager
 

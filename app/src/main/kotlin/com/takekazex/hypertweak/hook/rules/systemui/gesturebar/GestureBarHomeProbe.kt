@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
 import com.takekazex.hypertweak.hook.base.HostAccess
-import com.takekazex.hypertweak.hook.rules.shared.PrivilegedRunningTasks
+import com.takekazex.hypertweak.hook.base.PrivilegedRunningTasks
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.util.concurrent.atomic.AtomicBoolean
 

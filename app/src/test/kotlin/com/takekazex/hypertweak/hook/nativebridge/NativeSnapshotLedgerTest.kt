@@ -8,6 +8,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeSnapshotLedgerTest {
+    @Test fun `clock survives reload and defaults off for old generations`() {
+        val old = NativeRuleStateSnapshot(false, 4, false, 10, 3, folderLaunchClose = true)
+        val enabled = old.copy(clockWidget = true, revision = 11)
+        for (snapshot in listOf(old, enabled, enabled.copy(clockWidget = false, revision = 12))) {
+            val saved = NativeSnapshotLedger().apply { offer(snapshot) }.save()
+            val restored = NativeSnapshotLedger().apply { restore(saved) }
+            assertEquals(snapshot, restored.latest())
+        }
+        assertNull(NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET to 1) })
+    }
+
     @Test fun `late daemon callback cannot undo a committed app snapshot`() {
         val ledger = NativeSnapshotLedger()
         val old = NativeRuleStateSnapshot(true, 4, false, 10, 3)

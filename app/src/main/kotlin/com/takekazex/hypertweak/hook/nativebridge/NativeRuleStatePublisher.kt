@@ -23,6 +23,7 @@ internal class NativeRuleStatePublisher {
     private var revision = 0L
     private var receiverRegistered = false
     private val ledger = NativeSnapshotLedger()
+    private val widgetClock = WidgetClockVisibility(handler)
     private var recentsHaptics = RecentsCardHaptics()
     private var iconTheme: LauncherIconThemeController? = null
     private var iconSize: DesktopIconSizeController? = null
@@ -72,6 +73,11 @@ internal class NativeRuleStatePublisher {
                 }
                 return
             }
+            if (intent.action == WidgetClockVisibility.ACTION) {
+                if (SettingsTransport.trusted(context, sentFromPackage, sentFromUid, "com.miui.home") &&
+                    ledger.latest()?.clockWidget == true) widgetClock.receive(context, intent)
+                return
+            }
             if (intent.action == RecentsCardHaptics.ACTION) {
                 if (SettingsTransport.trusted(context, sentFromPackage, sentFromUid, "com.miui.home") &&
                     ledger.latest()?.recentsHaptic == true) recentsHaptics.play(context,
@@ -104,6 +110,7 @@ internal class NativeRuleStatePublisher {
                     addAction(Intent.ACTION_CONFIGURATION_CHANGED)
                     addAction("com.takekazex.hypertweak.action.DESKTOP_GRID_QUERY")
                     addAction("com.takekazex.hypertweak.action.DESKTOP_GRID_NATIVE_STATE")
+                    addAction(WidgetClockVisibility.ACTION)
                     addAction(RecentsCardHaptics.ACTION)
                     addAction("com.takekazex.hypertweak.action.NATIVE_RULE_PREPARED")
                 }, Context.RECEIVER_EXPORTED)
@@ -124,6 +131,7 @@ internal class NativeRuleStatePublisher {
             Preferences.nativeRuleSnapshot()?.let(ledger::offer)
             val snapshot = ledger.latest() ?: run { reportWaiting("authoritative settings snapshot"); return@post }
             waiting = null
+            if (!snapshot.clockWidget) widgetClock.clear()
             if (snapshot.recentsHaptic) recentsHaptics.prepare(target) else recentsHaptics.reset()
             revision = SystemClock.elapsedRealtimeNanos().coerceAtLeast(revision + 1L)
             val current = revision
@@ -168,6 +176,7 @@ internal class NativeRuleStatePublisher {
                 .putExtra("hypertweak_rule_workspace_loop", snapshot.workspaceLoop)
                 .putExtra("hypertweak_rule_recents_header", snapshot.recentsHeaderMode)
                 .putExtra("hypertweak_rule_badge_color", snapshot.badgeColor)
+                .putExtra("hypertweak_rule_clock_widget", snapshot.clockWidget)
                 .putExtra("hypertweak_rule_folder_launch_close", snapshot.folderLaunchClose)
                 .putExtra("hypertweak_rule_layout_margins", snapshot.layoutMargins)
                 .putExtra("hypertweak_grid_nonce", gridNonce)
@@ -194,6 +203,7 @@ internal class NativeRuleStatePublisher {
     private fun detachContext() {
         iconTheme?.close()
         iconTheme = null
+        widgetClock.clear()
         recentsHaptics.close()
         iconSize?.close(); iconSize = null
         badgeColors?.close(); badgeColors = null

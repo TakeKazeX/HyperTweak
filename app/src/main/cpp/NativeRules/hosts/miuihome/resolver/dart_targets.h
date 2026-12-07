@@ -41,6 +41,7 @@ extern const TargetSpec kLauncherSmallWindowTarget;
 extern const TargetSpec kLauncherShareAppTarget;
 // Close the open folder on app launch: the laptop-mode gate in
 // AppIconRemoteClick.handleRemoteClick, and the host block it guards.
+extern const TargetSpec kWidgetClockTarget;
 extern const TargetSpec kFolderLaunchCloseTarget;
 struct FolderLaunchCloseGate {
     uintptr_t gate;          // tbnz w0, #4, resume (laptop mode off skips the block)

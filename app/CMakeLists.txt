@@ -102,6 +102,8 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/xiaoai_gesture_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/recents_haptic_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/recents_haptic_hook.S"
+    "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/widget_clock_hook.S"
+    "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/widget_clock_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/widget_stack_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/widget_stack_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/folder_stack_rule.cpp"

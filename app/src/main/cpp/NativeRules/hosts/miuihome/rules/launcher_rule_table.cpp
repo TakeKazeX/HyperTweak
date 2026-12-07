@@ -27,6 +27,7 @@
 #include "launcher_small_window_rule.h"
 #include "recents_haptic_rule.h"
 #include "recents_header_rule.h"
+#include "widget_clock_rule.h"
 #include "widget_stack_rule.h"
 #include "workspace_loop_rule.h"
 #include "xiaoai_gesture_rule.h"
@@ -48,7 +49,7 @@ enum LauncherSettingId : uint16_t {
     kIconPercent = 9, kDesktopGrid = 10, kIconThemeMode = 11, /* 12 retired */
     kNativePadDock = 13, kSmallWindowMenu = 14, kShareAppMenu = 15, kWorkspaceLoop = 16,
     kRecentsHeader = 17, kBadgeColor = 18, kFolderLaunchClose = 19, kDockGlass = 20,
-    kLayoutMargins = 21,
+    kLayoutMargins = 21, kWidgetClock = 22,
 };
 
 constexpr bool ValidColumns(int32_t value) { return value >= 3 && value <= 5; }
@@ -106,6 +107,8 @@ constexpr NativeSettingSpec kSettings[] = {
      [](int32_t v) { SetRecentsHeaderMode(static_cast<uint32_t>(v)); }},
     {kBadgeColor, "badge_color", "hypertweak_rule_badge_color", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
      [](int32_t v) { SetBadgeColorEnabled(v != 0); }},
+    {kWidgetClock, "widget_clock", "hypertweak_rule_clock_widget", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetWidgetClockEnabled(v != 0); }},
     {kFolderLaunchClose, "folder_launch_close", "hypertweak_rule_folder_launch_close", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
      [](int32_t v) { SetFolderLaunchCloseEnabled(v != 0); }},
     // Absent or malformed geometry is the default, never a partial update.
@@ -292,6 +295,8 @@ constexpr NativeRuleDescriptor kRules[] = {
      LauncherShareAppNeedsPreparation, false,
      [](void* h, bool) { PrepareLauncherShareAppRule(h); return true; }, false,
      nullptr, nullptr, nullptr, false, nullptr, nullptr, nullptr},
+    {"widget_clock", WidgetClockNeedsPreparation, false, PrepareWidgetClock, false,
+     nullptr, nullptr, nullptr, false, nullptr, nullptr, nullptr},
     {"folder_launch_close",
      FolderLaunchCloseNeedsPreparation, false,
      [](void* h, bool) { PrepareFolderLaunchCloseRule(h); return true; }, false,
@@ -322,7 +327,7 @@ constexpr const NativeRuleDescriptor* Rule(const char* id) {
 // icon scale (whose frame hook carries the grid boundary) and the Dock last.
 constexpr const NativeRuleDescriptor* kPrepareOrder[] = {
     Rule("launcher_small_window"), Rule("launcher_share_app"),
-    Rule("folder_launch_close"), Rule("launcher_margin"),
+    Rule("widget_clock"), Rule("folder_launch_close"), Rule("launcher_margin"),
     Rule("workspace_loop"), Rule("recents_header"), Rule("badge_color"),
     Rule("recents_clear_button"), Rule("folder_columns"),
     Rule("assistant_android_widgets"), Rule("recents_card_haptic"),

@@ -4,6 +4,7 @@
 // Split from miui_home_native_hook.cpp; shared declarations are in
 // miui_home_hook_internal.h.
 #include "miui_home_hook_internal.h"
+#include "widget_clock_rule.h"
 
 namespace miui_home_hook::detail {
 
@@ -386,6 +387,7 @@ extern "C" bool HyperTweakNotifyNativeRulePrepared() {
 void AcceptNativeRuleSettings(const hypertweak::native::NativeRuleSettingsSnapshot& snapshot) {
     if (hypertweak::native::ReceiveNativeRuleSettings(snapshot.values, snapshot.revision)) {
         hypertweak::native::ApplyPreparedNativeRules();
+        hypertweak::native::ReplayWidgetClock();
         static int64_t grid_nonce_handled=0;
         if (snapshot.grid_nonce > grid_nonce_handled && hypertweak::native::TryNotifyDesktopGridPreparation()) grid_nonce_handled=snapshot.grid_nonce;
         if (snapshot.grid_nonce > 0) {
@@ -710,6 +712,21 @@ uint64_t DartStateObservationEpoch(uint64_t observation) {
 
 void PublishPendingDartStates(uint64_t owner_epoch) {
     g_state_publications.Drain(owner_epoch);
+    const int clock = hypertweak::native::TakeWidgetClock();
+    if (clock < 0) return;
+    const auto create = ResolveLauncherSymbol<BundleDefaultFn>("Bundle_default");
+    const auto drop = ResolveLauncherSymbol<BundleDropFn>("Bundle_drop");
+    timespec now{};
+    if (!create || !drop || clock_gettime(CLOCK_BOOTTIME, &now) != 0) return;
+    void* extras = create();
+    if (!extras) return;
+    if (!AddBundleBool(extras, "visible", clock != 0) ||
+        !AddBundleI64(extras, "event", now.tv_sec * 1000000000LL + now.tv_nsec)) {
+        drop(extras);
+        return;
+    }
+    const bool sent = SendNativeBroadcast("com.takekazex.hypertweak.action.WIDGET_CLOCK", extras);
+    __android_log_print(ANDROID_LOG_INFO, kLogTag, "widget clock visible=%d sent=%d", clock, sent);
 }
 
 bool WakeDartStatePublisher() { return g_state_worker.Wake(); }

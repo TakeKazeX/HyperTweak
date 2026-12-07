@@ -2267,4 +2267,7 @@
     <string name="security_center_checks_menu_summary">Root 检测、USB 安装拦截与危险权限确认</string>
     <string name="security_center_privacy_applock_title">隐私与应用锁</string>
     <string name="security_center_privacy_applock_menu_summary">隐私通话、防偷窥、前摄助手与应用锁密码乱序</string>
+    <string name="desktop_widgets_section">小部件</string>
+    <string name="desktop_clock_widget">隐藏状态栏时间</string>
+    <string name="desktop_clock_widget_summary">桌面当前页显示小米时钟小部件时，自动隐藏状态栏时间</string>
 </resources>

@@ -54,6 +54,7 @@ internal object DefaultAppServices : AppServicePorts {
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, false)) ||
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, false)) ||
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, false)) ||
+                (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET, false)) ||
                 (PlatformLevel.isOs4 && settings.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, false)) ||
                 (PlatformLevel.isOs4 && settings.getInt(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, 0) != 0)
         }

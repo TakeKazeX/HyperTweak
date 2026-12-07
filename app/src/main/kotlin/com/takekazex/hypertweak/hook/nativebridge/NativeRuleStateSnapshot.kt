@@ -12,7 +12,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
     val smallWindowMenu: Boolean = false, val shareAppMenu: Boolean = false, val workspaceLoop: Boolean = false,
     val recentsHeaderCenter: Boolean = false, val recentsHeaderHideIcon: Boolean = false, val recentsHeaderHideTitle: Boolean = false,
     val badgeColor: Boolean = false, val folderLaunchClose: Boolean = false,
-    val layoutMargins: Int = LauncherLayoutMargins.DEFAULT_PACKED) {
+    val layoutMargins: Int = LauncherLayoutMargins.DEFAULT_PACKED, val clockWidget: Boolean = false) {
     /** Native recents header mode: bit 0 center, bit 1 hide icon, bit 2 hide title. */
     val recentsHeaderMode: Int get() = (if (recentsHeaderCenter) 1 else 0) or (if (recentsHeaderHideIcon) 2 else 0) or (if (recentsHeaderHideTitle) 4 else 0)
     fun settingsValues(): Map<String, Any> = mapOf(
@@ -36,6 +36,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
         PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON to recentsHeaderHideIcon,
         PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE to recentsHeaderHideTitle,
         PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR to badgeColor,
+        PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET to clockWidget,
         PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE to folderLaunchClose,
         PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS to layoutMargins,
         PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION to revision, "prefs_epoch" to epoch)
@@ -76,6 +77,8 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
                 (headerHideTitle != null && headerHideTitle !is Boolean)) return null
             val badgeColor = values[PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR]
             if (badgeColor != null && badgeColor !is Boolean) return null
+            val clockWidget = values[PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET]
+            if (clockWidget != null && clockWidget !is Boolean) return null
             val folderLaunchClose = values[PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE]
             if (folderLaunchClose != null && folderLaunchClose !is Boolean) return null
             val layoutMargins = values[PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS]
@@ -99,7 +102,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
                 resolvedRevision, resolvedEpoch, widgets ?: false, haptic ?: false, stack ?: false, widgetStack ?: false, xiaoaiOptions ?: false, resolvedPercent, grid ?: 0, themeMode ?: 0, themeColor ?: LauncherDesktopKeys.DEFAULT_ICON_COLOR, nativePadDock ?: false,
                 resolvedDockGlass, smallWindowMenu ?: false, shareAppMenu ?: false, workspaceLoop ?: false,
                 headerCenter ?: false, headerHideIcon ?: false, headerHideTitle ?: false, badgeColor ?: false, folderLaunchClose ?: false,
-                resolvedMargins)
+                resolvedMargins, clockWidget ?: false)
         }.getOrNull()
     }
 }

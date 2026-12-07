@@ -704,3 +704,24 @@ Tests:
   - On the call site, the callback's arguments arrive and the native stack is aligned. All Dart
     registers, q registers, flags and FPCR/FPSR then survive, except the scratch x16.
 - The ledger and FNV vectors are in `NativeSnapshotLedgerTest`.
+
+### Home clock widget
+
+The OS4 switch `launcher_clock_widget` defaults off. Setting 22 travels as the optional
+`hypertweak_rule_clock_widget` boolean, ledger slot 26. The widget_clock family pairs
+the two MamlLifecycleGuard transitions by their shared closure allocator, logger and
+sendAction calls, verifies their saved context and derives the string CID pair from
+String equality. The hooks observe transitions before the controller call. They retain
+only numeric widget IDs in the Flutter UI thread, exclude thumbnails and match 时钟,
+時鐘 or Clock/clock in MAML titles. This excludes arbitrary Android AppWidgets and
+unlabelled/custom clock themes. A silent disposal without pause can leave stale state.
+The eventfd worker sends only aggregate visibility and boot time to SystemUI. The
+publisher checks launcher identity, owns a dedicated DISABLE_CLOCK token, and clears
+it on disable or retirement. A foreground check runs only while hidden to recover
+from launcher exit. Settings replay republishes the surviving native observation.
+With an older payload, refresh Home once. A newly installed observer needs the next
+MAML transition. No logcat reader or external process is involved.
+
+Run widget_clock_rule_test.cpp against the verified libapp.so with the same units as
+dart_probe and run_widget_clock_abi_test.py with NDK clang. Test page switches,
+app launch/return, stack changes, removal, disable, reset and hot reload on device.

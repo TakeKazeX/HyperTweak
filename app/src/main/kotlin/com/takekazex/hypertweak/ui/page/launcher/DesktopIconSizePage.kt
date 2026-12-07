@@ -61,6 +61,7 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
     var gridDraftDirty by rememberSaveable { mutableStateOf(false) }
     var folderColumns by rememberSaveable { mutableIntStateOf(store.launcher.openedFolderColumns()) }
     var folderStack by rememberSaveable { mutableStateOf(store.launcher.folderStackPreview()) }
+    var clockWidget by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET, store::putBoolean) { store.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET, false) }
     var folderLaunchClose by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, store::putBoolean) { store.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var layoutMargins by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, store::putInt) {
@@ -196,6 +197,13 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
                 DockSlider(stringResource(R.string.desktop_layout_margin_bottom), margins.bottom, LauncherLayoutMargins.BOTTOM,
                     LauncherLayoutMargins.DEFAULT.bottom, "dp", { layoutMargins = margins.copy(bottom = it).pack() },
                     summary = stringResource(R.string.desktop_layout_margin_bottom_summary) + "\n" + applyNote)
+            }
+            AppSection(title = stringResource(R.string.desktop_widgets_section)) {
+                SwitchPreference(
+                    title = stringResource(R.string.desktop_clock_widget),
+                    summary = stringResource(R.string.desktop_clock_widget_summary),
+                    checked = clockWidget,
+                    onCheckedChange = { clockWidget = it })
             }
             LauncherIconThemePreferences()
             AppSection(title = stringResource(R.string.desktop_folders_title)) {
