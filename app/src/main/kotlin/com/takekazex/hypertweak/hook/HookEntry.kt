@@ -42,6 +42,10 @@ class HookEntry : XposedModule() {
             ProcessLogging.bind()
             DebugLog.setProcessTag(state.processName)
             DebugLog.bindXposed(this)
+            if (ProcessLifecycleHooks.isRestartOnlyProcess(state.processName)) {
+                DebugLog.d("HookEntry", "module loaded restart-only process=${state.processName}")
+                return
+            }
             settings.initPreferences()
             DebugLog.ensureSession()
             DebugLog.d("HookEntry", "module loaded process=${state.processName} isSystemServer=${state.isSystemServer}")

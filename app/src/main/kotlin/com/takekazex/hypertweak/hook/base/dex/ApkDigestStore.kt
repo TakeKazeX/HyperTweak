@@ -60,6 +60,9 @@ internal class ApkDigestStore(private val file: File?, private val fingerprint: 
     /** False before the executing package's data directory is known; such a store is not kept. */
     val persistent: Boolean get() = file != null
 
+    private var cachedFileStat: ApkFileStat? = null
+    private var cachedProperties: Properties? = null
+
     /**
      * `this` only guards the properties file: a main-thread [cached] lookup never queues behind a
      * multi-second hash. [HostFileLock] serializes hashes across threads and sibling processes, so
@@ -103,13 +106,38 @@ internal class ApkDigestStore(private val file: File?, private val fingerprint: 
             properties.setProperty(path, key + "|" + digest.toHex())
             val temporary = File(directory, target.name + "." + android.os.Process.myPid() + ".tmp")
             temporary.outputStream().use { properties.store(it, null) }
-            if (!temporary.renameTo(target)) temporary.delete()
+            if (!temporary.renameTo(target)) {
+                temporary.delete()
+            } else {
+                cachedFileStat = ApkFileStat.of(target)
+                cachedProperties = properties
+            }
         }.onFailure { DebugLog.w("ApkDigestStore", "digest store failed", it) }
     }
 
-    private fun load(): Properties = Properties().also { properties ->
-        val source = file?.takeIf { it.isFile && it.length() <= MAX_BYTES } ?: return properties
-        runCatching { source.inputStream().use(properties::load) }.onFailure { properties.clear() }
+    private fun load(): Properties {
+        val source = file?.takeIf { it.isFile && it.length() <= MAX_BYTES } ?: run {
+            cachedFileStat = null
+            cachedProperties = null
+            return Properties()
+        }
+        val stat = ApkFileStat.of(source)
+        if (stat != null && stat == cachedFileStat) {
+            cachedProperties?.let { return it }
+        }
+        return Properties().also { properties ->
+            runCatching { source.inputStream().use(properties::load) }
+                .onSuccess {
+                    if (stat != null) {
+                        cachedFileStat = stat
+                        cachedProperties = properties
+                    }
+                }
+                .onFailure {
+                    cachedFileStat = null
+                    cachedProperties = null
+                }
+        }
     }
 
     companion object {

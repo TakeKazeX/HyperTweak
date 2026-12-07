@@ -75,6 +75,11 @@ object HideFingerprintIcon : StaticHooker() {
             " appAuth=" + appAuth + " installed=" + isHooked)
     }
 
+    private data class ResolvedFingerprintViews(
+        val animationView: Class<*>?,
+        val iconView: Class<*>?,
+    )
+
     override fun onHook() {
         prepareHideFingerprintIconSettings()
         hideAodEnabled = settingHideFingerprintAodEnabled
@@ -85,15 +90,36 @@ object HideFingerprintIcon : StaticHooker() {
         // copy through refreshSettings. Skipping the install here would make the first enable in a
         // running SystemUI need a restart.
 
-        val clzAnimationView = resolveAppClass(
-            "com.miui.keyguard.biometrics.fod.MiuiGxzwAnimationView",
-            mapOf("MiuiGxzwAnimationView" to { bridge ->
-                bridge.findClass {
-                    searchPackages("com.miui.keyguard.biometrics.fod")
-                    matcher { className("MiuiGxzwAnimationView", StringMatchType.EndsWith) }
-                }.singleOrNull()?.name
-            })
+        prepareCachedDexTargets(
+            name = "hide_fingerprint",
+            resolve = {
+                val clzAnimationView = resolveAppClass(
+                    "com.miui.keyguard.biometrics.fod.MiuiGxzwAnimationView",
+                    mapOf("MiuiGxzwAnimationView" to { bridge ->
+                        bridge.findClass {
+                            searchPackages("com.miui.keyguard.biometrics.fod")
+                            matcher { className("MiuiGxzwAnimationView", StringMatchType.EndsWith) }
+                        }.singleOrNull()?.name
+                    })
+                )
+                val clzIconView = resolveAppClass(
+                    "com.miui.keyguard.biometrics.fod.MiuiGxzwIconView",
+                    mapOf("MiuiGxzwIconView" to { bridge ->
+                        bridge.findClass {
+                            searchPackages("com.miui.keyguard.biometrics.fod")
+                            matcher { className("MiuiGxzwIconView", StringMatchType.EndsWith) }
+                        }.singleOrNull()?.name
+                    })
+                )
+                if (clzAnimationView == null && clzIconView == null) null
+                else ResolvedFingerprintViews(clzAnimationView, clzIconView)
+            },
+            install = ::install
         )
+    }
+
+    private fun install(resolved: ResolvedFingerprintViews) {
+        val clzAnimationView = resolved.animationView
         if (clzAnimationView == null) {
             DebugLog.hookSkipped(
                 "HideFingerprint",
@@ -134,15 +160,7 @@ object HideFingerprintIcon : StaticHooker() {
             }
         }
 
-        val clzIconView = resolveAppClass(
-            "com.miui.keyguard.biometrics.fod.MiuiGxzwIconView",
-            mapOf("MiuiGxzwIconView" to { bridge ->
-                bridge.findClass {
-                    searchPackages("com.miui.keyguard.biometrics.fod")
-                    matcher { className("MiuiGxzwIconView", StringMatchType.EndsWith) }
-                }.singleOrNull()?.name
-            })
-        )
+        val clzIconView = resolved.iconView
         if (clzIconView == null) {
             DebugLog.hookSkipped("HideFingerprint", "MiuiGxzwIconView", "class not found")
         }

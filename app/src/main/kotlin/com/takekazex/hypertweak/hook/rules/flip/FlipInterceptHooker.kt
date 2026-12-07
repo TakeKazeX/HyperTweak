@@ -3,6 +3,7 @@ package com.takekazex.hypertweak.hook.rules.flip
 import android.content.ComponentName
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.FlipSettingsKeys
@@ -39,6 +40,9 @@ internal object FlipInterceptHooker : StaticHooker() {
     private val enabled by hookSetting(false) {
         Preferences.getBoolean(FlipSettingsKeys.KEY_OUTER_SCREEN_ALL_APPS, false)
     }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled(): Boolean = enabled
 
     /** Set only while this thread is inside the decision method. */
     private val deciding = ThreadLocal<Boolean>()

@@ -28,15 +28,14 @@ class SpatialAudioHooker(
     override fun onHook() {
         Log.d("HyperTweak", "SpatialAudioHooker: onHook() called, pluginApkPath=$pluginApkPath")
 
-        val spatialAudioClass = resolveSpatialAudioClass()
-        if (spatialAudioClass == null) {
-            Log.e("HyperTweak", "SpatialAudioHooker: Failed to resolve spatial audio class")
-            return
-        }
-
-        Log.d("HyperTweak", "SpatialAudioHooker: Found class: ${spatialAudioClass.name}")
-
-        hookToggleMethod(spatialAudioClass)
+        prepareCachedDexTargets(
+            name = "spatial_audio",
+            resolve = { resolveSpatialAudioClass() },
+            install = { spatialAudioClass ->
+                Log.d("HyperTweak", "SpatialAudioHooker: Found class: ${spatialAudioClass.name}")
+                hookToggleMethod(spatialAudioClass)
+            }
+        )
     }
 
     private fun resolveSpatialAudioClass(): Class<*>? {

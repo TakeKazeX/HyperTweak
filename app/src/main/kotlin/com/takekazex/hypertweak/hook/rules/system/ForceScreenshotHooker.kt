@@ -6,6 +6,7 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.ThreadActivation
 import com.takekazex.hypertweak.util.logging.DebugLog
@@ -16,6 +17,9 @@ import com.takekazex.hypertweak.hook.base.SystemServerStartupRetry
 object ForceScreenshotHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingForceScreenshot by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_FORCE_SCREENSHOT, false) }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled(): Boolean = settingForceScreenshot
 
     override val hookerName = "ForceScreenshot"
     private var enabled by generationState { false }

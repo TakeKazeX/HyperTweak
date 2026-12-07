@@ -73,21 +73,16 @@ object DownloadUiHooker : StaticHooker() {
         val hideXl = settingDownloadHideXl
         val addNewButton = settingDownloadAddNewButton
 
-        var installed = 0
-        if (alwaysShowLink) installed += installAlwaysShowFullLink()
+        if (alwaysShowLink) installAlwaysShowFullLink()
         if (hideXl || addNewButton) {
-            installed += installXunleiReplacement(hideXl, addNewButton)
+            installXunleiReplacement(hideXl, addNewButton)
         }
 
-        if (installed == 0) {
-            DebugLog.hookSkipped(TAG, "Download UI features", "no verified target method")
-        } else {
-            DebugLog.i(
-                TAG,
-                "download UI hooks installed=$installed fullLink=$alwaysShowLink " +
-                    "hideXl=$hideXl addNewButton=$addNewButton"
-            )
-        }
+        DebugLog.i(
+            TAG,
+            "download UI hooks requested fullLink=$alwaysShowLink " +
+                "hideXl=$hideXl addNewButton=$addNewButton"
+        )
     }
 
     /**
@@ -95,37 +90,36 @@ object DownloadUiHooker : StaticHooker() {
      * native TextView writes and renderer prototype. The hook restores the source URL and copy
      * views after rendering. A separate cache key invalidates the older navigation-only contract.
      */
-    private fun installAlwaysShowFullLink(): Int {
+    private fun installAlwaysShowFullLink() {
         val apkPath = hookParam.appInfo?.sourceDir ?: run {
             DebugLog.hookSkipped(TAG, "download detail renderer", "source APK unavailable")
-            return 0
+            return
         }
-        val detailClass = resolveDetailClass(apkPath) ?: run {
-            DebugLog.hookSkipped(TAG, "download detail renderer", "unique DexKit target not found")
-            return 0
-        }
-        val contract = resolveDetailRenderer(apkPath, detailClass) ?: run {
-            DebugLog.hookSkipped(TAG, detailClass.name, "native renderer/copy-source contract not uniquely resolved")
-            return 0
-        }
-
-        val renderMethod = contract.method
-        deoptimize(renderMethod)
-        renderMethod.hook("download_ui_full_link") {
-            after { param ->
-                runCatching {
-                    forceFullLinkViews(
-                        owner = param.thisObject,
-                        info = param.args.getOrNull(contract.infoIndex) ?: return@runCatching,
-                        sourceField = contract.source
-                    )
-                }.onFailure {
-                    DebugLog.w(TAG, "failed to force full download source view", it)
+        prepareCachedDexTargets(
+            name = "download_ui_full_link",
+            resolve = {
+                val detailClass = resolveDetailClass(apkPath) ?: return@prepareCachedDexTargets null
+                resolveDetailRenderer(apkPath, detailClass)
+            },
+            install = { contract ->
+                val renderMethod = contract.method
+                deoptimize(renderMethod)
+                renderMethod.hook("download_ui_full_link") {
+                    after { param ->
+                        runCatching {
+                            forceFullLinkViews(
+                                owner = param.thisObject,
+                                info = param.args.getOrNull(contract.infoIndex) ?: return@runCatching,
+                                sourceField = contract.source
+                            )
+                        }.onFailure {
+                            DebugLog.w(TAG, "failed to force full download source view", it)
+                        }
+                    }
                 }
+                DebugLog.hookRegistered(TAG, "DexKit detail renderer ${renderMethod.toGenericString()}")
             }
-        }
-        DebugLog.hookRegistered(TAG, "DexKit detail renderer ${renderMethod.toGenericString()}")
-        return 1
+        )
     }
 
     /**
@@ -133,46 +127,45 @@ object DownloadUiHooker : StaticHooker() {
      * the action-bar end slot with a fresh instance of the same native end-menu button class used
      * by the adjacent "more" action. A legacy DownloadListDelegate path is also supported.
      */
-    private fun installXunleiReplacement(hideXl: Boolean, addNewButton: Boolean): Int {
-        var installed = installCurrentHomeActionBarHook(hideXl, addNewButton)
-        installed += installLegacyActionBarHook(hideXl, addNewButton)
-        return installed
+    private fun installXunleiReplacement(hideXl: Boolean, addNewButton: Boolean) {
+        installCurrentHomeActionBarHook(hideXl, addNewButton)
+        installLegacyActionBarHook(hideXl, addNewButton)
     }
 
-    private fun installCurrentHomeActionBarHook(hideXl: Boolean, addNewButton: Boolean): Int {
+    private fun installCurrentHomeActionBarHook(hideXl: Boolean, addNewButton: Boolean) {
         val apkPath = hookParam.appInfo?.sourceDir ?: run {
             DebugLog.hookSkipped(TAG, "download home actions", "source APK unavailable")
-            return 0
+            return
         }
-        val homeClass = resolveHomeClass(apkPath) ?: run {
-            DebugLog.hookSkipped(TAG, "download home actions", "unique DexKit target not found")
-            return 0
-        }
-        val iconField = homeClass.declaredFields.singleOrNull {
-            ImageView::class.java.isAssignableFrom(it.type)
-        }?.apply { isAccessible = true }
+        prepareCachedDexTargets(
+            name = "download_ui_home_actions",
+            resolve = { resolveHomeClass(apkPath) },
+            install = { homeClass ->
+                val iconField = homeClass.declaredFields.singleOrNull {
+                    ImageView::class.java.isAssignableFrom(it.type)
+                }?.apply { isAccessible = true }
 
-        var installed = 0
-        val actionBarMethod = homeClass.declaredMethods.firstOrNull { method ->
-            method.parameterTypes.size == 1 &&
-                method.parameterTypes[0].name == "miuix.appcompat.app.ActionBar" &&
-                method.returnType == Void.TYPE &&
-                !Modifier.isStatic(method.modifiers)
-        }?.apply { isAccessible = true }
-        if (actionBarMethod != null) {
-            deoptimize(actionBarMethod)
-            actionBarMethod.hook("download_ui_action_bar_options") {
-                after { param ->
-                    runCatching {
-                        val owner = param.thisObject
-                        val actionBar = param.args.getOrNull(0)
-                        applyHomeDownloadActions(
-                            owner,
-                            null,
-                            iconField,
-                            actionBar,
-                            hideXl,
-                            addNewButton
+                var installed = 0
+                val actionBarMethod = homeClass.declaredMethods.firstOrNull { method ->
+                    method.parameterTypes.size == 1 &&
+                        method.parameterTypes[0].name == "miuix.appcompat.app.ActionBar" &&
+                        method.returnType == Void.TYPE &&
+                        !Modifier.isStatic(method.modifiers)
+                }?.apply { isAccessible = true }
+                if (actionBarMethod != null) {
+                    deoptimize(actionBarMethod)
+                    actionBarMethod.hook("download_ui_action_bar_options") {
+                        after { param ->
+                            runCatching {
+                                val owner = param.thisObject
+                                val actionBar = param.args.getOrNull(0)
+                                applyHomeDownloadActions(
+                                    owner,
+                                    null,
+                                    iconField,
+                                    actionBar,
+                                    hideXl,
+                                    addNewButton
                         )
                         DebugLog.i(TAG, "download action-bar options applied after e0")
                     }.onFailure {
@@ -243,10 +236,11 @@ object DownloadUiHooker : StaticHooker() {
             }
         }
 
-        if (installed == 0) {
-            DebugLog.hookSkipped(TAG, homeClass.name, "action-bar and lifecycle methods not found")
-        }
-        return installed
+                if (installed == 0) {
+                    DebugLog.hookSkipped(TAG, homeClass.name, "action-bar and lifecycle methods not found")
+                }
+            }
+        )
     }
 
     private fun resolveHomeClass(apkPath: String): Class<*>? {

@@ -42,6 +42,7 @@ class ThreeIslandHooker(
     @Volatile private var retiring = false
     /** Resolved targets waiting for the first enabled switch; no host method is touched yet. */
     @Volatile private var deferred: NativeIslandAccess? = null
+    @Volatile private var dexStarted = false
 
     private val pendingOwners = instanceTracker()
 
@@ -49,6 +50,16 @@ class ThreeIslandHooker(
         com.takekazex.hypertweak.hook.rules.systemui.island.prepareIslandPreferencesSettings()
         if (retiring) return
         observeInstances("miui.systemui.dynamicisland.event.DynamicIslandEventCoordinator", pendingOwners)
+        if (wanted()) {
+            ensureDexPrepared()
+        } else {
+            DebugLog.d(ISLAND_TAG, "island DEX preparation deferred until an island style switch is enabled")
+        }
+    }
+
+    private fun ensureDexPrepared() {
+        if (dexStarted || retiring) return
+        dexStarted = true
         prepareDexTargets(
             resolve = { NativeIslandAccess(NativeIslandDiscovery.scan(pluginApkPath, classLoader, dexCacheDirectory)) },
             install = { prepared ->
@@ -135,6 +146,10 @@ class ThreeIslandHooker(
 
     private val settingsRefresh = Runnable {
         if (retiring) return@Runnable
+        if (!dexStarted) {
+            if (wanted()) ensureDexPrepared()
+            return@Runnable
+        }
         deferred?.let { prepared ->
             if (!wanted()) return@Runnable
             deferred = null

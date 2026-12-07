@@ -37,6 +37,14 @@ internal object ProcessLifecycleHooks {
     // Google app
     fun shouldSkipProcess(processName: String): Boolean = GoogleAppProcessPolicy.shouldSkipProcess(processName)
 
+    /**
+     * Scoped solely so `onPackageReady` registers the rootless restart broadcast receiver;
+     * no feature hook runs here, so eager remote-preferences binding is unnecessary.
+     */
+    fun isRestartOnlyProcess(processName: String): Boolean =
+        processName == "com.xiaomi.phone" || processName.startsWith("com.xiaomi.phone:") ||
+            processName == "com.xiaomi.aon" || processName.startsWith("com.xiaomi.aon:")
+
     fun isGoogleProcess(processName: String, packageNames: Collection<String>): Boolean =
         processName == GoogleAppRuntime.PACKAGE ||
             processName.startsWith("${GoogleAppRuntime.PACKAGE}:") ||

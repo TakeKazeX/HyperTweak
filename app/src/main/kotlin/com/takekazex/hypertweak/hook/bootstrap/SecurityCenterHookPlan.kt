@@ -32,6 +32,24 @@ import com.takekazex.hypertweak.hook.rules.system.PasskeyHooker
 
 /** Host-owned installation order; factories run only when the caller installs the plan. */
 internal object SecurityCenterHookPlan {
+    /**
+     * Early hooks that must attach synchronously before SecurityCenter's Application, services,
+     * and static capability gates run. Page-only and DEX-deferred hooks run in parallel on
+     * `HT-ColdAttach`.
+     */
+    private val EARLY_TARGETS = setOf(
+        RestartBroadcastHooker::class.java,
+        PasskeyHooker::class.java,
+        BerserkModeHooker::class.java,
+        PowerSaveOverrideHooker::class.java,
+    )
+
+    fun earlySteps(packageName: String, processName: String): List<HookStep> =
+        steps(packageName, processName).filter { it is HookStep.Install<*> && it.target in EARLY_TARGETS }
+
+    fun deferredSteps(packageName: String, processName: String): List<HookStep> =
+        steps(packageName, processName).filterNot { it is HookStep.Install<*> && it.target in EARLY_TARGETS }
+
     fun steps(packageName: String, processName: String): List<HookStep> = buildList {
         when (packageName) {
             "com.miui.securitycenter" -> {

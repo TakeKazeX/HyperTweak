@@ -19,6 +19,25 @@ import com.takekazex.hypertweak.hook.rules.systemui.aod.AODHooker
 
 /** Host-owned installation order; factories run only when the caller installs the plan. */
 internal object SettingsAppHookPlan {
+    /**
+     * Early hooks that flip static MIUI build/capability flags or register restart receivers
+     * before Settings classes and services initialize. Remaining page/fragment hooks attach
+     * in parallel on `HT-ColdAttach`.
+     */
+    private val EARLY_TARGETS = setOf(
+        com.takekazex.hypertweak.hook.rules.settings.ExperimentalSettingsRefreshHooker::class.java,
+        GlobalSettingsInterfaceHooker::class.java,
+        RestartBroadcastHooker::class.java,
+        AODHooker::class.java,
+        AdaptiveRefreshSettingsHooker::class.java,
+    )
+
+    fun earlySteps(packageName: String, processName: String): List<HookStep> =
+        steps(packageName, processName).filter { it is HookStep.Install<*> && it.target in EARLY_TARGETS }
+
+    fun deferredSteps(packageName: String, processName: String): List<HookStep> =
+        steps(packageName, processName).filterNot { it is HookStep.Install<*> && it.target in EARLY_TARGETS }
+
     fun steps(packageName: String, processName: String): List<HookStep> = buildList {
         when (packageName) {
             "com.android.settings" -> {

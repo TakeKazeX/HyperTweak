@@ -45,35 +45,54 @@ object SettingsHooker : StaticHooker() {
     /** `header_icon_size` dimen id, resolved once per process instead of per header bind. */
     private var headerIconSizeResId by generationState { 0 }
 
+    private data class ResolvedClasses(
+        val miuiSettings: Class<*>,
+        val headerAdapter: Class<*>?,
+        val header: Class<*>?,
+    )
+
     override fun onHook() {
         retired = false
-        val clzMiuiSettings = resolveAppClass(
-            "com.android.settings.MiuiSettings",
-            mapOf("MiuiSettings" to { bridge ->
-                bridge.findClass {
-                    searchPackages("com.android.settings")
-                    matcher { className("MiuiSettings", StringMatchType.EndsWith) }
-                }.singleOrNull()?.name
-            })
-        ) ?: return
-        val clzHeaderAdapter = resolveAppClass(
-            "com.android.settings.MiuiSettings\$HeaderAdapter",
-            mapOf("HeaderAdapter" to { bridge ->
-                bridge.findClass {
-                    searchPackages("com.android.settings")
-                    matcher { className("MiuiSettings\$HeaderAdapter", StringMatchType.EndsWith) }
-                }.singleOrNull()?.name
-            })
+        prepareCachedDexTargets(
+            name = "settings_entry",
+            resolve = {
+                val clzMiuiSettings = resolveAppClass(
+                    "com.android.settings.MiuiSettings",
+                    mapOf("MiuiSettings" to { bridge ->
+                        bridge.findClass {
+                            searchPackages("com.android.settings")
+                            matcher { className("MiuiSettings", StringMatchType.EndsWith) }
+                        }.singleOrNull()?.name
+                    })
+                ) ?: return@prepareCachedDexTargets null
+                val clzHeaderAdapter = resolveAppClass(
+                    "com.android.settings.MiuiSettings\$HeaderAdapter",
+                    mapOf("HeaderAdapter" to { bridge ->
+                        bridge.findClass {
+                            searchPackages("com.android.settings")
+                            matcher { className("MiuiSettings\$HeaderAdapter", StringMatchType.EndsWith) }
+                        }.singleOrNull()?.name
+                    })
+                )
+                val clzHeader = resolveAppClass(
+                    "com.android.settingslib.miuisettings.preference.PreferenceActivity\$Header",
+                    mapOf("PreferenceActivityHeader" to { bridge ->
+                        bridge.findClass {
+                            searchPackages("com.android.settingslib.miuisettings.preference")
+                            matcher { className("PreferenceActivity\$Header", StringMatchType.EndsWith) }
+                        }.singleOrNull()?.name
+                    })
+                )
+                ResolvedClasses(clzMiuiSettings, clzHeaderAdapter, clzHeader)
+            },
+            install = ::install
         )
-        val clzHeader = resolveAppClass(
-            "com.android.settingslib.miuisettings.preference.PreferenceActivity\$Header",
-            mapOf("PreferenceActivityHeader" to { bridge ->
-                bridge.findClass {
-                    searchPackages("com.android.settingslib.miuisettings.preference")
-                    matcher { className("PreferenceActivity\$Header", StringMatchType.EndsWith) }
-                }.singleOrNull()?.name
-            })
-        )
+    }
+
+    private fun install(resolved: ResolvedClasses) {
+        val clzMiuiSettings = resolved.miuiSettings
+        val clzHeaderAdapter = resolved.headerAdapter
+        val clzHeader = resolved.header
 
         // 1. Hook updateHeaderList to inject our custom entry in MiuiSettings
         HostSelect.method(clzMiuiSettings) {

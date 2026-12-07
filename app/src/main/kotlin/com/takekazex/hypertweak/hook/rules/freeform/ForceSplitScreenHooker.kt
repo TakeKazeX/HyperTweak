@@ -5,6 +5,7 @@ import android.app.TaskInfo
 import android.os.IBinder
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.SystemServerStartupRetry
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.FreeformSettingsKeys
@@ -23,6 +24,9 @@ internal object ForceSplitScreenHooker : FreeformHooker() {
     private val forceSplit by hookSetting(false) {
         Preferences.getBoolean(FreeformSettingsKeys.KEY_FORCE_SPLIT, false)
     }
+
+    override val installPolicy = InstallPolicy.WHEN_ENABLED
+    override fun isFeatureEnabled(): Boolean = forceSplit
     private var refreshTaskInfo: (() -> Boolean)? by generationState { null }
     private val recovery by lazy { SystemServerStartupRetry(hookerName, action = { refreshTaskInfo?.invoke() ?: true }) }
 

@@ -153,6 +153,26 @@ internal class PackageHookDispatcher(
             isSystemServer = true,
             appContext = null
         )
+        if (replacementHandles == null) {
+            val early = SystemServerHookPlan.earlySteps(imeEnabled = true)
+            val deferred = SystemServerHookPlan.deferredSteps(imeEnabled = true)
+            early.forEach { attachHooker(it.create(), classLoader, ctx, null) }
+            if (deferred.isNotEmpty()) {
+                state.coldAttachInFlight.incrementAndGet()
+                Thread({
+                    runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
+                        .onFailure { DebugLog.d("HookEntry") { "cold attach priority unavailable: ${it.message}" } }
+                    try {
+                        deferred.forEach { attachHooker(it.create(), classLoader, ctx, null) }
+                    } catch (t: Throwable) {
+                        DebugLog.e("HookEntry", "system_server cold attach failed", t)
+                    } finally {
+                        state.coldAttachInFlight.decrementAndGet()
+                    }
+                }, "HT-ColdAttach").apply { isDaemon = true }.start()
+            }
+            return
+        }
         SystemServerHookPlan.attach { hooker ->
             attachHooker(hooker, classLoader, ctx, replacementHandles)
         }
@@ -184,17 +204,18 @@ internal class PackageHookDispatcher(
 
         // The icon ports are keyed by the module instance; retirement releases the same owner.
         if (packageName == "com.android.systemui") com.takekazex.hypertweak.hook.bootstrap.SystemUiIconPorts.bind(module)
-        if (packageName == "com.android.systemui" && replacementHandles == null && isFirstPackage) {
-            // Attach only the 6 ultra-early hookers synchronously on the main thread; run the
-            // remaining 68 hookers + icon pipeline on a high-priority worker thread in parallel
-            // with SystemUIApplication.onCreate() and Dagger initialization.
-            val early = com.takekazex.hypertweak.hook.bootstrap.SystemUiHookPlan.earlySteps(packageName)
-            val deferred = com.takekazex.hypertweak.hook.bootstrap.SystemUiHookPlan.deferredSteps(packageName, processName)
+        val coldSplit = if (replacementHandles == null && isFirstPackage) PackageHookPlan.coldStartSplit(ctx) else null
+        if (coldSplit != null) {
+            // Attach only ultra-early hookers synchronously on the main thread; run the remaining
+            // hookers (and SystemUI's icon pipeline) on a high-priority worker thread in parallel
+            // with Application.onCreate() and Dagger/host initialization.
+            val (early, deferred) = coldSplit
             PackageHookPlan.attachSteps(early, installIcons = {}) { hooker ->
                 attachHooker(hooker, classLoader, ctx, null)
             }
             state.coldAttachInFlight.incrementAndGet()
             val apkPath = appInfo?.sourceDir?.takeIf { it.isNotBlank() }
+            val isSystemUi = packageName == "com.android.systemui"
             Thread({
                 runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
                     .onFailure { DebugLog.d("HookEntry") { "cold attach priority unavailable: ${it.message}" } }
@@ -211,16 +232,18 @@ internal class PackageHookDispatcher(
                 } finally {
                     bgSession?.close()
                     state.coldAttachInFlight.decrementAndGet()
-                    state.pendingSystemUiReady.getAndSet(null)?.let { pending ->
-                        if (!state.generationRetired) {
-                            runCatching { ProcessLifecycleHooks.onSystemUiPackageReady(pending.first, pending.second) }
-                                .onFailure { DebugLog.e("HookEntry", "deferred package-ready failed", it) }
+                    if (isSystemUi) {
+                        state.pendingSystemUiReady.getAndSet(null)?.let { pending ->
+                            if (!state.generationRetired) {
+                                runCatching { ProcessLifecycleHooks.onSystemUiPackageReady(pending.first, pending.second) }
+                                    .onFailure { DebugLog.e("HookEntry", "deferred package-ready failed", it) }
+                            }
                         }
-                    }
-                    state.pendingSystemUiContext.getAndSet(null)?.let { pendingContext ->
-                        if (!state.generationRetired) {
-                            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                if (!state.generationRetired) deliverSystemUiContextReady(pendingContext)
+                        state.pendingSystemUiContext.getAndSet(null)?.let { pendingContext ->
+                            if (!state.generationRetired) {
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    if (!state.generationRetired) deliverSystemUiContextReady(pendingContext)
+                                }
                             }
                         }
                     }

@@ -33,6 +33,26 @@ internal object PackageHookPlan {
         addAll(ServiceAppHookPlan.steps(packageName, processName))
     }
 
+    /**
+     * Splits heavy hosts into synchronous ultra-early steps and background cold-start steps.
+     * Returns null for lightweight packages whose full plan runs synchronously.
+     */
+    fun coldStartSplit(context: ModuleContext): Pair<List<HookStep>, List<HookStep>>? {
+        val (early, deferred) = when (context.packageName) {
+            "com.android.systemui" ->
+                SystemUiHookPlan.earlySteps(context.packageName) to
+                    SystemUiHookPlan.deferredSteps(context.packageName, context.processName)
+            "com.android.settings" ->
+                SettingsAppHookPlan.earlySteps(context.packageName, context.processName) to
+                    SettingsAppHookPlan.deferredSteps(context.packageName, context.processName)
+            "com.miui.securitycenter" ->
+                SecurityCenterHookPlan.earlySteps(context.packageName, context.processName) to
+                    SecurityCenterHookPlan.deferredSteps(context.packageName, context.processName)
+            else -> return null
+        }
+        return if (deferred.isEmpty()) null else early to deferred
+    }
+
     fun attach(context: ModuleContext, installIcons: () -> Unit, attach: (BaseHooker) -> Unit) {
         val selectedIme = AospImeConfig.shouldHookImePackage(context.packageName) &&
             ImeServiceProcess.hosts(context.packageName, context.processName)

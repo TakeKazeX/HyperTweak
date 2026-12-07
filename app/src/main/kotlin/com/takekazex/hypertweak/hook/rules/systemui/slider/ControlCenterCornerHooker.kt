@@ -79,14 +79,16 @@ class ControlCenterCornerHooker(
     var cornerEnabled: Boolean = false
         private set
 
-    private val resolvedPluginClasses by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    @Volatile
+    private var resolvedPluginClasses: Map<String, Class<*>> = emptyMap()
+
+    private fun resolvePluginClasses(): Map<String, Class<*>> =
         if (pluginContext == null || pluginApkPath.isEmpty()) emptyMap() else DexRuntime.resolveClasses(
             cacheDir = dexCacheDirectory,
             apkPath = pluginApkPath,
             classLoader = classLoader,
             queries = pluginClassQueries()
         )
-    }
 
     private fun resolveClass(className: String): Class<Any>? {
         className.toClassOrNull()?.let { return it }
@@ -405,6 +407,23 @@ class ControlCenterCornerHooker(
 
         Log.i("HyperTweak", "ControlCenterCorner: enabled=$cornerEnabled slider=$sliderRadius tile=$tileRadius card=$cardRadius device=$deviceRadius media=$mediaRadius")
 
+        val directClassesAvailable = listOf(TILE_CLASS, CARD_CLASS, DEVICE_ENTRY_CLASS, SLIDER_CLASS, MEDIA_CLASS)
+            .all { it.toClassOrNull() != null }
+        if (directClassesAvailable || pluginContext == null || pluginApkPath.isEmpty()) {
+            installAllHooks()
+            return
+        }
+        prepareCachedDexTargets(
+            name = "cc_corner_classes",
+            resolve = { resolvePluginClasses() },
+            install = { classes ->
+                resolvedPluginClasses = classes
+                installAllHooks()
+            }
+        )
+    }
+
+    private fun installAllHooks() {
         // ─── 1. Brightness/volume toggle slider track (ToggleSliderViewHolder) ─────────────
         hookToggleSlider(SystemUiSettingsKeys.KEY_CC_CORNER_SLIDER)
 
