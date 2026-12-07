@@ -1,6 +1,5 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
-import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.orSkip
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
@@ -39,16 +38,13 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 /**
  * Adds seconds to the status-bar clock or to the large clock at the top of the expanded notification
  * shade. The long-press mode is temporary: it lasts at most five minutes and does not modify the
- * persistent clock settings.
+ * persistent clock settings. Its gesture must be available even when both settings are off.
  *
  * The stock OS4 clock updates from KeyguardUpdateMonitor's minute-level callback. The hook keeps
  * the normal MiuiClock rendering intact, then refreshes each enabled clock once per second
  * while its view is attached.
  */
 object NotificationHeaderClockSecondsHooker : StaticHooker() {
-    override val installPolicy = InstallPolicy.WHEN_ENABLED
-    override fun isFeatureEnabled() = settingNotificationHeaderClockSeconds || settingStatusBarClockSeconds
-
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingNotificationHeaderClockSeconds by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_CLOCK_SECONDS, false)
