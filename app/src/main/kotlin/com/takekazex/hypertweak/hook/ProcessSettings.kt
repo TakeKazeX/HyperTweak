@@ -6,6 +6,7 @@ import com.takekazex.hypertweak.hook.bootstrap.RuntimeSettingsParticipants
 import com.takekazex.hypertweak.hook.bootstrap.SystemUiSettingsHost
 import com.takekazex.hypertweak.hook.nativebridge.NativeRuleStatePublisher
 import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsGroups
+import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsStore
 import com.takekazex.hypertweak.hook.runtime.settings.SettingsReloadDispatcher
 import com.takekazex.hypertweak.settings.contract.AppSettingsKeys
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -53,7 +54,12 @@ internal class ProcessSettings(
                     requestReload(setOf(RuntimeSettingsGroups.BACK))
                 }
             }
-        } else null)
+        } else null, baselineCurrent = ::runtimeBaselineCurrent)
+    }
+    /** The ledger holds the daemon's committed revision (seeded at init or restored by hot reload). */
+    private fun runtimeBaselineCurrent(): Boolean {
+        val committed = runtimePreferencesSource?.getLong(RuntimeSettingsGroups.REVISION, 0L) ?: return false
+        return RuntimeSettingsStore.current(committed)
     }
     /** Held by icon live settings and across the whole hot-reload retirement. */
     val iconSettingsLock = java.util.concurrent.locks.ReentrantLock()
@@ -236,6 +242,13 @@ internal class ProcessSettings(
             val remotePrefs = module.getRemotePreferences(AppSettingsKeys.NAME)
             Preferences.init(remotePrefs)
             RuntimeSettingsGroups.registerImeTargets(Preferences.getStringSet(PlatformSettingsKeys.KEY_AOSP_IME_PACKAGES))
+            if (state.ownsRuntimeSettings) {
+                val seeded = runCatching { RuntimeSettingsStore.seed(remotePrefs.all) }
+                    .onFailure { DebugLog.w("RuntimeSettings", "daemon baseline unavailable; requesting snapshot", it) }
+                    .getOrDefault(false)
+                DebugLog.d("RuntimeSettings") { "daemon baseline seeded=$seeded revision=" +
+                    RuntimeSettingsStore.latest()?.revision }
+            }
             bindPreferencesListener(remotePrefs)
             requestReload(state.runtimeGroups)
             DebugLog.d("HookEntry", "processName=$processName loaded remotePrefs groups=${state.runtimeGroups}")

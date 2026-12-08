@@ -52,6 +52,8 @@ internal object DebugSettingsCatalog {
         DebugSetting("battery_auto_power_save_enabled", "Boolean", false),
         DebugSetting("battery_auto_power_save_threshold", "Int", com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys.DEFAULT_BATTERY_AUTO_POWER_SAVE_THRESHOLD),
         DebugSetting("block_download_xl_log_dir", "Boolean", false),
+        DebugSetting("bottom_corner_left_action", "String", ""),
+        DebugSetting("bottom_corner_right_action", "String", ""),
         DebugSetting("camera_adaptive_lens", "Boolean", false),
         DebugSetting("camera_all_shutter_sounds", "Boolean", false),
         DebugSetting("camera_content_credential", "Boolean", false),

@@ -114,9 +114,15 @@ zero for "no override" (corner radius) and keeps the host request separate from 
 module suppression (lockscreen status bar).
 `Preferences` commits complete acknowledged subsets through
 `RuntimeSettingsSignal`; `RuntimeSettingsReceiver` delivers per-destination scoped snapshots
-to `SettingsReloadDispatcher`. On attach a host requests its snapshot once and retries
-(250/1000 ms) only until the module answers; each request can cold-start the module process,
-which HyperOS records as an auto-start. Boot/package receivers that only recover a feature
+to `SettingsReloadDispatcher`. At preferences init a host seeds its ledger from the daemon copy
+(`RuntimeSettingsStore.seed`): every acknowledged commit writes the owned values and
+`runtime_settings_revision` in one editor, so the daemon copy at that revision equals the module's
+scoped reply (`baselineFor` mirrors `RuntimeSettingsProtocol.encode/decode`; covered by
+`RuntimeSettingsBaselineTest`). While the ledger revision is at least the daemon revision, attach and
+boot/unlock send no request. Otherwise (no revision, invalid subset, remote channel down) the host
+requests once and retries (250/1000 ms) until the module answers. Each request can cold-start the
+module process, which HyperOS records as an auto-start. The listener-driven `resync()` path always
+requests. Boot/package receivers that only recover a feature
 (`SystemHelperStateReceiver`, `WirelessAdbStateReceiver`) stay manifest-enabled but are
 switched off through `WakeReceiverGate` while their feature is unused. Legacy saved scopes cannot invent defaults for newly migrated
 features. Bulk reset/restore uses the same acknowledgement and rollback path.

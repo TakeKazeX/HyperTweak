@@ -14,7 +14,9 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 /** Process-owned settings transport, independent of native-rule publication and feature hooks. */
 internal class RuntimeSettingsReceiver(
     private val changed: (Set<String>, Set<String>) -> Unit,
-    private val upstreamPackageChanged: ((Context) -> Unit)? = null
+    private val upstreamPackageChanged: ((Context) -> Unit)? = null,
+    /** True when this process already holds the committed baseline; no request is then needed. */
+    private val baselineCurrent: () -> Boolean = { false },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var context: Context? = null
@@ -38,7 +40,7 @@ internal class RuntimeSettingsReceiver(
             if (retired) return
             if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_USER_UNLOCKED) {
                 refreshUpstream(context)
-                request(context)
+                if (!isBaselineCurrent()) request(context)
                 return
             }
             if (intent.action != RuntimeSettingsProtocol.CHANGED ||
@@ -75,14 +77,23 @@ internal class RuntimeSettingsReceiver(
                 }, Context.RECEIVER_EXPORTED)
                 context = application
                 attachPackageReceiver(application)
-                answered = false
-                request(application)
-                listOf(250L, 1000L).forEach { delay ->
-                    main.postDelayed({ if (!retired && !answered) request(application) }, delay)
+                // A cold host start already seeded the committed baseline from the daemon copy;
+                // requesting it again only woke or spawned the module process per host start.
+                answered = isBaselineCurrent()
+                if (answered) {
+                    DebugLog.d("RuntimeSettings", "baseline current; snapshot request skipped")
+                } else {
+                    request(application)
+                    listOf(250L, 1000L).forEach { delay ->
+                        main.postDelayed({ if (!retired && !answered) request(application) }, delay)
+                    }
                 }
             }.onFailure { DebugLog.w("RuntimeSettings", "receiver registration failed", it) }
         }
     }
+    private fun isBaselineCurrent(): Boolean = runCatching(baselineCurrent).onFailure {
+        DebugLog.w("RuntimeSettings", "baseline check failed; requesting snapshot", it)
+    }.getOrDefault(false)
     private fun refreshUpstream(host: Context) {
         if (retired) return
         runCatching { upstreamPackageChanged?.invoke(host) }

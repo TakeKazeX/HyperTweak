@@ -27,8 +27,6 @@ class HyperTweakApp : Application() {
         com.takekazex.hypertweak.app.PreferencesAppSettings.bind(this)
         DebugLog.ensureSession()
 
-        deleteRetiredNativeRuleFile()
-
         // The boot receiver normally re-applies this after OTA; opening the app is a second
         // recovery point if the OEM blocked the boot broadcast.
         val systemHelperManaged = runCatching {
@@ -43,6 +41,8 @@ class HyperTweakApp : Application() {
         Thread({
             com.takekazex.hypertweak.app.SystemHelperStateReceiver.syncWakeReceiver(this)
             com.takekazex.hypertweak.util.platform.AdbTcpPort.syncWakeReceiver(this)
+            // getExternalMediaDirs() is a StorageManager IPC; keep it off the main thread.
+            runCatching { deleteRetiredNativeRuleFile() }.onFailure { DebugLog.w("App", "retired native rule cleanup failed", it) }
             // Packed share bundles are large; drop any the last share left behind.
             ApkShareProvider.pruneBundles(this)
         }, "HyperTweak-WakeReceivers").start()
