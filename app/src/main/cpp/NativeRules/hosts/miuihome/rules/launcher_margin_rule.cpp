@@ -125,11 +125,12 @@ bool Install(void* handle) {
 }  // namespace
 
 void SetLauncherMargins(int top, int bottom) {
-    __atomic_store_n(&g_requested[0], top, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_requested[1], bottom, __ATOMIC_RELEASE);
-    __atomic_add_fetch(&g_generation, 1u, __ATOMIC_ACQ_REL);
-    // Before installation the shim is not reachable; Install publishes again.
+    const int previous_top = __atomic_exchange_n(&g_requested[0], top, __ATOMIC_ACQ_REL);
+    const int previous_bottom = __atomic_exchange_n(&g_requested[1], bottom, __ATOMIC_ACQ_REL);
+    if (previous_top == top && previous_bottom == bottom) return;
+    // Publish the offsets before telling the worker to reload the layout.
     Publish();
+    __atomic_add_fetch(&g_generation, 1u, __ATOMIC_RELEASE);
 }
 
 bool LauncherMarginNeedsPreparation(void* handle) {

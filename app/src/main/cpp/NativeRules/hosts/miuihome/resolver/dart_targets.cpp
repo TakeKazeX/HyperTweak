@@ -606,7 +606,31 @@ constexpr SiteSpec kFolderColumnsSites[] = {
      FindFolderOpen, true, {kFolderOpenEntry, kFolderOpenMask, sizeof(kFolderOpenEntry)}, 0u},
 };
 
+#include "bottom_corner_target.inc"
+
+const SiteSpec kBottomCornerSites[] = {
+    {"admit", {}, FindCornerAdmission, true,
+     {reinterpret_cast<const uint8_t*>(kCornerAdmissionWords),
+      reinterpret_cast<const uint8_t*>(kCornerAdmissionMask), sizeof(kCornerAdmissionWords)}, 0u},
+    {"dispatch", {}, FindCornerDispatch, true,
+     {reinterpret_cast<const uint8_t*>(kCornerSerializeWords), nullptr, sizeof(kCornerSerializeWords)}, 0u},
+};
+
 }  // namespace
+
+const TargetSpec kBottomCornerTarget = {"bottom_corner_actions", "libapp.so", kBottomCornerSites, 2u};
+
+bool ReadBottomCornerLayout(const Image& image, uintptr_t admit, uintptr_t dispatch, BottomCornerLayout* out) {
+    if (out == nullptr || admit < 0x120u) return false;
+    for (uintptr_t pc = admit - 0x120u; pc < admit; pc += 4u) {
+        BottomCornerLayout layout{};
+        if (!DecodeCornerAdmission(image, pc, &layout) || layout.admit != admit) continue;
+        layout.dispatch = dispatch;
+        *out = layout;
+        return true;
+    }
+    return false;
+}
 
 const TargetSpec kRecentsClearButtonTarget = {
     "recents_clear_button", "libapp.so", kClearButtonSites,
@@ -648,6 +672,7 @@ const TargetSpec* const kLauncherTargetSpecs[] = {
     &kRecentsClearButtonTarget,
     &kFolderColumnsTarget,
     &kAssistantWidgetTarget,
+    &kBottomCornerTarget,
     &kNativeDockRefreshTarget,
     &kNativeDockRouteTarget,
     &kNativeDockInteractionTarget,
@@ -667,6 +692,9 @@ const TargetSpec* const kLauncherTargetSpecs[] = {
 };
 
 }  // namespace
+
+static_assert(sizeof(kLauncherTargetSpecs) / sizeof(kLauncherTargetSpecs[0]) <= kMaxTargetFamilies,
+              "The live Dart cache must hold every launcher target family");
 
 const TargetRegistry kLauncherTargetRegistry = {
     "com.miui.home", kLauncherTargetSpecs,

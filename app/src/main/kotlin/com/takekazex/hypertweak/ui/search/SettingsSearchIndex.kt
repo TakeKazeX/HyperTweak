@@ -443,6 +443,8 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_gesture_pill, R.string.tweaks_gesture_bar_auto_hide_title, R.string.tweaks_gesture_bar_auto_hide_summary),
     SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_shortcuts, R.string.tweaks_cts_long_press_title, 0),
     SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_shortcuts, R.string.tweaks_power_button_action_title, R.string.tweaks_power_button_action_summary),
+    SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_bottom_corners, R.string.bottom_corner_left_title, 0),
+    SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_bottom_corners, R.string.bottom_corner_right_title, 0),
     SearchEntry(Route.ControlCenterIconRows, -1, R.string.icon_cc_rows_title, 0, R.string.icon_cc_rows_all, 0),
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, R.string.cc_size_section_sliders, R.string.cc_size_brightness, R.string.cc_size_brightness_summary),
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, R.string.cc_size_section_sliders, R.string.cc_size_volume, R.string.cc_size_volume_summary),

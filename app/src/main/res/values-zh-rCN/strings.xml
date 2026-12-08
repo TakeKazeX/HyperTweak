@@ -2272,4 +2272,8 @@
     <string name="desktop_widgets_section">小部件</string>
     <string name="desktop_clock_widget">隐藏状态栏时间</string>
     <string name="desktop_clock_widget_summary">桌面当前页显示小米时钟小部件时，自动隐藏状态栏时间</string>
+    <string name="navbar_section_bottom_corners">底角手势</string>
+    <string name="bottom_corner_left_title">左下角上滑</string>
+    <string name="bottom_corner_right_title">右下角上滑</string>
+    <string name="bottom_corner_action_off">关闭</string>
 </resources>

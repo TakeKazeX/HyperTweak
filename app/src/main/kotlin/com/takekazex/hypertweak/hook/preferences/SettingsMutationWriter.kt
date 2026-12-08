@@ -201,6 +201,7 @@ internal class SettingsMutationWriter(private val storage: Storage) {
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, snapshot.folderLaunchClose)
                                     putInt(PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, snapshot.dockGlass)
                                     putInt(PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, snapshot.layoutMargins)
+                                    putInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, snapshot.bottomCorners)
                                     putInt(LauncherDesktopKeys.KEY_ICON_THEME_MODE, snapshot.iconThemeMode)
                                     putInt(LauncherDesktopKeys.KEY_ICON_THEME_COLOR, snapshot.iconThemeColor)
                                     putInt(LauncherDesktopKeys.KEY_GRID, snapshot.desktopGrid)

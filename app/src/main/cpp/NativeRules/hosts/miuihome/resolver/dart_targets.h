@@ -17,6 +17,15 @@ namespace hypertweak::native::dart {
 
 extern const TargetSpec kRecentsClearButtonTarget;
 extern const TargetSpec kFolderColumnsTarget;
+struct BottomCornerLayout {
+    uintptr_t admit = 0;
+    uintptr_t dispatch = 0;
+    uintptr_t accepted = 0;
+    uint32_t down_x = 0;
+    uint32_t width = 0;
+};
+bool ReadBottomCornerLayout(const Image& image, uintptr_t admit, uintptr_t dispatch, BottomCornerLayout* out);
+extern const TargetSpec kBottomCornerTarget;
 extern const TargetSpec kAssistantWidgetTarget;
 extern const TargetSpec kNativeDockRefreshTarget;
 extern const TargetSpec kNativeDockRouteTarget;

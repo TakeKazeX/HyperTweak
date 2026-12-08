@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.hook.preferences.PowerButtonPrefs
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.hook.base.cachedDeclaredMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.content.Context
@@ -24,6 +25,11 @@ object ContextualSearchSystemHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingPowerButtonAction by hookSetting(PlatformSettingsKeys.POWER_BUTTON_ACTION_DISABLED) { PowerButtonPrefs.powerButtonAction() }
     private val settingContextualSearchLongPress by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS, false) }
+
+    private val bottomCorners by hookSetting(0) { Preferences.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0) }
+
+    private fun bottomCornerRequestsSearch(): Boolean =
+        BottomCornerActions.uses(bottomCorners, BottomCornerActions.CIRCLE_TO_SEARCH)
 
     private const val SCOPE = "ContextualSearchBridge"
     private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
@@ -69,7 +75,7 @@ object ContextualSearchSystemHooker : StaticHooker() {
      */
     private fun isContextualSearchEnabled(): Boolean =
         settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_CIRCLE_TO_SEARCH ||
-            settingContextualSearchLongPress
+            settingContextualSearchLongPress || bottomCornerRequestsSearch()
 
     /**
      * Starts Circle to Search from system_server itself (long-press power button). The bridge
@@ -97,6 +103,8 @@ object ContextualSearchSystemHooker : StaticHooker() {
             activeBridgedInvocation.remove()
         }
     }
+
+    internal fun requestFromSystemUi(): Boolean = invokeContextualSearchService()
 
     private fun invokeContextualSearchService(): Boolean {
         val serviceManager = Class.forName("android.os.ServiceManager")
@@ -292,6 +300,10 @@ object ContextualSearchSystemHooker : StaticHooker() {
         if (!isContextualSearchEnabled()) return proceed()
         val callingUid = Binder.getCallingUid()
         val callerMatches = expectedPackages.any { expected ->
+            if (bottomCornerRequestsSearch() &&
+                settingPowerButtonAction != PlatformSettingsKeys.POWER_BUTTON_ACTION_CIRCLE_TO_SEARCH &&
+                !settingContextualSearchLongPress &&
+                (expected != SYSTEM_UI_PACKAGE || chain.args.getOrNull(0) != ENTRY_POINT)) return@any false
             val expectedUid = resolveUid(expected)
             expectedUid >= 0 && callingUid == expectedUid
         }

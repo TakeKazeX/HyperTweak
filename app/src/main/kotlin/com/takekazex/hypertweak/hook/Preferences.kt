@@ -526,7 +526,7 @@ object Preferences {
 
     fun putInt(key: String, value: Int) {
         memoInvalidate(key)
-        write(localKey = key, nativeMutation = if (key == LauncherDesktopKeys.KEY_ICON_THEME_MODE || key == LauncherDesktopKeys.KEY_ICON_THEME_COLOR || key == PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS || key == LauncherDesktopKeys.KEY_ICON_SIZE_PERCENT || key == LauncherDesktopKeys.KEY_GRID || key == PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS || key == PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS) key to value else null,
+        write(localKey = key, nativeMutation = if (key == LauncherDesktopKeys.KEY_ICON_THEME_MODE || key == LauncherDesktopKeys.KEY_ICON_THEME_COLOR || key == PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS || key == LauncherDesktopKeys.KEY_ICON_SIZE_PERCENT || key == LauncherDesktopKeys.KEY_GRID || key == PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS || key == PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS || key == PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS) key to value else null,
             runtimeMutation = if (RuntimeSettingsSnapshot.owns(key)) key to value else null) { putInt(key, value) }
     }
 

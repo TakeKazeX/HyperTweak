@@ -219,6 +219,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("keep_system_sounds_in_power_save", "Boolean", false),
         DebugSetting("keep_wakeup_gestures_in_power_save", "Boolean", false),
         DebugSetting("launcher_badge_icon_color", "Boolean", false),
+        DebugSetting("launcher_bottom_corner_actions", "Int", 0),
         DebugSetting("launcher_clock_widget", "Boolean", false),
         DebugSetting("launcher_folder_launch_close", "Boolean", false),
         DebugSetting("launcher_layout_margins", "Int", com.takekazex.hypertweak.settings.contract.LauncherLayoutMargins.DEFAULT_PACKED),

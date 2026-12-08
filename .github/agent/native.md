@@ -20,7 +20,7 @@ The switches are `folder_stack_preview`, `android_widget_stack`, `hide_recents_c
 
 ### Preparation worker and caches
 
-`native_rule_runtime.cpp` saves accepted snapshots in launcher-owned device-encrypted `hypertweak-native` storage and restores them without Java initialization. One eventfd worker prepares targets; input/receiver/load boundaries consume prepared results. A thread-local internal-library-query guard and generation gate prevent LSPosed's `RTLD_NOLOAD` callback from requeueing the worker; completed generations remain idle and failures retry only on bounded external events. `dart_resolution_cache.cpp` persists successful relative offsets keyed by Dart build ID, `HYPERTWEAK_DART_CACHE_KEY` (a Gradle `ValueSource` hash of every `NativeRules/` source, so Kotlin-only commits keep the cache and any native edit invalidates it), schema and site contracts, with executable-range and exact 32-byte evidence checks before reuse. Failed results remain process-local; configuration/fork/identity changes permit fresh preparation.
+`native_rule_runtime.cpp` saves accepted snapshots in launcher-owned device-encrypted `hypertweak-native` storage and restores them without Java initialization. One eventfd worker prepares targets; input/receiver/load boundaries consume prepared results. A thread-local internal-library-query guard and generation gate prevent LSPosed's `RTLD_NOLOAD` callback from requeueing the worker; completed generations remain idle and failures retry only on bounded external events. `dart_resolution_cache.cpp` persists successful relative offsets keyed by Dart build ID, `HYPERTWEAK_DART_CACHE_KEY` (a Gradle `ValueSource` hash of every `NativeRules/` source, so Kotlin-only commits keep the cache and any native edit invalidates it), schema and site contracts, with executable-range and exact 32-byte evidence checks before reuse. The process-local cache reserves one slot for each registered family and reuses that slot when the Dart image changes. It retains live resolutions even when all features are enabled, because the installed shims can overwrite discovery evidence. Failed results remain process-local; configuration/fork/identity changes permit fresh preparation.
 
 ### Rule table
 
@@ -614,7 +614,7 @@ Coexistence: the desktop grid rule verifies the whole values body with `kGridVal
 the margin windows' original bytes through `LauncherMarginOwnedWindows` / `OwnedCodeWindow`, so
 either rule may install first. With both windows filled, every other target still resolves.
 
-Live refresh: each offset change makes the next preparation call `RequestDesktopGridReload`. The
+Live refresh: each offset change makes the next preparation call `RequestDesktopGridReload`. Other changes that replay the same offsets leave the layout generation untouched. The
 grid frame bridge dispatches `GridController.loadGridConfig(26)` once while no grid transaction
 runs (log `desktop grid layout reload dispatched`). A nonzero offset sets
 `SetDesktopGridBridgeWanted`, which installs the passive grid hooks (geometry 0) and the icon-scale
@@ -725,3 +725,33 @@ MAML transition. No logcat reader or external process is involved.
 Run widget_clock_rule_test.cpp against the verified libapp.so with the same units as
 dart_probe and run_widget_clock_abi_test.py with NDK clang. Test page switches,
 app launch/return, stack changes, removal, disable, reset and hot reload on device.
+
+### Bottom corner actions
+
+Both lower corners publish through the optional `bottom_corners` native settings field (ID 23).
+Each side uses three bits: follow system, off, default assistant, Google Lens, or Circle to Search.
+The native settings ledger and the shared runtime dispatcher deliver the same packed value to
+Launcher and SystemUI, with assistant and Lens dependencies delivered to system_server and Google.
+
+The `bottom_corner_actions` target resolves the geometry and admission branch inside the Dart
+corner recognizer, and the argument stores in the sole assistant wrapper’s Dart serializer. The geometry
+resolver decodes the unboxed down-X and width offsets. The admission shim preserves the stock
+decision for Follow System, rejects Off before claiming a regular gesture, and admits custom
+actions through the host's existing angle, distance, rotation and cancellation handling. The
+normal-assistant gate is where Xiaomi's Google-only availability reaches the recognizer. The
+special edit-mode path remains host-controlled. Both patches must be installed before either
+takes effect. Stable passive continuations avoid freeing live Dart trampolines during a settings
+change. Unknown layouts decline installation.
+
+The dispatch shim writes the side marker directly into the serialized `triggered_by` slot.
+The Dart compiler folded both arguments into constants inside the serializer. Managed calls
+retain their original addresses and the host invocation type is preserved. SystemUI accepts the marker only from
+the verified Launcher Binder operation and removes it before running host code. System_server
+keeps the selected assistant aligned while at least one binding needs it, and rolls back the
+saved values when the final binding is removed. Lens uses its existing GSA compatibility route,
+gated by a distinct corner-launch marker. Circle to Search reuses the existing SystemUI bridge.
+
+Run the Dart host probe against the actual APK snapshot, including a mutated admission and
+dispatch window. Run `run_bottom_corner_abi_test.py` with NDK clang and the native snapshot and
+runtime routing JVM tests. Device acceptance is separate for the two sides, off, a non-Google
+assistant, optional providers, and restoring stock navigation.

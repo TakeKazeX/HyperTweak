@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.nativebridge
 
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.LauncherLayoutMargins
 import com.takekazex.hypertweak.settings.contract.NativeDockGlassGeometry
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -8,6 +9,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NativeSnapshotLedgerTest {
+    @Test fun `independent bottom corner choices survive one native commit and hot reload`() {
+        val stock = NativeRuleStateSnapshot(false, 3, false, revision = 1, clockWidget = true)
+        val key = PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS
+        val left = BottomCornerActions.withAction(0, false, BottomCornerActions.DEFAULT_ASSISTANT)
+        val both = BottomCornerActions.withAction(left, true, BottomCornerActions.GOOGLE_LENS)
+        val current = NativeRuleMutation.apply(stock, key, both, 2)
+        assertEquals(BottomCornerActions.DEFAULT_ASSISTANT, BottomCornerActions.action(current.bottomCorners, false))
+        assertEquals(BottomCornerActions.GOOGLE_LENS, BottomCornerActions.action(current.bottomCorners, true))
+        for (snapshot in listOf(stock, current, NativeRuleMutation.apply(current, key, 0, 3))) {
+            val saved = NativeSnapshotLedger().apply { offer(snapshot) }.save()
+            assertEquals(snapshot, NativeSnapshotLedger().apply { restore(saved) }.latest())
+        }
+        assertNull(NativeRuleStateSnapshot.read { mapOf(key to 5) })
+        assertNull(NativeRuleStateSnapshot.read { mapOf(key to 64) })
+    }
+
     @Test fun `clock survives reload and defaults off for old generations`() {
         val old = NativeRuleStateSnapshot(false, 4, false, 10, 3, folderLaunchClose = true)
         val enabled = old.copy(clockWidget = true, revision = 11)

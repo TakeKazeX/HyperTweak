@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.hook.preferences.PowerButtonPrefs
 import com.takekazex.hypertweak.hook.base.GenerationInputs
 import com.takekazex.hypertweak.hook.base.cachedPublicMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import android.content.ComponentName
@@ -12,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
 import android.provider.Settings
+import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
@@ -49,7 +51,7 @@ import com.takekazex.hypertweak.util.ignoreFailure
  *
  * ## What this hooker does
  *
- * While the power-button action is the default assistant, it applies AOSP's own alignment — the
+ * While the power button or a custom bottom corner invokes the default assistant, it applies AOSP's own alignment — the
  * one `RoleObserver` would have applied:
  *
  * - when the role holder declares a usable `VoiceInteractionService` (its voice-interaction
@@ -463,8 +465,11 @@ object DefaultAssistantHooker : StaticHooker() {
 
     // ─── Platform access ──────────────────────────────────────────────────────
 
+    private val bottomCorners by hookSetting(0) { Preferences.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0) }
+
     private fun isDefaultAssistantAction(): Boolean =
-        settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_DEFAULT_ASSISTANT
+        settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_DEFAULT_ASSISTANT ||
+            BottomCornerActions.uses(bottomCorners, BottomCornerActions.DEFAULT_ASSISTANT)
 
     private fun currentAssistantSetting(context: Context): String? =
         runCatching { Settings.Secure.getString(context.contentResolver, SETTING_ASSISTANT) }

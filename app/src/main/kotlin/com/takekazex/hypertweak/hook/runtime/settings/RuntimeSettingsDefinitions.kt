@@ -81,7 +81,7 @@ internal object RuntimeSettingsDefinitions {
         PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS, PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT,
         PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION, PlatformSettingsKeys.KEY_RECENTS_CARD_HAPTIC, PlatformSettingsKeys.KEY_FOLDER_STACK_PREVIEW, PlatformSettingsKeys.KEY_ANDROID_WIDGET_STACK, PlatformSettingsKeys.KEY_XIAOAI_GESTURE_OPTIONS, PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK,
         PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS, PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP,
-        PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET, PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, "prefs_epoch")
+        PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_TITLE, PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR, PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET, PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE, PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS, PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, "prefs_epoch")
     private val aospUiKeys = setOf(
         PlatformSettingsKeys.KEY_AOSP_POWER_MENU, PlatformSettingsKeys.KEY_AOSP_VOLUME_PANEL,
         PlatformSettingsKeys.KEY_AOSP_VOLUME_HAPTIC_MIUI, PlatformSettingsKeys.KEY_EXTEND_UNLOCK_FIX,
@@ -155,7 +155,7 @@ internal object RuntimeSettingsDefinitions {
     }
     private val systemUi = setOf("com.android.systemui")
     val groups: Map<String, Group> = linkedMapOf(
-        RuntimeSettingsGroups.POWER_BUTTON to Group(setOf("android", "com.google.android.googlequicksearchbox"), keys = setOf(PlatformSettingsKeys.KEY_POWER_BUTTON_ACTION), strict = setOf(PlatformSettingsKeys.KEY_POWER_BUTTON_CTS)),
+        RuntimeSettingsGroups.POWER_BUTTON to Group(setOf("android", "com.google.android.googlequicksearchbox"), keys = setOf(PlatformSettingsKeys.KEY_POWER_BUTTON_ACTION, PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS), strict = setOf(PlatformSettingsKeys.KEY_POWER_BUTTON_CTS)),
         RuntimeSettingsGroups.EXPERIMENTAL_CAPABILITIES to Group(setOf("android", "com.android.settings"), strict = experimentalKeys),
         RuntimeSettingsGroups.CAMERA to Group(setOf("com.android.camera"), keys = com.takekazex.hypertweak.settings.contract.CameraSettingsKeys.keys, strict = com.takekazex.hypertweak.settings.contract.CameraSettingsKeys.booleanKeys),
         RuntimeSettingsGroups.MONET to Group(systemUi, strict = setOf(SystemUiSettingsKeys.KEY_IMMEDIATE_MONET_REFRESH)),

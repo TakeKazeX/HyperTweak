@@ -11,6 +11,7 @@
 
 #include "assistant_widget_rule.h"
 #include "badge_color_rule.h"
+#include "bottom_corner_rule.h"
 #include "clear_button_rule.h"
 #include "dart_rule_support.h"
 #include "dart_targets.h"
@@ -49,7 +50,7 @@ enum LauncherSettingId : uint16_t {
     kIconPercent = 9, kDesktopGrid = 10, kIconThemeMode = 11, /* 12 retired */
     kNativePadDock = 13, kSmallWindowMenu = 14, kShareAppMenu = 15, kWorkspaceLoop = 16,
     kRecentsHeader = 17, kBadgeColor = 18, kFolderLaunchClose = 19, kDockGlass = 20,
-    kLayoutMargins = 21, kWidgetClock = 22,
+    kLayoutMargins = 21, kWidgetClock = 22, kBottomCorners = 23,
 };
 
 constexpr bool ValidColumns(int32_t value) { return value >= 3 && value <= 5; }
@@ -115,6 +116,8 @@ constexpr NativeSettingSpec kSettings[] = {
     {kDockGlass, "dock_glass", "hypertweak_rule_dock_glass", T::kInt32, false,
      static_cast<int32_t>(kNativeDockGlassDefault), ValidGlass, I::kUseDefault,
      [](int32_t v) { (void)SetNativeDockGlassGeometry(static_cast<uint32_t>(v)); }},
+    {kBottomCorners, "bottom_corners", "hypertweak_rule_bottom_corners", T::kInt32, false, 0,
+     ValidBottomCornerActions, I::kUseDefault, SetBottomCornerActions},
     {kLayoutMargins, "layout_margins", "hypertweak_rule_layout_margins", T::kInt32, false, 0, ValidMargins, I::kUseDefault,
      ApplyLayoutMargins},
 };
@@ -208,6 +211,11 @@ constexpr NativeRuleDescriptor kRules[] = {
      MaintainFolderColumnsRuleOnActionDown, true,
      OnFolderColumnsLibraryLoaded,
      nullptr, ResetFolderColumnsStateAfterFork},
+    {"bottom_corner_actions",
+     [](void*) { return BottomCornerActionsRequested(); }, false,
+     ResolveWhenWanted<dart::kBottomCornerTarget>, true,
+     ApplyBottomCornerActions, BottomCornerActionsReason,
+     nullptr, false, nullptr, ResetBottomCornerActionsAfterFork, nullptr},
     {"assistant_android_widgets",
      [](void*) { return AssistantWidgetAllowedRequested(); }, true,
      ResolveWhenWanted<dart::kAssistantWidgetTarget>, true,
@@ -330,14 +338,14 @@ constexpr const NativeRuleDescriptor* kPrepareOrder[] = {
     Rule("widget_clock"), Rule("folder_launch_close"), Rule("launcher_margin"),
     Rule("workspace_loop"), Rule("recents_header"), Rule("badge_color"),
     Rule("recents_clear_button"), Rule("folder_columns"),
-    Rule("assistant_android_widgets"), Rule("recents_card_haptic"),
+    Rule("assistant_android_widgets"), Rule("recents_card_haptic"), Rule("bottom_corner_actions"),
     Rule("folder_stack_preview"), Rule("xiaoai_gesture_options"),
     Rule("android_widget_stack"), Rule("desktop_icon_theme"),
     Rule("desktop_icon_scale"), Rule("desktop_grid_pipeline"), Rule("native_dock"),
 };
 // Icon scale releases its frame hook before the grid and theme state it reads.
 constexpr const NativeRuleDescriptor* kResetOrder[] = {
-    Rule("native_dock"), Rule("recents_card_haptic"), Rule("folder_stack_preview"),
+    Rule("native_dock"), Rule("recents_card_haptic"), Rule("folder_stack_preview"), Rule("bottom_corner_actions"),
     Rule("android_widget_stack"), Rule("xiaoai_gesture_options"),
     Rule("workspace_loop"), Rule("recents_header"), Rule("badge_color"),
     Rule("desktop_icon_scale"), Rule("desktop_grid_pipeline"), Rule("desktop_icon_theme"),

@@ -2307,4 +2307,8 @@
     <string name="desktop_widgets_section">Widgets</string>
     <string name="desktop_clock_widget">Hide status bar clock</string>
     <string name="desktop_clock_widget_summary">Hide the time while a Xiaomi clock widget is visible on the Home screen</string>
+    <string name="navbar_section_bottom_corners">Bottom corner gestures</string>
+    <string name="bottom_corner_left_title">Swipe from the left corner</string>
+    <string name="bottom_corner_right_title">Swipe from the right corner</string>
+    <string name="bottom_corner_action_off">Off</string>
 </resources>

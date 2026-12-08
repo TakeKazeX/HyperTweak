@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.settings.contract.LauncherDesktopKeys
 import com.takekazex.hypertweak.settings.contract.LauncherLayoutMargins
 import com.takekazex.hypertweak.settings.contract.NativeDockGlassGeometry
 
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 /** A failed editor can leave a shadow map changed. Build the next transaction from the last ACK. */
@@ -37,6 +38,8 @@ internal object NativeRuleMutation {
             PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE -> base.copy(folderLaunchClose = value as Boolean, revision = revision)
             PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS -> base.copy(dockGlass = requireNotNull(NativeDockGlassGeometry.unpack(value as Int)) { "invalid Dock glass geometry" }.pack(), revision = revision)
             PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS -> base.copy(layoutMargins = requireNotNull(LauncherLayoutMargins.unpack(value as Int)) { "invalid launcher layout margins" }.pack(), revision = revision)
+            PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS -> base.copy(
+                bottomCorners = (value as Int).also { require(BottomCornerActions.valid(it)) }, revision = revision)
             else -> error("unsupported native setting")
         }
         require(LauncherDesktopKeys.validIconThemeMode(next.iconThemeMode) && LauncherDesktopKeys.validGrid(next.desktopGrid) && next.columns in 3..5 && next.revision >= 0 && LauncherDesktopKeys.validPercent(next.iconPercent))

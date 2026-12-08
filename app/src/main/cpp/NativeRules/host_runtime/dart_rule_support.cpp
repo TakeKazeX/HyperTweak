@@ -17,7 +17,6 @@ namespace {
 
 // Full scans are permitted only on the preparation worker. Input callbacks do
 // a bounded cache lookup and byte check, then wait for a later input boundary.
-constexpr size_t kMaxCacheEntries = 16u;
 constexpr size_t kImageIdentitySize = kDartIdentitySize;
 struct CacheEntry {
     uint8_t* base;
@@ -27,8 +26,7 @@ struct CacheEntry {
     uint32_t attempts;
     uint64_t retry_after;
 };
-CacheEntry g_cache[kMaxCacheEntries]{};
-size_t g_cache_next = 0u;
+CacheEntry g_cache[dart::kMaxTargetFamilies]{};
 pthread_mutex_t g_cache_lock = PTHREAD_MUTEX_INITIALIZER;
 thread_local bool g_allow_scan = false;
 uint64_t NowNs() {
@@ -62,21 +60,23 @@ void CacheStore(uint8_t* base, const dart::TargetSpec& spec,
                 const uint8_t* identity, const DartResolution& result) {
     if (identity == nullptr) return;
     pthread_mutex_lock(&g_cache_lock);
-    size_t slot = kMaxCacheEntries;
-    for (size_t i = 0u; i < kMaxCacheEntries; ++i) {
-        if (SameKey(g_cache[i], base, spec, identity)) { slot = i; break; }
+    // Each family has one slot for the current host image. Reuse its slot on
+    // remap and never evict another family: an installed shim can overwrite the
+    // evidence needed to find that family's target again.
+    CacheEntry* slot = nullptr;
+    CacheEntry* empty = nullptr;
+    for (auto& entry : g_cache) {
+        if (entry.spec == &spec) { slot = &entry; break; }
+        if (entry.spec == nullptr && empty == nullptr) empty = &entry;
     }
-    if (slot == kMaxCacheEntries) {
-        // Failed-family invalidation leaves holes. Fill those before rotating:
-        // evicting a successful family here loses its addresses after its own
-        // instructions have been patched, making a later scan reject live hooks.
-        for (size_t i = 0u; i < kMaxCacheEntries; ++i) {
-            if (g_cache[i].spec == nullptr) { slot = i; break; }
-        }
-        if (slot == kMaxCacheEntries) slot = g_cache_next++ % kMaxCacheEntries;
-        g_cache[slot] = CacheEntry{};
+    if (slot == nullptr) slot = empty;
+    if (slot == nullptr) {
+        pthread_mutex_unlock(&g_cache_lock);
+        LogWarn("Dart resolution cache has no slot for %s", spec.id);
+        return;
     }
-    auto& entry = g_cache[slot];
+    if (!SameKey(*slot, base, spec, identity)) *slot = CacheEntry{};
+    auto& entry = *slot;
     entry.base = base;
     entry.spec = &spec;
     memcpy(entry.identity, identity, kImageIdentitySize);

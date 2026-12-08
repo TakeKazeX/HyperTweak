@@ -1,6 +1,7 @@
 package com.takekazex.hypertweak.hook.runtime.settings
 
 import com.takekazex.hypertweak.hook.nativebridge.NativeRuleStateSnapshot
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsGroups
@@ -33,6 +34,8 @@ internal data class RuntimeSettingsSnapshot(val revision: Long, val values: Map<
                 com.takekazex.hypertweak.settings.contract.ScreenshotSettingsSnapshot.read(revision, values) == null) return null
             if (RuntimeSettingsGroups.NATIVE in groups && NativeRuleStateSnapshot.read { values } == null) return null
             if (RuntimeSettingsGroups.BACK in groups && BackGestureSettingsSnapshot.read(values) == null) return null
+            val bottomCorners = values[PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS]
+            if (bottomCorners != null && (bottomCorners !is Int || !BottomCornerActions.valid(bottomCorners))) return null
             val powerAction = values[PlatformSettingsKeys.KEY_POWER_BUTTON_ACTION]
             if (powerAction != null && (powerAction !is Int || powerAction !in 0..3)) return null
             val wifiEntryPos = values[PlatformSettingsKeys.KEY_WIFI_SAVED_NETWORKS_ENTRY_POSITION]

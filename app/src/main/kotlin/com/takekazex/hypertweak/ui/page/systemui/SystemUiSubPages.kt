@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.AppVolumePercentColor
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.settings.contract.TileStateMessageDuration
@@ -374,6 +375,10 @@ fun SystemUiNavigationBarPage(onBack: () -> Unit) {
     val appSettings = LocalAppSettings.current
     val resources = LocalResources.current
     val upstreamBackGesture = com.takekazex.hypertweak.ui.effect.rememberUpstreamBackGestureInstalled()
+    val settingsStore = LocalAppSettingsStore.current
+    var bottomCorners by rememberStoredSetting(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, settingsStore::putInt) {
+        settingsStore.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0)
+    }
     val powerButtonActionOptions = remember {
         listOf(
             PlatformSettingsKeys.POWER_BUTTON_ACTION_DISABLED to resources.getString(R.string.tweaks_power_button_action_follow_system),
@@ -458,6 +463,30 @@ fun SystemUiNavigationBarPage(onBack: () -> Unit) {
                     }
                 },
             )
+        }
+        if (PlatformLevel.isOs4) {
+            AppSection(title = stringResource(R.string.navbar_section_bottom_corners)) {
+                MissingScopeCard("com.miui.home", "com.android.systemui", "system")
+                val options = listOf(
+                    stringResource(R.string.tweaks_power_button_action_follow_system),
+                    stringResource(R.string.bottom_corner_action_off),
+                    stringResource(R.string.tweaks_action_default_assistant),
+                    stringResource(R.string.tweaks_action_google_lens),
+                    stringResource(R.string.tweaks_action_circle_to_search),
+                )
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.bottom_corner_left_title),
+                    items = options,
+                    selectedIndex = BottomCornerActions.action(bottomCorners, false).coerceIn(options.indices),
+                    onSelectedIndexChange = { bottomCorners = BottomCornerActions.withAction(bottomCorners, false, it) },
+                )
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.bottom_corner_right_title),
+                    items = options,
+                    selectedIndex = BottomCornerActions.action(bottomCorners, true).coerceIn(options.indices),
+                    onSelectedIndexChange = { bottomCorners = BottomCornerActions.withAction(bottomCorners, true, it) },
+                )
+            }
         }
     }
 }

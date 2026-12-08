@@ -127,6 +127,9 @@ struct TargetResult {
 // Runs the tiered finder for every site of `spec` against `image`.
 TargetResult ResolveTarget(const Image& image, const TargetSpec& spec);
 
+// The runtime keeps one entry per registered family while its Dart image lives.
+constexpr size_t kMaxTargetFamilies = 32u;
+
 // The features one host app registers. The device payload and the host probe
 // iterate the same registry, so an offline verdict matches the device's.
 struct TargetRegistry {

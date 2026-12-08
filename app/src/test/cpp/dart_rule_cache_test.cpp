@@ -339,5 +339,37 @@ int main(int argc, char** argv) {
     assert(ResolveDartSites(reinterpret_cast<void*>(1), dart::kRecentsClearButtonTarget, &clear_after));
     assert(clear_after.Find("insert_overlay") == clear_target);
     assert(*reinterpret_cast<const uint8_t*>(clear_target) == 0xa5);
-    puts("PASS: cache identity/corruption/bounds/relocation, readiness, input deferral, idempotent apply, remap repair, and foreign-hook preservation");
+    // All launcher families can be requested together. Keep the addresses of
+    // a hooked frame boundary and grid pipeline even when other options change.
+    std::ifstream clean(argv[1], std::ios::binary);
+    snapshot.assign(std::istreambuf_iterator<char>(clean), {});
+    identity[19] ^= 1u;
+    records.clear();
+    std::vector<const dart::TargetSpec*> resolved_specs;
+    for (size_t i = 0; i < dart::kLauncherTargetRegistry.count; ++i) {
+        const auto* target = dart::kLauncherTargetRegistry.specs[i];
+        if (PrepareDartRuleTarget(reinterpret_cast<void*>(1), *target)) resolved_specs.push_back(target);
+    }
+    assert(resolved_specs.size() > 16u);
+    for (const auto* target : resolved_specs) {
+        DartResolution cached{};
+        assert(ResolveDartSites(reinterpret_cast<void*>(1), *target, &cached));
+        assert(cached.base == snapshot.data());
+    }
+    DartResolution icons{}, grid_pipeline{};
+    assert(ResolveDartSites(reinterpret_cast<void*>(1), dart::kIconScaleTarget, &icons));
+    assert(ResolveDartSites(reinterpret_cast<void*>(1), dart::kDesktopGridTarget, &grid_pipeline));
+    auto* frame = reinterpret_cast<void*>(icons.Find("frame"));
+    auto* variable = reinterpret_cast<void*>(grid_pipeline.Find("variable"));
+    memset(frame, 0xa5, 16u);
+    memset(variable, 0xa5, 16u);
+    InvalidateFailedDartRuleTargets();
+    for (size_t i = 0; i < dart::kLauncherTargetRegistry.count; ++i) {
+        (void)PrepareDartRuleTarget(reinterpret_cast<void*>(1), *dart::kLauncherTargetRegistry.specs[i]);
+    }
+    assert(ResolveDartSites(reinterpret_cast<void*>(1), dart::kIconScaleTarget, &icons));
+    assert(ResolveDartSites(reinterpret_cast<void*>(1), dart::kDesktopGridTarget, &grid_pipeline));
+    assert(reinterpret_cast<void*>(icons.Find("frame")) == frame);
+    assert(reinterpret_cast<void*>(grid_pipeline.Find("variable")) == variable);
+    puts("PASS: cache identity, remap, foreign hooks, and all launcher families with active frame and grid patches");
 }

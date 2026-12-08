@@ -40,6 +40,9 @@ import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMon
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationWhitelistBypassHooker
 import com.takekazex.hypertweak.hook.rules.systemui.ProxyLaunchHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationIconLevelHooker
+import com.takekazex.hypertweak.hook.rules.googleapp.GoogleLensLauncher
+import com.takekazex.hypertweak.hook.rules.system.ContextualSearchSystemHooker
+import com.takekazex.hypertweak.hook.rules.systemui.BottomCornerActionHooker
 import com.takekazex.hypertweak.hook.rules.systemui.SystemUIPluginHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.SystemUiBubbleNotificationWhitelistHooker
 import com.takekazex.hypertweak.hook.rules.systemui.SystemUiScreenshotSoundHooker
@@ -96,6 +99,12 @@ internal object SystemUiHookPlan {
                 // always scoped, so the battery receiver lives here rather than in the app.
                 hook { BatteryAutoPowerSaveHooker }
                 hook { SystemUIPluginHooker }
+                hook {
+                    BottomCornerActionHooker(
+                        launchLens = { GoogleLensLauncher.launch(it, fromBottomCorner = true) },
+                        requestContextualSearch = ContextualSearchSystemHooker::requestFromSystemUi,
+                    )
+                }
                 hook { AospSystemUiPluginBlockHooker }
                 hook { AospVolumeHapticHooker }
                 hook { AospBackSystemUiHooker }

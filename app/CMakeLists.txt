@@ -87,6 +87,8 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/launcher_process_identity.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/dart_mapped_image.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/assistant_widget_rule.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/bottom_corner_rule.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/bottom_corner_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/assistant_widget_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/desktop_grid_rule.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/rules/desktop_grid_hook.S"

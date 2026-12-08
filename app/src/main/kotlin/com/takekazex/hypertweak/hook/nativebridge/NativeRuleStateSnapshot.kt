@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.settings.contract.LauncherDesktopKeys
 import com.takekazex.hypertweak.settings.contract.LauncherLayoutMargins
 import com.takekazex.hypertweak.settings.contract.NativeDockGlassGeometry
 
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
 internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: Int, val contextualSearch: Boolean,
@@ -12,7 +13,8 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
     val smallWindowMenu: Boolean = false, val shareAppMenu: Boolean = false, val workspaceLoop: Boolean = false,
     val recentsHeaderCenter: Boolean = false, val recentsHeaderHideIcon: Boolean = false, val recentsHeaderHideTitle: Boolean = false,
     val badgeColor: Boolean = false, val folderLaunchClose: Boolean = false,
-    val layoutMargins: Int = LauncherLayoutMargins.DEFAULT_PACKED, val clockWidget: Boolean = false) {
+    val layoutMargins: Int = LauncherLayoutMargins.DEFAULT_PACKED, val clockWidget: Boolean = false,
+    val bottomCorners: Int = 0) {
     /** Native recents header mode: bit 0 center, bit 1 hide icon, bit 2 hide title. */
     val recentsHeaderMode: Int get() = (if (recentsHeaderCenter) 1 else 0) or (if (recentsHeaderHideIcon) 2 else 0) or (if (recentsHeaderHideTitle) 4 else 0)
     fun settingsValues(): Map<String, Any> = mapOf(
@@ -39,6 +41,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
         PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET to clockWidget,
         PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE to folderLaunchClose,
         PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS to layoutMargins,
+        PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS to bottomCorners,
         PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION to revision, "prefs_epoch" to epoch)
     companion object {
         val REPLAY_DELAYS_MS = longArrayOf(0, 250, 1_000, 3_000, 10_000)
@@ -77,6 +80,8 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
                 (headerHideTitle != null && headerHideTitle !is Boolean)) return null
             val badgeColor = values[PlatformSettingsKeys.KEY_LAUNCHER_BADGE_ICON_COLOR]
             if (badgeColor != null && badgeColor !is Boolean) return null
+            val bottomCorners = values[PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS] ?: 0
+            if (bottomCorners !is Int || !BottomCornerActions.valid(bottomCorners)) return null
             val clockWidget = values[PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET]
             if (clockWidget != null && clockWidget !is Boolean) return null
             val folderLaunchClose = values[PlatformSettingsKeys.KEY_LAUNCHER_FOLDER_LAUNCH_CLOSE]
@@ -102,7 +107,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
                 resolvedRevision, resolvedEpoch, widgets ?: false, haptic ?: false, stack ?: false, widgetStack ?: false, xiaoaiOptions ?: false, resolvedPercent, grid ?: 0, themeMode ?: 0, themeColor ?: LauncherDesktopKeys.DEFAULT_ICON_COLOR, nativePadDock ?: false,
                 resolvedDockGlass, smallWindowMenu ?: false, shareAppMenu ?: false, workspaceLoop ?: false,
                 headerCenter ?: false, headerHideIcon ?: false, headerHideTitle ?: false, badgeColor ?: false, folderLaunchClose ?: false,
-                resolvedMargins, clockWidget ?: false)
+                resolvedMargins, clockWidget ?: false, bottomCorners)
         }.getOrNull()
     }
 }

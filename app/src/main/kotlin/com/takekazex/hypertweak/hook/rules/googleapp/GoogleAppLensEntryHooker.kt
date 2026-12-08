@@ -2,7 +2,9 @@ package com.takekazex.hypertweak.hook.rules.googleapp
 
 import com.takekazex.hypertweak.hook.preferences.PowerButtonPrefs
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
+import com.takekazex.hypertweak.hook.Preferences
 
 import android.app.Activity
 import com.takekazex.hypertweak.BuildConfig
@@ -69,8 +71,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 object GoogleAppLensEntryHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingPowerButtonAction by hookSetting(PlatformSettingsKeys.POWER_BUTTON_ACTION_DISABLED) { PowerButtonPrefs.powerButtonAction() }
+    private val bottomCorners by hookSetting(0) { Preferences.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0) }
+
     /** Read by [GoogleAppRuntime] to decide whether the coordinator installs at all. */
-    internal val wanted: Boolean get() = settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_GOOGLE_LENS
+    internal val wanted: Boolean get() = lensActionSelected()
 
     private const val TAG = "GoogleLensEntry"
 
@@ -191,29 +195,26 @@ object GoogleAppLensEntryHooker : StaticHooker() {
     /**
      * The caller package to report, or null to leave the framework's own answer alone.
      *
-     * Two conditions keep this narrow. The launch must carry [GoogleLensLauncher.EXTRA_POWER_LAUNCH],
+     * Two conditions keep this narrow. The launch must carry the marker for the power key or bottom corner,
      * which is how this action's own start is recognised: the framework reports
      * `Activity#getLaunchedFromUid()` as `-1` and the calling package as null for **any** start
      * without a source activity, so the caller's identity is simply not available here (measured on
-     * device with an `am start` of the same intent). And the power-button preference must currently
-     * be Google Lens, so another binding leaves Google's behaviour untouched.
+     * device with an `am start` of the same intent). The matching shortcut must still be assigned to Lens.
      *
      * The extra is a marker, not a secret: an app that forges it while this action is bound gets
-     * the same Lens launch the user's own long press gets. That is the documented cost of having no
-     * framework identity to rely on; it is not a privilege escalation, and it disappears as soon as
-     * the power button is bound to something else.
+     * the same Lens launch as the matching shortcut. The substitution ends when the shortcut is reassigned.
      */
     private fun suppliedCaller(activity: Any?, accessor: String): String? {
         if (activity !is Activity) return null
         if (activity.javaClass.name != LENS_EXPORTED_ACTIVITY) return null
-        if (!lensActionSelected()) return null
-        if (activity.intent?.getBooleanExtra(GoogleLensLauncher.EXTRA_POWER_LAUNCH, false) != true) {
-            return null
-        }
+        val intent = activity.intent ?: return null
+        val powerLaunch = powerLensSelected() && intent.getBooleanExtra(GoogleLensLauncher.EXTRA_POWER_LAUNCH, false)
+        val cornerLaunch = cornerLensSelected() && intent.getBooleanExtra(GoogleLensLauncher.EXTRA_BOTTOM_CORNER_LAUNCH, false)
+        if (!powerLaunch && !cornerLaunch) return null
         if (callerLogged.compareAndSet(false, true)) {
             DebugLog.i(
                 TAG,
-                "supplying the power-button caller through Activity#$accessor " +
+                "supplying the Lens caller through Activity#$accessor " +
                     "(launchedFromUid=${activity.launchedFromUid})"
             )
         }
@@ -246,7 +247,7 @@ object GoogleAppLensEntryHooker : StaticHooker() {
                 if (caller != CALLER_PACKAGE) return@after
                 if (param.result != RESULT_NOT_ALLOWLISTED) return@after
                 if (!lensActionSelected()) return@after
-                DebugLog.i(TAG, "power-button Lens caller=$caller passed the partner allowlist gate")
+                DebugLog.i(TAG, "shortcut Lens caller=$caller passed the partner allowlist gate")
                 param.result = RESULT_READY
             }
         }
@@ -282,8 +283,13 @@ object GoogleAppLensEntryHooker : StaticHooker() {
         return candidates[0]
     }
 
-    private fun lensActionSelected(): Boolean =
+    private fun lensActionSelected(): Boolean = powerLensSelected() || cornerLensSelected()
+
+    private fun powerLensSelected(): Boolean =
         settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_GOOGLE_LENS
+
+    private fun cornerLensSelected(): Boolean =
+        BottomCornerActions.uses(bottomCorners, BottomCornerActions.GOOGLE_LENS)
 
     private fun classFor(dexName: String): Class<*>? = runCatching {
         Class.forName(

@@ -179,6 +179,7 @@ internal class NativeRuleStatePublisher {
                 .putExtra("hypertweak_rule_clock_widget", snapshot.clockWidget)
                 .putExtra("hypertweak_rule_folder_launch_close", snapshot.folderLaunchClose)
                 .putExtra("hypertweak_rule_layout_margins", snapshot.layoutMargins)
+                .putExtra("hypertweak_rule_bottom_corners", snapshot.bottomCorners)
                 .putExtra("hypertweak_grid_nonce", gridNonce)
                 .putExtra("hypertweak_rule_icon_percent", snapshot.iconPercent)
                 .putExtra("sender_uid", Process.myUid())

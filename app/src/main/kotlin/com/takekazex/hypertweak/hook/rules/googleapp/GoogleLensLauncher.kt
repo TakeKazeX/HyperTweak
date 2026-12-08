@@ -53,6 +53,7 @@ object GoogleLensLauncher {
      * launch cannot be recognised from the framework. [GoogleAppLensEntryHooker] uses this extra,
      * together with the power-button preference, to leave every other caller's Lens launch alone.
      */
+    internal const val EXTRA_BOTTOM_CORNER_LAUNCH = "com.takekazex.hypertweak.extra.BOTTOM_CORNER_LENS_LAUNCH"
     internal const val EXTRA_POWER_LAUNCH = "com.takekazex.hypertweak.extra.POWER_LENS_LAUNCH"
 
     /** The Google App; the only package these Lens entry points exist in. */
@@ -68,8 +69,10 @@ object GoogleLensLauncher {
      *   the caller must leave the platform's own power action in place rather than swallow the
      *   press.
      */
-    fun launch(context: Context): Boolean {
+    fun launch(context: Context, fromBottomCorner: Boolean = false): Boolean {
+        val marker = if (fromBottomCorner) EXTRA_BOTTOM_CORNER_LAUNCH else EXTRA_POWER_LAUNCH
         for ((route, intent) in routeIntents()) {
+            intent.putExtra(marker, true)
             if (startActivity(context, intent)) {
                 DebugLog.i(SCOPE, "opened Google Lens through $route")
                 return true
@@ -93,7 +96,7 @@ object GoogleLensLauncher {
                 )
             )
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    ).map { (route, intent) -> route to intent.putExtra(EXTRA_POWER_LAUNCH, true) }
+    )
 
     /** An `ACTION_VIEW` addressed to the Google App alone, as a fresh task. */
     private fun viewIntent(uri: Uri): Intent = Intent(Intent.ACTION_VIEW)

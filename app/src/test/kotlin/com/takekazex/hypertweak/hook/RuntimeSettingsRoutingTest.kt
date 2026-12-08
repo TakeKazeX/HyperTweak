@@ -20,6 +20,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RuntimeSettingsRoutingTest {
+    @Test fun bottomCornerActionsReachNativePublisherAssistantAndLensHosts() {
+        val key = PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS
+        val values = mapOf(key to (2 or (3 shl 3)))
+        for (process in listOf("system_server", "com.android.systemui", "com.miui.home", "com.google.android.googlequicksearchbox")) {
+            val target = Groups.target(process)
+            val groups = Groups.forTarget(target)
+            assertEquals(values, Groups.subset(target, values))
+            assertEquals(values, RuntimeSettingsSnapshot.read(1, values, groups)?.values)
+            assertNull(RuntimeSettingsSnapshot.read(1, mapOf(key to 7), groups))
+        }
+    }
+
     @Test fun volumeSwitchCountAndScopeReachBothOwnersAcrossDisableAndReset() {
         val enabled = PlatformSettingsKeys.KEY_VOLUME_KEY_STEP_ENABLED
         val values = mapOf<String, Any>(enabled to false,
