@@ -5,6 +5,7 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 /** Stable group IDs and queries over the single ownership registry. */
 internal object RuntimeSettingsGroups {
     const val POWER_BUTTON = "system.power_button"
+    const val BOTTOM_CORNERS = "systemui.bottom_corners"
     const val EXPERIMENTAL_CAPABILITIES = "system.experimental_capabilities"
     const val CAMERA = "camera.configuration"
     const val PHONE_NETWORK_TYPE = "phone.network_type"

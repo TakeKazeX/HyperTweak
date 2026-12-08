@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.hook.preferences.PowerButtonPrefs
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.hook.base.cachedDeclaredMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.settings.contract.BottomCornerAction
 import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -27,9 +28,11 @@ object ContextualSearchSystemHooker : StaticHooker() {
     private val settingContextualSearchLongPress by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS, false) }
 
     private val bottomCorners by hookSetting(0) { Preferences.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0) }
+    private val bottomCornerLeft by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION, "") }
+    private val bottomCornerRight by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION, "") }
 
     private fun bottomCornerRequestsSearch(): Boolean =
-        BottomCornerActions.uses(bottomCorners, BottomCornerActions.CIRCLE_TO_SEARCH)
+        BottomCornerActions.uses(bottomCorners, bottomCornerLeft, bottomCornerRight, BottomCornerAction.CircleToSearch)
 
     private const val SCOPE = "ContextualSearchBridge"
     private const val SYSTEM_UI_PACKAGE = "com.android.systemui"

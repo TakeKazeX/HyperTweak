@@ -36,6 +36,10 @@ internal data class RuntimeSettingsSnapshot(val revision: Long, val values: Map<
             if (RuntimeSettingsGroups.BACK in groups && BackGestureSettingsSnapshot.read(values) == null) return null
             val bottomCorners = values[PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS]
             if (bottomCorners != null && (bottomCorners !is Int || !BottomCornerActions.valid(bottomCorners))) return null
+            for (key in listOf(PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION, PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION)) {
+                val spec = values[key]
+                if (spec != null && (spec !is String || !BottomCornerActions.validSpec(spec))) return null
+            }
             val powerAction = values[PlatformSettingsKeys.KEY_POWER_BUTTON_ACTION]
             if (powerAction != null && (powerAction !is Int || powerAction !in 0..3)) return null
             val wifiEntryPos = values[PlatformSettingsKeys.KEY_WIFI_SAVED_NETWORKS_ENTRY_POSITION]

@@ -728,10 +728,17 @@ app launch/return, stack changes, removal, disable, reset and hot reload on devi
 
 ### Bottom corner actions
 
-Both lower corners publish through the optional `bottom_corners` native settings field (ID 23).
-Each side uses three bits: follow system, off, default assistant, Google Lens, or Circle to Search.
-The native settings ledger and the shared runtime dispatcher deliver the same packed value to
-Launcher and SystemUI, with assistant and Lens dependencies delivered to system_server and Google.
+Both lower corners publish their launcher gate through the optional `bottom_corners` native settings
+field (ID 23), paired with per-side string specs (`bottom_corner_left_action` and
+`bottom_corner_right_action`, routed via `systemui.bottom_corners` and `system.power_button`).
+Each native three-bit slot carries follow system (0), off (1), custom/default assistant (2),
+Google Lens (3), or Circle to Search (4). Extended actions (flashlight, force stop current app,
+screenshot, switch to previous app, lock screen, expand notifications, expand Control Center, and
+`assistant:<packageName>` for any installed system assistant) reuse native slot 2 so the launcher
+ABI stays unchanged, while empty string specs fall back to the legacy 3-bit slot on upgrade.
+The native settings ledger and the shared runtime dispatcher deliver the packed gate to
+Launcher and SystemUI, with the string specs and assistant/Lens dependencies delivered to
+SystemUI, system_server and Google.
 
 The `bottom_corner_actions` target resolves the geometry and admission branch inside the Dart
 corner recognizer, and the argument stores in the sole assistant wrapper’s Dart serializer. The geometry
@@ -748,8 +755,17 @@ The Dart compiler folded both arguments into constants inside the serializer. Ma
 retain their original addresses and the host invocation type is preserved. SystemUI accepts the marker only from
 the verified Launcher Binder operation and removes it before running host code. System_server
 keeps the selected assistant aligned while at least one binding needs it, and rolls back the
-saved values when the final binding is removed. Lens uses its existing GSA compatibility route,
-gated by a distinct corner-launch marker. Circle to Search reuses the existing SystemUI bridge.
+saved values when the final binding is removed. Lens uses its existing GSA compatibility route, gated by a distinct corner-launch marker. Circle to
+Search reuses the existing SystemUI bridge. System actions execute inside SystemUI (`TOGGLE_TORCH`,
+`CAPTURE_SCREENSHOT`, `PowerManager.goToSleep`, `StatusBarManager.expandNotificationsPanel` /
+`expandSettingsPanel`, `ActivityManager.forceStopPackage`, and `startActivityFromRecents` /
+`moveTaskToFront`). Specific installed assistants launch a full voice-interaction session via
+`AssistUtils.showSessionForActiveService`; when the target differs from the active voice service,
+SystemUI temporarily switches `assistant` and `voice_interaction_service` under a bounded
+`hypertweak_temp_assist_until` lease (so `DefaultAssistantHooker` defers alignment), hooks
+`AssistManager`'s own `IVoiceInteractionSessionListener$Stub#onVoiceSessionHidden` structurally
+(avoiding a leaked Binder stub on hot reload), and restores the original settings once the session
+hides or times out.
 
 Run the Dart host probe against the actual APK snapshot, including a mutated admission and
 dispatch window. Run `run_bottom_corner_abi_test.py` with NDK clang and the native snapshot and

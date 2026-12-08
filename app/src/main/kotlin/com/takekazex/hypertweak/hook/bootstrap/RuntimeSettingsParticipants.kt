@@ -106,6 +106,8 @@ internal object RuntimeSettingsParticipants {
         registerForProcess(RuntimeSettingsGroups.APP_REFRESH_RATES) { _ -> true }
         // Both hookers gate per call; FlipHome rebuilds its list on the next allow-list load.
         registerForProcess(RuntimeSettingsGroups.FLIP_OUTER_SCREEN) { _ -> true }
+        // BottomCornerActionHooker reads its refreshed hookSetting slots on every corner gesture.
+        registerForProcess(RuntimeSettingsGroups.BOTTOM_CORNERS) { _ -> true }
         registerForProcess(RuntimeSettingsGroups.MIRROR_SEND_APP) { _ ->
             com.takekazex.hypertweak.hook.rules.mirror.MirrorAllAppsHooker.refreshSettings()
         }

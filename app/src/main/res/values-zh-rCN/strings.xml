@@ -2276,4 +2276,12 @@
     <string name="bottom_corner_left_title">左下角上滑</string>
     <string name="bottom_corner_right_title">右下角上滑</string>
     <string name="bottom_corner_action_off">关闭</string>
+    <string name="bottom_corner_action_flashlight">手电筒</string>
+    <string name="bottom_corner_action_force_stop">强制关闭当前应用</string>
+    <string name="bottom_corner_action_screenshot">截屏</string>
+    <string name="bottom_corner_action_previous_app">返回上一个应用</string>
+    <string name="bottom_corner_action_lock_screen">锁屏</string>
+    <string name="bottom_corner_action_expand_notifications">下拉通知栏</string>
+    <string name="bottom_corner_action_expand_control_center">下拉控制中心</string>
+    <string name="bottom_corner_action_assistant_format">助理 · %1$s</string>
 </resources>

@@ -1,16 +1,22 @@
 package com.takekazex.hypertweak.ui.page.systemui
 
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.AppVolumePercentColor
+import com.takekazex.hypertweak.settings.contract.BottomCornerAction
 import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
@@ -28,6 +34,8 @@ import com.takekazex.hypertweak.ui.components.slider.rememberSliderEdit
 import com.takekazex.hypertweak.ui.page.systemui.controlcenter.TileStateMessageDurationDialog
 import com.takekazex.hypertweak.util.platform.PlatformLevel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -373,11 +381,21 @@ fun SystemUiVolumePanelPage(onBack: () -> Unit) {
 @Composable
 fun SystemUiNavigationBarPage(onBack: () -> Unit) {
     val appSettings = LocalAppSettings.current
+    val context = LocalContext.current
     val resources = LocalResources.current
     val upstreamBackGesture = com.takekazex.hypertweak.ui.effect.rememberUpstreamBackGestureInstalled()
     val settingsStore = LocalAppSettingsStore.current
     var bottomCorners by rememberStoredSetting(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, settingsStore::putInt) {
         settingsStore.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0)
+    }
+    var bottomCornerLeftSpec by rememberStoredSetting(PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION, settingsStore::putString) {
+        settingsStore.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION, "")
+    }
+    var bottomCornerRightSpec by rememberStoredSetting(PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION, settingsStore::putString) {
+        settingsStore.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION, "")
+    }
+    val installedAssistants by produceState(initialValue = emptyList<Pair<String, String>>(), context) {
+        value = withContext(Dispatchers.IO) { queryInstalledAssistants(context) }
     }
     val powerButtonActionOptions = remember {
         listOf(
@@ -467,24 +485,56 @@ fun SystemUiNavigationBarPage(onBack: () -> Unit) {
         if (PlatformLevel.isOs4) {
             AppSection(title = stringResource(R.string.navbar_section_bottom_corners)) {
                 MissingScopeCard("com.miui.home", "com.android.systemui", "system")
-                val options = listOf(
-                    stringResource(R.string.tweaks_power_button_action_follow_system),
-                    stringResource(R.string.bottom_corner_action_off),
-                    stringResource(R.string.tweaks_action_default_assistant),
-                    stringResource(R.string.tweaks_action_google_lens),
-                    stringResource(R.string.tweaks_action_circle_to_search),
+                val leftResolved = BottomCornerActions.resolve(bottomCorners, bottomCornerLeftSpec, bottomCornerRightSpec, false)
+                val rightResolved = BottomCornerActions.resolve(bottomCorners, bottomCornerLeftSpec, bottomCornerRightSpec, true)
+                val assistantFormat = stringResource(R.string.bottom_corner_action_assistant_format)
+                val baseOptions = listOf<Pair<BottomCornerAction, String>>(
+                    BottomCornerAction.FollowSystem to stringResource(R.string.tweaks_power_button_action_follow_system),
+                    BottomCornerAction.Off to stringResource(R.string.bottom_corner_action_off),
+                    BottomCornerAction.DefaultAssistant to stringResource(R.string.tweaks_action_default_assistant),
+                    BottomCornerAction.GoogleLens to stringResource(R.string.tweaks_action_google_lens),
+                    BottomCornerAction.CircleToSearch to stringResource(R.string.tweaks_action_circle_to_search),
+                    BottomCornerAction.Flashlight to stringResource(R.string.bottom_corner_action_flashlight),
+                    BottomCornerAction.ForceStop to stringResource(R.string.bottom_corner_action_force_stop),
+                    BottomCornerAction.Screenshot to stringResource(R.string.bottom_corner_action_screenshot),
+                    BottomCornerAction.PreviousApp to stringResource(R.string.bottom_corner_action_previous_app),
+                    BottomCornerAction.LockScreen to stringResource(R.string.bottom_corner_action_lock_screen),
+                    BottomCornerAction.ExpandNotifications to stringResource(R.string.bottom_corner_action_expand_notifications),
+                    BottomCornerAction.ExpandControlCenter to stringResource(R.string.bottom_corner_action_expand_control_center),
                 )
+                val assistantOptions = installedAssistants.map { (pkg, label) ->
+                    BottomCornerAction.Assistant(pkg) to String.format(assistantFormat, label)
+                }
+                val optionEntries = buildList {
+                    addAll(baseOptions)
+                    addAll(assistantOptions)
+                    val knownPackages = installedAssistants.mapTo(HashSet()) { it.first }
+                    for (resolved in listOf(leftResolved, rightResolved)) {
+                        if (resolved is BottomCornerAction.Assistant && knownPackages.add(resolved.packageName)) {
+                            add(resolved to String.format(assistantFormat, resolved.packageName))
+                        }
+                    }
+                }
+                val optionLabels = optionEntries.map { it.second }
                 OverlayDropdownPreference(
                     title = stringResource(R.string.bottom_corner_left_title),
-                    items = options,
-                    selectedIndex = BottomCornerActions.action(bottomCorners, false).coerceIn(options.indices),
-                    onSelectedIndexChange = { bottomCorners = BottomCornerActions.withAction(bottomCorners, false, it) },
+                    items = optionLabels,
+                    selectedIndex = optionEntries.indexOfFirst { it.first == leftResolved }.coerceAtLeast(0),
+                    onSelectedIndexChange = { index ->
+                        val chosen = optionEntries.getOrNull(index)?.first ?: return@OverlayDropdownPreference
+                        bottomCornerLeftSpec = chosen.spec
+                        bottomCorners = BottomCornerActions.withAction(bottomCorners, false, chosen.nativeSlot)
+                    },
                 )
                 OverlayDropdownPreference(
                     title = stringResource(R.string.bottom_corner_right_title),
-                    items = options,
-                    selectedIndex = BottomCornerActions.action(bottomCorners, true).coerceIn(options.indices),
-                    onSelectedIndexChange = { bottomCorners = BottomCornerActions.withAction(bottomCorners, true, it) },
+                    items = optionLabels,
+                    selectedIndex = optionEntries.indexOfFirst { it.first == rightResolved }.coerceAtLeast(0),
+                    onSelectedIndexChange = { index ->
+                        val chosen = optionEntries.getOrNull(index)?.first ?: return@OverlayDropdownPreference
+                        bottomCornerRightSpec = chosen.spec
+                        bottomCorners = BottomCornerActions.withAction(bottomCorners, true, chosen.nativeSlot)
+                    },
                 )
             }
         }
@@ -495,3 +545,31 @@ private val sliderDisplayModeLabels = listOf(
     R.string.slider_percentage_off, R.string.slider_percentage_cc_only,
     R.string.slider_percentage_popup_only, R.string.slider_percentage_both,
 )
+
+private fun queryInstalledAssistants(context: Context): List<Pair<String, String>> {
+    val pm = context.packageManager
+    val packages = LinkedHashSet<String>()
+    runCatching {
+        pm.queryIntentServices(
+            Intent("android.service.voice.VoiceInteractionService"),
+            PackageManager.GET_META_DATA,
+        )
+    }.getOrDefault(emptyList()).forEach { info ->
+        info.serviceInfo?.packageName?.takeIf { it.isNotEmpty() }?.let { packages += it }
+    }
+    runCatching {
+        pm.queryIntentActivities(
+            Intent(Intent.ACTION_ASSIST),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )
+    }.getOrDefault(emptyList()).forEach { info ->
+        info.activityInfo?.packageName?.takeIf { it.isNotEmpty() }?.let { packages += it }
+    }
+    return packages.mapNotNull { pkg ->
+        runCatching {
+            val appInfo = pm.getApplicationInfo(pkg, 0)
+            val label = pm.getApplicationLabel(appInfo).toString().trim().ifEmpty { pkg }
+            pkg to label
+        }.getOrNull()
+    }.sortedBy { it.second.lowercase() }
+}

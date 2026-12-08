@@ -11,6 +11,7 @@ import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.HostContext
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
+import com.takekazex.hypertweak.settings.contract.BottomCornerAction
 import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
@@ -31,6 +32,13 @@ internal class BottomCornerActionHooker(
 
     private val launcherRequest = ThreadLocal<Boolean>()
     private val corners by hookSetting(0) { Preferences.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0) }
+    private val leftActionSpec by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION, "") }
+    private val rightActionSpec by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION, "") }
+    private val assistantLauncher = BottomCornerAssistantLauncher()
+
+    override fun onPrepareHotReload() {
+        assistantLauncher.retire()
+    }
 
     override fun onHook() {
         val launcherBinder = classLoader.loadClass("com.android.systemui.LauncherProxyService\$1")
@@ -38,8 +46,9 @@ internal class BottomCornerActionHooker(
             launcherBinder, "verifyCallerAndClearCallingIdentityPostMain",
             Runnable::class.java, String::class.java, accessible = true
         )
+        val assistManagerClass = classLoader.loadClass("com.android.systemui.assist.AssistManager")
         val start = HostAccess.requireDeclaredMethod(
-            classLoader.loadClass("com.android.systemui.assist.AssistManager"), "startAssist",
+            assistManagerClass, "startAssist",
             Context::class.java, Bundle::class.java, accessible = true
         )
         // The proxy's onTransact can inline the short helper while dispatching Binder calls.
@@ -49,6 +58,7 @@ internal class BottomCornerActionHooker(
         ))
         deoptimize(post)
         deoptimize(start)
+        hookVoiceSessionHidden(assistManagerClass)
         start.hook("bottom_corner_start_assist") {
             before { param ->
                 if (launcherRequest.get() != true) return@before
@@ -60,29 +70,40 @@ internal class BottomCornerActionHooker(
                     else -> return@before
                 }
                 // Replace internal transport metadata before passing the request to any host path.
-                param.args[1] = Bundle(extras).apply { putInt("triggered_by", STOCK_TRIGGER) }
-                val action = BottomCornerActions.action(corners, right)
-                if (action == BottomCornerActions.FOLLOW_SYSTEM) return@before
+                val cleanExtras = Bundle(extras).apply { putInt("triggered_by", STOCK_TRIGGER) }
+                param.args[1] = cleanExtras
+                val action = BottomCornerActions.resolve(corners, leftActionSpec, rightActionSpec, right)
+                if (action == BottomCornerAction.FollowSystem) return@before
                 val context = param.args.getOrNull(0) as? Context ?: return@before
-                if (action == BottomCornerActions.DEFAULT_ASSISTANT) {
+                if (action == BottomCornerAction.DefaultAssistant) {
                     DebugLog.i(TAG, "dispatch side=${if (right) "right" else "left"} action=default_assistant")
                     return@before
                 }
                 // Consume the marked request even if an optional provider is unavailable.
                 param.result = null
-                if (action == BottomCornerActions.OFF) return@before
+                if (action == BottomCornerAction.Off) return@before
                 val launched = runCatching {
                     val activity = context.getSystemService(ActivityManager::class.java)
                     val keyguard = context.getSystemService(KeyguardManager::class.java)
                     if (activity?.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE ||
                         keyguard?.isKeyguardLocked != false) return@runCatching false
                     when (action) {
-                        BottomCornerActions.GOOGLE_LENS -> launchLens(context)
-                        BottomCornerActions.CIRCLE_TO_SEARCH -> requestContextualSearch()
-                        else -> false
+                        BottomCornerAction.GoogleLens -> launchLens(context)
+                        BottomCornerAction.CircleToSearch -> requestContextualSearch()
+                        BottomCornerAction.Flashlight -> BottomCornerSystemActions.toggleFlashlight(context)
+                        BottomCornerAction.ForceStop -> BottomCornerSystemActions.forceStopCurrentApp(context)
+                        BottomCornerAction.Screenshot -> BottomCornerSystemActions.takeScreenshot(context)
+                        BottomCornerAction.PreviousApp -> BottomCornerSystemActions.switchToPreviousApp(context)
+                        BottomCornerAction.LockScreen -> BottomCornerSystemActions.lockScreen(context)
+                        BottomCornerAction.ExpandNotifications -> BottomCornerSystemActions.expandNotifications(context)
+                        BottomCornerAction.ExpandControlCenter -> BottomCornerSystemActions.expandControlCenter(context)
+                        is BottomCornerAction.Assistant -> assistantLauncher.launch(context, action.packageName, cleanExtras)
+                        BottomCornerAction.FollowSystem,
+                        BottomCornerAction.Off,
+                        BottomCornerAction.DefaultAssistant -> false
                     }
                 }.onFailure { DebugLog.w(TAG, "bottom corner action failed", it) }.getOrDefault(false)
-                DebugLog.i(TAG, "dispatch side=${if (right) "right" else "left"} action=$action requested=$launched")
+                DebugLog.i(TAG, "dispatch side=${if (right) "right" else "left"} action=${action.spec} requested=$launched")
             }
         }
         post.hook("bottom_corner_launcher_request") {
@@ -100,6 +121,32 @@ internal class BottomCornerActionHooker(
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Structurally locates AssistManager's own IVoiceInteractionSessionListener$Stub inner class
+     * so we observe session dismissal without registering a leaked Binder stub in system_server.
+     */
+    private fun hookVoiceSessionHidden(assistManagerClass: Class<*>) {
+        val listenerStub = runCatching {
+            Class.forName("com.android.internal.app.IVoiceInteractionSessionListener\$Stub", false, classLoader)
+        }.getOrNull() ?: return
+        val candidates = (1..12).mapNotNull { index ->
+            runCatching {
+                val cls = classLoader.loadClass("${assistManagerClass.name}\$$index")
+                if (listenerStub.isAssignableFrom(cls)) cls else null
+            }.getOrNull()
+        }
+        val targetClass = candidates.singleOrNull() ?: run {
+            DebugLog.w(TAG, "expected 1 AssistManager voice listener inner class, found ${candidates.size}")
+            return
+        }
+        val onHidden = runCatching {
+            HostAccess.requireDeclaredMethod(targetClass, "onVoiceSessionHidden", accessible = true)
+        }.getOrNull() ?: return
+        onHidden.hook("bottom_corner_voice_session_hidden") {
+            after { assistantLauncher.onVoiceSessionHidden() }
         }
     }
 }

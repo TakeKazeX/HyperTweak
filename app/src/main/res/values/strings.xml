@@ -2311,4 +2311,12 @@
     <string name="bottom_corner_left_title">Swipe from the left corner</string>
     <string name="bottom_corner_right_title">Swipe from the right corner</string>
     <string name="bottom_corner_action_off">Off</string>
+    <string name="bottom_corner_action_flashlight">Flashlight</string>
+    <string name="bottom_corner_action_force_stop">Force stop current app</string>
+    <string name="bottom_corner_action_screenshot">Screenshot</string>
+    <string name="bottom_corner_action_previous_app">Switch to previous app</string>
+    <string name="bottom_corner_action_lock_screen">Lock screen</string>
+    <string name="bottom_corner_action_expand_notifications">Expand notifications</string>
+    <string name="bottom_corner_action_expand_control_center">Expand Control Center</string>
+    <string name="bottom_corner_action_assistant_format">Assistant · %1$s</string>
 </resources>

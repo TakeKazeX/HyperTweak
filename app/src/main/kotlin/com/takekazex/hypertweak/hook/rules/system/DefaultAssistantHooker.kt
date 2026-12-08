@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.hook.preferences.PowerButtonPrefs
 import com.takekazex.hypertweak.hook.base.GenerationInputs
 import com.takekazex.hypertweak.hook.base.cachedPublicMethod
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.settings.contract.BottomCornerAction
 import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -155,6 +156,10 @@ object DefaultAssistantHooker : StaticHooker() {
         if (!SystemServiceReadiness.contentReady()) return false
         val context = systemContext() ?: return false
         return runCatching {
+            if (isTempAssistantLeaseActive(context)) {
+                DebugLog.d(SCOPE, "temporary bottom-corner assistant session active; deferring alignment")
+                return@runCatching true
+            }
             if (isDefaultAssistantAction()) align(context) else restore()
             true
         }.onFailure {
@@ -466,10 +471,23 @@ object DefaultAssistantHooker : StaticHooker() {
     // ─── Platform access ──────────────────────────────────────────────────────
 
     private val bottomCorners by hookSetting(0) { Preferences.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0) }
+    private val bottomCornerLeft by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION, "") }
+    private val bottomCornerRight by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION, "") }
 
     private fun isDefaultAssistantAction(): Boolean =
         settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_DEFAULT_ASSISTANT ||
-            BottomCornerActions.uses(bottomCorners, BottomCornerActions.DEFAULT_ASSISTANT)
+            BottomCornerActions.uses(bottomCorners, bottomCornerLeft, bottomCornerRight, BottomCornerAction.DefaultAssistant)
+
+    /** True while SystemUI holds a bounded lease for a temporary specific-assistant voice session. */
+    private fun isTempAssistantLeaseActive(context: Context): Boolean {
+        val raw = runCatching {
+            Settings.Secure.getString(context.contentResolver, BottomCornerActions.TEMP_ASSISTANT_LEASE_KEY)
+        }.getOrNull() ?: return false
+        val until = raw.toLongOrNull() ?: return false
+        if (until <= 0L) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        return now < until && (until - now) <= BottomCornerActions.MAX_TEMP_ASSISTANT_LEASE_MS
+    }
 
     private fun currentAssistantSetting(context: Context): String? =
         runCatching { Settings.Secure.getString(context.contentResolver, SETTING_ASSISTANT) }

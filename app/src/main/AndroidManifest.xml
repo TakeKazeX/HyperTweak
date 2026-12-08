@@ -52,6 +52,13 @@
         <intent>
             <action android:name="android.service.quicksettings.action.QS_TILE" />
         </intent>
+        <!-- Installed voice assistants selectable for bottom corner gestures. -->
+        <intent>
+            <action android:name="android.service.voice.VoiceInteractionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
         <package android:name="dev.codex.miuibackgesturehook" />
         <package android:name="com.android.systemui" />
         <!-- Read the stock MIUI glass/color tokens for the native preview surface. -->

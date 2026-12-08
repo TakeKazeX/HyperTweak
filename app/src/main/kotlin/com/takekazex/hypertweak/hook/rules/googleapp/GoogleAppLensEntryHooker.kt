@@ -2,6 +2,7 @@ package com.takekazex.hypertweak.hook.rules.googleapp
 
 import com.takekazex.hypertweak.hook.preferences.PowerButtonPrefs
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.settings.contract.BottomCornerAction
 import com.takekazex.hypertweak.settings.contract.BottomCornerActions
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.hook.Preferences
@@ -72,6 +73,8 @@ object GoogleAppLensEntryHooker : StaticHooker() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingPowerButtonAction by hookSetting(PlatformSettingsKeys.POWER_BUTTON_ACTION_DISABLED) { PowerButtonPrefs.powerButtonAction() }
     private val bottomCorners by hookSetting(0) { Preferences.getInt(PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS, 0) }
+    private val bottomCornerLeft by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION, "") }
+    private val bottomCornerRight by hookSetting("") { Preferences.getString(PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION, "") }
 
     /** Read by [GoogleAppRuntime] to decide whether the coordinator installs at all. */
     internal val wanted: Boolean get() = lensActionSelected()
@@ -100,6 +103,9 @@ object GoogleAppLensEntryHooker : StaticHooker() {
 
     /** One-shot guard: the Lens view reads the calling package dozens of times per launch. */
     private val callerLogged = generationResource(AtomicBoolean(false)) { it.set(false) }
+
+    /** Hooks are installed asynchronously by GoogleAppRuntime's shared DexKit session. */
+    override val expectsHooks = false
 
     override fun onHook() {
         // GoogleAppRuntime owns the one shared DexKit session; see GoogleAppLiveTranslateHooker.
@@ -289,7 +295,7 @@ object GoogleAppLensEntryHooker : StaticHooker() {
         settingPowerButtonAction == PlatformSettingsKeys.POWER_BUTTON_ACTION_GOOGLE_LENS
 
     private fun cornerLensSelected(): Boolean =
-        BottomCornerActions.uses(bottomCorners, BottomCornerActions.GOOGLE_LENS)
+        BottomCornerActions.uses(bottomCorners, bottomCornerLeft, bottomCornerRight, BottomCornerAction.GoogleLens)
 
     private fun classFor(dexName: String): Class<*>? = runCatching {
         Class.forName(

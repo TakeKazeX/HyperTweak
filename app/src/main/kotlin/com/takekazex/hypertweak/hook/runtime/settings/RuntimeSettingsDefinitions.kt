@@ -155,7 +155,23 @@ internal object RuntimeSettingsDefinitions {
     }
     private val systemUi = setOf("com.android.systemui")
     val groups: Map<String, Group> = linkedMapOf(
-        RuntimeSettingsGroups.POWER_BUTTON to Group(setOf("android", "com.google.android.googlequicksearchbox"), keys = setOf(PlatformSettingsKeys.KEY_POWER_BUTTON_ACTION, PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS), strict = setOf(PlatformSettingsKeys.KEY_POWER_BUTTON_CTS)),
+        RuntimeSettingsGroups.POWER_BUTTON to Group(
+            setOf("android", "com.google.android.googlequicksearchbox"),
+            keys = setOf(
+                PlatformSettingsKeys.KEY_POWER_BUTTON_ACTION,
+                PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS,
+                PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION,
+                PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION,
+            ),
+            strict = setOf(PlatformSettingsKeys.KEY_POWER_BUTTON_CTS),
+        ),
+        RuntimeSettingsGroups.BOTTOM_CORNERS to Group(
+            systemUi,
+            keys = setOf(
+                PlatformSettingsKeys.KEY_BOTTOM_CORNER_LEFT_ACTION,
+                PlatformSettingsKeys.KEY_BOTTOM_CORNER_RIGHT_ACTION,
+            ),
+        ),
         RuntimeSettingsGroups.EXPERIMENTAL_CAPABILITIES to Group(setOf("android", "com.android.settings"), strict = experimentalKeys),
         RuntimeSettingsGroups.CAMERA to Group(setOf("com.android.camera"), keys = com.takekazex.hypertweak.settings.contract.CameraSettingsKeys.keys, strict = com.takekazex.hypertweak.settings.contract.CameraSettingsKeys.booleanKeys),
         RuntimeSettingsGroups.MONET to Group(systemUi, strict = setOf(SystemUiSettingsKeys.KEY_IMMEDIATE_MONET_REFRESH)),
