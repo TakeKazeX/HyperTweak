@@ -71,6 +71,9 @@ object GoogleAppLiveTranslateHooker : StaticHooker() {
         return enabledCache
     }
 
+    /** Hooks are installed asynchronously by GoogleAppRuntime's shared DexKit session. */
+    override val expectsHooks = false
+
     override fun onHook() {
         // GoogleAppRuntime owns the one shared DexKit session. Keeping this child hooker inert
         // prevents an independent scan when the feature runtimes are attached below it.

@@ -101,6 +101,9 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
         return enabledCache
     }
 
+    /** Hooks are installed asynchronously by GoogleAppRuntime's shared DexKit session. */
+    override val expectsHooks = false
+
     override fun onHook() {
         // GoogleAppRuntime owns the one shared DexKit session. Keeping this child hooker inert
         // prevents a second scan when BaseHooker attaches the feature runtimes below it.

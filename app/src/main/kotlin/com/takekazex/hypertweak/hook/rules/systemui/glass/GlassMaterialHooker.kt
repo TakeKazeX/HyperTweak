@@ -149,6 +149,7 @@ object GlassMaterialHooker : StaticHooker() {
 
     // Re-read by an accepted settings change (refreshSettings); the hooks stay installed for the
     // process generation and read these copies on every resource/View funnel.
+    private var installed by generationState { false }
     private var enabled by generationState { false }
     private var blendAlpha by generationState { 1f }
     private var blendLightness by generationState { 1f }
@@ -187,6 +188,7 @@ object GlassMaterialHooker : StaticHooker() {
     }
 
     fun refreshSettings() = HostAccess.onMain {
+        if (!installed) return@onMain
         val wasEnabled = enabled
         val resourcesChanged = wasEnabled != settingGlassTunerEnabled ||
             blendAlpha != settingGlassTunerBlendAlpha || blendLightness != settingGlassTunerBlendLightness ||
@@ -213,6 +215,7 @@ object GlassMaterialHooker : StaticHooker() {
     }
 
     override fun onHook() {
+        installed = true
         readSettings()
         syncResourceRules()
         // Collect baselines even while disabled so the first enable updates already-created views.

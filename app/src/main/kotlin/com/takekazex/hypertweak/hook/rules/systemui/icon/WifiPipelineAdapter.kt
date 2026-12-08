@@ -169,8 +169,9 @@ object WifiPipelineAdapter : StaticHooker() {
         )
         activityRight = settingIconWifiActivityRight
         // Existing binders still collect the retained gate flows that retirement passed through.
-        // Re-arm those same gates before a new getter/bind/network event can happen.
-        HostAccess.onMain { restoreVmGates() }
+        // Re-arm those same gates before a new getter/bind/network event can happen. Skip the
+        // blocking main-thread hop on cold boot when no ViewModels exist yet.
+        if (vmStates.snapshot().isNotEmpty()) HostAccess.onMain { restoreVmGates() }
         // Every Wi-Fi option stays hooked while it is off: a settings change re-publishes the
         // module flows the binder already collects, or re-applies the layout to the bound views.
         hookActivityDirection()

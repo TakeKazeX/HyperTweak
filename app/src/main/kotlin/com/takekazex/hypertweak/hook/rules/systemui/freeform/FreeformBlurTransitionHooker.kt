@@ -138,9 +138,11 @@ object FreeformBlurTransitionHooker : StaticHooker() {
     )
 
     private val nativeCapabilities = linkedMapOf<Field, Boolean>()
+    private var installed by generationState { false }
     private val backgrounds = generationMainResource(WeakHashMap<View, Int>()) { it.clear() }
 
     fun refreshSettings() = HostAccess.onMain {
+        if (!installed) return@onMain
         enabled = settingFreeformBlurTransition
         syncFrameworkHooks()
         nativeCapabilities.forEach { (field, original) -> StaticFieldWriter.setBoolean(field, original || enabled) }
@@ -162,6 +164,7 @@ object FreeformBlurTransitionHooker : StaticHooker() {
     }
 
     override fun onHook() {
+        installed = true
         enabled = settingFreeformBlurTransition
         // Resolve original cached capabilities before installing property overrides. Direct-read
         // consumers must observe the acknowledged switch too, including a default-off startup.

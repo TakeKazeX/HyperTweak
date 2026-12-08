@@ -151,7 +151,10 @@ object ControlCenterPrivacyHooker : StaticHooker() {
         lateinit var refresh: Runnable
     }
 
+    private var installed by generationState { false }
+
     override fun onHook() {
+        installed = true
         enabled = isMainProcess && settingCcPrivacyEnabled
         retiring = false
         // Hooks stay installed while the master is off so enabling it applies live; every
@@ -276,6 +279,7 @@ object ControlCenterPrivacyHooker : StaticHooker() {
     /** Live settings: refresh cached values and restyle (or restore) living headers. */
     fun refreshSettings() {
         HostAccess.onMain {
+            if (!installed) return@onMain
             val wanted = isMainProcess && settingCcPrivacyEnabled
             if (wanted == enabled) {
                 if (wanted) {
