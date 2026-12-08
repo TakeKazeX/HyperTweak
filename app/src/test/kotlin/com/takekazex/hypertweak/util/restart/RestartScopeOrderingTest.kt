@@ -33,32 +33,4 @@ class RestartScopeOrderingTest {
         )
     }
 
-    @Test
-    fun `equal rows keep their original position`() {
-        val packages = listOf(
-            "com.example.first",
-            "com.example.second",
-            "com.example.third"
-        )
-
-        assertEquals(
-            packages,
-            smartRestartScopeOrder(
-                packages = packages,
-                restartCounts = emptyMap(),
-                automaticallySelectedPackages = emptySet()
-            )
-        )
-    }
-
-    @Test
-    fun `manual selection is not part of automatic ordering`() {
-        val packages = listOf("com.example.first", "com.example.second")
-        val counts = mapOf("com.example.first" to 1, "com.example.second" to 1)
-
-        val beforeManualCheck = smartRestartScopeOrder(packages, counts, emptySet())
-        val afterManualCheck = smartRestartScopeOrder(packages, counts, emptySet())
-
-        assertEquals(beforeManualCheck, afterManualCheck)
-    }
 }

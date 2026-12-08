@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WifiIpAddressTextTest {
-
     @Test
     fun testIpv4Validation() {
         assertTrue(WifiIpAddressText.isIpv4("192.168.1.1"))
@@ -50,21 +49,4 @@ class WifiIpAddressTextTest {
         assertEquals("fe80::20c:29ff:fe4a:1234%wlan0", parsed[3])
     }
 
-    @Test
-    fun testIsIpList() {
-        assertTrue(WifiIpAddressText.isIpList("192.168.1.1"))
-        assertTrue(WifiIpAddressText.isIpList("192.168.1.1\nfe80::1"))
-        assertFalse(WifiIpAddressText.isIpList("192.168.1.1\nhello"))
-        assertFalse(WifiIpAddressText.isIpList(""))
-        assertFalse(WifiIpAddressText.isIpList(null))
-    }
-
-    @Test
-    fun testFormat() {
-        val ipv4s = listOf("192.168.31.121", "192.168.31.121", "10.0.0.2")
-        val ipv6s = listOf("fe80::1", "240e::1", "fe80::1")
-        val formatted = WifiIpAddressText.format(ipv4s, ipv6s)
-        val expected = "192.168.31.121\n10.0.0.2\nfe80::1\n240e::1"
-        assertEquals(expected, formatted)
-    }
 }

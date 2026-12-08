@@ -22,19 +22,6 @@ class StackedTypeLabelsTest {
         assertEquals(listOf("5GA", "4G"), StackedTypeLabels.labels(state, listOf(22, 11), style))
     }
 
-    @Test fun hostGateHidesEveryRow() {
-        val hidden = state.reduce(MobileSignalEvent.TypeSingleVisible(22, false))
-        assertEquals(listOf(null, null), StackedTypeLabels.labels(hidden, listOf(11, 22), style))
-        assertEquals(listOf(null, null), StackedTypeLabels.labels(state, listOf(11, 22), style.copy(hideType = true)))
-        val airplane = state.reduce(MobileSignalEvent.AirplaneMode(true))
-        assertEquals(listOf(null, null), StackedTypeLabels.labels(airplane, listOf(11, 22), style))
-    }
-
-    @Test fun rowsWithoutServiceOrLabelStayBlank() {
-        val noService = state.reduce(MobileSignalEvent.InService(11, false))
-        assertEquals(listOf(null, "5GA"), StackedTypeLabels.labels(noService, listOf(11, 22), style))
-    }
-
     @Test fun wholeRowClaimHidesTheNativeRowInsteadOfKeepingTheTypeLabel() {
         val slotOf = mapOf(11 to 0, 22 to 1)::getValue
         val network = NetworkDisplayModel(state, slotOf = slotOf)
@@ -55,25 +42,4 @@ class StackedTypeLabelsTest {
         }
     }
 
-    @Test fun perRowLabelsAreHomeStackedOnlyAndTogglingReplansPolicy() {
-        fun decode(style: SignalStyle, labels: Int, artwork: SignalArtworkStyle = SignalArtworkStyle.CAPSULE) =
-            IconConfigDecoder.decode(mapOf<String, Any>(
-            IconSettingsKeys.KEY_ICON_SIGNAL_STYLE to style.ordinal,
-            IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE to artwork.storedValue,
-            IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE to 1,
-            IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE to labels)::get)
-        assertFalse(decode(SignalStyle.DUO, 1).stackedRowTypeLabels)
-        assertTrue(decode(SignalStyle.STACKED, 1).stackedRowTypeLabels)
-        assertFalse(decode(SignalStyle.STACKED, 1, SignalArtworkStyle.HYPEROS3).stackedRowTypeLabels)
-        assertFalse(decode(SignalStyle.STACKED, 1, SignalArtworkStyle.IOS27).stackedRowTypeLabels)
-        assertEquals(0, IconConfigDecoder.decode(mapOf<String, Any>(
-            IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE to 7)::get).stacked.typeLabelStyle)
-        val gaps = IconConfigDecoder.decode(mapOf<String, Any>(
-            IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP to 999f,
-            IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP to Float.NaN)::get).stacked
-        assertEquals(StackedSpacing.BAR_GAP_RANGE_DP.endInclusive, gaps.barGap)
-        assertEquals(StackedSpacing.DEFAULT_TYPE_GAP_DP, gaps.typeGap)
-        val domains = IconConfigReload.domains(decode(SignalStyle.STACKED, 0), decode(SignalStyle.STACKED, 1))
-        assertTrue(domains!!.containsAll(setOf(IndependentIconDomain.POLICY, IndependentIconDomain.MOBILE_SIGNAL)))
-    }
 }

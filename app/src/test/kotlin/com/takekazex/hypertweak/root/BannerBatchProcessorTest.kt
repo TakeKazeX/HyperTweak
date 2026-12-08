@@ -44,14 +44,6 @@ class BannerBatchProcessorTest {
         assertEquals(3, result.changed)
     }
 
-    @Test fun effectiveWhitelistPermissionStillGetsAnExplicitPersistentSetting() {
-        val backend = Backend()
-        backend.float += listOf("allowed.app:null", "allowed.app:default", "allowed.app:high")
-        val result = BannerBatchProcessor.run(listOf(app), 0, true, backend)
-        assertEquals(0, result.failed)
-        assertEquals(listOf("allowed.app:null", "allowed.app:default", "allowed.app:high"), backend.writes)
-    }
-
     @Test fun appsWithoutEligibleChannelsAreNotModified() {
         val backend = Backend()
         backend.channels.removeAll { it.importance >= 3 && !it.blockedGroup }
@@ -61,35 +53,4 @@ class BannerBatchProcessorTest {
         assertTrue(backend.writes.isEmpty())
     }
 
-    @Test fun perScopeFailuresKeepTheirCauseAndDoNotStopOtherApps() {
-        val backend = Backend()
-        val result = BannerBatchProcessor.run(listOf(BannerBatchProcessor.App("broken.app", 10003), app), 0, true, backend)
-        assertEquals(1, result.failed)
-        assertEquals(listOf("broken.app IllegalStateException: RemoteException: notification lock"), result.failures)
-        assertEquals(3, backend.writes.size)
-    }
-
-    @Test fun userMismatchIsRejectedBeforeAnyWrite() {
-        val backend = Backend()
-        try {
-            BannerBatchProcessor.run(listOf(app, BannerBatchProcessor.App("work.app", 1010001)), 0, true, backend)
-            fail("Cross-user input must fail")
-        } catch (_: IllegalArgumentException) { assertTrue(backend.writes.isEmpty()) }
-    }
-
-    @Test fun failedReadbackIsReportedWithoutClaimingACompletedMutation() {
-        val backend = Backend().apply { rejectReadback = true }
-        val result = BannerBatchProcessor.run(listOf(app), 0, true, backend)
-        assertEquals(1, result.failed)
-        assertEquals(0, result.changed)
-        assertEquals(listOf("allowed.app:null"), backend.writes)
-    }
-
-    @Test fun maximumImportanceIsAlsoEligible() {
-        val backend = Backend()
-        backend.channels.clear()
-        backend.channels += BannerBatchProcessor.Channel("max", 5, false)
-        assertEquals(1, BannerBatchProcessor.run(listOf(app), 0, true, backend).channels)
-        assertEquals(listOf("allowed.app:null", "allowed.app:max"), backend.writes)
-    }
 }

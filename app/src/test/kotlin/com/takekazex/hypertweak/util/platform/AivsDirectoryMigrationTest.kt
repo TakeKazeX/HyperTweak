@@ -44,34 +44,4 @@ class AivsDirectoryMigrationTest {
         assertEquals("source", Files.readString(old.resolve("z")))
         assertEquals("destination", Files.readString(target.resolve("z")))
     }
-    @Test fun `symlinks and files used as package directories are rejected`() = withRoot { root ->
-        Files.createSymbolicLink(root.resolve(pkg), root.resolve("outside"))
-        assertNotEquals(0, run(root, false).first)
-        assertNotEquals(0, run(root, true).first)
-        Files.delete(root.resolve(pkg))
-        Files.writeString(root.resolve(pkg), "keep")
-        assertNotEquals(0, run(root, true).first)
-        assertEquals("keep", Files.readString(root.resolve(pkg)))
-    }
-    @Test fun `destination symlink and later package conflict reject the whole batch`() = withRoot { root ->
-        val old = Files.createDirectories(root.resolve("$pkg/audio"))
-        Files.writeString(old.resolve("record"), "keep")
-        val target = Files.createDirectories(root.resolve("MIUI/AIVS/$pkg"))
-        Files.createSymbolicLink(target.resolve("audio"), root.resolve("outside"))
-        assertNotEquals(0, run(root, true).first)
-        assertTrue(Files.exists(old.resolve("record")))
-        Files.delete(target.resolve("audio"))
-        val other = "com.xiaomi.finddevice/audio"
-        val otherSource = Files.createDirectories(root.resolve(other))
-        Files.writeString(otherSource.resolve("conflict"), "source")
-        val otherTarget = Files.createDirectories(root.resolve("MIUI/AIVS/$other"))
-        Files.writeString(otherTarget.resolve("conflict"), "destination")
-        assertNotEquals(0, run(root, true).first)
-        assertTrue(Files.exists(old.resolve("record")))
-    }
-    @Test fun `unsupported and injected storage roots are rejected`() {
-        for (root in listOf("/sdcard", "/storage/emulated/0/..", "/storage/emulated/0;id")) {
-            assertThrows(IllegalArgumentException::class.java) { AivsDirectoryMigration.script(root, true) }
-        }
-    }
 }

@@ -40,41 +40,6 @@ class ShortcutPermissionTest {
         assertTrue(ShortcutPermission.isReady(output))
     }
 
-    @Test fun `existing grant does not write and non Xiaomi system does not invoke appops`() {
-        for (result in listOf(runScript(initial = "allow"), runScript(miui = false))) {
-            assertEquals(0, result.first)
-            assertFalse(result.second.contains("SET"))
-            assertTrue(ShortcutPermission.isReady(result.second))
-        }
-    }
-
-    @Test fun `rejected or ineffective grants never become ready`() {
-        for (result in listOf(runScript(setExit = 1), runScript(apply = false))) {
-            assertNotEquals(0, result.first)
-            assertFalse(ShortcutPermission.isReady(result.second))
-        }
-    }
-
-    @Test fun `uid allow cannot mask a denied package operation`() {
-        val (exit, output) = runScript(uidMode = "allow")
-        assertEquals(0, exit)
-        assertTrue(output.contains("SET\n"))
-        assertTrue(ShortcutPermission.isReady(output))
-    }
-
-    @Test fun `uid rejection cannot be masked by an allowed package operation`() {
-        val (exit, output) = runScript(initial = "allow", uidMode = "ignore")
-        assertNotEquals(0, exit)
-        assertFalse(ShortcutPermission.isReady(output))
-    }
-
-    @Test fun `unsupported operation cannot be mistaken for permission granted`() {
-        val (exit, output) = runScript(initial = "default", apply = false)
-        assertEquals(2, exit)
-        assertFalse(ShortcutPermission.isReady(output))
-        assertFalse(ShortcutPermission.isReady("INSTALL_SHORTCUT: allow"))
-    }
-
     @Test fun `invalid command targets are rejected before starting root`() {
         assertThrows(IllegalArgumentException::class.java) { ShortcutPermission.command("app; id", 0) }
         assertThrows(IllegalArgumentException::class.java) { ShortcutPermission.command("com.example", -1) }

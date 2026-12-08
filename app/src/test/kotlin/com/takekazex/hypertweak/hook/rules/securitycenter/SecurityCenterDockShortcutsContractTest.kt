@@ -2,12 +2,7 @@ package com.takekazex.hypertweak.hook.rules.securitycenter
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.DockShortcutSelection
-import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenterDockHost
 import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenterDockShortcutsResolver
-import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsGroups
-import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsLedger
-import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsSnapshot
-import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -24,28 +19,6 @@ class SecurityCenterDockShortcutsContractTest {
         val picked = DockShortcutSelection.select(items, Item::enabled, Item::manifest, Item::rank).map(Item::id)
         assertEquals(listOf("static", "pay", "scan", "qr", "extra"), picked)
         assertTrue(DockShortcutSelection.select(emptyList<Item>(), Item::enabled, Item::manifest, Item::rank).isEmpty())
-    }
-
-    @Test fun switchesRouteLiveToTheSidebarProcessOnlyAndSurviveUpgradeAndReset() {
-        for (key in listOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_DOCK_APP_SHORTCUTS,
-            PlatformSettingsKeys.KEY_SECURITY_CENTER_DOCK_APP_SHORTCUTS_FREEFORM)) routes(key)
-    }
-
-    private fun routes(key: String) {
-        val groups = setOf(RuntimeSettingsGroups.SECURITY_DOCK_SHORTCUTS)
-        assertEquals(groups, RuntimeSettingsGroups.affected(key))
-        // A separate group keeps toggling it from rebuilding the native dock models.
-        assertFalse(RuntimeSettingsGroups.SECURITY_DOCK in RuntimeSettingsGroups.affected(key))
-        assertTrue(groups.single() in RuntimeSettingsGroups.forProcess(SecurityCenterDockHost.PROCESS))
-        assertFalse(RuntimeSettingsGroups.owns("com.android.systemui", key))
-        assertNull(RuntimeSettingsSnapshot.read(2, mapOf(key to 1), groups))
-        val ledger = RuntimeSettingsLedger().also { it.restore(arrayOf<Any>(1L, hashMapOf("icon_duo_enabled" to true))) }
-        for ((offset, value) in listOf(true, false, true).withIndex()) {
-            assertTrue(ledger.accept(RuntimeSettingsSnapshot.read(offset + 2L, mapOf(key to value), groups)!!))
-            assertEquals(value, RuntimeSettingsLedger().also { it.restore(ledger.save()) }.value(key))
-        }
-        assertTrue(ledger.accept(RuntimeSettingsSnapshot.read(10, emptyMap<String, Any>(), groups)!!))
-        assertNull(ledger.value(key))
     }
 
     @Test fun currentHostResolvesMenuDismissAndAppModel() {

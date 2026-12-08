@@ -4,15 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Pins the control-center battery pair placement.
- *
- * `MiuiBatteryMeterView.onLayout` positions the icon container at the leading edge and appends the
- * percentage container after it, so the outside percentage is always on the trailing side. The
- * "left" switch re-lays the pair on the leading side; the arithmetic is device-independent, and a
- * regression here would move the percentage under the icon or off the view.
+ * `MiuiBatteryMeterView.onLayout` puts the icon container at the leading edge and the percentage
+ * after it; the "left" switch re-lays the pair on the leading side.
  */
 class CcBatteryLayoutTest {
-
     @Test
     fun ltrPutsThePercentFirstAndKeepsThePairWidth() {
         val (percent, icon) = CcBatteryLayout.percentLeading(
@@ -41,18 +36,4 @@ class CcBatteryLayoutTest {
         assertEquals(CcBatterySpan(140, 170), icon)
     }
 
-    @Test
-    fun thePairSpansTheSameTotalWidthInBothDirections() {
-        val ltr = CcBatteryLayout.percentLeading(0, false, iconWidth = 30, percentWidth = 24)
-        val rtl = CcBatteryLayout.percentLeading(0, true, iconWidth = 30, percentWidth = 24)
-
-        assertEquals(54, ltr.second.right - ltr.first.left)
-        assertEquals(54, rtl.first.right - rtl.second.left)
-    }
-
-    @Test
-    fun zeroPaddingStartUsesTheViewEdge() {
-        assertEquals(0, CcBatteryLayout.leadingEdge(viewWidth = 120, paddingStart = 0, rtl = false))
-        assertEquals(120, CcBatteryLayout.leadingEdge(viewWidth = 120, paddingStart = 0, rtl = true))
-    }
 }

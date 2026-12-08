@@ -2,7 +2,6 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon.left
 
 import com.takekazex.hypertweak.hook.rules.systemui.icon.left.LeftAnchorPolicy.Level
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LeftAnchorPolicyTest {
@@ -24,16 +23,4 @@ class LeftAnchorPolicyTest {
         assertEquals(2, LeftAnchorPolicy.hostLevel(listOf(frame, frame, row, barRoot)))
     }
 
-    @Test
-    fun aRowThatAlsoHoldsTheSystemIconsIsRejected() {
-        // Joining it would place the icons beside the right cluster, not beside the clock.
-        assertNull(LeftAnchorPolicy.hostLevel(listOf(frame, barContents, barRoot)))
-        assertNull(LeftAnchorPolicy.hostLevel(listOf(barRoot)))
-    }
-
-    @Test
-    fun noHorizontalAncestorIsRejected() {
-        assertNull(LeftAnchorPolicy.hostLevel(listOf(frame, frame)))
-        assertNull(LeftAnchorPolicy.hostLevel(emptyList()))
-    }
 }

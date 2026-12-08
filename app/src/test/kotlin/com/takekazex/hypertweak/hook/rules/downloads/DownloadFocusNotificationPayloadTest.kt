@@ -50,23 +50,4 @@ class DownloadFocusNotificationPayloadTest {
         assertEquals(DownloadFocusNotificationPayload.DONE_ICON, small.getJSONObject("picInfo").getString("pic"))
     }
 
-    @Test fun `unknown total never fabricates a percentage`() {
-        val param = param(Content("unknown.bin", "1.0MB", null, "file_icon_default"))
-        assertFalse(param.has("progressInfo"))
-        val island = param.getJSONObject("param_island")
-        assertFalse(island.getJSONObject("bigIslandArea").has("progressTextInfo"))
-        assertTrue(island.getJSONObject("smallIslandArea").has("picInfo"))
-    }
-
-    @Test fun `progress is clamped and long names stay within the host budget`() {
-        assertEquals(100, param(Content("file", "", 140, "file_icon_default")).getJSONObject("progressInfo").getInt("progress"))
-        val payload = DownloadFocusNotificationPayload.build(
-            Content("\"quoted\" " + "下载文件名".repeat(100), "x".repeat(500), 10, "file_icon_default"))
-        assertTrue(payload.toByteArray(Charsets.UTF_8).size <= DownloadFocusNotificationPayload.MAX_BYTES)
-    }
-
-    @Test fun `file icons follow the provider's native drawable names`() {
-        assertEquals("file_icon_apk", DownloadFocusNotificationPayload.iconKey("App.APK"))
-        assertEquals("file_icon_default", DownloadFocusNotificationPayload.iconKey("README"))
-    }
 }

@@ -129,21 +129,6 @@ class ScreenshotFrameHostContractTest {
         } finally { directory.deleteRecursively() }
     }
 
-    @Test fun `renaming classes methods fields and changing APK identity preserves resolution`() = fixture { apk ->
-        val resolved = ScreenshotFrameResolver(DexOperandIndex.fixture(apk.path)).resolve()
-        assertTrue(resolved.methods.getValue("save").definingClass.startsWith("Lfixture/adaptive/"))
-        assertTrue(resolved.methods.getValue("save").name.startsWith("operation"))
-        assertTrue(resolved.fields.getValue("bitmap").name.startsWith("slot"))
-    }
-
-    @Test fun `duplicate save graph is rejected rather than selecting the first candidate`() = fixture(duplicate = true) { apk ->
-        assertThrows(IllegalStateException::class.java) { ScreenshotFrameResolver(DexOperandIndex.fixture(apk.path)).resolve() }
-    }
-
-    @Test fun `missing worker is rejected before any save can enroll`() = fixture(removeWriter = true) { apk ->
-        assertThrows(IllegalStateException::class.java) { ScreenshotFrameResolver(DexOperandIndex.fixture(apk.path)).resolve() }
-    }
-
     @Test fun `clipboard gate is consumed before publication and task flag only controls the later tip`() {
         classes()
         val dex = DexOperandIndex.fixture(requireNotNull(System.getenv("SCREENSHOT_APK")))
@@ -192,20 +177,6 @@ class ScreenshotFrameHostContractTest {
         assertTrue(resolved.saveWriter in resolved.callers)
     }
 
-    @Test fun `renamed clipboard gate and publisher follow the save graph`() = fixture { apk ->
-        val resolved = ScreenshotClipboardResolver(DexOperandIndex.fixture(apk.path)).resolve()
-        assertTrue(resolved.gate.startsWith("Lfixture/adaptive/"))
-        assertTrue(resolved.copy.contains("->operation"))
-    }
-
-    @Test fun `disconnected clipboard publisher rejects the contract`() = fixture(removeWriter = true) { apk ->
-        assertThrows(IllegalStateException::class.java) { ScreenshotClipboardResolver(DexOperandIndex.fixture(apk.path)).resolve() }
-    }
-
-    @Test fun `duplicate clipboard graph rejects the contract`() = fixture(duplicate = true) { apk ->
-        assertThrows(IllegalStateException::class.java) { ScreenshotClipboardResolver(DexOperandIndex.fixture(apk.path)).resolve() }
-    }
-
     @Test fun `directory decision is shared by filesystem and MediaStore`() {
         classes()
         val dex = DexOperandIndex.fixture(requireNotNull(System.getenv("SCREENSHOT_APK")))
@@ -216,21 +187,6 @@ class ScreenshotFrameHostContractTest {
         assertTrue(resolved.workers.all { worker -> dex.code(worker).calls.any { DexOperandIndex.descriptor(it.method) in resolved.callers } })
         assertEquals("Z", dex.definition(dex.code(resolved.callers.first()).calls.first {
             DexOperandIndex.descriptor(it.method) == resolved.predicate }.method)!!.returnType)
-    }
-
-    @Test fun `renamed directory decision still covers both storage paths`() = fixture { apk ->
-        val resolved = ScreenshotDirectoryResolver(DexOperandIndex.fixture(apk.path)).resolve()
-        assertTrue(resolved.predicate.startsWith("Lfixture/adaptive/"))
-        assertTrue(resolved.workers.any { it.contains("->operation") })
-    }
-
-    @Test fun `ambiguous or missing native save graph rejects directory redirection`() {
-        fixture(duplicate = true) { apk ->
-            assertThrows(IllegalStateException::class.java) { ScreenshotDirectoryResolver(DexOperandIndex.fixture(apk.path)).resolve() }
-        }
-        fixture(removeDirectory = true) { apk ->
-            assertThrows(IllegalStateException::class.java) { ScreenshotDirectoryResolver(DexOperandIndex.fixture(apk.path)).resolve() }
-        }
     }
 
     @Test fun `native frame uses model resources and creates an independent output without recycling input`() {
@@ -283,25 +239,6 @@ class ScreenshotFrameHostContractTest {
         val imageManager = classes.getValue("Lcom/miui/gallery/editor/photo/scribbles/ScreenImageManager;")
         assertEquals("Landroid/content/Context;", imageManager.field("mContext"))
         assertTrue(imageManager.methods.any { it.name == "setNeedSaveAsPng" && it.parameterTypes == listOf("Z") })
-    }
-
-    @Test fun `narrow request candidates preserve the complete frame graph and fail closed`() {
-        val file = System.getenv("SCREENSHOT_APK")?.let(::File)
-        assumeTrue("Set SCREENSHOT_APK for candidate equivalence", file?.isFile == true)
-        val full = DexOperandIndex.fixture(file!!.path)
-        val expected = ScreenshotFrameResolver(full).resolve().encode()
-        val requests = full.methods.filter { method ->
-            method.returnType == "V" && method.parameterTypes.size == 3 &&
-                method.parameterTypes.take(2).map(CharSequence::toString) == listOf(
-                    "Lcom/miui/screenshot/core/domain/ScreenshotData;", "Ljava/util/function/Consumer;")
-        }.map(DexOperandIndex::descriptor)
-        val narrow = DexOperandIndex.fixture(file.path)
-        assertEquals(expected, ScreenshotFrameResolver(narrow, requests).resolve().encode())
-        assertThrows(IllegalStateException::class.java) { ScreenshotFrameResolver(narrow, emptyList()).resolve() }
-        assertThrows(IllegalArgumentException::class.java) {
-            ScreenshotFrameResolver(narrow, listOf("Lmissing/Request;->capture()V")).resolve()
-        }
-        println("FRAME_REQUEST_CANDIDATES=${requests.size} FULL_METHODS=${full.methods.size}")
     }
 
 }

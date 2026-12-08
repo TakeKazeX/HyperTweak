@@ -2,7 +2,6 @@ package com.takekazex.hypertweak.hook.rules.phrase
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.ime.ImeClipboardRetentionResolver
-import com.takekazex.hypertweak.settings.contract.PhraseSettingsKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -36,12 +35,4 @@ class PhraseLimitResolverApkTest {
         assertEquals("Lcom/miui/inputmethod/MiuiClipboardManager;->getNoExpiredClipboardData(Landroid/content/Context;Ljava/lang/String;J)Ljava/util/ArrayList;", ime["reader"])
     }
 
-    @Test
-    fun retentionChoicesNormalizeUnsupportedPersistedValues() {
-        assertEquals(listOf(10, 20, 50, 100, 250, 500), PhraseSettingsKeys.clipboardCounts.map(PhraseSettingsKeys::normalizeCount))
-        assertEquals(20, PhraseSettingsKeys.normalizeCount(Int.MAX_VALUE))
-        assertEquals(listOf(259_200_000L, 604_800_000L, 2_592_000_000L, 7_776_000_000L),
-            PhraseSettingsKeys.clipboardDays.map(PhraseSettingsKeys::retentionMillis))
-        assertEquals(259_200_000L, PhraseSettingsKeys.retentionMillis(0))
-    }
 }

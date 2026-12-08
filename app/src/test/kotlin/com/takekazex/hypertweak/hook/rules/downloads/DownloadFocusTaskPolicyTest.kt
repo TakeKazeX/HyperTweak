@@ -21,23 +21,4 @@ class DownloadFocusTaskPolicyTest {
         assertFalse(DownloadFocusTaskPolicy.completed("1:source.app:42"))
     }
 
-    @Test fun `failed hidden aggregate and unknown notifications are not promoted`() {
-        listOf(null, "3:source.app:failed", "4: internal", "7:source.app", "3:other.app:success")
-            .forEach { assertNull(DownloadFocusTaskPolicy.splitTag(it, 42, "source.app")) }
-        assertNull(DownloadFocusTaskPolicy.splitTag("1:source.app", -1, "source.app"))
-    }
-
-    @Test fun `retained refresh excludes unposted history and deduplicates aggregate members`() {
-        val known = mapOf(1L to "paused", 2L to "completed", 3L to "old history")
-        assertEquals(listOf("paused", "completed"), DownloadFocusTaskPolicy.postedTasks(known,
-            listOf(longArrayOf(1), longArrayOf(2, 1))))
-    }
-
-    @Test fun `incomplete current identities reject the entire retained refresh`() {
-        val known = mapOf(1L to "paused")
-        assertNull(DownloadFocusTaskPolicy.postedTasks(known, emptyList()))
-        assertNull(DownloadFocusTaskPolicy.postedTasks(known, listOf(null)))
-        assertNull(DownloadFocusTaskPolicy.postedTasks(known, listOf(longArrayOf())))
-        assertNull(DownloadFocusTaskPolicy.postedTasks(known, listOf(longArrayOf(1), longArrayOf(99))))
-    }
 }

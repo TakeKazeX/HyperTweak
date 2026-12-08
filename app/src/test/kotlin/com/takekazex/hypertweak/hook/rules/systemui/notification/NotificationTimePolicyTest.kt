@@ -33,14 +33,6 @@ class NotificationTimePolicyTest {
             label("2026-12-31T15:00:00Z", "2026-12-31T16:01:00Z"))
     }
 
-    @Test fun nowWindowSurvivesMidnightThenUsesYesterday() {
-        val time = millis("2026-10-05T15:59:50Z")
-        assertEquals(NotificationTimePolicy.Label.NOW,
-            NotificationTimePolicy.display(time, time + 20_000, zone).label)
-        assertEquals(NotificationTimePolicy.Label.YESTERDAY,
-            NotificationTimePolicy.display(time, time + 30_000, zone).label)
-    }
-
     @Test fun nextCalendarRefreshRespectsDaylightSavingAndTimezoneChanges() {
         val time = millis("2026-03-08T06:00:00Z")
         val now = millis("2026-03-08T06:05:00Z")

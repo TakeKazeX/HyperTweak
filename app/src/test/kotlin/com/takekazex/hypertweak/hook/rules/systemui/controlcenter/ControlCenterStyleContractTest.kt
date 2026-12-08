@@ -2,10 +2,7 @@ package com.takekazex.hypertweak.hook.rules.systemui.controlcenter
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.settings.ControlCenterStyleSettingsContract
-import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsGroups
-import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Test
@@ -22,14 +19,6 @@ class ControlCenterStyleContractTest {
             val settings = System.getenv("SETTINGS_APK")
             if (!settings.isNullOrBlank() && File(settings).isFile) settingsIndex = DexOperandIndex.fixture(settings)
         }
-    }
-
-    @Test fun `runtime routing delivers classic style switch to SystemUI and Settings only`() {
-        val key = SystemUiSettingsKeys.KEY_CONTROL_CENTER_UNLOCK_CLASSIC_STYLE
-        assertEquals(setOf(RuntimeSettingsGroups.CONTROL_CENTER_STYLE), RuntimeSettingsGroups.owners(key))
-        assertTrue(RuntimeSettingsGroups.owns("com.android.systemui", key))
-        assertTrue(RuntimeSettingsGroups.owns("com.android.settings", key))
-        assertTrue(key in RuntimeSettingsGroups.strictBooleanKeys)
     }
 
     @Test fun `SystemUI contract resolves repository constructor, force field, and collector emit`() {

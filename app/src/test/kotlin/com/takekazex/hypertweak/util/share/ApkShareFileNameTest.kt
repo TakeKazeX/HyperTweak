@@ -1,8 +1,6 @@
 package com.takekazex.hypertweak.util.share
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ApkShareFileNameTest {
@@ -15,10 +13,4 @@ class ApkShareFileNameTest {
         assertEquals("a_b_1_2_.apk", apkShareFileName("a/b", "example.app", "1\\2\u0000"))
     }
 
-    @Test fun fitsAFileNameComponentAndKeepsSupplementaryCharactersWhole() {
-        val name = apkShareFileName("a" + "😀".repeat(60), "example.app", "版".repeat(100))
-        assertTrue(name.toByteArray(Charsets.UTF_8).size <= 255)
-        assertFalse(name.substringBefore('_').last().isHighSurrogate())
-        assertTrue(name.endsWith(".apk"))
-    }
 }

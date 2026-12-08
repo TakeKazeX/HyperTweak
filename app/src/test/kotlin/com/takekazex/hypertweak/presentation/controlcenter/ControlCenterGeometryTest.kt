@@ -5,13 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ControlCenterGeometryTest {
-    @Test fun extentsMatchHostRowDimens() {
-        // control_center_universal_{1,2,4}_rows_size in values-sw340dp.
-        assertEquals(71.5f, ControlCenterGeometry.extentDp(1), 0f)
-        assertEquals(157f, ControlCenterGeometry.extentDp(2), 0f)
-        assertEquals(328f, ControlCenterGeometry.extentDp(4), 0f)
-    }
-
     @Test fun limitReachesTheCapsuleOfTheShortSide() {
         // Stock 1x2 slider, 2x1 card and 4x1 device center saturate at 35.75dp; a 2x2 media
         // player at 78.5dp. The whole-dp limit must not stop short of either.

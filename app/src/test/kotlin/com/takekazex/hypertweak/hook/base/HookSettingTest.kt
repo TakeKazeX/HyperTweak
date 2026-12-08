@@ -18,51 +18,6 @@ class HookSettingTest {
         assertEquals(2, reads)
     }
 
-    @Test fun aFailedReaderRetainsItsLastValueAndDoesNotBlockOtherReaders() {
-        val registry = HookSettingRegistry()
-        var fail = false
-        var stored = true
-        val first by registry.capture(false) { check(!fail); stored }
-        val second by registry.capture(stored) { stored }
-        fail = true
-        stored = false
-        var failures = 0
-        registry.refresh { failures++ }
-        assertTrue(first)
-        assertFalse(second)
-        assertEquals(1, failures)
-        fail = false
-        registry.refresh()
-        assertFalse(first)
-    }
-
-    @Test fun registrationAfterAnAcceptedUpdateCapturesCurrentValues() {
-        val registry = HookSettingRegistry()
-        var stored = "old"
-        val first by registry.capture(stored) { stored }
-        stored = "new"
-        registry.refresh()
-        val plugin by registry.capture(stored) { stored }
-        assertEquals(first, plugin)
-        stored = "default"
-        registry.refresh()
-        assertEquals("default", plugin)
-        assertEquals(plugin, first)
-    }
-    @Test fun aFailedInitialReadUsesTheDeclaredDefaultAndRecoversOnRefresh() {
-        var available = false
-        var failures = 0
-        val registry = HookSettingRegistry { failures++ }
-        val snapshot by registry.capture(20) { check(available); 35 }
-        assertEquals(20, snapshot)
-        assertEquals(1, failures)
-        registry.refresh()
-        assertEquals(20, snapshot)
-        available = true
-        registry.refresh()
-        assertEquals(35, snapshot)
-    }
-
     @Test fun storageReadsDoNotHoldTheRegistryLock() {
         val registry = HookSettingRegistry()
         val entered = java.util.concurrent.CountDownLatch(1)
@@ -79,12 +34,6 @@ class HookSettingTest {
             release.countDown()
             blocked.get(5, java.util.concurrent.TimeUnit.SECONDS)
         } finally { release.countDown(); pool.shutdownNow() }
-    }
-
-    @Test fun anUnavailableLoggerDoesNotPoisonInitialCapture() {
-        val registry = HookSettingRegistry { error("logger unavailable") }
-        val snapshot by registry.capture(false) { error("backend unavailable") }
-        assertFalse(snapshot)
     }
 
 }

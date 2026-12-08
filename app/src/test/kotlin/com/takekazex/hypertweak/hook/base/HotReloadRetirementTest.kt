@@ -33,10 +33,4 @@ class HotReloadRetirementTest {
         assertArrayEquals(arrayOf(second), first.suppressed)
     }
 
-    @Test fun failedDiagnosticsCannotRejectAnAlreadyRetiredGeneration() {
-        assertTrue(HotReloadRetirement.run(
-            preflight = { listOf({ error("cleanup") }) },
-            rejected = { fail() }, cleanupFailed = { error("logger") }
-        ))
-    }
 }

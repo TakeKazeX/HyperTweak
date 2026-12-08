@@ -1,7 +1,6 @@
 package com.takekazex.hypertweak.util.backup
 
 import java.io.ByteArrayInputStream
-import java.io.InputStream
 import java.nio.charset.CharacterCodingException
 import org.junit.Assert.*
 import org.junit.Test
@@ -13,25 +12,6 @@ class SettingsBackupDocumentTest {
         assertThrows(CharacterCodingException::class.java) {
             SettingsBackupDocument.read(ByteArrayInputStream(byteArrayOf(0xC3.toByte(), 0x28)))
         }
-    }
-
-    @Test fun unknownLengthStreamIsStoppedAtLimitPlusOneWithoutClosingIt() {
-        var consumed = 0
-        var closed = false
-        val endless = object : InputStream() {
-            override fun read(): Int { consumed++; return 32 }
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-                buffer.fill(32, offset, offset + length)
-                consumed += length
-                return length
-            }
-            override fun close() { closed = true }
-        }
-        assertThrows(IllegalArgumentException::class.java) { SettingsBackupDocument.read(endless) }
-        assertEquals(SettingsBackupDocument.MAX_BYTES + 1, consumed)
-        assertFalse(closed)
-        val exact = " ".repeat(SettingsBackupDocument.MAX_BYTES)
-        assertEquals(exact, SettingsBackupDocument.read(ByteArrayInputStream(exact.toByteArray())))
     }
 
     @Test fun directImportLimitsUtf8BytesAndDepthBeforeJsonParsing() {

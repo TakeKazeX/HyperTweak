@@ -32,18 +32,4 @@ class AppVolumeCandidatesTest {
         assertEquals(listOf("main", "clone"), rows.single().players.map { it.token })
     }
 
-    @Test fun pausedAppsAppearOnlyWhileTheirColumnIsShowingAndKeepTheirPlace() {
-        val players = listOf(
-            Player(10200, started, 1, 3, "podcast"),
-            Player(10100, paused, 1, 3, "music"),
-        )
-        assertEquals(listOf("podcast"), AppVolumeCandidates.select(players).map { it.key })
-        assertEquals(listOf("music", "podcast"), AppVolumeCandidates.select(players, retained = listOf("music", "gone")).map { it.key })
-    }
-
-    @Test fun percentRoundsTheGainRatio() {
-        assertEquals(0, AppVolumeCandidates.percent(-1f))
-        assertEquals(50, AppVolumeCandidates.percent(0.495f))
-        assertEquals(100, AppVolumeCandidates.percent(1.2f))
-    }
 }

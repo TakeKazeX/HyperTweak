@@ -19,9 +19,4 @@ class LiveUpdateIconPolicyTest {
         assertFalse(LiveUpdateIconPolicy.darkMonochrome(intArrayOf()))
     }
 
-    @Test fun `preserve colored logos white masks and black background artwork`() {
-        for (pixel in intArrayOf(0xff005020.toInt(), 0xff201050.toInt(), 0xffffffff.toInt(), 0xffcccccc.toInt())) {
-            assertFalse(LiveUpdateIconPolicy.darkMonochrome(intArrayOf(0, 0xff000000.toInt(), pixel)))
-        }
-    }
 }

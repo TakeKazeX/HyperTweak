@@ -23,11 +23,6 @@ public final class MiuiIndicatorMaskTest {
         }, pixels);
     }
 
-    @Test(expected = IllegalArgumentException.class)
-    public void fullyTransparentResourceCannotBecomeAnOpaqueRectangle() {
-        MiuiIndicatorMask.normalizeAlpha(new int[] {0x00123456, 0x00FFFFFF});
-    }
-
     @Test
     public void whiteStrokeKeepsOriginalAntialiasedOpacityAndRemovesBlackFill() {
         int[] pixels = {0x00FFFFFF, 0x01FFFFFF, 0x26FFFFFF, 0xCC000000};

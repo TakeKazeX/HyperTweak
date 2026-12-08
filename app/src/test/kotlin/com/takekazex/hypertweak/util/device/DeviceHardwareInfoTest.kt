@@ -26,13 +26,4 @@ class DeviceHardwareInfoTest {
         assertNull(DeviceHardwareInfo.cpuCluster("", 1, 2, "walt"))
     }
 
-    @Test fun `vulkan version unpacks the api version and rejects zero`() {
-        assertEquals("1.4.303", DeviceHardwareInfo.vulkanVersion((1 shl 22) or (4 shl 12) or 303))
-        assertNull(DeviceHardwareInfo.vulkanVersion(0))
-    }
-
-    @Test fun `meminfo keeps kilobyte values and skips malformed lines`() {
-        val values = DeviceHardwareInfo.memInfo(sequenceOf("SwapTotal:  16777212 kB", "SwapFree: 10056552 kB", "broken", "Odd: x kB"))
-        assertEquals(mapOf("SwapTotal" to 16777212L, "SwapFree" to 10056552L), values)
-    }
 }

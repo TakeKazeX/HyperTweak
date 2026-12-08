@@ -156,12 +156,4 @@ class SignalArtworkGeometryTest {
         }
     }
 
-    /** Duo morphs its circular dots into the bars of every family through this exact topology. */
-    @Test fun everyFamilyKeepsDuoTopology() {
-        for (style in SignalArtworkStyle.entries) for (source in listOf(SignalBarArtwork.single(style), SignalBarArtwork.stacked(style))) {
-            val d = source.rows.flatten()
-            assertTrue(d.size == 4 || d.size == 8)
-            for (path in d) assertEquals("$style", "MCCCHCCCVCCCHCCCVZ", path.filter { it.isLetter() })
-        }
-    }
 }

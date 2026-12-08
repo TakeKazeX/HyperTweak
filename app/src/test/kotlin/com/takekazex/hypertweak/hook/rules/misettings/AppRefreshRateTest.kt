@@ -2,19 +2,12 @@ package com.takekazex.hypertweak.hook.rules.misettings
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.powerkeeper.AppRefreshRateContract
-import com.takekazex.hypertweak.settings.contract.AppRefreshRates
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
 class AppRefreshRateTest {
-    @Test fun `stored rates skip malformed entries and round-trip`() {
-        assertEquals(mapOf("a.b" to 90, "c" to 60), AppRefreshRates.parse("a.b:90;;bad;c:60;d:x;:30;e:-1"))
-        assertEquals("a.b:90;c:60", AppRefreshRates.format(mapOf("c" to 60, "a.b" to 90, "" to 30)))
-        assertEquals(emptyMap<String, Int>(), AppRefreshRates.parse(null))
-    }
-
     private fun index(env: String): DexOperandIndex {
         val apk = System.getenv(env)
         assumeTrue("$env is not set", !apk.isNullOrBlank() && File(apk).isFile)

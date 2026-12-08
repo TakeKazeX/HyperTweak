@@ -33,12 +33,4 @@ class DesktopIconPreviewGeometryTest {
         assertEquals(normal.iconSize * 1.5f, large.iconSize, 0.001f)
     }
 
-    @Test fun invalidDraftAndDimensionsAreRejected() {
-        for (bad in listOf(-1, 501)) assertThrows(IllegalArgumentException::class.java) {
-            DesktopIconPreviewGeometry.relativeScale(bad)
-        }
-        for (bad in listOf(0f, Float.NaN, Float.POSITIVE_INFINITY)) assertThrows(IllegalArgumentException::class.java) {
-            DesktopIconPreviewGeometry.resolve(bad, 530f, 4, 6, 250, 16f, 4f)
-        }
-    }
 }

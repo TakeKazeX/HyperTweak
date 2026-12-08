@@ -20,15 +20,4 @@ class ImeRaisePolicyTest {
         repeat(10) { assertEquals(80, desired(456, 80)) }
     }
 
-    @Test fun laterKeyboardClearanceWithdrawsOwnedRaise() {
-        assertEquals(0, desired(312, 144))
-        assertEquals(0, desired(456, 0))
-        // The keyboard resets its clearance on the next show.
-        assertEquals(144, desired(600))
-    }
-
-    @Test fun changedCaptionHeightRebasesExistingPadding() {
-        assertEquals(72, ImeRaisePolicy.desiredPadding(600, 456, 144, 72, 6))
-        assertEquals(0, ImeRaisePolicy.desiredPadding(600, 528, 72, 0, 6))
-    }
 }

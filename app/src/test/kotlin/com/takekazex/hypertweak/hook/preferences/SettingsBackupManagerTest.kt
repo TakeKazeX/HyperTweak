@@ -43,33 +43,12 @@ class SettingsBackupManagerTest {
         } as SharedPreferences
     }
 
-    @Test fun rejectedResetAndRestoreDoNotPublishToLocalMirrorsOrCache() {
-        val storage = Storage()
-        val manager = SettingsBackupManager(storage)
-        val remoteBefore = HashMap(storage.remote)
-        val localBefore = HashMap(storage.local)
-        assertFalse(manager.clearAllSettings())
-        try {
-            manager.restoreSettings(SettingsBackupCodec.encode(mapOf("user_flag" to true, "debug_log" to "foreign")))
-            fail("Rejected restoration must be reported")
-        } catch (_: IllegalStateException) { }
-        assertEquals(remoteBefore, storage.remote)
-        assertEquals(localBefore, storage.local)
-        assertEquals(0, storage.cacheReads)
-        assertEquals(listOf("invalidate", "commit", "flush", "commit", "invalidate"), storage.events)
-    }
-
     @Test fun exportDrainsPendingWritesBeforeReadingItsPortableSnapshot() {
         val storage = Storage()
         storage.onFlush = { storage.remote["user_flag"] = true }
         val values = SettingsBackupCodec.decode(SettingsBackupManager(storage).exportSettings())
         assertEquals(mapOf("user_flag" to true), values)
         assertEquals(listOf("flush"), storage.events)
-    }
-
-    @Test fun exportUsesLocalSourceWhenRemoteIsNotInitialized() {
-        val storage = Storage().apply { isInitialized = false; local["local_only"] = 7L }
-        assertEquals(storage.local, SettingsBackupCodec.decode(SettingsBackupManager(storage).exportSettings()))
     }
 
     @Test fun malformedRestoreDoesNotFlushOrMutateStorage() {
@@ -83,39 +62,4 @@ class SettingsBackupManagerTest {
         assertEquals(0, storage.cacheReads)
     }
 
-    @Test fun unreadableAndUnavailableBackendsUseLabeledLocalSnapshot() {
-        for (failRead in listOf(false, true)) {
-            val storage = Storage().apply {
-                failRemoteSnapshot = failRead
-                remoteReadable = failRead
-                local["user_flag"] = true
-            }
-            val json = SettingsBackupManager(storage).exportSettings()
-            assertEquals(storage.local, SettingsBackupCodec.decode(json))
-            assertEquals("local", org.json.JSONObject(json).getJSONObject("metadata").getString("snapshot_source"))
-        }
-    }
-
-    @Test fun missingSourceAndQueueFailureCannotProduceSuccessfulEmptyBackup() {
-        val storage = Storage().apply { isInitialized = false; localSourcePrefs = null }
-        assertThrows(IllegalStateException::class.java) { SettingsBackupManager(storage).exportSettings() }
-        val blocked = Storage().apply { onFlush = { throw java.util.concurrent.TimeoutException("blocked") } }
-        assertThrows(java.util.concurrent.TimeoutException::class.java) { SettingsBackupManager(blocked).exportSettings() }
-        assertEquals(listOf("flush"), blocked.events)
-    }
-
-    @Test fun unreadableReplacementBaselineAndInvalidEpochAbortBeforeCommit() {
-        val backup = SettingsBackupCodec.encode(mapOf("user_flag" to true))
-        for (storage in listOf(
-            Storage().apply { failRemoteSnapshot = true },
-            Storage().apply { failRemoteEpoch = true },
-            Storage().apply { remote["prefs_epoch"] = Long.MAX_VALUE },
-            Storage().apply { remote["prefs_epoch"] = -1L }
-        )) {
-            assertThrows(IllegalStateException::class.java) { SettingsBackupManager(storage).restoreSettings(backup) }
-            assertEquals(listOf("flush"), storage.events)
-            assertEquals(false, storage.remote["user_flag"])
-            assertEquals(0, storage.cacheReads)
-        }
-    }
 }

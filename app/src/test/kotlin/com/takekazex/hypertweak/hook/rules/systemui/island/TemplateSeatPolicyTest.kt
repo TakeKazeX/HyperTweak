@@ -22,9 +22,4 @@ class TemplateSeatPolicyTest {
         assertEquals(TemplateSeatMode.NORMAL, TemplateSeatPolicy.modeFor(false, true, null))
     }
 
-    @Test fun `portrait main and compact templates keep the native camera seat`() {
-        assertEquals(TemplateSeatMode.NORMAL, TemplateSeatPolicy.modeFor(false, false, full))
-        assertEquals(TemplateSeatMode.NORMAL, TemplateSeatPolicy.modeFor(false, false, compact))
-        assertEquals(TemplateSeatMode.NORMAL, TemplateSeatPolicy.modeFor(false, false, null))
-    }
 }

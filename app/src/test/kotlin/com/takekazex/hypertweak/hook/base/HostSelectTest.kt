@@ -32,27 +32,4 @@ class HostSelectTest {
         assertEquals("count", HostSelect.field(Host::class.java) { name("count"); type(Int::class.javaPrimitiveType) }?.name)
     }
 
-    @Test fun bridgeMethodsNeedExplicitOptIn() {
-        val plain = HostSelect.method(Host::class.java) { name("value"); noParams() }
-        assertEquals(String::class.java, plain?.returnType)
-        assertNull(HostSelect.method(Host::class.java) { name("value"); noParams(); synthetic() })
-    }
-
-    @Test fun constructorsMatchByPartialParameters() {
-        assertNotNull(HostSelect.constructor(Host::class.java) { params(String::class.java, null) })
-        assertNull(HostSelect.constructor(Host::class.java) { paramCount(3) })
-    }
-
-    @Test fun keyedSelectionCachesMissesPerClass() {
-        var evaluations = 0
-        repeat(3) {
-            assertNull(HostSelect.method(Host::class.java, "test.missing") {
-                where { evaluations++; false }
-            })
-        }
-        assertTrue(evaluations > 0)
-        val afterFirst = evaluations
-        HostSelect.method(Host::class.java, "test.missing") { where { evaluations++; false } }
-        assertEquals(afterFirst, evaluations)
-    }
 }

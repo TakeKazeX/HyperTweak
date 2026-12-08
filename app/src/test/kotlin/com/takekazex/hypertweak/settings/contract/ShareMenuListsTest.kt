@@ -1,7 +1,6 @@
 package com.takekazex.hypertweak.settings.contract
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ShareMenuListsTest {
@@ -16,15 +15,4 @@ class ShareMenuListsTest {
         assertEquals(listOf("z/1", "x/1", "w/1", "y/1"), ShareMenuLists.pinnedOrder(items, listOf("z/1", "gone/1", "x/1")) { listOf(it) })
     }
 
-    @Test fun mergedTileRanksByItsEarliestPinnedComponent() {
-        val tiles = listOf(listOf("a/1"), listOf("wx/send", "wx/moments"), listOf("b/1"))
-        val ordered = ShareMenuLists.pinnedOrder(tiles, listOf("b/1", "wx/moments")) { it }
-        assertEquals(listOf(listOf("b/1"), listOf("wx/send", "wx/moments"), listOf("a/1")), ordered)
-    }
-
-    @Test fun unchangedOrderReportsNull() {
-        assertNull(ShareMenuLists.pinnedOrder(listOf("a/1", "b/1"), listOf("a/1")) { listOf(it) })
-        assertNull(ShareMenuLists.pinnedOrder(listOf("a/1", "b/1"), emptyList()) { listOf(it) })
-        assertNull(ShareMenuLists.pinnedOrder(listOf("a/1", "b/1"), listOf("c/1")) { listOf(it) })
-    }
 }

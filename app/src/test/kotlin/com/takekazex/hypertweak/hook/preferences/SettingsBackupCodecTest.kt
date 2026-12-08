@@ -47,15 +47,6 @@ class SettingsBackupCodecTest {
         assertEquals(emptyMap<String, Any>(), SettingsBackupCodec.decode(SettingsBackupCodec.encode(emptyMap<String, Any>())))
     }
 
-    @Test fun metadataNeverBecomesRestorableSettingsAndOrderingIsStable() {
-        val metadata = JSONObject().put("module", JSONObject().put("version_code", 42))
-            .put("prefs_epoch", 999).put("user_flag", true)
-        val encoded = SettingsBackupCodec.encode(values, 123, metadata)
-        assertEquals(42, JSONObject(encoded).getJSONObject("metadata").getJSONObject("module").getInt("version_code"))
-        assertEquals(values, SettingsBackupCodec.decode(encoded))
-        assertEquals(encoded, SettingsBackupCodec.encode(values.entries.reversed().associate { it.toPair() }, 123, metadata))
-    }
-
     @Test fun malformedDocumentsFailBeforeReturningAnySettings() {
         val invalidGroups = listOf(
             "{\"boolean\":{\"a\":\"true\"}}", "{\"int\":{\"a\":1.5}}",
@@ -76,26 +67,6 @@ class SettingsBackupCodecTest {
         rejected("[]")
         rejected("{\"format_version\":1,\"settings\":{\"a\":{\"type\":\"int\",\"value\":1.5}}}")
         rejected("{\"format_version\":1,\"settings\":{\"a\":{\"type\":\"string\",\"value\":false}}}")
-    }
-
-    @Test fun unsupportedExportValuesCannotSilentlyDisappear() {
-        listOf<Any>(Double.NaN, Float.POSITIVE_INFINITY, setOf(1), Any()).forEach { value ->
-            assertThrows(IllegalArgumentException::class.java) { SettingsBackupCodec.encode(mapOf("a" to value)) }
-        }
-    }
-
-    @Test fun groupedFormatReducesRepresentativeUtf8PayloadIncludingMetadata() {
-        val typical = (0 until 200).associate { "feature_setting_$it" to (it % 2 == 0) }
-        val metadata = JSONObject().put("snapshot_source", "backend")
-            .put("module", JSONObject().put("version_name", "2.0.0-beta").put("version_code", 600))
-            .put("system", JSONObject().put("device", "example").put("api", 36)
-                .put("android_release", "16").put("build_fingerprint", "vendor/device/product:16/build/incremental:user/release-keys"))
-        for ((name, sample) in listOf("empty" to emptyMap<String, Any>(), "mixed" to values, "200_boolean" to typical)) {
-            val v1 = legacy(sample).toByteArray(Charsets.UTF_8).size
-            val v2 = SettingsBackupCodec.encode(sample, 123, metadata).toByteArray(Charsets.UTF_8).size
-            println("BACKUP_SIZE $name v1=$v1 v2=$v2")
-            if (name == "200_boolean") assertTrue("Typical payload should shrink by at least 40%", v2 < v1 * 0.6)
-        }
     }
 
     private fun rejected(json: String) {

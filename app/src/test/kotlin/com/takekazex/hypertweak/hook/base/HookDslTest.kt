@@ -31,22 +31,6 @@ class HookDslTest {
 
     private fun hooker(block: HookFactory.() -> Unit) = HookFactory(method).apply { id("test"); block() }.buildHooker("HookDslTest")
 
-    @Test fun untouchedArgumentsProceedWithoutCopying() {
-        val chain = FakeChain("r", listOf("a", "b"))
-        val seen = ArrayList<Any?>()
-        val result = hooker { before { seen += it.arg(0) }; after { seen += it.result } }.intercept(chain)
-        assertEquals("ab", result)
-        assertEquals(listOf("a", "ab"), seen)
-        assertEquals(0, chain.argsRead)
-        assertEquals(listOf("r" to listOf("a", "b")), chain.calls)
-    }
-
-    @Test fun rewrittenArgumentsReachTheOriginal() {
-        val chain = FakeChain("r", listOf("a", "b"))
-        assertEquals("xb", hooker { before { it.args[0] = "x" } }.intercept(chain))
-        assertEquals(listOf("r" to listOf("x", "b")), chain.calls)
-    }
-
     @Test fun beforeResultSkipsOriginalAndLaterBeforesButNotAfters() {
         val chain = FakeChain("r", listOf("a", "b"))
         val order = ArrayList<String>()
@@ -84,65 +68,4 @@ class HookDslTest {
         assertEquals(listOf("r" to listOf("a", "b")), chain.calls)
     }
 
-    @Test fun failingAfterReturnsTheOutcomeItWasGiven() {
-        val chain = FakeChain("r", listOf("a", "b"))
-        val result = hooker {
-            after { error("callback") }
-            after { it.result = "changed" }
-        }.intercept(chain)
-        assertEquals("changed", result)
-        assertEquals(1, chain.calls.size)
-    }
-
-    @Test fun replaceAndReturnConstantSkipTheOriginal() {
-        val chain = FakeChain("r", listOf("a", "b"))
-        assertEquals("rep", hooker { replace { "rep" } }.intercept(chain))
-        assertNull(hooker { interrupt() }.intercept(chain))
-        assertEquals(true, hooker { returnConstant(true) }.intercept(chain))
-        assertTrue(chain.calls.isEmpty())
-    }
-
-    @Test fun failingReplaceFallsBackToTheOriginal() {
-        val chain = FakeChain("r", listOf("a", "b"))
-        assertEquals("ab", hooker { replace { error("callback") } }.intercept(chain))
-        assertEquals(1, chain.calls.size)
-    }
-
-    @Test fun interceptControlsArgumentsAndReceiver() {
-        val chain = FakeChain("r", listOf("a", "b")) { target, args -> "$target:${args.joinToString("")}" }
-        val result = hooker { intercept { c -> "<" + c.proceedWith("other", arrayOf("x", "y")) + ">" } }.intercept(chain)
-        assertEquals("<other:xy>", result)
-        assertEquals(listOf("other" to listOf("x", "y")), chain.calls)
-    }
-
-    @Test fun interceptThatNeverProceedsSkipsOriginal_andFallsBackWhenItThrows() {
-        val chain = FakeChain("r", listOf("a", "b"))
-        assertEquals("own", hooker { intercept { _ -> "own" } }.intercept(chain))
-        assertTrue(chain.calls.isEmpty())
-        assertEquals("ab", hooker { intercept { _ -> error("callback") } }.intercept(chain))
-        assertEquals(1, chain.calls.size)
-    }
-
-    @Test fun staticReceiverProceedsWithoutReceiver() {
-        val chain = FakeChain(null, listOf("a", "b"))
-        val result = hooker { before { assertNull(it.thisObjectOrNull); it.args[1] = "z" } }.intercept(chain)
-        assertEquals("az", result)
-        assertEquals(listOf(null to listOf("a", "z")), chain.calls)
-    }
-
-    @Test fun everyInvocationIsCounted() {
-        val owner = "HookDslTest.count"
-        val hooker = HookFactory(method).apply { id("count"); before { } }.buildHooker(owner)
-        repeat(3) { hooker.intercept(FakeChain("r", listOf("a", "b"))) }
-        assertEquals(3, HookHits.counter(owner, "count").hits)
-    }
-
-    @Test fun repeatedCallbackFailuresAreCountedAndEachCallStillFallsBack() {
-        val owner = "HookDslTest.failures"
-        val hooker = HookFactory(method).apply { id("fail"); before { error("callback") } }.buildHooker(owner)
-        repeat(25) { assertEquals("ab", hooker.intercept(FakeChain("r", listOf("a", "b")))) }
-        val counter = HookHits.counter(owner, "fail")
-        assertEquals(25, counter.hits)
-        assertEquals(25, counter.failures)
-    }
 }

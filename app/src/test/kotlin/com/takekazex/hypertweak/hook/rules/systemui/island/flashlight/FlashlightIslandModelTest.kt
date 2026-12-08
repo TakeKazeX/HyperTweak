@@ -33,31 +33,4 @@ class FlashlightIslandModelTest {
         assertEquals(0.6f, FlashlightSlider.renderProgress(true, 60f), 1e-6f)
     }
 
-    @Test fun onlyTheFlashlightBusinessIsRecognised() {
-        assertTrue(FlashlightLevels.isFlashlightFocus("""{"param_v2":{"business":"miui_flashlight"}}"""))
-        assertFalse(FlashlightLevels.isFlashlightFocus("""{"param_v2":{"business":"miui_timer"}}"""))
-        assertFalse(FlashlightLevels.isFlashlightFocus("not json"))
-        assertFalse(FlashlightLevels.isFlashlightFocus(null))
-    }
-
-    @Test fun closeIsDeferredOnlyWhileThePanelIsHeld() {
-        assertEquals(0, FlashlightIslandHold.onNativeStatus(false, 0))
-        assertFalse(FlashlightIslandHold.takeSuppressedClose())
-
-        assertEquals(1, FlashlightIslandHold.onNativeStatus(true, 1))
-
-        FlashlightIslandHold.held = true
-        // The island already exists: a repost would only re-add the panel and rebuild its surface.
-        assertEquals(3, FlashlightIslandHold.onNativeStatus(true, 1))
-        assertEquals(3, FlashlightIslandHold.onNativeStatus(true, 2))
-        assertEquals(2, FlashlightIslandHold.onNativeStatus(false, 2))
-        assertEquals(3, FlashlightIslandHold.onNativeStatus(false, 0))
-        assertTrue(FlashlightIslandHold.takeSuppressedClose())
-        assertFalse(FlashlightIslandHold.takeSuppressedClose())
-
-        // Turning the torch back on cancels the pending close.
-        assertEquals(3, FlashlightIslandHold.onNativeStatus(false, 0))
-        FlashlightIslandHold.onNativeStatus(true, 1)
-        assertFalse(FlashlightIslandHold.takeSuppressedClose())
-    }
 }

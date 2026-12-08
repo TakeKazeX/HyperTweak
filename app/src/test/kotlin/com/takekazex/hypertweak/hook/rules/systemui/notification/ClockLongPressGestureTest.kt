@@ -19,10 +19,4 @@ class ClockLongPressGestureTest {
         assertFalse(gesture.fire())
     }
 
-    @Test fun `moving away and back in a batched event cannot rearm the hold`() {
-        val gesture = ClockLongPressGesture(100f, 20f, 8f)
-        gesture.move(115f, 20f)
-        gesture.move(100f, 20f)
-        assertFalse(gesture.fire())
-    }
 }

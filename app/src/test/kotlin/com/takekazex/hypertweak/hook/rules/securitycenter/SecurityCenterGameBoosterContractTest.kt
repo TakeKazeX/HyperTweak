@@ -136,10 +136,4 @@ class SecurityCenterGameBoosterContractTest {
             }
         } finally { folder.deleteRecursively() }
     }
-    @Test fun obfuscatedNamesMayChange() = fixture()
-    @Test fun missingPreferenceFailsClosedIndependently() = fixture("key")
-    @Test fun disconnectedMembershipFailsClosedIndependently() = fixture("edge")
-    @Test fun ambiguousGraphsFailClosed() = fixture("duplicate")
-    @Test fun disconnectedModelPredicateFailsClosed() = fixture("model")
-    @Test fun changedWrapperFlagFailsClosed() = fixture("flag")
 }

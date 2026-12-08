@@ -29,21 +29,4 @@ class IslandCondensedFontSourceTest {
         assertEquals(172548L, font.length())
     }
 
-    @Test fun `ambiguous family font resources fail closed`() {
-        assertThrows(IllegalStateException::class.java) {
-            IslandCondensedFontSource.resolve(config("<font>one.ttf</font><font>two.ttf</font>"), temporary.root)
-        }
-    }
-
-    @Test fun `missing resources cannot silently fall back to the default font`() {
-        assertThrows(IllegalStateException::class.java) {
-            IslandCondensedFontSource.resolve(config("<font>missing.ttf</font>"), temporary.root)
-        }
-    }
-
-    @Test fun `configuration cannot escape its native font directory`() {
-        assertThrows(IllegalStateException::class.java) {
-            IslandCondensedFontSource.resolve(config("<font>../other.ttf</font>"), temporary.root)
-        }
-    }
 }

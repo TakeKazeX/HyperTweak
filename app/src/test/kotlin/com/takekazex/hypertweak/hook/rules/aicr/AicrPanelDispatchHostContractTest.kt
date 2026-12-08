@@ -10,7 +10,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
-/** Verifies the real EventManager route, rather than merely finding an unused service parser. */
+/** Verifies the real EventManager route. */
 class AicrPanelDispatchHostContractTest {
     @Test fun installedPanelDispatchSerializesTheTypedRequestBeforeReportingTheEvent() {
         val path = System.getenv("AICR_APK")

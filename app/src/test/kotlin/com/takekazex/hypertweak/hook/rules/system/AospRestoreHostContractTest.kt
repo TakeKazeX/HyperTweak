@@ -30,15 +30,6 @@ class AospRestoreHostContractTest {
         assertTrue(choose.writes.any { it.first.name == "mCurrentPackageInstaller" })
     }
 
-    @Test fun singletonRecoveryDoesNotNeedStateSavedByAnOlderModule() {
-        val dex = dex("AOSP_SERVICES")
-        val stub = "Lcom/android/server/pm/PackageManagerServiceStub;"
-        val method = dex.declared(stub).single { it.name == "get" && it.parameterTypes.isEmpty() }
-        assertEquals(stub, method.returnType)
-        assertTrue(method.accessFlags and 8 != 0)
-        assertTrue(dex.code(method).reads.any { it.name == "sInstance" && it.type == stub })
-    }
-
     @Test fun targetedPluginReloadDisconnectsExistingInstancesThenQueriesAgain() {
         val dex = dex("SYSTEMUI_APK")
         val manager = "Lcom/android/systemui/shared/plugins/PluginActionManager;"

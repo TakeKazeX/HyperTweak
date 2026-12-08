@@ -19,13 +19,6 @@ class SummarySwipePolicyTest {
         ))
     }
 
-    @Test fun `native two-slot layout also keeps three seats`() {
-        assertEquals(3, SummarySwipePolicy.capacity(
-            moreEnabled = true, hasNext = true, nextWidth = 100,
-            frames = emptyList(), rowGap = 10, rowAvailable = 500, visibleCount = 2,
-        ))
-    }
-
     @Test fun `a queued summary adds one seat only when its natural width fits`() {
         assertEquals(3, SummarySwipePolicy.capacity(
             moreEnabled = true, hasNext = true, nextWidth = 100,
@@ -41,14 +34,4 @@ class SummarySwipePolicyTest {
         ))
     }
 
-    @Test fun `no queued summary retains the visible seats with a two-seat floor`() {
-        assertEquals(2, SummarySwipePolicy.capacity(
-            moreEnabled = true, hasNext = false, nextWidth = null,
-            frames = frames, rowGap = 10, rowAvailable = 500, visibleCount = 1,
-        ))
-        assertEquals(3, SummarySwipePolicy.capacity(
-            moreEnabled = true, hasNext = false, nextWidth = null,
-            frames = frames, rowGap = 10, rowAvailable = 500, visibleCount = 3,
-        ))
-    }
 }

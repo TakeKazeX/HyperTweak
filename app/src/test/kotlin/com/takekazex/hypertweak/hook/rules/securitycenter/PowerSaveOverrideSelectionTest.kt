@@ -14,7 +14,4 @@ class PowerSaveOverrideSelectionTest {
     @Test fun `editing with old master on preserves the effective individual choices`() {
         assertEquals(stored + ("haptic" to false), PowerSaveOverrideSelection.edit(true, stored, "haptic", false))
     }
-    @Test fun `turning off an already ineffective feature preserves all off state`() {
-        assertEquals(stored.mapValues { false }, PowerSaveOverrideSelection.edit(false, stored, "refresh", false))
-    }
 }

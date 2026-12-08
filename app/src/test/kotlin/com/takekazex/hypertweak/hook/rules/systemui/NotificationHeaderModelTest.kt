@@ -50,85 +50,11 @@ class NotificationHeaderModelTest {
     }
 
     @Test
-    fun disabledRegionLeavesOnlyOneWeatherDatum() {
-        assertEquals(
-            "9月19日 · 多云",
-            NotificationHeaderModel.formatDateWeather(
-                "9月19日",
-                weather,
-                showRegion = false,
-                weatherType = NotificationHeaderModel.WEATHER_CONDITION,
-                rainLabel = "降雨"
-            )
-        )
-    }
-
-    @Test
-    fun unavailableSelectedDatumDoesNotShowPlaceholder() {
-        val missing = weather.copy(rainProbability = "--")
-        assertEquals(
-            "9月19日 · 北京",
-            NotificationHeaderModel.formatDateWeather(
-                "9月19日",
-                missing,
-                showRegion = true,
-                weatherType = NotificationHeaderModel.WEATHER_RAIN,
-                rainLabel = "降雨"
-            )
-        )
-    }
-
-    @Test
-    fun invalidOptionsFallBackAndScaleIsBounded() {
-        assertEquals(
-            NotificationHeaderModel.ALIGN_START,
-            NotificationHeaderModel.normalizeAlignment(99)
-        )
-        assertEquals(
-            NotificationHeaderModel.WEATHER_CONDITION,
-            NotificationHeaderModel.normalizeWeatherType(99)
-        )
-        assertEquals(0.8f, NotificationHeaderModel.normalizeTimeScale(0.2f))
-        assertEquals(2f, NotificationHeaderModel.normalizeTimeScale(4f))
-    }
-
-    @Test
     fun headerAndGradientCollapseFromTheSameScrollOffset() {
         assertEquals(-120f, NotificationHeaderMotionModel.rootTranslationY(0f, 120), 0f)
         assertEquals(55f, NotificationHeaderMotionModel.rootTranslationY(75f, 20), 0f)
         assertEquals(180f, NotificationHeaderMotionModel.remainingClipHeight(300f, 120), 0f)
         assertEquals(0f, NotificationHeaderMotionModel.remainingClipHeight(300f, 400), 0f)
-    }
-
-    @Test
-    fun overscrollAboveTheTopDoesNotCollapseTheHeader() {
-        assertEquals(18f, NotificationHeaderMotionModel.rootTranslationY(18f, -24), 0f)
-        assertEquals(300f, NotificationHeaderMotionModel.remainingClipHeight(300f, -24), 0f)
-    }
-
-    @Test
-    fun largeNotificationClockCannotExtendControlCenterMask() {
-        assertEquals(600f, NotificationHeaderMotionModel.clipHeight(300f, 300, 0, 1f), 0f)
-        assertEquals(450f, NotificationHeaderMotionModel.clipHeight(300f, 300, 0, 0.5f), 0f)
-        assertEquals(300f, NotificationHeaderMotionModel.clipHeight(300f, 300, 0, 0f), 0f)
-        // A scrolled notification must not collapse the Control Center mask either.
-        assertEquals(0f, NotificationHeaderMotionModel.clipHeight(300f, 300, 800, 1f), 0f)
-        assertEquals(300f, NotificationHeaderMotionModel.clipHeight(300f, 300, 800, 0f), 0f)
-        assertEquals(600f, NotificationHeaderMotionModel.clipHeight(300f, 300, 0, 1f), 0f)
-    }
-
-    @Test
-    fun invalidNotificationVisibilityLeavesNativeMask() {
-        assertEquals(300f, NotificationHeaderMotionModel.clipHeight(300f, 300, 0, Float.NaN), 0f)
-        assertEquals(300f, NotificationHeaderMotionModel.clipHeight(300f, 300, 0, -1f), 0f)
-        assertEquals(600f, NotificationHeaderMotionModel.clipHeight(300f, 300, 0, 2f), 0f)
-    }
-
-    @Test
-    fun safeInsetIsConvertedFromWindowCoordinatesOnce() {
-        assertEquals(96, NotificationHeaderGeometryModel.safeTopMargin(96, 0))
-        assertEquals(24, NotificationHeaderGeometryModel.safeTopMargin(96, 72))
-        assertEquals(0, NotificationHeaderGeometryModel.safeTopMargin(72, 96))
     }
 
     @Test

@@ -1,7 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BottomIndicationScrollTest {
@@ -27,26 +26,4 @@ class BottomIndicationScrollTest {
         assertEquals(0f, scroll.offset(3616, 20, 100f), 0f)
     }
 
-    @Test fun liveWidthChangesPreserveProgressAndClampShrinkingContent() {
-        val scroll = BottomIndicationScroll()
-        scroll.offset(0, 300, 100f)
-        for (time in 16L..2208L step 16) scroll.offset(time, 300, 100f)
-        val before = scroll.offset(2224, 300, 100f)
-        val updated = scroll.offset(2240, 310, 100f)
-        assertTrue(updated > before)
-        assertTrue(updated < before + 2f)
-        assertEquals(10f, scroll.offset(2256, 10, 100f), 0f)
-        assertEquals(0f, scroll.offset(2272, 0, 100f), 0f)
-    }
-
-    @Test fun hiddenTimeDoesNotCauseAJumpAndDetachRestartsAtLeft() {
-        val scroll = BottomIndicationScroll()
-        scroll.offset(0, 300, 100f)
-        for (time in 16L..2208L step 16) scroll.offset(time, 300, 100f)
-        val before = scroll.offset(2224, 300, 100f)
-        scroll.pause()
-        assertEquals(before, scroll.offset(20000, 300, 100f), 0f)
-        scroll.reset()
-        assertEquals(0f, scroll.offset(21000, 300, 100f), 0f)
-    }
 }

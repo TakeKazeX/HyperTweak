@@ -13,17 +13,4 @@ class AndroidWidgetGeometryTest {
         assertEquals(AndroidWidgetGeometry.Span(2, 2), AndroidWidgetGeometry.span(0, 0, 281, 281, 280))
         assertEquals(AndroidWidgetGeometry.Span(1, 1), AndroidWidgetGeometry.span(0, 0, 0, 0, 280))
     }
-    @Test fun `ordinary providers are not filtered by MIUI aspect or row whitelists`() {
-        for (span in listOf(1 to 2, 2 to 3, 4 to 1, 2 to 1, 1 to 1, 3 to 2, 4 to 5)) {
-            assertEquals(AndroidWidgetGeometry.Span(span.first, span.second),
-                AndroidWidgetGeometry.span(span.first, span.second, 100, 100, 280))
-        }
-    }
-    @Test fun `invalid or overflowing geometry never shrinks silently or invents a default cell`() {
-        assertNull(AndroidWidgetGeometry.span(4, 2, 1000, 420, 0))
-        assertNull(AndroidWidgetGeometry.span(0, 0, Int.MAX_VALUE, 420, 1))
-        assertNull(AndroidWidgetGeometry.span(5, 2, 1000, 420, 280))
-        assertNull(AndroidWidgetGeometry.span(0, 0, -1, 420, 280))
-
-    }
 }

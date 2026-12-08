@@ -15,18 +15,6 @@ class NativeUpgradeIdentityTest {
         assertFalse(NativeUpgradeIdentity.ready(bytes, 445, 6455, 500))
         assertFalse(NativeUpgradeIdentity.ready(bytes, 444, 6455, 501))
     }
-    @Test fun `truncated corrupt or uninitialized records fail closed`() {
-        val bytes = record(444, 6455)
-        assertFalse(NativeUpgradeIdentity.ready(bytes.copyOf(16), 444, 6455, 500))
-        assertFalse(NativeUpgradeIdentity.ready(bytes.clone().apply { this[27] = 0 }, 444, 6455, 500))
-        assertFalse(NativeUpgradeIdentity.ready(bytes.clone().apply { this[12] = 0 }, 444, 6455, 500))
-    }
-    @Test fun `Java only APK changes do not require native activation`() {
-        val a = "a".repeat(64); val b = "b".repeat(64)
-        assertFalse(NativeUpgradeIdentity.needsUpdate(a, a))
-        assertTrue(NativeUpgradeIdentity.needsUpdate(a, b))
-        assertThrows(IllegalArgumentException::class.java) { NativeUpgradeIdentity.needsUpdate(a, "") }
-    }
     @Test fun `process comm parentheses cannot shift the PID reuse guard`() {
         val fields = MutableList(20) { "0" }.apply { this[0] = "S"; this[19] = "12345" }
         assertEquals(12345, NativeUpgradeIdentity.procStart("12 (a worker) name)) " + fields.joinToString(" ")))

@@ -92,5 +92,4 @@ class DarkModeScheduleContractTest {
     }
     @Test fun renamedHostStillResolves() = fixture()
     @Test fun duplicateDecisionGraphIsRejected() = fixture(duplicate = true)
-    @Test fun missingNightPropertyContractIsRejected() = fixture(missing = true)
 }

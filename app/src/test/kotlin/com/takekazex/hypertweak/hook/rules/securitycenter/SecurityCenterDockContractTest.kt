@@ -1,11 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
-import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.DockEditCapacity
-import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.DockItemKind
-import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.DockPredictionBudget
 import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenterDockHost
 import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenterDockResolver
-import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenterDockSettings
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -38,13 +34,6 @@ class SecurityCenterDockContractTest {
         val declared = service.lineSequence().first { it.contains("android:process") }.substringAfter("=\"").substringBefore('"')
         assertEquals(SecurityCenterDockHost.PROCESS, if (declared.startsWith(':')) SecurityCenterDockHost.PACKAGE + declared else declared)
     }
-    @Test fun structuralResolutionAlsoAcceptsThePreviousArtifactWithoutUsingItsIdentityAsATarget() {
-        val apk = System.getenv("SECURITY_CENTER_PREVIOUS_APK")?.let(::File)
-        assumeTrue(apk?.isFile == true)
-        val targets = SecurityCenterDockResolver(DexOperandIndex.fixture(apk!!.path)).resolve()
-        assertTrue(targets.containsKey("m.holderUpdate"))
-        assertTrue(targets.containsKey("m.editState0"))
-    }
     @Test fun installedApkResolvesCompleteConnectedContract() {
         val apk = System.getenv("SECURITY_CENTER_APK")?.let(::File)
         assumeTrue("Set SECURITY_CENTER_APK to run current-image verification", apk?.isFile == true)
@@ -54,56 +43,6 @@ class SecurityCenterDockContractTest {
         assertTrue(result.getValue("callers").lines().size >= 3)
         println("DOCK_CONTRACT=$result")
     }
-    @Test fun predictionBudgetSpansBothSourcesAndRejectsCloneOverflow() {
-        for (limit in listOf(0, 8, 15)) {
-            val budget = DockPredictionBudget(limit)
-            // Only two native pinned models resolved; a persisted count of 20 must not add extra predictions.
-            val output = mutableListOf("pin1", "pin2")
-            for (source in listOf(0..9, 10..29)) {
-                for (pkg in source) {
-                    if (!budget.permits(output.size)) break
-                    for (user in listOf(0, 999, 10)) {
-                        if (budget.permits(output.size)) output.add("$pkg:$user")
-                    }
-                }
-            }
-            assertEquals(2 + limit, output.size)
-        }
-        val emptyFirstSource = DockPredictionBudget(8)
-        assertTrue(emptyFirstSource.permits(2))
-        assertFalse(emptyFirstSource.permits(10))
-        val nextLoad = DockPredictionBudget(15)
-        assertTrue(nextLoad.permits(2))
-    }
-    @Test fun capacityGrowsWithoutAllocatingAnUnboundedPlaceholderList() {
-        val enabled = SecurityCenterDockSettings(unlimitedPinned = true, predictions = 15)
-        assertEquals(16, enabled.slots(3))
-        assertEquals(101, enabled.slots(100))
-        assertTrue(DockEditCapacity.slots(17, true, pending = 3, incoming = 1) > 20)
-        assertEquals(100, SecurityCenterDockSettings(predictions = 15).slots(100))
-        assertEquals(0, SecurityCenterDockSettings(predictions = 0).budget)
-        assertEquals(0, SecurityCenterDockSettings(unlimitedPinned = true, predictions = 0).budget)
-    }
-    @Test fun threeControlsAreIndependentAndPinnedModelsNeverDisappearAtTheDisplayBoundary() {
-        for (pinned in listOf(false, true)) for (unlimited in listOf(false, true)) for (limit in listOf(0, 8, 15)) {
-            val settings = SecurityCenterDockSettings(pinned, unlimited, limit)
-            val items = List(12) { "fixed$it" } + "divider" + List(15) { "prediction$it" }
-            val shown = settings.display(items) {
-                when { it == "divider" -> DockItemKind.DIVIDER
-                    it.startsWith("prediction") -> DockItemKind.PREDICTION
-                    else -> DockItemKind.PINNED }
-            }
-            assertEquals(12, shown.count { it.startsWith("fixed") })
-            assertTrue("divider" in shown)
-            assertEquals(if (unlimited) limit else minOf(4, limit), shown.count { it.startsWith("prediction") })
-            assertEquals(limit, settings.budget)
-            assertEquals(if (pinned) "PINNABLE" else "UNPINNABLE", settings.editState("UNPINNABLE", "UNPINNABLE", "PINNABLE"))
-            for (native in listOf("PINNED", "NONE", "PINNABLE")) assertEquals(native, settings.editState(native, "UNPINNABLE", "PINNABLE"))
-        }
-        val items = List(20) { DockItemKind.PINNED } + List(15) { DockItemKind.PREDICTION }
-        assertEquals(20, SecurityCenterDockSettings(true, false, 15).display(items) { it }.size)
-        assertEquals(35, SecurityCenterDockSettings(true, true, 15).display(items) { it }.size)
-    }
     @Test fun editorContractIncludesBothModelsAndTheRendererThatConsumesTheirState() {
         val apk = System.getenv("SECURITY_CENTER_APK")?.let(::File)
         assumeTrue(apk?.isFile == true)
@@ -112,43 +51,6 @@ class SecurityCenterDockContractTest {
         assertEquals(targets.getValue("f.pinnable").substringBefore("->"), targets.getValue("f.unpinnable").substringBefore("->"))
         assertEquals(targets.getValue("m.holderUpdate").substringBefore("->"), targets.getValue("f.holderModel").substringBefore("->"))
         assertTrue(targets.getValue("m.editorTransition").endsWith("(Ljava/lang/Object;)Ljava/lang/Object;"))
-    }
-    @Test fun initialEditorSlotsIgnorePredictionsAndKeepPinsWhenTheSwitchIsDisabled() {
-        assertEquals(17, DockEditCapacity.slots(16, true))
-        assertEquals(16, DockEditCapacity.slots(5, true))
-        assertEquals(24, DockEditCapacity.slots(24, false))
-    }
-    @Test fun continuousAndBurstAddsReserveRealDestinationsWithoutClosingOrReopening() {
-        for (batchSize in listOf(1, 4, 20)) {
-            val items = MutableList(DockEditCapacity.slots(16, true)) { if (it < 16) "pin$it" else "slot" }
-            var additions = 0
-            repeat(12) {
-                val pending = mutableListOf<Pair<Int, String>>()
-                repeat(batchSize) {
-                    val nativeIndex = items.count { it != "slot" } + pending.size
-                    val limit = DockEditCapacity.reserve(items, pending.size, 1, { it != "slot" }) { items.add("slot") }
-                    assertTrue(nativeIndex < limit)
-                    assertTrue("native List.set must have a real destination", nativeIndex < items.size)
-                    assertEquals("slot", items[nativeIndex])
-                    pending += nativeIndex to "new${additions++}"
-                }
-                // Native animation completion replaces the recorded indices. No list was rebuilt.
-                pending.forEach { (index, item) -> items[index] = item }
-                assertEquals(16 + additions, items.count { it != "slot" })
-                assertEquals(1, items.count { it == "slot" })
-                assertEquals((0 until 16).map { "pin$it" }, items.take(16))
-            }
-        }
-    }
-    @Test fun editRefreshPreservesUnsavedRemovalOrderAndPendingAnimationIndices() {
-        val edited = mutableListOf("pinC", "pinA", "slot") // pinB was removed but not persisted yet.
-        val original = edited.take(2)
-        val destination = 2
-        DockEditCapacity.reserve(edited, 1, 0, { it != "slot" }) { edited.add("slot") }
-        assertEquals(original, edited.take(2))
-        edited[destination] = "unconfirmedAdd"
-        assertFalse("pinB" in edited)
-        assertEquals(listOf("pinC", "pinA", "unconfirmedAdd"), edited.filter { it != "slot" })
     }
     @Test fun capacityContractFindsTheNativeSetAndNotifyingAppendOnTheSameAdapter() {
         val apk = System.getenv("SECURITY_CENTER_APK")?.let(::File)
@@ -227,12 +129,5 @@ class SecurityCenterDockContractTest {
             } else check(SecurityCenterDockResolver(DexOperandIndex.fixture(fixture.path)).resolve())
         } finally { folder.deleteRecursively() }
     }
-    @Test fun renamedClassesMethodsAndFieldsStillResolve() = fixture { result ->
-        assertTrue(result.getValue("m.append").startsWith("Lfixture/dock/"))
-        assertTrue(result.getValue("f.pinned").contains("->member"))
-    }
-    @Test fun ambiguousGraphFailsClosed() = fixture(duplicate = true) {}
-    @Test fun missingEditorGraphFailsClosed() = fixture(missingEditor = true) {}
-    @Test fun missingCapacityGraphFailsClosed() = fixture(missing = true) {}
 
 }

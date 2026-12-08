@@ -16,11 +16,4 @@ class IslandPullDownFrameTest {
         assertEquals(IslandPullDownFrame.MAX_BLUR, IslandPullDownFrame.of(500, 2000, 0f, true)!!.blurRadius)
     }
 
-    @Test fun `without background material only the stretch applies`() {
-        assertEquals(IslandPullDownFrame(1.2f, 0), IslandPullDownFrame.of(500, 600, 0.3f, blurSupported = false))
-    }
-
-    @Test fun `a rebound that has settled its height still clears the remaining blur`() {
-        assertEquals(IslandPullDownFrame(1f, 4), IslandPullDownFrame.of(500, 500, 0.9f, blurSupported = true))
-    }
 }

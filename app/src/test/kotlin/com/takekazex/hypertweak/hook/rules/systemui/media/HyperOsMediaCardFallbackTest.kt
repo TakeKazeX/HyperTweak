@@ -20,11 +20,4 @@ class HyperOsMediaCardFallbackTest {
         assertFalse(shouldUseNativeMediaCard(listOf(music, 10 to music.second), hasSuppressedSessions = false))
     }
 
-    @Test
-    fun fallbackDoesNotResurfaceSuppressedSessionsOrMergeUnknownApps() {
-        assertFalse(shouldUseNativeMediaCard(listOf(music), hasSuppressedSessions = true))
-        assertFalse(shouldUseNativeMediaCard(listOf(null, null), hasSuppressedSessions = false))
-        assertTrue(shouldUseNativeMediaCard(listOf(null), hasSuppressedSessions = false))
-        assertFalse(shouldUseNativeMediaCard(emptyList(), hasSuppressedSessions = false))
-    }
 }

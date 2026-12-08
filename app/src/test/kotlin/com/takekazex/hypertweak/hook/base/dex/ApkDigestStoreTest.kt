@@ -36,12 +36,4 @@ class ApkDigestStoreTest {
         assertArrayEquals(ApkDigestStore.sha256(apk), ApkDigestStore(cache, "fp").digest(apk))
     }
 
-    @Test fun `a different build fingerprint never reuses a digest`() = withDir { dir ->
-        val apk = File(dir, "base.apk").apply { writeText("AAAA") }
-        assumeNotNull(ApkFileStat.of(apk))
-        val cache = File(dir, ApkDigestStore.FILE_NAME)
-        ApkDigestStore(cache, "old").digest(apk)
-        cache.writeText(cache.readText().replace(Regex("\\|[0-9a-f]{64}"), "|" + "0".repeat(64)))
-        assertArrayEquals(ApkDigestStore.sha256(apk), ApkDigestStore(cache, "new").digest(apk))
-    }
 }

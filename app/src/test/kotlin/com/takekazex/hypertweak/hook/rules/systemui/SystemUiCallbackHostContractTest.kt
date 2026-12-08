@@ -8,8 +8,8 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/** Checks the actual hosts whose access was moved in round 7; never infers compatibility from compilation. */
-class ArchitectureRound7HostContractTest {
+/** Host contracts for the SystemUI AOD callback release, header callbacks and the control-center editor adapter. */
+class SystemUiCallbackHostContractTest {
     private fun classes(variable: String): Map<String, ClassDef> {
         val file = System.getenv(variable)?.let(::File)
         assumeTrue("Set $variable to the verified target APK", file?.isFile == true)

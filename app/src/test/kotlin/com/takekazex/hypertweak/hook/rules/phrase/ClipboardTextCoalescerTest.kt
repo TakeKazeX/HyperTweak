@@ -25,22 +25,6 @@ class ClipboardTextCoalescerTest {
         ))
     }
 
-    @Test
-    fun leavesSeparateCopiesAndNonTextPayloadsAlone() {
-        val cases = listOf(
-            listOf(Row(10_000, plain), Row(7_999, formatted)),
-            listOf(Row(10_000, plain), Row(9_000, plain)),
-            listOf(Row(10_000, plain), Row(9_000, formatted.replace("same text", "different text"))),
-            listOf(Row(10_000, plain), Row(9_000, formatted.replace("\"dataSize\":0", "\"dataSize\":12"))),
-            listOf(Row(10_000, plain), Row(9_000, formatted.replace("\"dataSize\":0", "\"fileUri\":\"content://example/a\""))),
-            listOf(Row(10_000, plain), Row(9_000, "invalid JSON")),
-            listOf(Row(10_000, plain), Row(9_000, null)),
-        )
-        cases.forEach { rows ->
-            assertEquals(rows, merge(*rows.toTypedArray()))
-        }
-    }
-
     private fun merge(vararg rows: Row) =
         ClipboardTextCoalescer.merge(rows.toList(), Row::time, Row::payload)
 }

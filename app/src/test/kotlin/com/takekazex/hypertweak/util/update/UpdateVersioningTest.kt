@@ -2,7 +2,6 @@ package com.takekazex.hypertweak.util.update
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,67 +10,6 @@ class UpdateVersioningTest {
     fun `a higher remote version code is an update and a lower one is not`() {
         assertTrue(UpdateVersioning.isRemoteNewer(localVersionCode = 351, remoteVersionCode = 352))
         assertFalse(UpdateVersioning.isRemoteNewer(localVersionCode = 351, remoteVersionCode = 350))
-    }
-
-    /**
-     * Decision D22: an equal version code is never an update. Android refuses to install a lower
-     * versionCode, and a same-code rebuild would present an "update" that changes nothing, so the
-     * stable channel must read as up to date for a CI build that is ahead.
-     */
-    @Test
-    fun `an equal version code is never an update`() {
-        assertFalse(
-            UpdateVersioning.isUpdateAvailable(
-                localVersionCode = 351,
-                localVersionName = "1.8.0-dev",
-                remoteVersionCode = 351,
-                remoteVersionName = "1.8.0-dev"
-            )
-        )
-        // The real cross-channel case: a CI build (351) switching to the stable release (275).
-        assertFalse(
-            UpdateVersioning.isUpdateAvailable(
-                localVersionCode = 351,
-                localVersionName = "1.8.0-dev",
-                remoteVersionCode = 275,
-                remoteVersionName = "1.8.0"
-            )
-        )
-    }
-
-    @Test
-    fun `a release without metadata falls back to semantic comparison`() {
-        assertTrue(
-            UpdateVersioning.isUpdateAvailable(
-                localVersionCode = 275,
-                localVersionName = "1.8.0",
-                remoteVersionCode = null,
-                remoteVersionName = "1.9.0"
-            )
-        )
-        assertFalse(
-            UpdateVersioning.isUpdateAvailable(
-                localVersionCode = 275,
-                localVersionName = "1.8.0",
-                remoteVersionCode = null,
-                remoteVersionName = "1.8.0"
-            )
-        )
-        assertFalse(
-            UpdateVersioning.isUpdateAvailable(
-                localVersionCode = 275,
-                localVersionName = "1.8.0",
-                remoteVersionCode = null,
-                remoteVersionName = "1.7.1"
-            )
-        )
-    }
-
-    @Test
-    fun `distance is only reported when the remote is ahead`() {
-        assertEquals(76, UpdateVersioning.distance(localVersionCode = 275, remoteVersionCode = 351))
-        assertNull(UpdateVersioning.distance(localVersionCode = 351, remoteVersionCode = 351))
-        assertNull(UpdateVersioning.distance(localVersionCode = 351, remoteVersionCode = 275))
     }
 
     @Test

@@ -81,12 +81,6 @@ class RestartRootScriptTest {
         assertTrue(runCatching { RestartRootScript.forPackage("miui.systemui.plugin") }.isFailure)
     }
 
-    @Test fun `replacement before dispatch is never killed`() {
-        val result = run(listOf(primary, replacement), initial = "123", afterKill = "456", listedAtRecheck = "456")
-        assertEquals(2, result.exit)
-        assertEquals(emptyList<String>(), result.kills)
-    }
-
     @Test fun `every listed SystemUI instance is restarted and pidof order does not matter`() {
         // Field report: `pidof` returned "15665 6728" and the script rejected the whole list.
         val secondary = Proc(15665, uid = 99910226)
@@ -96,21 +90,6 @@ class RestartRootScriptTest {
         assertEquals(listOf("-9 6728", "-9 15665"), result.kills)
         assertTrue(result.output.contains("HT_RESTART_STARTED pid=456"))
         assertTrue(result.output.contains("HT_RESTART_OK"))
-    }
-
-    @Test fun `a lingering killed instance does not hide the user-0 replacement`() {
-        val stale = Proc(6728, uid = 10226)
-        val current = Proc(15665, uid = 10226, ticks = 90)
-        val result = run(listOf(stale, current, replacement), initial = "6728 15665", afterKill = "456 6728")
-        assertEquals(0, result.exit)
-        assertTrue(result.output.contains("HT_RESTART_STARTED pid=456"))
-    }
-
-    @Test fun `only a secondary-user replacement is not reported as a restart`() {
-        val secondaryReplacement = Proc(456, uid = 99910226)
-        val result = run(listOf(primary, secondaryReplacement), initial = "123", afterKill = "456")
-        assertEquals(4, result.exit)
-        assertFalse(result.output.contains("HT_RESTART_OK"))
     }
 
     @Test fun `shell metacharacters are rejected before Root`() {

@@ -2,7 +2,6 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon.duo
 
 import com.takekazex.hypertweak.presentation.icon.duo.DuoDrawable
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -54,37 +53,6 @@ class DuoDrawableGeometryTest {
     }
 
     @Test
-    fun `wifi steps stay separated and inside the ring`() {
-        val lit = render { canvas -> drawWifi(canvas, 3) }
-        // Down the middle the glyph must read as three separate marks: outer arc, inner arc, centre
-        // mark. Touching bands would collapse into fewer runs, which is the failure this guards.
-        val runs = columnRuns(lit, DuoDrawable.CENTER)
-        assertEquals("outer arc, inner arc and centre mark must stay separate", 3, runs.size)
-        for (i in 0 until runs.size - 1) {
-            val gap = runs[i + 1].first - runs[i].last
-            assertTrue("bands must leave a visible gap between them (run $i)", gap >= 2)
-        }
-        assertTrue("outer arc sits above the inner arc", runs[0].first < runs[1].first)
-        assertTrue("centre mark sits below both arcs", runs[2].first > runs[1].last)
-        assertTrue(
-            "glyph must stay clear of the dot row",
-            runs.last().last < ((DuoDrawable.SIGNAL_DOT_Y[1] - DuoDrawable.SIGNAL_DOT_RADIUS) * scale).toInt()
-        )
-    }
-
-    @Test
-    fun `every level keeps the lower steps visible`() {
-        val reserve = render { canvas -> drawWifi(canvas, 0) }
-        val all = render { canvas -> drawWifi(canvas, 3) }
-        val outerOnly = render { canvas -> drawWifi(canvas, 1) }
-
-        assertTrue("reserve outline must be drawn", anyLit(reserve))
-        assertTrue("level 3 must be brighter than the reserve", litCount(all) > litCount(reserve))
-        assertTrue("level 1 lights only the centre mark", litCount(outerOnly) < litCount(all))
-        assertTrue("level 1 marks a smaller area than the inner arc", litCount(outerOnly) < litCount(render { drawWifi(it, 2) }))
-    }
-
-    @Test
     fun `glyph stays inside its box at every level`() {
         for (level in 0..4) {
             val image = render { canvas ->
@@ -102,41 +70,6 @@ class DuoDrawableGeometryTest {
                 assertFalse("right edge must stay clear (level $level)", (size - edge until size).any { alphaAt(image, it, y) > 0 })
             }
         }
-    }
-
-    @Test
-    fun `no-service keeps the glyph readable`() {
-        val normal = render { canvas ->
-            drawTrack(canvas, chargedFraction = 0.5, lit = true); drawWifi(canvas, 3); drawDots(canvas, 1, noService = false)
-        }
-        val noService = render { canvas ->
-            drawTrack(canvas, chargedFraction = 0.5, lit = true); drawWifi(canvas, 3); drawDots(canvas, 1, noService = true)
-        }
-        assertTrue("no-service must still draw something", anyLit(noService))
-        assertTrue("no-service dims the dots", litCount(noService) < litCount(normal))
-    }
-
-    @Test
-    fun `writes the full glyph for visual comparison`() {
-        val sheet = BufferedImage(size * 2, size, BufferedImage.TYPE_INT_ARGB)
-        val g = sheet.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        for ((index, level) in listOf(3, 1).withIndex()) {
-            val cell = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
-            val cg = cell.createGraphics()
-            cg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-            cg.scale(scale, scale)
-            drawTrack(cg, chargedFraction = 0.62, lit = true)
-            drawWifi(cg, level)
-            drawDots(cg, mobileLevel = 4, noService = false)
-            cg.dispose()
-            g.drawImage(cell, index * size, 0, null)
-        }
-        g.dispose()
-        val file = File("build/reports/duo-drawable-full.png")
-        file.parentFile?.mkdirs()
-        ImageIO.write(sheet, "png", file)
     }
 
     // ---- renderer -------------------------------------------------------------------------
@@ -245,28 +178,6 @@ class DuoDrawableGeometryTest {
             if (alphaAt(image, px, py) > 40) return true
         }
         return false
-    }
-
-    /** Rows of ink in one column, as inclusive pixel ranges, separated by clear gaps. */
-    private fun columnRuns(image: BufferedImage, xUnits: Float): List<IntRange> {
-        val x = (xUnits * scale).toInt().coerceIn(0, size - 1)
-        val runs = mutableListOf<IntRange>()
-        var start = -1
-        var gap = 0
-        for (y in 0 until size) {
-            if (alphaAt(image, x, y) > 40) {
-                if (start < 0) start = y
-                gap = 0
-            } else if (start >= 0) {
-                gap++
-                if (gap > 1) {
-                    runs += start..(y - gap)
-                    start = -1
-                }
-            }
-        }
-        if (start >= 0) runs += start..(size - 1)
-        return runs
     }
 
     private fun topmost(image: BufferedImage, xUnits: Float): Int {

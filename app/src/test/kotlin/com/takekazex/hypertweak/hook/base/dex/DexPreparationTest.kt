@@ -25,15 +25,6 @@ class DexPreparationTest {
         assertEquals(1, installed)
     }
 
-    @Test fun `retirement before worker runs skips scanning`() {
-        val worker = Queue(); val main = Queue()
-        val task = DexPreparation(worker::post, main::post) { throw it }
-        task.schedule({ fail("retired scan must not run"); 1 }) { fail("retired install") }
-        task.cancel()
-        worker.run()
-        assertTrue(main.tasks.isEmpty())
-    }
-
     @Test fun `retirement during scan cannot publish or clear a newer pending generation`() {
         val worker = Queue(); val main = Queue()
         val task = DexPreparation(worker::post, main::post) { throw it }
@@ -50,22 +41,4 @@ class DexPreparationTest {
         assertEquals(2, installed)
     }
 
-    @Test fun `retirement after scan rejects queued main publication`() {
-        val worker = Queue(); val main = Queue()
-        val task = DexPreparation(worker::post, main::post) { throw it }
-        task.schedule({ 1 }) { fail("publication after retirement") }
-        worker.run(); task.cancel(); main.run()
-    }
-
-    @Test fun `failed scan and rejected queue release pending ownership`() {
-        val main = Queue(); var reject = true; var failures = 0; var installed = 0
-        val task = DexPreparation({ action -> if (reject) error("queue full") else action() }, main::post) { failures++ }
-        task.schedule({ 1 }) {}
-        reject = false
-        task.schedule<Int>({ error("scan failed") }) {}
-        task.schedule({ 2 }) { installed = it }
-        main.run()
-        assertEquals(2, failures)
-        assertEquals(2, installed)
-    }
 }

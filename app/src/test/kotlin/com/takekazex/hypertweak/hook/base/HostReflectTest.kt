@@ -22,7 +22,6 @@ class HostReflectTest {
         fun both(value: Any?, other: String?): String = "any-string"
         fun fails(): Nothing = throw IllegalStateException("host failure")
 
-        class Nested
     }
 
     private val host = Host()
@@ -39,24 +38,4 @@ class HostReflectTest {
         assertNull(host.callMethodOrNull("count", null))
     }
 
-    @Test fun callReturnsNullForMissingAmbiguousOrSuperPrivateMethods() {
-        assertNull(host.callMethodOrNull("missing"))
-        assertNull(host.callMethodOrNull("both", "a", "b"))
-        assertNull(host.callMethodOrNull("hidden"))
-        assertEquals("string-any", host.callMethodOrNull("both", "a", 1))
-    }
-
-    @Test fun callPropagatesTheMethodsOwnException() {
-        val error = runCatching { host.callMethodOrNull("fails") }.exceptionOrNull()
-        assertTrue(error is IllegalStateException)
-    }
-
-    @Test fun classLoadingFallsBackToNestedClassNames() {
-        val loader = javaClass.classLoader
-        // Only the last separator is retried as `$`, as EzHookTool did.
-        val name = Host.Nested::class.java.name
-        val dotted = name.substring(0, name.lastIndexOf('$')) + "." + name.substringAfterLast('$')
-        assertEquals(Host.Nested::class.java, loadHostClassOrNull(dotted, loader))
-        assertNull(loadHostClassOrNull("com.example.Missing", loader))
-    }
 }

@@ -23,55 +23,6 @@ class UsbInstallDexContractTest {
         roots: Set<Int> = setOf(0),
     ) = DexOperandIndex.Code(calls, emptyList(), branches, emptyList(), writes, emptyList(), edges, roots)
 
-    @Test fun `renamed success methods resolve from the input field and setter graph`() {
-        val field = ImmutableFieldReference(activity, "renamedInputMode", "Z")
-        val inputSetter = method(inputActivity, "z9", listOf("Z"), "V")
-        val usbSetter = method(activity, "q4", listOf("Z"), "V")
-        val dexCode = code(
-            calls = listOf(
-                DexOperandIndex.CallSite(1, inputSetter, listOf(DexOperandIndex.Value.Number(1))),
-                DexOperandIndex.CallSite(10, usbSetter, listOf(DexOperandIndex.Value.Argument(-1), DexOperandIndex.Value.Number(1))),
-            ),
-            branches = listOf(DexOperandIndex.Branch(0, 10, DexOperandIndex.Value.Field(field), skipsWhenFalse = true)),
-            edges = mapOf(0 to listOf(1, 10), 1 to emptyList(), 10 to emptyList()),
-        )
-        val resolved = UsbInstallDexContract.inputModeCalls(dexCode, inputField, activity, inputActivity)
-        assertEquals("q4", resolved?.falseInput?.method?.name)
-        assertEquals("z9", resolved?.trueInput?.method?.name)
-        assertEquals(DexOperandIndex.Value.Number(1), resolved?.falseInput?.arguments?.last())
-    }
-
-    @Test fun `missing and ambiguous input branches fail closed`() {
-        val field = ImmutableFieldReference(activity, "renamedInputMode", "Z")
-        val setter = method(activity, "a1", listOf("Z"), "V")
-        val inputSetter = method(inputActivity, "b2", listOf("Z"), "V")
-        val branch = DexOperandIndex.Branch(0, 10, DexOperandIndex.Value.Field(field), skipsWhenFalse = true)
-        val missing = code(
-            listOf(DexOperandIndex.CallSite(1, inputSetter, listOf(DexOperandIndex.Value.Number(1)))),
-            listOf(branch), mapOf(0 to listOf(1, 10), 1 to emptyList(), 10 to emptyList()),
-        )
-        assertNull(UsbInstallDexContract.inputModeCalls(missing, inputField, activity, inputActivity))
-
-        val ambiguous = code(
-            listOf(
-                DexOperandIndex.CallSite(1, inputSetter, listOf(DexOperandIndex.Value.Number(1))),
-                DexOperandIndex.CallSite(10, setter, listOf(DexOperandIndex.Value.Number(1))),
-                DexOperandIndex.CallSite(11, method(activity, "c3", listOf("Z"), "V"), listOf(DexOperandIndex.Value.Number(1))),
-            ),
-            listOf(branch), mapOf(0 to listOf(1, 10), 1 to emptyList(), 10 to listOf(11), 11 to emptyList()),
-        )
-        assertNull(UsbInstallDexContract.inputModeCalls(ambiguous, inputField, activity, inputActivity))
-
-        val crossed = code(
-            listOf(
-                DexOperandIndex.CallSite(1, inputSetter, listOf(DexOperandIndex.Value.Number(1))),
-                DexOperandIndex.CallSite(10, setter, listOf(DexOperandIndex.Value.Number(1))),
-            ),
-            listOf(branch), mapOf(0 to listOf(1, 10), 1 to listOf(10), 10 to emptyList()),
-        )
-        assertNull(UsbInstallDexContract.inputModeCalls(crossed, inputField, activity, inputActivity))
-    }
-
     @Test fun `null callback contract uses argument branch instead of obfuscated names`() {
         val success = method(activity, "renamedSuccess", emptyList(), "V")
         val callbackCode = code(

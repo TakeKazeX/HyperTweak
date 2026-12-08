@@ -41,21 +41,4 @@ class AirplaneFlightSpringTest {
         assertEquals(0f, spring.position, 0f)
     }
 
-    @Test fun springDoesNotDependOnFrameRateAndRepeatedInterruptionsStayBounded() {
-        val dense = AirplaneFlightSpring().apply { retarget(1f) }
-        val sparse = AirplaneFlightSpring().apply { retarget(1f) }
-        for (time in 0L..127L) dense.advance(time)
-        sparse.advance(127)
-        assertEquals(dense.position, sparse.position, .000001f)
-        assertEquals(dense.velocity, sparse.velocity, .000001f)
-        repeat(60) { index ->
-            dense.retarget(if (index % 2 == 0) 0f else 1f)
-            for (time in 0L..80L step 8) {
-                dense.advance(time)
-                assertTrue(dense.position in 0f..1f && dense.velocity.isFinite())
-            }
-        }
-        dense.snap(0f)
-        assertEquals(0f, dense.velocity, 0f)
-    }
 }

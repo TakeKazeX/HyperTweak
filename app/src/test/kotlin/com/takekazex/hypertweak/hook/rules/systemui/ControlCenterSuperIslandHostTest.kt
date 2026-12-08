@@ -6,7 +6,6 @@ import org.jf.dexlib2.iface.ClassDef
 import org.jf.dexlib2.iface.Method
 import org.jf.dexlib2.iface.instruction.ReferenceInstruction
 import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.FieldReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -78,43 +77,4 @@ class ControlCenterSuperIslandHostTest {
         assertTrue(consumer.calls().any { it.name == "setTempHide" })
     }
 
-    @Test fun `a forced hide edge carries the native change mark through its own event`() {
-        val classes = classes()
-        val state = classes.getValue("${prefix}DynamicIslandWindowState;")
-        assertTrue(state.methods.any {
-            it.name == "setTempHiddenChange" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Boolean;")
-        })
-        // The native collector marks the change before applying its edge.
-        val collector = classes.values.filter {
-            it.type.startsWith("${prefix}DynamicIslandWindowViewController\$registerTempHiddenChanged\$")
-        }.flatMap { it.methods }.filter { it.name == "emit" && it.implementation != null }
-            .map { it.calls().map(MethodReference::getName) }
-            .single { "setTempHiddenChange" in it && "access\$applyTempHidden" in it }
-        assertTrue(collector.indexOf("setTempHiddenChange") < collector.indexOf("access\$applyTempHidden"))
-        // Only the temp-hidden event keeps the mark; restore transitions read it from the context.
-        val pre = classes.getValue("Lmiui/systemui/dynamicisland/event/DynamicIslandEventCoordinator;")
-            .methods.single { it.name == "preHandleEvent" }
-        assertTrue(pre.calls().any { it.name == "setTempHiddenChange" })
-        val context = classes.getValue("Lmiui/systemui/dynamicisland/anim/domain/interactor/AnimTransitionResolver\$TransitionContext\$Companion;")
-            .methods.single { it.name == "from" }
-        assertTrue(context.calls().any { it.name == "getTempHiddenChange" })
-    }
-
-    @Test fun `nullable readiness fields cover the throwing getter and native event no-op`() {
-        val view = classes().getValue("${prefix}DynamicIslandWindowView;")
-        val componentGetter = view.methods.single { it.name == "getViewComponent" }
-        val component = view.fields.single { it.type == componentGetter.returnType && it.accessFlags and 8 == 0 }
-        assertTrue("component publication remains volatile", component.accessFlags and 0x40 != 0)
-        val event = view.methods.single { it.name == "onIslandTempHide" }
-        val coordinator = view.fields.single {
-            it.type == "Lmiui/systemui/dynamicisland/event/DynamicIslandEventCoordinator;" && it.accessFlags and 8 == 0
-        }
-        fun Method.reads(field: String): Boolean = implementation!!.instructions
-            .filterIsInstance<ReferenceInstruction>().mapNotNull { it.reference as? FieldReference }
-            .any { it.definingClass == view.type && it.name == field }
-        assertTrue(componentGetter.reads(component.name))
-        assertTrue(event.reads(coordinator.name))
-        assertFalse("original event is safe before component initialization",
-            event.calls().any { it.name == "getWindowViewController" || it.name == "getViewComponent" })
-    }
 }

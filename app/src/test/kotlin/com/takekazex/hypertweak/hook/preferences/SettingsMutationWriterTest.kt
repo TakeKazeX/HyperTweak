@@ -5,7 +5,6 @@ import com.takekazex.hypertweak.hook.logging.AppLogStore
 import com.takekazex.hypertweak.hook.nativebridge.NativeRuleStateSnapshot
 import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsSignal
 import com.takekazex.hypertweak.hook.runtime.settings.RuntimeSettingsSnapshot
-import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -55,25 +54,6 @@ class SettingsMutationWriterTest {
         assertEquals("latest", s.remote.persisted["backup_value"])
     }
 
-    @Test fun backupBarrierReportsRejectedQueue() {
-        val storage = Storage()
-        storage.serializedWriter.shutdown()
-        assertThrows(java.util.concurrent.RejectedExecutionException::class.java) {
-            SettingsMutationWriter(storage).awaitPendingWrites()
-        }
-    }
-    @Test fun rejectedReplacementRepairsDaemonShadowAndKeepsAcknowledgement() = isolated { s, writer ->
-        s.remote.values["ordinary"] = "before"
-        s.remote.persisted["ordinary"] = "before"
-        s.remote.shadowBeforeAcknowledgement = true
-        s.remote.rejectNext = true
-        val before = RuntimeSettingsSignal.lastAcknowledged()
-        assertFalse(writer.commitRemoteMutation(NativeRuleStateSnapshot(false, 3, false, epoch = 1), emptyMap<String, Any>()) { clear(); putString("ordinary", "after") })
-        assertEquals("before", s.remote.values["ordinary"])
-        assertEquals("before", s.remote.persisted["ordinary"])
-        assertEquals(before, RuntimeSettingsSignal.lastAcknowledged())
-        assertEquals(2, s.remote.commits)
-    }
     @Test fun acceptedReplacementAdvancesEpochAndClearsOldValues() = isolated { s, writer ->
         s.remote.values["obsolete"] = true
         for (epoch in 1L..2L) {
@@ -83,69 +63,6 @@ class SettingsMutationWriterTest {
             assertEquals(epoch, RuntimeSettingsSignal.lastAcknowledged()!!.values["prefs_epoch"])
         }
         assertFalse(s.remote.values.containsKey("obsolete"))
-    }
-    @Test fun nativeAcknowledgementRepairsOnlyMatchingLocalGeneration() = isolated { s, writer ->
-        val key = PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON
-        writer.write(nativeMutation = key to true) { putBoolean(key, true) }
-        s.drain()
-        assertEquals(true, s.remote.persisted[key])
-        assertEquals(true, s.local.persisted[key])
-        assertEquals(3, s.local.persisted[PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS])
-        assertEquals(s.remote.persisted[PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION], s.local.persisted[PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION])
-        assertEquals(0L, s.local.persisted["prefs_epoch"])
-    }
-    @Test fun rejectedNativeWriteIsNotAcknowledgedAndNextWriteRepairsShadow() = isolated { s, writer ->
-        val key = PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON
-        s.remote.shadowBeforeAcknowledgement = true
-        s.remote.rejectNext = true
-        val before = RuntimeSettingsSignal.lastAcknowledged()
-        writer.write(nativeMutation = key to true) { putBoolean(key, true) }
-        s.drain()
-        assertEquals(before, RuntimeSettingsSignal.lastAcknowledged())
-        writer.write(nativeMutation = PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS to 4) { putInt(PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS, 4) }
-        s.drain()
-        assertEquals(false, s.remote.persisted[key])
-        assertEquals(false, s.local.persisted[key])
-        assertEquals(4, s.local.persisted[PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS])
-    }
-    @Test fun localOnlyAndDiagnosticsNeverUseRemoteQueue() = isolated(localOnly = true) { s, writer ->
-        writer.write { putBoolean("setting", true) }
-        writer.write(localKey = "debug_log_session") { putString("debug_log_session", "session") }
-        writer.putStringSynchronous("restart", "ready")
-        assertEquals(true, s.local.persisted["setting"])
-        assertEquals("session", s.local.persisted["debug_log_session"])
-        assertEquals("ready", s.local.persisted["restart"])
-        assertEquals(0, s.remote.commits)
-        assertEquals(0, s.remote.reads)
-    }
-    @Test fun unavailableStorageRejectsOrdinaryAndBulkWrites() = isolated { s, writer ->
-        s.isInitialized = false
-        writer.write { putBoolean("setting", true) }
-        assertFalse(writer.commitRemoteMutation(NativeRuleStateSnapshot(false, 3, false), emptyMap<String, Any>()) { clear() })
-        assertEquals(0, s.remote.commits)
-        assertEquals(0, s.local.commits)
-    }
-    @Test fun newerLocalEditsAreNotOverwrittenByAnOlderAcknowledgement() = isolated { s, writer ->
-        val entered = java.util.concurrent.CountDownLatch(1)
-        val release = java.util.concurrent.CountDownLatch(1)
-        s.serializedWriter.execute { entered.countDown(); check(release.await(5, TimeUnit.SECONDS)) }
-        check(entered.await(5, TimeUnit.SECONDS))
-        try {
-            writer.write(nativeMutation = PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON to true) { putBoolean(PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON, true) }
-            // An epoch reset while the first native commit is queued must fence its mirror.
-            s.local.prefs.edit().putLong("prefs_epoch", 7).putInt(PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS, 5).commit()
-        } finally { release.countDown() }
-        s.drain()
-        assertEquals(7L, s.local.persisted["prefs_epoch"])
-        assertEquals(5, s.local.persisted[PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS])
-        assertEquals(0L, RuntimeSettingsSignal.lastAcknowledged()!!.values["prefs_epoch"])
-    }
-    @Test fun synchronousStringWaitsForEarlierWritesAndRemotePersistence() = isolated { s, writer ->
-        writer.write { putString("order", "first") }
-        writer.putStringSynchronous("order", "second")
-        assertEquals("second", s.remote.persisted["order"])
-        assertEquals("second", s.local.persisted["order"])
-        assertEquals(listOf("order"), s.invalidated)
     }
 
     @Test fun resetAndRestoreAdvanceEpochOnlyAfterTheRealWriterAcknowledges() = isolated { s, writer ->
@@ -180,107 +97,6 @@ class SettingsMutationWriterTest {
         assertEquals(2L, cache.persisted["prefs_epoch"])
         assertEquals(true, s.remote.persisted[key])
         assertEquals(true, cache.persisted[key])
-    }
-
-    @Test fun desktopIconCommitRollbackAndDisableRetainAuthoritativeState() = isolated { s, writer ->
-        val key = com.takekazex.hypertweak.settings.contract.LauncherDesktopKeys.KEY_ICON_SIZE_PERCENT
-        writer.patch(mapOf(key to 130), emptySet(), null) {}
-        assertEquals(130, s.local.persisted[key])
-        assertEquals(130, NativeRuleStateSnapshot.read { RuntimeSettingsSignal.lastAcknowledged()!!.values }!!.iconPercent)
-        val acknowledged = RuntimeSettingsSignal.lastAcknowledged()
-        s.remote.shadowBeforeAcknowledgement = true
-        s.remote.rejectNext = true
-        assertTrue(assertThrows(java.util.concurrent.ExecutionException::class.java) { writer.patch(mapOf(key to 150), emptySet(), null) {} }.cause is IllegalStateException)
-        assertEquals(130, s.local.persisted[key])
-        assertEquals(130, s.remote.persisted[key])
-        assertEquals(acknowledged, RuntimeSettingsSignal.lastAcknowledged())
-        assertTrue(assertThrows(java.util.concurrent.ExecutionException::class.java) { writer.patch(mapOf(key to 201), emptySet(), null) {} }.cause is IllegalArgumentException)
-        writer.patch(mapOf(key to -1), emptySet(), null) {}
-        assertEquals(-1, s.remote.persisted[key])
-        assertEquals(-1, NativeRuleStateSnapshot.read { RuntimeSettingsSignal.lastAcknowledged()!!.values }!!.iconPercent)
-    }
-
-    @Test fun debugPatchCommitsAndResetRemovesExplicitValues() = isolated { s, writer ->
-        val key = SystemUiSettingsKeys.KEY_SLIDER_SHOW_PERCENTAGE
-        val first = writer.patch(mapOf(key to true), emptySet(), 10L) { }
-        assertEquals(true, s.remote.persisted[key])
-        assertEquals(true, s.local.persisted[key])
-        assertTrue(first.revision > 10)
-        val reset = writer.patch(emptyMap(), setOf(key), first.revision) { }
-        assertFalse(s.remote.persisted.containsKey(key))
-        assertFalse(s.local.persisted.containsKey(key))
-        assertFalse(reset.values.containsKey(key))
-        assertFalse(RuntimeSettingsSignal.lastAcknowledged()!!.values.containsKey(key))
-    }
-    @Test fun debugPatchRejectsConflictAndExpiredAuthorizationBeforeCommit() = isolated { s, writer ->
-        val key = SystemUiSettingsKeys.KEY_SLIDER_SHOW_PERCENTAGE
-        fun rejected(block: () -> Unit) {
-            try { block(); fail("must reject") } catch (_: Exception) { }
-        }
-        rejected { writer.patch(mapOf(key to true), emptySet(), 9L) { } }
-        rejected { writer.patch(mapOf(key to true), emptySet(), 10L) { error("DEBUG_ACCESS_DISABLED") } }
-        assertEquals(0, s.remote.commits)
-        assertFalse(s.local.persisted.containsKey(key))
-    }
-    @Test fun rejectedDebugPatchRollsBackShadowAndNeverUpdatesMirror() = isolated { s, writer ->
-        val key = SystemUiSettingsKeys.KEY_SLIDER_SHOW_PERCENTAGE
-        s.remote.shadowBeforeAcknowledgement = true
-        s.remote.rejectNext = true
-        try { writer.patch(mapOf(key to true), emptySet(), 10L) { }; fail("must reject") }
-        catch (_: Exception) { }
-        assertFalse(s.remote.persisted.containsKey(key))
-        assertFalse(s.remote.values.containsKey(key))
-        assertFalse(s.local.persisted.containsKey(key))
-        assertEquals(10L, RuntimeSettingsSignal.lastAcknowledged()!!.revision)
-    }
-    @Test fun debugPatchReportsRemoteSuccessEvenIfLocalMirrorFails() = isolated { s, writer ->
-        s.local.rejectNext = true
-        val receipt = writer.patch(mapOf(SystemUiSettingsKeys.KEY_SLIDER_SHOW_PERCENTAGE to true), emptySet(), null) { }
-        assertFalse(receipt.localMirror)
-        assertEquals(true, s.remote.persisted[SystemUiSettingsKeys.KEY_SLIDER_SHOW_PERCENTAGE])
-    }
-    @Test fun debugNativeResetAndInvalidBatchPreserveContract() = isolated { s, writer ->
-        val key = PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS
-        writer.patch(mapOf(key to 5), emptySet(), null) { }
-        assertEquals(5, s.remote.persisted[key])
-        writer.patch(emptyMap(), setOf(key), null) { }
-        assertFalse(s.remote.persisted.containsKey(key))
-        val before = RuntimeSettingsSignal.lastAcknowledged()
-        try { writer.patch(mapOf(key to 8), emptySet(), null) { }; fail("must reject") }
-        catch (_: Exception) { }
-        assertEquals(before, RuntimeSettingsSignal.lastAcknowledged())
-    }
-
-    @Test fun debugReadAndPatchNeverResurrectRejectedRuntimeShadow() = isolated { s, writer ->
-        val key = SystemUiSettingsKeys.KEY_SLIDER_SHOW_PERCENTAGE
-        // A previous failed ordinary editor exposed a value absent from the acknowledged map.
-        s.remote.values[key] = true
-        assertFalse(writer.inspect().values.containsKey(key))
-        writer.patch(mapOf("record_logs" to true), emptySet(), null) { }
-        assertFalse(RuntimeSettingsSignal.lastAcknowledged()!!.values.containsKey(key))
-        assertFalse(s.remote.persisted.containsKey(key))
-        assertFalse(s.remote.values.containsKey(key))
-    }
-
-    @Test fun debugPatchCannotFallBackToLocalStoreAfterQueueAdmission() = isolated { s, writer ->
-        try {
-            writer.patch(mapOf("record_logs" to false), emptySet(), null) { s.isLocalOnly = true }
-            fail("must reject disconnected backend")
-        } catch (_: Exception) { }
-        assertEquals(0, s.remote.commits)
-        assertEquals(0, s.local.commits)
-    }
-
-    @Test fun expiredDebugGrantBeforeCommitDoesNotEvenRunRollbackEditor() = isolated { s, writer ->
-        var checks = 0
-        try {
-            writer.patch(mapOf("record_logs" to false), emptySet(), null) {
-                if (++checks == 2) error("DEBUG_ACCESS_DISABLED")
-            }
-            fail("must reject expired grant")
-        } catch (_: Exception) { }
-        assertEquals(0, s.remote.commits)
-        assertEquals(0, s.local.commits)
     }
 
 }

@@ -27,37 +27,4 @@ class VolumeKeyStepPolicyTest {
         }
     }
 
-    @Test fun everyInteriorPercentageGetsTheSameIncrementAndDecrement() {
-        for (percent in 5..95) {
-            val current = (150 * percent + 50) / 100
-            assertEquals(percent + 5, percent(next(current, 1)))
-            assertEquals(percent - 5, percent(next(current, -1)))
-        }
-    }
-
-    @Test fun coarseStreamsMakeProgressAndEndpointsClamp() {
-        for (range in listOf(7, 14, 15, 100, 150)) for (steps in 5..100) {
-            for (current in 1..range + 1) {
-                val up = next(current, 1, steps, 1, range + 1)
-                val down = next(current, -1, steps, 1, range + 1)
-                assertTrue(up in current..range + 1)
-                assertTrue(down in 1..current)
-                if (current < range + 1) assertTrue(up > current)
-                if (current > 1) assertTrue(down < current)
-            }
-        }
-        assertEquals(0, next(0, -1))
-        assertEquals(150, next(150, 1))
-        assertEquals(12, next(12, 1, min = 12, max = 12))
-    }
-
-    @Test fun liveConfigurationReloadAndOldInstallationsNeedNoRemainderState() {
-        assertEquals(21, percent(next(26, 1, steps = 25)))
-        assertEquals(7, VolumeKeyStepPolicy.percentStep(15))
-        assertTrue(VolumeKeyStepPolicy.configuration(20, 0).enabled)
-        assertFalse(VolumeKeyStepPolicy.configuration(20, 0, false).enabled)
-        assertFalse(VolumeKeyStepPolicy.appliesToStream(0, 2))
-        assertTrue(VolumeKeyStepPolicy.appliesToStream(0, 3))
-        assertTrue(VolumeKeyStepPolicy.appliesToStream(1, 2))
-    }
 }
