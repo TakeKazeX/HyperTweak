@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.app
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,8 +32,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Refresh
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -141,7 +140,7 @@ fun AppShortcutsPage(
         actions = {
             IconButton(onClick = { reset() }) {
                 Icon(
-                    imageVector = MiuixIcons.Glass.Refresh,
+                    imageVector = AppIcons.Refresh,
                     contentDescription = stringResource(R.string.shortcuts_reset),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                 )

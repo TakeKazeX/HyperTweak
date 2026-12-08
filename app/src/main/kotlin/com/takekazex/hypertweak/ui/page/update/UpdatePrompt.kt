@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.update
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,7 +32,6 @@ import com.takekazex.hypertweak.util.update.UpdateManager
 import com.takekazex.hypertweak.util.update.UpdateUiState
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**

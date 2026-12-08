@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.diagnostics
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -51,9 +52,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val REFRESH_MS = 1_000L
@@ -130,10 +128,10 @@ fun BatteryInfoPage(onBack: () -> Unit) {
         backContentDescription = stringResource(R.string.battery_info_back),
         actions = {
                 IconButton(onClick = { refreshRequests.trySend(Unit) }) {
-                    Icon(MiuixIcons.Refresh, stringResource(R.string.battery_info_refresh))
+                    Icon(AppIcons.Refresh, stringResource(R.string.battery_info_refresh))
                 }
                 IconButton(onClick = { copyAll(context, sections) }) {
-                    Icon(MiuixIcons.Copy, stringResource(R.string.battery_info_copy))
+                    Icon(AppIcons.Copy, stringResource(R.string.battery_info_copy))
                 }
             },
     ) {

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.update
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import com.takekazex.hypertweak.ui.chrome.AppTextField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,11 +50,6 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Forward
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -157,12 +153,12 @@ fun UpdatePage(
                     IconActionRow(
                         title = stringResource(R.string.update_check_title),
                         summary = updateStatusSummary(state, manager.lastCheckedAt()),
-                        icon = MiuixIcons.Refresh,
+                        icon = AppIcons.Refresh,
                         onClick = { manager.checkUpdate(force = true) }
                     )
                     IconActionRow(
                         title = stringResource(R.string.update_open_release_page),
-                        icon = MiuixIcons.Forward,
+                        icon = AppIcons.OpenExternal,
                         onClick = { manager.openReleasePage() }
                     )
                     OverlayDropdownPreference(
@@ -274,7 +270,7 @@ fun UpdatePage(
                                         enabled = proxyMode == UpdateProxyMode.THIRD_PARTY && !testing && proxyInputValid
                                     ) {
                                         Icon(
-                                            MiuixIcons.Search,
+                                            AppIcons.Search,
                                             contentDescription = stringResource(R.string.update_proxy_test)
                                         )
                                     }
@@ -305,7 +301,7 @@ fun UpdatePage(
                             manager.clearDownloadedUpdates()
                             downloadedBytes = manager.downloadedBytes()
                         },
-                        icon = MiuixIcons.Delete
+                        icon = AppIcons.Delete
                     )
                 }
             }

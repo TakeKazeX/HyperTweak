@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.update
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -36,20 +37,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.ExpandLess
-import top.yukonga.miuix.kmp.icon.extended.ExpandMore
-import top.yukonga.miuix.kmp.icon.extended.Forward
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.icon.extended.ListView
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Settings
-import top.yukonga.miuix.kmp.icon.extended.Share
-import top.yukonga.miuix.kmp.icon.extended.Show
-import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Each state that has a version worth showing; the rest only have a status line. */
@@ -183,7 +170,7 @@ internal fun ReleaseCard(
                             if (showRawCommits) R.string.update_changelog_raw_hide
                             else R.string.update_changelog_raw_show
                         ),
-                        icon = if (showRawCommits) MiuixIcons.ExpandLess else MiuixIcons.ListView,
+                        icon = if (showRawCommits) AppIcons.ChevronUp else AppIcons.ListView,
                         onClick = onToggleRaw
                     )
                     if (showRawCommits) {
@@ -251,7 +238,7 @@ internal fun ReleaseButtons(
             text = stringResource(
                 if (hasCachedApk) R.string.update_install else R.string.update_download_install
             ),
-            leadingIcon = if (hasCachedApk) MiuixIcons.Update else MiuixIcons.Download,
+            leadingIcon = if (hasCachedApk) AppIcons.Update else AppIcons.Download,
             onClick = onDownload,
             enabled = !downloading
         )
@@ -260,23 +247,23 @@ internal fun ReleaseButtons(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ToolbarAction(R.string.update_action_link, R.string.update_share_direct, MiuixIcons.Link, onShare)
+            ToolbarAction(R.string.update_action_link, R.string.update_share_direct, AppIcons.Link, onShare)
             if (onShareDownloaded != null) {
-                ToolbarAction(R.string.update_action_apk, R.string.update_share_downloaded, MiuixIcons.Share, onShareDownloaded)
+                ToolbarAction(R.string.update_action_apk, R.string.update_share_downloaded, AppIcons.Share, onShareDownloaded)
             }
-            ToolbarAction(R.string.update_action_release, R.string.update_open_release_page, MiuixIcons.Forward, onOpenReleasePage)
+            ToolbarAction(R.string.update_action_release, R.string.update_open_release_page, AppIcons.OpenExternal, onOpenReleasePage)
             ToolbarAction(
                 if (skipped) R.string.update_action_unskip else R.string.update_action_skip,
                 if (skipped) R.string.update_unskip_version else R.string.update_skip_version,
-                if (skipped) MiuixIcons.Show else MiuixIcons.Hide,
+                if (skipped) AppIcons.Show else AppIcons.Hide,
                 onSkip,
                 enabled = !downloading
             )
             if (onOpenSettings != null) {
-                ToolbarAction(R.string.update_unknown_sources_action, R.string.update_unknown_sources_action, MiuixIcons.Settings, onOpenSettings)
+                ToolbarAction(R.string.update_unknown_sources_action, R.string.update_unknown_sources_action, AppIcons.Settings, onOpenSettings)
             }
             if (onDismiss != null) {
-                ToolbarAction(R.string.update_later, R.string.update_dismiss, MiuixIcons.Close, onDismiss)
+                ToolbarAction(R.string.update_later, R.string.update_dismiss, AppIcons.Close, onDismiss)
             }
         }
     }
@@ -378,7 +365,7 @@ private fun ChangeList(
             } else {
                 stringResource(R.string.update_changelog_show_less)
             },
-            icon = if (collapsed) MiuixIcons.ExpandMore else MiuixIcons.ExpandLess,
+            icon = if (collapsed) AppIcons.ChevronDown else AppIcons.ChevronUp,
             onClick = onToggleShowAll
         )
     }
@@ -390,7 +377,7 @@ private fun ChangeList(
                     val count = secondary.sumOf { it.items.size }
                     pluralStringResource(R.plurals.update_changelog_show_other, count, count)
             },
-            icon = if (showOtherChanges) MiuixIcons.ExpandLess else MiuixIcons.ExpandMore,
+            icon = if (showOtherChanges) AppIcons.ChevronUp else AppIcons.ChevronDown,
             onClick = onToggleOther
         )
     }
@@ -415,7 +402,7 @@ private fun DownloadRow(progress: DownloadProgress, onCancel: () -> Unit) {
         }
         IconActionRow(
             title = stringResource(R.string.update_download_cancel),
-            icon = MiuixIcons.Close,
+            icon = AppIcons.Close,
             onClick = onCancel
         )
     }
@@ -435,7 +422,7 @@ internal fun ErrorCard(error: UpdateError, onRetry: () -> Unit) {
             if (error.retryable) {
                 IconActionRow(
                     title = stringResource(R.string.update_retry),
-                    icon = MiuixIcons.Refresh,
+                    icon = AppIcons.Refresh,
                     onClick = onRetry
                 )
             }

@@ -46,11 +46,6 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.glass.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.Search as ClassicSearch
-import top.yukonga.miuix.kmp.icon.glass.Search as GlassSearch
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -101,14 +96,14 @@ fun AppIconButton(
     }
 }
 
-/** Top-bar search entry: the glass search glyph in OS4 bars, the classic Miuix one otherwise. */
+/** Top-bar search entry; OS4 glass bars draw it larger with the surface tint. */
 @Composable
 fun AppSearchAction(onClick: () -> Unit) {
     val glass = LocalGlassTopBarSlot.current
     AppIconButton(onClick = onClick) {
         Icon(
             modifier = if (glass) Modifier.size(28.dp) else Modifier,
-            imageVector = if (glass) MiuixIcons.Glass.GlassSearch else MiuixIcons.ClassicSearch,
+            imageVector = AppIcons.Search,
             contentDescription = stringResource(R.string.search_title),
             tint = if (glass) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onBackground,
         )
@@ -125,7 +120,7 @@ internal fun BackNavigationIcon(onClick: () -> Unit, contentDescription: String)
             modifier = Modifier
                 .then(if (glass) Modifier.size(28.dp) else Modifier)
                 .graphicsLayer { if (rtl) scaleX = -1f },
-            imageVector = if (glass) MiuixIcons.Glass.ChevronBackward else MiuixIcons.Back,
+            imageVector = if (glass) AppIcons.ChevronBackward else AppIcons.Back,
             contentDescription = contentDescription,
             tint = if (glass) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onBackground,
         )

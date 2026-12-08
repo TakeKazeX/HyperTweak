@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.systemui.icon
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,8 +47,6 @@ import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Sort
 import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -220,7 +219,7 @@ private fun SlotOrderRow(slot: String) {
             modifier = Modifier.weight(1f)
         )
         Icon(
-            imageVector = MiuixIcons.Sort,
+            imageVector = AppIcons.Sort,
             contentDescription = stringResource(R.string.icon_order_drag_handle),
             modifier = Modifier.size(20.dp),
             tint = MiuixTheme.colorScheme.onSurfaceVariantActions

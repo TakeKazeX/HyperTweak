@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.diagnostics
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -62,8 +63,6 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Filter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
@@ -305,7 +304,7 @@ private fun FilterCard(
             ),
             startAction = {
                 Icon(
-                    imageVector = MiuixIcons.Filter,
+                    imageVector = AppIcons.Filter,
                     contentDescription = stringResource(R.string.logs_filter_content_description),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions
                 )

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.home
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -67,14 +68,9 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.HomeOutline
-import top.yukonga.miuix.kmp.icon.glass.SettingsOutline
-import top.yukonga.miuix.kmp.icon.glass.Tune
 import top.yukonga.miuix.kmp.material.EdgeStrokes
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PagerGestureNestedScrollConnection
@@ -270,9 +266,9 @@ internal fun MainPagerScreen(
 /** The three main tabs, shared by the bottom bars, the rails and the OS4 glass rail host. */
 @Composable
 internal fun mainNavigationItems(): List<NavigationItem> = listOf(
-    NavigationItem(stringResource(R.string.main_tab_home), MiuixIcons.Glass.HomeOutline),
-    NavigationItem(stringResource(R.string.main_tab_tweaks), MiuixIcons.Glass.Tune),
-    NavigationItem(stringResource(R.string.main_tab_settings), MiuixIcons.Glass.SettingsOutline),
+    NavigationItem(stringResource(R.string.main_tab_home), AppIcons.Home),
+    NavigationItem(stringResource(R.string.main_tab_tweaks), AppIcons.Tune),
+    NavigationItem(stringResource(R.string.main_tab_settings), AppIcons.Settings),
 )
 
 
@@ -332,7 +328,7 @@ private fun MainBottomBar(
                                 size = GlassNavigationBarDefaults.Height,
                             ) {
                                 Icon(
-                                    imageVector = MiuixIcons.Glass.Search,
+                                    imageVector = AppIcons.Search,
                                     contentDescription = searchLabel,
                                     modifier = Modifier.size(28.dp),
                                     tint = MiuixTheme.colorScheme.onSurface,
@@ -356,7 +352,7 @@ private fun MainBottomBar(
                     backdrop = backdrop,
                     isBlurActive = blurActive,
                     contentDescription = searchLabel,
-                    icon = MiuixIcons.Glass.Search,
+                    icon = AppIcons.Search,
                 )
             },
         )
@@ -386,7 +382,7 @@ private fun MainBottomBar(
                     FloatingNavigationBarItem(
                         selected = false,
                         onClick = onSearch,
-                        icon = MiuixIcons.Glass.Search,
+                        icon = AppIcons.Search,
                         label = searchLabel,
                     )
                 }
@@ -415,7 +411,7 @@ private fun MainBottomBar(
                 NavigationBarItem(
                     selected = false,
                     onClick = onSearch,
-                    icon = MiuixIcons.Glass.Search,
+                    icon = AppIcons.Search,
                     label = searchLabel,
                 )
             }

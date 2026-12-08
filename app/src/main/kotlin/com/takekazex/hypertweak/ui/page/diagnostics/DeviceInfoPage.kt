@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.diagnostics
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,8 +24,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 
 @Composable
@@ -71,7 +70,7 @@ fun DeviceInfoPage(onBack: () -> Unit, onBatteryInfo: () -> Unit) {
         backContentDescription = stringResource(R.string.battery_info_back),
         actions = {
                 IconButton(onClick = { revision++ }) {
-                    Icon(MiuixIcons.Refresh, stringResource(R.string.battery_info_refresh))
+                    Icon(AppIcons.Refresh, stringResource(R.string.battery_info_refresh))
                 }
             },
         header = {

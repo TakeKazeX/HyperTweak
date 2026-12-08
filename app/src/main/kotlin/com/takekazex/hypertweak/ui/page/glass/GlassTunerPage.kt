@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.glass
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import com.takekazex.hypertweak.ui.chrome.AppTextField
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -70,10 +71,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Share
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -566,7 +563,7 @@ fun GlassTunerPage(onBack: () -> Unit) {
                         ) {
                             PresetIconAction(
                                 label = stringResource(R.string.glass_preset_rename),
-                                icon = MiuixIcons.Edit,
+                                icon = AppIcons.Edit,
                                 onClick = {
                                     DebugLog.i("GlassTuner", "preset rename requested")
                                     renameInput.setTextAndPlaceCursorAtEnd(preset.name)
@@ -575,12 +572,12 @@ fun GlassTunerPage(onBack: () -> Unit) {
                             )
                             PresetIconAction(
                                 label = stringResource(R.string.glass_preset_share),
-                                icon = MiuixIcons.Share,
+                                icon = AppIcons.Share,
                                 onClick = { sharePreset(preset.values) },
                             )
                             PresetIconAction(
                                 label = stringResource(R.string.glass_preset_delete),
-                                icon = MiuixIcons.Delete,
+                                icon = AppIcons.Delete,
                                 onClick = {
                                     DebugLog.i("GlassTuner", "preset delete confirmation requested")
                                     presetToDelete = preset

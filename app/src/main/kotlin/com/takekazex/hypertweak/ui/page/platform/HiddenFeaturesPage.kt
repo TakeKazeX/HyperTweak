@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.platform
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -19,19 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Battery90Charging
-import top.yukonga.miuix.kmp.icon.glass.Contacts
-import top.yukonga.miuix.kmp.icon.glass.DisplayBrightness
-import top.yukonga.miuix.kmp.icon.glass.GridView
-import top.yukonga.miuix.kmp.icon.glass.HtmlViewer
-import top.yukonga.miuix.kmp.icon.glass.Install
-import top.yukonga.miuix.kmp.icon.glass.Log
-import top.yukonga.miuix.kmp.icon.glass.NotificationOutline
-import top.yukonga.miuix.kmp.icon.glass.PrivacySecurity
-import top.yukonga.miuix.kmp.icon.glass.Ram
-import top.yukonga.miuix.kmp.icon.glass.SettingsOutline
-import top.yukonga.miuix.kmp.icon.glass.Widget
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -77,7 +65,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__developer_settings_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.HtmlViewer,
+                        imageVector = AppIcons.HtmlViewer,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__developer_settings),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -93,7 +81,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__google_services_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Contacts,
+                        imageVector = AppIcons.Contacts,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__google_services),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -113,7 +101,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__fcm_debug_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Log,
+                        imageVector = AppIcons.Log,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__fcm_debug),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -137,7 +125,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__lsposed_manager_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Widget,
+                        imageVector = AppIcons.Widget,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__lsposed_manager),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -165,7 +153,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__installerx_revived_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Install,
+                        imageVector = AppIcons.Install,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__installerx_revived),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -185,7 +173,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__extra_dim_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.DisplayBrightness,
+                        imageVector = AppIcons.DisplayBrightness,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__extra_dim),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -205,7 +193,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__battery_optimization_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Battery90Charging,
+                        imageVector = AppIcons.BatteryCharging,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__battery_optimization),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -222,7 +210,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__privacy_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.PrivacySecurity,
+                        imageVector = AppIcons.PrivacySecurity,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__privacy),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -240,7 +228,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__running_services_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Ram,
+                        imageVector = AppIcons.Ram,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__running_services),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -267,7 +255,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__notification_settings_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.NotificationOutline,
+                        imageVector = AppIcons.Notifications,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__notification_settings),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -287,7 +275,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__manage_applications_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.GridView,
+                        imageVector = AppIcons.GridView,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__manage_applications),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -313,7 +301,7 @@ fun HiddenFeaturesPage(
                 summary = stringResource(R.string.hidden__default_apps_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.SettingsOutline,
+                        imageVector = AppIcons.Settings,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.hidden__default_apps),
                         tint = MiuixTheme.colorScheme.onSurface

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.platform
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -54,10 +55,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Pin
-import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.icon.extended.Unpin
 import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -190,7 +187,7 @@ fun ShareMenuEditorPage(kind: ShareMenuKind, onBack: () -> Unit) {
                                         enabled = shown,
                                     ) {
                                         Icon(
-                                            imageVector = if (isPinned) MiuixIcons.Unpin else MiuixIcons.Pin,
+                                            imageVector = if (isPinned) AppIcons.Unpin else AppIcons.Pin,
                                             contentDescription = stringResource(
                                                 if (isPinned) R.string.share_menu_unpin else R.string.share_menu_pin
                                             ),
@@ -251,14 +248,14 @@ private fun PinnedRow(entry: MenuEntry?, key: String, onUnpin: () -> Unit) {
         }
         IconButton(onClick = onUnpin) {
             Icon(
-                imageVector = MiuixIcons.Unpin,
+                imageVector = AppIcons.Unpin,
                 contentDescription = stringResource(R.string.share_menu_unpin),
                 tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
             )
         }
         Spacer(Modifier.width(4.dp))
         Icon(
-            imageVector = MiuixIcons.Sort,
+            imageVector = AppIcons.Sort,
             contentDescription = stringResource(R.string.icon_order_drag_handle),
             modifier = Modifier.size(20.dp),
             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,

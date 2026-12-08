@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.glass
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.foundation.layout.Box
@@ -30,8 +31,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Edit
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -65,7 +64,7 @@ internal fun GlassSliderPreference(
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        MiuixIcons.Edit,
+                        AppIcons.Edit,
                         contentDescription = stringResource(R.string.glass_slider_edit_value),
                         modifier = Modifier.size(18.dp),
                     )

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.home
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -39,12 +40,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Battery90Charging
-import top.yukonga.miuix.kmp.icon.glass.Error
-import top.yukonga.miuix.kmp.icon.glass.Refresh
-import top.yukonga.miuix.kmp.icon.glass.Update
-import top.yukonga.miuix.kmp.icon.glass.Widget
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -77,9 +72,9 @@ fun HomeScreenContent(
     )
     val containerColor = status.container
     val statusIcon = when {
-        hotReloadAvailable -> MiuixIcons.Glass.Update
+        hotReloadAvailable -> AppIcons.Update
         moduleActive -> CheckCircleOutline
-        else -> MiuixIcons.Glass.Error
+        else -> AppIcons.Error
     }
     val statusTint = status.accent
     val titleText = when {
@@ -189,7 +184,7 @@ fun HomeScreenContent(
                 summary = stringResource(R.string.battery_info_menu_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Battery90Charging,
+                        imageVector = AppIcons.BatteryCharging,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.battery_info_menu_title),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -203,7 +198,7 @@ fun HomeScreenContent(
                 summary = stringResource(R.string.home_hidden_features_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Widget,
+                        imageVector = AppIcons.Widget,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.home_hidden_features),
                         tint = MiuixTheme.colorScheme.onSurface
@@ -216,7 +211,7 @@ fun HomeScreenContent(
                 summary = stringResource(R.string.home_restart_scoped_apps_summary),
                 startAction = {
                     Icon(
-                        imageVector = MiuixIcons.Glass.Refresh,
+                        imageVector = AppIcons.Refresh,
                         modifier = Modifier.padding(end = 6.dp),
                         contentDescription = stringResource(R.string.home_restart_scope),
                         tint = MiuixTheme.colorScheme.onSurface

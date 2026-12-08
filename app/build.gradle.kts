@@ -296,20 +296,19 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
 
     // Compose Runtime & UI
-    implementation("androidx.compose.ui:ui:1.13.0")
-    implementation("androidx.compose.ui:ui-graphics:1.13.0")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.13.0")
+    implementation("androidx.compose.ui:ui:1.13.1")
+    implementation("androidx.compose.ui:ui-graphics:1.13.1")
+    implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 
     // Miuix UI & Preferences
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc01")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc01")
-    implementation("top.yukonga.miuix.kmp:miuix-icons:0.9.5-rc01")
-    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc01")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc01")
-    implementation("top.yukonga.miuix.kmp:miuix-material:0.9.5-rc01")
-    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc01")
-    implementation("top.yukonga.miuix.kmp:miuix-glass-icons:0.9.5-rc01")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-material:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc05")
     implementation("androidx.navigationevent:navigationevent-compose:1.2.0")
 
     // libxposed
@@ -318,7 +317,7 @@ dependencies {
     implementation("io.github.libxposed:service:102.0.0")
 
     // DexKit
-    implementation("org.luckypray:dexkit:2.3.0")
+    implementation("org.luckypray:dexkit:2.3.1")
     // Read operands/control flow at semantic camera call sites; DexKit exposes opcodes only.
     implementation("org.smali:dexlib2:2.5.2")
 

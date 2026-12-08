@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.app
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -20,9 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.takekazex.hypertweak.ui.chrome.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Info
-import top.yukonga.miuix.kmp.icon.glass.Report
 
 @Composable
 fun ScopePromptsPage(onBack: () -> Unit) {
@@ -96,7 +94,7 @@ private fun IgnoredScopePromptRow(
         },
         startAction = {
             Icon(
-                imageVector = if (restoring) MiuixIcons.Glass.Report else MiuixIcons.Glass.Info,
+                imageVector = if (restoring) AppIcons.Report else AppIcons.Info,
                 contentDescription = null,
                 modifier = Modifier.padding(end = 6.dp),
                 tint = statusColors(if (restoring) StatusTone.Warning else StatusTone.Info).accent

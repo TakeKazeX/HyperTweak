@@ -19,7 +19,7 @@ The Features tab (`TweaksScreenContent`) groups all single-app tweaks in one per
 
 Page chrome lives only in `ui/chrome/` and mirrors the upstream example (`AdaptiveTopAppBar`,
 `BlurredBar`, `rememberBlurBackdrop`, `pageScrollModifiers`, `pageContentPadding`) and the
-upstream glass migration guide (Mishka `docs/miuix-glass-migration.md`, Miuix 0.9.5-rc01):
+upstream glass migration guide (Mishka `docs/miuix-glass-migration.md`, Miuix 0.9.5-rc01; library now 0.9.5-rc05):
 - Every route is an `AppScrollPage` (column), `AppLazyPage` (lazy list), `AppTabPagerPage`
   (`AppTabRow` + swipeable `HorizontalPager`, after upstream's tabbed IconPage: one shared `MiuixScrollBehavior`,
   a scroll state per tab, overlap from the visible tab, and the title animated to the target tab's collapse
@@ -57,7 +57,10 @@ upstream glass migration guide (Mishka `docs/miuix-glass-migration.md`, Miuix 0.
 - About follows upstream `AboutPage`: `GlassCard` groups over the animated background (only the
   hero icon/title keep `textureBlur`), title fades in at 45% collapse (200 ms), and the bar
   material appears once the logo has fully scrolled away.
-- Icons are Miuix only (`MiuixIcons` / `MiuixIcons.Glass`); there is no Material icons dependency.
+- Icons are Miuix variable symbols only (`miuix-icons-symbol`, `MiuixIcons.Symbol`); there is no Material icons dependency.
+  UI code takes them from `ui/chrome/AppIcons.kt`, which caches `toImageVector()` at the default weight and owns the
+  name mapping. Symbol names do not always describe the glyph (`ExpandLess` draws collapse corners; the chevrons are
+  `ExpandList`/`CollapseList`), so render a new symbol before adding it.
 - Settings groups use `AppSection(title) { rows }` (SmallTitle + 12dp-inset card + full-width
   column); page tab rows use `AppTabRow` (OS4 `GlassSegmentedTabRow` whose `surfaceAlpha` rests at
   0 and rises to 1 once content is under the bar, via `LocalTopBarContentScrolled`; OS3

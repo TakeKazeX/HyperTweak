@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.navigation
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,8 +28,6 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
 import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -97,7 +96,7 @@ internal fun GlassRailHost(
             // Same rule as the bottom bars: no search while the Settings tab is shown.
             val showSearch = !(onMain && mainPagerState.selectedPage == SETTINGS_PAGE)
             val secondaryItems = remember(searchLabel, showSearch) {
-                if (showSearch) listOf(GlassNavigationItem(icon = MiuixIcons.Glass.Search, label = searchLabel)) else emptyList()
+                if (showSearch) listOf(GlassNavigationItem(icon = AppIcons.Search, label = searchLabel)) else emptyList()
             }
             GlassNavigationRail(
                 items = glassItems,

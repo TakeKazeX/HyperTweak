@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.ui.page.search
 
+import com.takekazex.hypertweak.ui.chrome.AppIcons
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,9 +34,6 @@ import com.takekazex.hypertweak.ui.search.SearchEntry
 import com.takekazex.hypertweak.ui.search.SettingsSearch
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Close
-import top.yukonga.miuix.kmp.icon.glass.Search
 
 /**
  * OS4 settings search: upstream [GlassSearchOverlay] over the main pager (migration guide §7.1).
@@ -73,8 +71,8 @@ internal fun SettingsSearchOverlay(
         searchTopPadding = searchTop,
         blurEnabled = LocalAppBlurMode.current != AppBlurMode.Off,
         horizontalInsetsModifier = horizontalInsets,
-        searchIcon = MiuixIcons.Glass.Search,
-        closeIcon = MiuixIcons.Glass.Close,
+        searchIcon = AppIcons.Search,
+        closeIcon = AppIcons.Close,
     ) { query ->
         val groups = remember(items, query) { SettingsSearch.search(items, query) }
         // Back to the top in the same frame the new results are measured. A LaunchedEffect scroll
