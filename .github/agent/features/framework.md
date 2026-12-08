@@ -93,7 +93,7 @@ history. Publication writes text ClipData with both the native
 native copy PendingIntent: that path also marks messages read. No SMS body,
 sender or OTP is logged, and no notification/clipboard overlay is added.
 
-Validation: `SmsCopyQueueTest`, `SmsSettingsRoutingTest`, and the optional
+Validation: `SmsCopyQueueTest` and the optional
 `SmsCodeResolverApkTest` with `SMS_APK` pointing outside the checkout. The latter
 verifies the full artifact SHA-256 before resolving. Device acceptance must cover
 foreground/background SMS, lock/unlock, reset, hot replacement, duplicate/order

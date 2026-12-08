@@ -117,8 +117,7 @@ module suppression (lockscreen status bar).
 to `SettingsReloadDispatcher`. At preferences init a host seeds its ledger from the daemon copy
 (`RuntimeSettingsStore.seed`): every acknowledged commit writes the owned values and
 `runtime_settings_revision` in one editor, so the daemon copy at that revision equals the module's
-scoped reply (`baselineFor` mirrors `RuntimeSettingsProtocol.encode/decode`; covered by
-`RuntimeSettingsBaselineTest`). While the ledger revision is at least the daemon revision, attach and
+scoped reply (`baselineFor` mirrors `RuntimeSettingsProtocol.encode/decode`). While the ledger revision is at least the daemon revision, attach and
 boot/unlock send no request. Otherwise (no revision, invalid subset, remote channel down) the host
 requests once and retries (250/1000 ms) until the module answers. Each request can cold-start the
 module process, which HyperOS records as an auto-start. The listener-driven `resync()` path always

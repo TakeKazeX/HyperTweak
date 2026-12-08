@@ -56,7 +56,7 @@ native `extra_click_download_ids`), rejecting the whole replay if any identity i
 for a marked, identity-validated provider notification. It never changes the package-level
 XMS allowlist or the focus whitelist; native per-app `canShowFocus` still applies. There are
 no SystemUI title, mount or row hooks: long file names follow native island truncation.
-Validation: `DownloadFocus*Test` and package-plan/runtime-settings tests; the user checks
+Validation: `DownloadFocus*Test`; the user checks
 multiple downloads, pause/resume, completion, enable/disable/reset and hot reload on device.
 
 ## Personal Assistant widget picker
@@ -241,4 +241,4 @@ and the original request as result_auth_params, and deliver the same Bundle thro
 the callback's unique void(Bundle) method when present. Reject ambiguous contracts.
 No living notification state is owned. Disable/reset removes the hook for future requests,
 and hot reload/upgrade reinstalls it through BaseHooker. Existing failed notifications need
-reposting by their app. A successful hook registration does not establish visible islands.
+reposting by their app.
