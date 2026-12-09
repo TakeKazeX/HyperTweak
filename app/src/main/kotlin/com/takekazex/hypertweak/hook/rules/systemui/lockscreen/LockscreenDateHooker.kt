@@ -145,7 +145,35 @@ object LockscreenDateHooker : StaticHooker() {
                 }
             }
             DebugLog.hookRegistered("LockscreenDate", "KeyguardClockContainer#onAttachedToWindow")
+            if (contentType != null && textAreaRole != null) {
+                installDepthVisibilityHook(activeClock)
+            }
         }.onFailure { DebugLog.hookFailed("LockscreenDate", "resolve clock date contract", it) }
+    }
+
+    /**
+     * `updateDepthContentVisibility()` is the only writer of an all-in-one clock's TEXT_AREA
+     * visibility. Its callers (`setAllInOneClockRectParams` on every notification/AOD rect update,
+     * `setClockStyleInfo`) can run inside another pre-draw pass after ours, so the date is
+     * reasserted at the writer itself. The minute clock lives in the panel's secondary
+     * FrameLayout, outside `KeyguardClockContainer`; bindings are matched by their controllers.
+     */
+    private fun installDepthVisibilityHook(activeClock: Field) {
+        listOf("AllInOneHourClock", "AllInOneMinuteClock").forEach { name ->
+            HookFailurePolicy.open("LockscreenDate", "resolve $name depth visibility", Unit) {
+                val clock = classLoader.loadClass("com.miui.clock.allInOne.$name")
+                require(activeClock.type.isAssignableFrom(clock) && ViewGroup::class.java.isAssignableFrom(clock))
+                val writer = HostAccess.requireDeclaredMethod(clock, "updateDepthContentVisibility", accessible = false)
+                require(writer.returnType == Void.TYPE)
+                writer.hook("LockscreenDate#${name}Depth") {
+                    after { param ->
+                        if (!enabled || param.throwable != null) return@after
+                        val view = param.thisObject as? ViewGroup ?: return@after
+                        bindings.values.toList().forEach { it.onDepthVisibilityWritten(view) }
+                    }
+                }
+            }
+        }
     }
 
     private class Binding(
@@ -200,20 +228,14 @@ object LockscreenDateHooker : StaticHooker() {
                 // Check every draw: a retained TEXT_AREA can switch from date to weather
                 // without rebuilding its clock. Restore it as soon as it changes meaning.
                 boundTextAreas.mapNotNull { it.get() }.forEach { area ->
-                    val type = contentType?.getInt(area)
-                    if (type == 11 || type == 100 || type == 103) dates += area
+                    if (dateLineType(area) != null) dates += area
                 }
                 originals.keys.toList().filter { it !in dates }.forEach { view ->
                     originals.remove(view)?.let { visibility ->
                         if (view.isGone) view.visibility = visibility
                     }
                 }
-                dates.forEach { date ->
-                    if (date.visibility != View.GONE) {
-                        originals[date] = date.visibility
-                        date.visibility = View.GONE
-                    }
-                }
+                dates.forEach(::hide)
             }.onFailure {
                 failed = true
                 restore()
@@ -244,13 +266,37 @@ object LockscreenDateHooker : StaticHooker() {
 
         override fun onGlobalLayout() { dirty = true }
 
-        private fun resolveTextAreas(clocks: List<ViewGroup>): List<TextView> {
-            val field = contentType ?: return emptyList()
-            val role = textAreaRole ?: return emptyList()
-            return clocks.mapNotNull { clock ->
-                val area = getView.invoke(clock, role) as? TextView
-                area?.takeIf { field.declaringClass.isInstance(it) && isInside(it, clock) }
+        fun onDepthVisibilityWritten(clock: ViewGroup) {
+            val host = root.get() ?: return
+            if (failed || controllers.none { it.get(host)?.let(activeClock::get) === clock }) return
+            val area = resolveTextArea(clock) ?: return
+            // The hour and minute depth writers explicitly set the text area's visibility in
+            // every branch. This replaces the previous baseline even if the host chose GONE.
+            originals.remove(area)
+            val type = dateLineType(area) ?: return
+            if (!area.isGone) {
+                hide(area)
+                DebugLog.d("LockscreenDate") { "hid ${clock.javaClass.simpleName} TEXT_AREA type=$type after depth write" }
             }
+        }
+
+        private fun hide(view: View) {
+            if (!view.isGone) {
+                originals[view] = view.visibility
+                view.visibility = View.GONE
+            }
+        }
+
+        private fun dateLineType(area: TextView): Int? =
+            contentType?.getInt(area)?.takeIf { it == 11 || it == 100 || it == 103 }
+
+        private fun resolveTextAreas(clocks: List<ViewGroup>): List<TextView> = clocks.mapNotNull(::resolveTextArea)
+
+        private fun resolveTextArea(clock: ViewGroup): TextView? {
+            val field = contentType ?: return null
+            val role = textAreaRole ?: return null
+            val area = getView.invoke(clock, role) as? TextView
+            return area?.takeIf { field.declaringClass.isInstance(it) && isInside(it, clock) }
         }
 
         private fun isInside(view: View, clock: View): Boolean {

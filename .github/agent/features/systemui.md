@@ -2,6 +2,11 @@
 
 Part of the [feature reference](../features.md). Search by feature or class name and read only the matching section.
 
+## Hide lock-screen date
+- `LockscreenDateHooker` binds the primary and secondary clocks in the living `KeyguardClockContainer`. Its pre-draw pass hides semantic date labels and `ClassicTextAreaView` lines with native type 11, 100 or 103. The binding restores saved visibility on disable, detach and hot reload.
+- Host (SystemUI `6c6c1121…`): `AllInOneHourClock/AllInOneMinuteClock.updateDepthContentVisibility()` is the only writer of `TEXT_AREA` visibility and sets it in every region branch. Its callers (`AllInOneBase.setAllInOneClockRectParams` on every notification/AOD rect update, `setClockStyleInfo`) can run inside another module's pre-draw after ours (HyperMusicCover drives `notifStateChange` there), so the after-hook sits on the writer itself, refreshes the native visibility baseline and reapplies the date policy.
+- The minute clock is not inside `KeyguardClockContainer`: it lives in `mKeyguardSecondaryClockContainer` (`miui_keyguard_foreground_clock_container`, a plain FrameLayout of the panel). Match a clock to its binding through the controllers' `mClockView`, never by ancestor lookup.
+
 ## Glass material tuner: shade sink
 - Code: `hook/rules/systemui/glass/` (`GlassMaterialHooker`, `ShadeBlurRadiusRamp`). The tuner scales SystemUI blend/radius resources and `View.setMiGlass` params.
 - With MiBlur open, the shade over apps has no SurfaceFlinger window blur (`ShadeWindowBlurControllerImpl.windowBlurRatio` keeps only the keyguard ratio). `ShadeBlendBlurControllerImpl$BlurProvider.setBlurRatio` writes `lerp(0, maxRadius, ratio)` and, on providers with `enableScale` (shade window `combinedBlurProvider`, control center), shrinks the backdrop with `setMiBackgroundBlurScaleRatio(MAX_SCALE_RADIUS × ratio)` (the sink, max 0.075). The notification panel provider has `enableScale = false` and is not involved.
