@@ -108,7 +108,17 @@ internal fun DuoRenderer.attach(battery: View) {
         }
         binding.observer = parent.viewTreeObserver
         binding.preDraw = ViewTreeObserver.OnPreDrawListener {
-            guarded { reconcile(binding); panelHandover.updatePanelBinding(binding) }
+            guarded {
+                // The listener sits on the whole window's observer: the lock screen, control
+                // centre header, collapsed proxy and dormant headers all share the shade window,
+                // and each rebuilt its full content on every frame of it, shown or not - 65% of
+                // the reconciles while the lock-screen list moved (2026-12-10). A hidden row draws
+                // nothing; the frame it is shown again reconciles before it draws, and the host's
+                // battery visibility writes still reconcile directly (visibilityMethod).
+                if (binding.parent.isShown) reconcile(binding)
+                // Not gated: the proxy's arrival must see every hidden frame to reset.
+                panelHandover.updatePanelBinding(binding)
+            }
             // This listener observes one icon. It must never veto the whole shade/window frame,
             // including while the host expansion animation keeps requesting layout.
             true
