@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.TextView
 import com.takekazex.hypertweak.util.platform.ResourceLookup
+import com.takekazex.hypertweak.hook.rules.systemui.icon.FrameInputs
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconHostPorts
 
 /** One live battery-row binding and the view state it must restore. */
@@ -108,6 +109,9 @@ internal class DuoBinding(val battery: View, val parent: ViewGroup, val icons: V
     var handoff: DuoHandoffRow? = null
     var handoffRetry: Runnable? = null
     var wifiArtworkRevision = -1
+    /** Host values without a callback, as the last shown pre-draw read them. */
+    val frameInputs = FrameInputs()
+    var shownLastFrame = false
     /** Inputs of the view's current content description; reconcile rebuilds it only when they change. */
     var describedContent: DuoContent? = null
     var describedBattery: String? = null

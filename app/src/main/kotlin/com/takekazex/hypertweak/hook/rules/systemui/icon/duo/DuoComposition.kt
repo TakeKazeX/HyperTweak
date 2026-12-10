@@ -114,8 +114,10 @@ internal fun DuoRenderer.attach(battery: View) {
                 // and each rebuilt its full content on every frame of it, shown or not - 65% of
                 // the reconciles while the lock-screen list moved (2026-12-10). A hidden row draws
                 // nothing; the frame it is shown again reconciles before it draws, and the host's
-                // battery visibility writes still reconcile directly (visibilityMethod).
-                if (binding.parent.isShown) reconcile(binding)
+                // battery visibility writes still reconcile directly (visibilityMethod). A shown
+                // row reconciles only when a host value without a callback changed.
+                if (!binding.parent.isShown) binding.shownLastFrame = false
+                else if (needsFrameReconcile(binding)) reconcile(binding)
                 // Not gated: the proxy's arrival must see every hidden frame to reset.
                 panelHandover.updatePanelBinding(binding)
             }
@@ -168,6 +170,50 @@ internal fun DuoRenderer.position(binding: DuoBinding) {
             view.layout(box.left, box.top, box.left + box.width, box.top + box.height)
     }
 
+/** The collapsed proxy draws at the home glyph's size; other surfaces size themselves. */
+private fun DuoRenderer.proxySourceSide(binding: DuoBinding): Int? =
+    if (binding.surface != DuoSurface.COLLAPSED_PROXY) null else bindings.values.firstOrNull {
+        it.active && it.surface == DuoSurface.HOME && it.view.isLaidOut &&
+            it.view.display?.displayId == binding.view.display?.displayId
+    }?.view?.drawnIconSidePx()
+
+/**
+ * Whether this frame must reconcile. Battery level/charge/power/performance/tint updates, the
+ * battery's visibility, the container's layout, both network hubs, settings, AOD and hand-off
+ * all reconcile directly from their callbacks. A frame only checks the host values that change
+ * without one, and reconciles when any of them differs from the last frame it checked.
+ */
+private fun DuoRenderer.needsFrameReconcile(binding: DuoBinding): Boolean {
+    val shownAgain = !binding.shownLastFrame
+    binding.shownLastFrame = true
+    // The keyguard row follows the host's dozing phase, which has no single callback.
+    if (shownAgain || binding.surface == DuoSurface.KEYGUARD) return true
+    // Both follow a host animation frame by frame: Duo's alpha tracks the battery's island
+    // animation, and its offset tracks the privacy chip's Folme transform.
+    if (binding.batteryAnimationToAod != null) return true
+    val privacy = read(binding.parent, "mPrivacyState")?.toString()
+    if (DuoPrivacyGeometry.isTransition(privacy)) return true
+    val battery = binding.battery
+    val inputs = binding.frameInputs
+    inputs.begin()
+    // A host that takes mBattery back fails the binding over to the native row.
+    inputs.addRef(batteryLayoutField?.get(binding.parent))
+    inputs.addRef(privacy)
+    inputs.add(battery.visibility)
+    inputs.add(binding.view.visibility)
+    inputs.addRef(read(battery, "mHomeBlock"))
+    inputs.addRef(read(battery, "mMinimalism"))
+    inputs.addRef(read(battery, "mIsAodAnimate"))
+    inputs.addRef(read(battery, "mUseTint"))
+    inputs.addRef(read(battery, "mTintColor"))
+    inputs.addRef(read(battery, "mDarkIntensity"))
+    inputs.addRef((read(battery, "mBatteryPercentView") as? TextView)?.text)
+    // The masked native Wi-Fi view the glyph redraws changes its resource on its own binder.
+    binding.wifiGlyph?.source?.let { inputs.addRef(it.tag); inputs.addRef(it.drawable) }
+    inputs.addRef(proxySourceSide(binding))
+    return inputs.end()
+}
+
 internal fun DuoRenderer.reconcile(binding: DuoBinding) {
         if (binding.reconciling) return
         binding.reconciling = true
@@ -177,12 +223,7 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
             binding.view.setClickTarget(if (standardEnabled && settingDuoClickExpand &&
                 binding.surface == DuoSurface.HOME && binding.controlCenterClick != null)
                 ancestor(binding.battery, "com.android.systemui.statusbar.phone.MiuiPhoneStatusBarView") else null)
-            binding.view.sourceIconSidePx = if (binding.surface == DuoSurface.COLLAPSED_PROXY) {
-                bindings.values.firstOrNull {
-                    it.active && it.surface == DuoSurface.HOME && it.view.isLaidOut &&
-                        it.view.display?.displayId == binding.view.display?.displayId
-                }?.view?.drawnIconSidePx()
-            } else null
+            binding.view.sourceIconSidePx = proxySourceSide(binding)
             val battery = binding.battery
             if (binding.active && batteryLayoutField?.get(binding.parent) !== binding.view) binding.failed = true
             if (!enabled && binding.keyguardRoot != null) {
