@@ -286,6 +286,19 @@ internal class DuoPanelHandover(private val host: Host) {
 
     fun updatePanelBinding(binding: DuoBinding) {
         if (binding.surface != DuoSurface.COLLAPSED_PROXY) return
+        val borrowed = binding.borrowsWifi
+        // Only the in-flight branch of movePanelBinding borrows the home glyph.
+        binding.borrowsWifi = false
+        binding.borrowedWifi = null
+        movePanelBinding(binding)
+        // Returned this frame. This frame's reconcile already ran with the borrow, and a settled
+        // panel may draw no further frame, so put the proxy's own glyph back now.
+        if (borrowed && !binding.borrowsWifi) {
+            binding.view.icon.nativeWifi = binding.wifiGlyph?.takeIf { it.isReady() }
+        }
+    }
+
+    private fun movePanelBinding(binding: DuoBinding) {
         binding.panelArrival.observe(host.panelProgress, host.panelVisible)
         fun clearPosition() { clearPanelMotion(binding); clearSignalMotions(binding); restoreProxyPosition(binding) }
         if (PanelHub.state.shadeSwitching) {
@@ -331,7 +344,9 @@ internal class DuoPanelHandover(private val host: Host) {
             return
         }
         val content = binding.view.icon.content
-        binding.view.icon.nativeWifi = home.view.icon.nativeWifi
+        binding.borrowsWifi = true
+        binding.borrowedWifi = home.view.icon.nativeWifi
+        binding.view.icon.nativeWifi = binding.borrowedWifi
         if (content == null) { clearPanelMotion(binding); return }
         val root = proxyRoot.rootView as? ViewGroup
         val wifi = content.wifiLevel != null

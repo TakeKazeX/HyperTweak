@@ -41,6 +41,7 @@ import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.util.platform.ResourceLookup
 import java.io.File
+import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.WeakHashMap
@@ -205,13 +206,31 @@ internal fun CarrierRenderer.releaseMask(block: CarrierBlock) {
         block.maskContainer = null
     }
 
+/**
+ * Pre-draw asks for each header row's container several times per frame (mask, one lookup per
+ * SIM row and endpoint). Reuse the found view while it is still attached under the same root.
+ */
 internal fun CarrierRenderer.findStatusContainer(root: ViewGroup): Any? {
+        statusContainers[root]?.get()?.takeIf { it.isAttachedToWindow && descends(it, root) }?.let { return it }
+        return searchStatusContainer(root)?.also { statusContainers[root] = WeakReference(it) }
+    }
+
+private fun descends(view: View, root: View): Boolean {
+        var node: View? = view
+        while (node != null) {
+            if (node === root) return true
+            node = node.parent as? View
+        }
+        return false
+    }
+
+private fun searchStatusContainer(root: ViewGroup): View? {
         val queue = ArrayDeque<View>()
         queue.add(root)
         var guard = 0
         while (queue.isNotEmpty() && guard++ < 512) {
             val view = queue.removeFirst()
-            if (view.javaClass.name == STATUS_ICON_CONTAINER_CLASS) return view
+            if (view.javaClass.name == CarrierRenderer.STATUS_ICON_CONTAINER_CLASS) return view
             if (view is ViewGroup) {
                 for (index in 0 until view.childCount) queue.add(view.getChildAt(index))
             }

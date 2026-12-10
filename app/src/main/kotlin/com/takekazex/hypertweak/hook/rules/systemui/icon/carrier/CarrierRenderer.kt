@@ -49,6 +49,7 @@ import com.takekazex.hypertweak.util.ignoreFailure
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.util.platform.ResourceLookup
 import java.io.File
+import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.util.WeakHashMap
@@ -156,6 +157,7 @@ internal object CarrierRenderer : IconRenderer() {
     internal val blocks = generationMainResource(WeakHashMap<Any, CarrierBlock>()) { it.clear() }
     internal val rowIndex = generationMainResource(WeakHashMap<Any, CarrierRowParts>()) { it.clear() }
     internal val maskedContainers = generationMainResource(WeakHashMap<Any, CarrierMask>()) { it.clear() }
+    internal val statusContainers = generationMainResource(WeakHashMap<ViewGroup, WeakReference<View>>()) { it.clear() }
     internal var enabled by generationState { false }
     internal var showNonDataType by generationState { false }
     internal var keepTypeOnWifi by generationState { false }

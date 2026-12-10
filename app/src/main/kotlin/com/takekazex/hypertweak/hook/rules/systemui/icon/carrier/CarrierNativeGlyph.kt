@@ -21,47 +21,51 @@ internal class CarrierNativeGlyph(
     var picture = Picture()
         private set
     private val paint = Paint()
-    private var appearance: List<Any?>? = null
+    // Called from every pre-draw: the appearance is compared in place, without per-frame lists.
+    private val appearance = Appearance()
+    private var recorded = false
+    private val matrixValues = FloatArray(9)
 
     override fun getIntrinsicWidth() = picture.width
     override fun getIntrinsicHeight() = picture.height
 
     fun update(): Boolean {
         if (source.width <= 0 || source.height <= 0) return picture.width > 0
-        val next = buildList {
-            add(source.width)
-            add(source.height)
-            val group = source as? ViewGroup
-            if (group == null) {
-                addArtwork(source)
-            } else {
+        appearance.begin()
+        appearance.add(source.width)
+        appearance.add(source.height)
+        val group = source as? ViewGroup
+        if (group == null) {
+            addArtwork(source)
+        } else {
+            if (children != null) {
+                appearance.add(source.scrollX)
+                appearance.add(source.scrollY)
+            }
+            for (index in 0 until (children?.size ?: group.childCount)) {
+                val child = children?.get(index) ?: group.getChildAt(index)
+                appearance.addRef(child)
+                appearance.add(child.visibility)
+                if (children == null) appearance.add(child.alpha)
+                appearance.add(child.left)
+                appearance.add(child.top)
+                appearance.add(child.translationX)
+                appearance.add(child.translationY)
                 if (children != null) {
-                    add(source.scrollX)
-                    add(source.scrollY)
+                    appearance.add(child.scaleX)
+                    appearance.add(child.scaleY)
+                    appearance.add(child.pivotX)
+                    appearance.add(child.pivotY)
+                    appearance.add(child.rotation)
                 }
-                for (index in 0 until (children?.size ?: group.childCount)) {
-                    val child = children?.get(index) ?: group.getChildAt(index)
-                    add(child)
-                    add(child.visibility)
-                    if (children == null) add(child.alpha)
-                    add(child.left)
-                    add(child.top)
-                    add(child.translationX)
-                    add(child.translationY)
-                    if (children != null) {
-                        add(child.scaleX)
-                        add(child.scaleY)
-                        add(child.pivotX)
-                        add(child.pivotY)
-                        add(child.rotation)
-                    }
-                    add(child.width)
-                    add(child.height)
-                    addArtwork(child)
-                }
+                appearance.add(child.width)
+                appearance.add(child.height)
+                addArtwork(child)
             }
         }
-        if (next == appearance) return true
+        if (!appearance.end() && recorded) return true
+        // Stays false if drawing the source throws, so the next frame records again.
+        recorded = false
         val nextPicture = Picture()
         val canvas = nextPicture.beginRecording(source.width, source.height)
         try {
@@ -82,34 +86,72 @@ internal class CarrierNativeGlyph(
             nextPicture.endRecording()
         }
         picture = nextPicture
-        appearance = next
+        recorded = true
         invalidateSelf()
         return true
     }
 
-    private fun MutableList<Any?>.addArtwork(view: View) {
+    private fun addArtwork(view: View) {
         when (view) {
             is ImageView -> {
                 val drawable = view.drawable
-                add(drawable)
-                add(drawable?.level)
-                add(drawable?.alpha)
-                add((drawable as? BitmapDrawable)?.bitmap?.generationId)
+                appearance.addRef(drawable)
+                appearance.add(drawable?.level ?: -1)
+                appearance.add(drawable?.alpha ?: -1)
+                appearance.add((drawable as? BitmapDrawable)?.bitmap?.generationId ?: -1)
                 // The native binder changes the label in place, including same-width changes.
                 if (drawable?.javaClass?.name == "com.miui.systemui.statusbar.views.MobileTypeDrawable") {
-                    add(runCatching { HostAccess.read(drawable, "mMobileType") as? String }.getOrNull())
+                    appearance.addRef(runCatching { HostAccess.read(drawable, "mMobileType") as? String }.getOrNull())
                 }
-                add(view.imageTintList)
-                add(view.imageMatrix)
-                add(view.imageAlpha)
-                add(view.colorFilter)
-                add(drawable?.colorFilter)
+                appearance.addRef(view.imageTintList)
+                // ImageView updates its draw matrix in place: compare the values, not the object.
+                view.imageMatrix.getValues(matrixValues)
+                for (value in matrixValues) appearance.add(value)
+                appearance.add(view.imageAlpha)
+                appearance.addRef(view.colorFilter)
+                appearance.addRef(drawable?.colorFilter)
             }
             is TextView -> {
-                add(view.text.toString())
-                add(view.currentTextColor)
-                add(view.textSize)
+                appearance.addRef(view.text.toString())
+                appearance.add(view.currentTextColor)
+                appearance.add(view.textSize)
             }
+        }
+    }
+
+    /** Values of the last recording, overwritten in place; [end] reports whether any differed. */
+    private class Appearance {
+        private var ints = IntArray(32)
+        private var refs = arrayOfNulls<Any>(16)
+        private var intCount = 0
+        private var refCount = 0
+        private var intCursor = 0
+        private var refCursor = 0
+        private var changed = false
+
+        fun begin() { intCursor = 0; refCursor = 0; changed = false }
+
+        fun add(value: Float) = add(value.toBits())
+
+        fun add(value: Int) {
+            if (intCursor == ints.size) ints = ints.copyOf(ints.size * 2)
+            if (intCursor >= intCount || ints[intCursor] != value) { ints[intCursor] = value; changed = true }
+            intCursor++
+        }
+
+        fun addRef(value: Any?) {
+            if (refCursor == refs.size) refs = refs.copyOf(refs.size * 2)
+            if (refCursor >= refCount || refs[refCursor] != value) { refs[refCursor] = value; changed = true }
+            refCursor++
+        }
+
+        fun end(): Boolean {
+            if (intCursor != intCount || refCursor != refCount) changed = true
+            // Drop references past the new end so a shrunken source releases its old children.
+            for (index in refCursor until refCount) refs[index] = null
+            intCount = intCursor
+            refCount = refCursor
+            return changed
         }
     }
 

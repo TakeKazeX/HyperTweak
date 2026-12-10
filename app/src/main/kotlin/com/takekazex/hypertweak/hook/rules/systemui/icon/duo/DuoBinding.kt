@@ -1,11 +1,13 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon.duo
 
 import com.takekazex.hypertweak.presentation.icon.PlanSurface
+import com.takekazex.hypertweak.presentation.icon.duo.DuoContent
 import com.takekazex.hypertweak.presentation.icon.duo.NativeWifiDrawable
 
 import com.takekazex.hypertweak.presentation.icon.duo.DuoSurface
 
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -99,10 +101,16 @@ internal class DuoBinding(val battery: View, val parent: ViewGroup, val icons: V
     var hostIgnoredAirplane: Boolean? = null
     var airplaneMasked = false
     var wifiGlyph: NativeWifiDrawable? = null
+    /** The home binding's glyph this collapsed proxy draws while the panel hand-over moves it. */
+    var borrowsWifi = false
+    var borrowedWifi: Drawable? = null
     /** The retiring generation's frozen row this binding replaces on its first activation. */
     var handoff: DuoHandoffRow? = null
     var handoffRetry: Runnable? = null
     var wifiArtworkRevision = -1
+    /** Inputs of the view's current content description; reconcile rebuilds it only when they change. */
+    var describedContent: DuoContent? = null
+    var describedBattery: String? = null
 }
 
 /**

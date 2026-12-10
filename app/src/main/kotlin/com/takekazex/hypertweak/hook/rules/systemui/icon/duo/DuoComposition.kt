@@ -300,7 +300,10 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
             binding.view.icon.dualSignalDots = aod == null && settingDuoDualDots
             binding.view.setSizes(componentSizes)
             binding.view.icon.foreground = foreground(binding)
-            binding.view.icon.nativeWifi = nativeWifiGlyph(binding)
+            // While the panel moves, the proxy draws the home glyph (updatePanelBinding). Keep it
+            // here too, or the two writers swap the drawable and invalidate it twice a frame.
+            val ownWifi = nativeWifiGlyph(binding)
+            binding.view.icon.nativeWifi = if (binding.borrowsWifi) binding.borrowedWifi else ownWifi
             val networkFont = runCatching {
                 MobileTypeHostMetrics.font(battery.context)
             }.getOrNull()
@@ -345,23 +348,12 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
                     signalArtwork.renderCellularSignal(cellular), signalArtwork.centerSplit)
                 binding.publishKeyguardAirplane()
             }
-            binding.view.contentDescription = buildString {
-                append(battery.contentDescription?.toString().orEmpty())
-                if (content.airplaneMode) {
-                    append(", Airplane mode")
-                } else {
-                    append(", ")
-                    val wifi = content.wifiLevelToDraw
-                    val signal = content.cellularSignalRows.firstOrNull { it.subId == content.activeDataSubId }
-                        ?: content.cellularSignalRows.firstOrNull()
-                    content.networkLabel?.let {
-                        append(it)
-                        if (wifi != null) append(", ")
-                    }
-                    if (wifi != null) append("Wi-Fi $wifi/4")
-                    if (signal != null) append(", SIM ${signal.level.coerceAtLeast(0)}/4")
-                    if (content.noInternet) append(", No internet")
-                }
+            // Pre-draw runs this every frame: describe only when the content or host text changes.
+            val batteryDescription = battery.contentDescription?.toString().orEmpty()
+            if (content != binding.describedContent || batteryDescription != binding.describedBattery) {
+                binding.describedContent = content
+                binding.describedBattery = batteryDescription
+                binding.view.contentDescription = describe(batteryDescription, content)
             }
             // Charging animates the retained battery into the island (alpha/scale/translation).
             // Those transforms belong to the old battery, not this fixed connectivity cluster.
@@ -422,6 +414,25 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
             DebugLog.w(TAG, "container failed", error)
         } finally { binding.reconciling = false }
     }
+
+private fun describe(battery: String, content: DuoContent): String = buildString {
+    append(battery)
+    if (content.airplaneMode) {
+        append(", Airplane mode")
+    } else {
+        append(", ")
+        val wifi = content.wifiLevelToDraw
+        val signal = content.cellularSignalRows.firstOrNull { it.subId == content.activeDataSubId }
+            ?: content.cellularSignalRows.firstOrNull()
+        content.networkLabel?.let {
+            append(it)
+            if (wifi != null) append(", ")
+        }
+        if (wifi != null) append("Wi-Fi $wifi/4")
+        if (signal != null) append(", SIM ${signal.level.coerceAtLeast(0)}/4")
+        if (content.noInternet) append(", No internet")
+    }
+}
 
     /**
      * Resolves the host's authoritative dozing source once: `MiuiFullAodManager.isDozing` is
