@@ -64,7 +64,7 @@ android {
 
         val isStableRelease = project.hasProperty("stable") ||
                 (System.getenv("BUILD_CHANNEL") == "stable") ||
-                (System.getenv("GITHUB_REF_NAME")?.matches(Regex("^v[0-9.]+$")) == true)
+                (System.getenv("GITHUB_REF_NAME")?.matches(Regex("""^v[0-9]+\.[0-9]+\.[0-9]+(?:-fix(?:[1-9][0-9]*)?)?$""")) == true)
         val isCI = System.getenv("GITHUB_ACTIONS") == "true"
 
         versionName = when {

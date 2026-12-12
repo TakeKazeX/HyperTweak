@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""API metadata for new clients; verify the temporary legacy attachment without downloading it."""
+"""Embed and verify APK metadata in the GitHub Release body."""
 import base64
 import json
-import hashlib
 import re
 import sys
 from pathlib import Path
@@ -28,7 +27,7 @@ def embed(metadata, body):
     return result
 
 
-def verify(expected, release, metadata_bytes):
+def verify(expected, release):
     if extract(release.get('body') or '') != expected:
         raise ValueError('Published release metadata differs from verified APK metadata')
     apks = [a for a in release['assets'] if a['name'].lower().endswith('.apk')]
@@ -38,13 +37,6 @@ def verify(expected, release, metadata_bytes):
     if (asset['name'] != expected['apkAsset'] or asset['size'] != expected['apkSize']
             or asset.get('digest') != 'sha256:' + expected['apkSha256']):
         raise ValueError('Published APK name/size/digest differs from verified APK')
-
-    legacy = [a for a in release['assets'] if a['name'] == 'build-info.json']
-    if len(legacy) != 1:
-        raise ValueError('Expected legacy metadata attachment during migration')
-    if (legacy[0]['size'] != len(metadata_bytes)
-            or legacy[0].get('digest') != 'sha256:' + hashlib.sha256(metadata_bytes).hexdigest()):
-        raise ValueError('Legacy metadata differs from the API body metadata source')
 
 
 def main():
@@ -70,7 +62,7 @@ def main():
         print(code)
     elif command == 'verify':
         metadata_bytes = Path(paths[0]).read_bytes()
-        verify(json.loads(metadata_bytes), json.loads(Path(paths[1]).read_text()), metadata_bytes)
+        verify(json.loads(metadata_bytes), json.loads(Path(paths[1]).read_text()))
     else:
         raise ValueError('Unknown command')
 

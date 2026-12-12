@@ -304,6 +304,12 @@ This refreshes its commit/date metadata without recreating the release or
 changing the stable `Latest` release. GitHub's default list is not guaranteed to
 follow `created_at`; this is not a permanent pin. Skipped or failed publications
 must not move the tag; formal version tags remain unchanged.
+Patch tags start with `vX.Y.Z-fix` and continue with `-fix1`, `-fix2`, etc.
+Match `hypertweak.version` exactly and keep the previous tag as an ancestor.
+Each patch gets a higher commit count and a stable Release with the APK as
+its only uploaded file. Both channels embed update metadata in the body.
+The next successful rolling publication removes the obsolete attachment.
+
 The formal release workflow fetches only `v*` tags for its changelog so a rolling
 CI tag moving during the build cannot cause a tag-fetch rejection.
 

@@ -67,10 +67,14 @@ the hidden Release-body metadata and:
 2. uses them as the GitHub Release body, Chinese and English on the same page
    separated by a horizontal rule.
 
-During the migration period, both workflows also publish an identical schema-1
-`build-info.json` attachment for old clients. New clients read only the Release API
-body; do not remove the legacy attachment until users have upgraded. Both transports
-are generated from the same APK metadata, including version, filename and checksum.
+Both channels publish the APK and embed its metadata in the Release API body.
+The updater reads the version code and verifies the APK against that metadata.
+Clients requiring a separate metadata attachment need a manual upgrade.
+
+For a small stable patch use `v1.9.3-fix`, then `v1.9.3-fix1`, `v1.9.3-fix2`, etc.
+Set `hypertweak.version` to the tag without its leading `v`. Each patch must
+descend from the previous tag on that line and increase the Git commit count
+used for the APK version code. Put its notes in the matching tag file.
 
 The Android client picks the section matching the device language and falls back to
 the other one when only a single section is present, so the update log is never

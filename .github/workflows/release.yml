@@ -59,8 +59,8 @@ jobs:
           import sys
 
           versions = re.findall(r'^hypertweak\.version\s*=\s*([^\r\n]+)', pathlib.Path('gradle.properties').read_text(), re.MULTILINE)
-          if len(versions) != 1 or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', versions[0].strip()):
-              sys.exit('ERROR: expected one hypertweak.version=<major>.<minor>.<patch> property')
+          if len(versions) != 1 or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-fix(?:[1-9][0-9]*)?)?', versions[0].strip()):
+              sys.exit('ERROR: expected one hypertweak.version=<major>.<minor>.<patch> with optional -fix, -fix1, -fix2, ...')
           print(versions[0].strip())
           PY
           )"
@@ -68,6 +68,19 @@ jobs:
           if [ "$CURRENT_TAG" != "$EXPECTED_TAG" ]; then
             echo "ERROR: release tag '$CURRENT_TAG' does not match project version '$EXPECTED_TAG'."
             exit 1
+          fi
+          if [[ "$CURRENT_TAG" =~ ^(v[0-9.]+)-fix([1-9][0-9]*)?$ ]]; then
+            base="${BASH_REMATCH[1]}"
+            number="${BASH_REMATCH[2]:-0}"
+            previous="$base"
+            if (( number == 1 )); then previous="$base-fix"; fi
+            if (( number > 1 )); then previous="$base-fix$((number - 1))"; fi
+            git merge-base --is-ancestor "refs/tags/$previous" HEAD
+            if (( $(git rev-list --count HEAD) <= $(git rev-list --count "refs/tags/$previous") )); then
+              echo "ERROR: $CURRENT_TAG must increase versionCode over $previous."
+              exit 1
+            fi
+            echo "PATCH_BASE=$previous" >> "$GITHUB_ENV"
           fi
           echo "CURRENT_TAG=$CURRENT_TAG" >> "$GITHUB_ENV"
           echo "Release tag matches project version: $CURRENT_TAG"
@@ -114,7 +127,10 @@ jobs:
           # Find the previous tag. Only `v*` tags count as a previous *release*: the
           # rolling `ci-latest` release tag belongs to the dev channel and must never be
           # picked as the changelog base.
-          PREV_TAG=$(git tag --list 'v[0-9]*' --sort=-creatordate | grep -v "^${CURRENT_TAG}$" | head -n 1)
+          PREV_TAG="${PATCH_BASE:-}"
+          if [ -z "$PREV_TAG" ]; then
+            PREV_TAG=$(git tag --list 'v[0-9]*' --sort=-creatordate | grep -v "^${CURRENT_TAG}$" | head -n 1)
+          fi
           echo "Previous tag: $PREV_TAG"
           
           # Verify if the previous tag is a valid commit/ref
@@ -272,8 +288,8 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag_name || github.ref_name }}
           body_path: release-body.txt
-          files: |
-            app/build/outputs/apk/release/*.apk
-            build-info.json
+          prerelease: false
+          make_latest: true
+          files: app/build/outputs/apk/release/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

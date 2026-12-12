@@ -226,17 +226,14 @@ jobs:
 
           # Upload APK before publishing the body that references it; remove stale assets last.
           gh release upload ci-latest app/build/outputs/apk/release/*.apk --clobber
-          # Migration period: old clients still require this attachment. New clients
-          # use only the API body. Both transports describe the exact same APK.
-          gh release upload ci-latest build-info.json --clobber
           printf '%s\n' '自动发布的最新 dev 构建。' > release-body.txt
           python3 .github/scripts/release_metadata.py embed update-metadata.json release-body.txt
           gh release edit ci-latest --notes-file release-body.txt
 
-          # Keep exactly the referenced APK; retain build-info.json for old clients.
+          # Remove superseded APKs and the retired metadata attachment after publishing the body.
           KEEP="$(jq -r .apkAsset update-metadata.json)"
           gh release view ci-latest --json assets -q '.assets[].name' \
-            | { grep -E '\.apk$' || true; } \
+            | { grep -E '\.apk$|^build-info\.json$' || true; } \
             | { grep -vxF "$KEEP" || true; } \
             | while IFS= read -r stale; do
                 [ -n "$stale" ] || continue

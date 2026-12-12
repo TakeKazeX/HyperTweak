@@ -1,5 +1,4 @@
 import json
-import hashlib
 import subprocess
 import sys
 import tempfile
@@ -13,17 +12,14 @@ class ReleaseMetadataTest(unittest.TestCase):
     def setUp(self):
         self.info = dict(versionCode=123, apkAsset='HyperTweak-v1.8.0-123-release.apk',
                          apkSize=1024, apkSha256='a' * 64, notes={'zh': '中文 -->\n更新'})
-        self.metadata_bytes = json.dumps(self.info).encode('utf-8')
         self.release = dict(body=metadata.embed(self.info, 'Visible notes'), assets=[dict(
-            name=self.info['apkAsset'], size=1024, digest='sha256:' + 'a' * 64), dict(
-            name='build-info.json', size=len(self.metadata_bytes),
-            digest='sha256:' + hashlib.sha256(self.metadata_bytes).hexdigest())])
+            name=self.info['apkAsset'], size=1024, digest='sha256:' + 'a' * 64)])
 
     def test_round_trip_and_replacement(self):
         body = metadata.embed(self.info, self.release['body'])
         self.assertEqual(body.count(metadata.PREFIX), 1)
         self.assertEqual(metadata.extract(body), self.info)
-        metadata.verify(self.info, self.release, self.metadata_bytes)
+        metadata.verify(self.info, self.release)
 
     def test_malformed_duplicate_or_oversized_body(self):
         for body in ['', metadata.PREFIX + '??? -->', self.release['body'] * 2]:
@@ -37,19 +33,14 @@ class ReleaseMetadataTest(unittest.TestCase):
             release = json.loads(json.dumps(self.release))
             release['assets'][0][field] = value
             with self.assertRaises(ValueError):
-                metadata.verify(self.info, release, self.metadata_bytes)
+                metadata.verify(self.info, release)
         self.release['assets'].append(dict(self.release['assets'][0]))
         with self.assertRaises(ValueError):
-            metadata.verify(self.info, self.release, self.metadata_bytes)
+            metadata.verify(self.info, self.release)
 
-    def test_legacy_attachment_must_exist_and_match_the_body_source(self):
-        for asset in [None, dict(name='build-info.json', size=1, digest='sha256:' + 'b' * 64)]:
-            release = json.loads(json.dumps(self.release))
-            release['assets'] = [release['assets'][0]] + ([asset] if asset else [])
-            with self.assertRaises(ValueError):
-                metadata.verify(self.info, release, self.metadata_bytes)
+    def test_body_version_must_match_apk_metadata(self):
         with self.assertRaises(ValueError):
-            metadata.verify(dict(self.info, versionCode=124), self.release, self.metadata_bytes)
+            metadata.verify(dict(self.info, versionCode=124), self.release)
 
     def test_monotonicity_migrates_from_old_apk_name_without_download(self):
         with tempfile.TemporaryDirectory() as directory:

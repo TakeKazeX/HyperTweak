@@ -7,6 +7,17 @@ import org.junit.Test
 
 class UpdateVersioningTest {
     @Test
+    fun stableFixesSortAfterTheirBaseAndBeforeTheNextRelease() {
+        val versions = listOf("1.9.3", "1.9.3-fix", "1.9.3-fix1", "1.9.3-fix2", "1.9.3-fix9", "1.9.3-fix10", "1.9.4")
+        for ((local, remote) in versions.zipWithNext()) {
+            assertTrue(UpdateVersioning.isUpdateAvailable(902, local, null, "v$remote"))
+            assertFalse(UpdateVersioning.isUpdateAvailable(902, remote, null, local))
+            assertTrue(UpdateVersioning.isUpdateAvailable(902, local, 903, remote))
+            assertFalse(UpdateVersioning.isUpdateAvailable(902, local, 902, remote))
+        }
+    }
+
+    @Test
     fun `a higher remote version code is an update and a lower one is not`() {
         assertTrue(UpdateVersioning.isRemoteNewer(localVersionCode = 351, remoteVersionCode = 352))
         assertFalse(UpdateVersioning.isRemoteNewer(localVersionCode = 351, remoteVersionCode = 350))

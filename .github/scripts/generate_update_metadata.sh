@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# APK-derived metadata: API body for new clients, identical legacy attachment during migration.
+# Publish APK-derived metadata in the Release API body.
 set -euo pipefail
 
 # The client parses these exact field names, so the JSON shape is a contract.
@@ -158,7 +158,3 @@ jq -n \
 jq -e . update-metadata.json >/dev/null
 echo "Generated update-metadata.json:"
 cat update-metadata.json
-
-# Temporary dual publication until users have migrated. Never build separate metadata
-# for old clients: their version, filename and integrity values must match the API body.
-cp update-metadata.json build-info.json

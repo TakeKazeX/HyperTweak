@@ -40,6 +40,10 @@ object UpdateVersioning {
             val result = a.numbers[index].compareTo(b.numbers[index])
             if (result != 0) return result
         }
+        // A fix is a stable patch after its base release. Compare the suffix numerically.
+        val leftFix = a.fix
+        val rightFix = b.fix
+        if (leftFix != null || rightFix != null) return compareValues(leftFix, rightFix)
         return comparePrerelease(a.prerelease, b.prerelease)
     }
 
@@ -48,7 +52,8 @@ object UpdateVersioning {
 
     private data class ParsedVersion(
         val numbers: List<Int>,
-        val prerelease: List<String>
+        val prerelease: List<String>,
+        val fix: Int?
     )
 
     private fun parse(value: String): ParsedVersion? {
@@ -59,7 +64,14 @@ object UpdateVersioning {
         if (numbers.size != 3) return null
         val padded = numbers + List(3 - numbers.size) { 0 }
         val pre = coreAndPre.getOrNull(1)?.split('.') ?: emptyList()
-        return ParsedVersion(padded, pre)
+        val fix = pre.singleOrNull()?.let { suffix ->
+            when {
+                suffix == "fix" -> 0
+                suffix.startsWith("fix") -> suffix.drop(3).toIntOrNull()?.takeIf { it > 0 }
+                else -> null
+            }
+        }
+        return ParsedVersion(padded, pre, fix)
     }
 
     private fun comparePrerelease(left: List<String>, right: List<String>): Int {
