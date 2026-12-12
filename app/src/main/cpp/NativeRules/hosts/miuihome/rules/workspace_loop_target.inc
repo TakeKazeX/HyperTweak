@@ -144,9 +144,41 @@ bool LoopWindowIsPrivate(const Image& image, uintptr_t block, uintptr_t hook) {
     return false;
 }
 
+// A second helper can consume the metrics before the extent comparisons.
+bool ReverseCall(const Image& image, uintptr_t block, uintptr_t* call) {
+    if (LoopMatch(image, block, kLoopBlockPattern)) {
+        *call = block;
+        return true;
+    }
+    constexpr uint32_t extra[] = {
+        0xa8c179fdu, 0xd65f03c0u, 0xf85e83a0u, 0xb8413001u, 0x8b1c8021u, 0x94000000u
+    };
+    const BytePattern prefix{reinterpret_cast<const uint8_t*>(kLoopBlock),
+        reinterpret_cast<const uint8_t*>(kLoopBlockMask), 24u};
+    if (block < 16u || !LoopMatch(image, block - 16u, prefix)) return false;
+    for (size_t i = 0; i < 6; ++i) {
+        const uint32_t mask = i == 5 ? kLoopCall : kLoopFull;
+        if ((InsnAt(image, block + i*4) & mask) != extra[i]) return false;
+    }
+    *call = block - 16u;
+    return true;
+}
+
+const BytePattern kExtentPattern{reinterpret_cast<const uint8_t*>(kLoopBlock + 6),
+    reinterpret_cast<const uint8_t*>(kLoopBlockMask + 6), sizeof(kLoopBlock) - 24u};
+
+bool FindExtentBlock(const Image& image, uintptr_t* result, uint32_t* count) {
+    uintptr_t extent = 0, call = 0;
+    if (!FindUniqueBytes(image, kExtentPattern, &extent, count) || extent < 24u ||
+        !ReverseCall(image, extent - 24u, &call)) return false;
+    *result = extent - 24u;
+    return true;
+}
+
 bool DecodeLoop(const Image& image, uintptr_t block, uintptr_t user, uintptr_t factory,
                 uintptr_t ballistic, WorkspaceLoopLayout* out) {
-    if (!out || !LoopMatch(image, block, kLoopBlockPattern) || !LoopMatch(image, user, kUserDrivenPattern) ||
+    uintptr_t call = 0;
+    if (!out || !ReverseCall(image, block, &call) || !LoopMatch(image, block + 24u, kExtentPattern) || !LoopMatch(image, user, kUserDrivenPattern) ||
         !LoopMatch(image, factory, kPositionFactoryPattern) || !LoopMatch(image, ballistic, kGoBallisticPattern)) return false;
     const auto word = [&](size_t index) { return InsnAt(image, block + index * 4u); };
     uint32_t metrics = 0u, pixels = 0u, max = 0u, min = 0u, velocity = 0u;
@@ -167,12 +199,39 @@ bool DecodeLoop(const Image& image, uintptr_t block, uintptr_t user, uintptr_t f
     // viewportDimension is the field after pixels; its reader in the reverse
     // fling helper must agree.
     uintptr_t reverse = 0u;
-    if (!DecodeBlTarget(block, word(0), &reverse)) return false;
+    if (!DecodeBlTarget(call, InsnAt(image, call), &reverse)) return false;
     const size_t reverse_span = DartBodySpan(image, reverse, 0x2000u);
     if (reverse_span == 0u) return false;
     uintptr_t viewport_at = 0u; uint32_t viewport_hits = 0u;
     for (uintptr_t pc = reverse; pc + sizeof(kViewportRead) <= reverse + reverse_span; pc += 4u) {
         if (LoopMatch(image, pc, kViewportReadPattern)) { viewport_at = pc; ++viewport_hits; }
+    }
+    if (call != block) {
+        // The split fling helpers both call the same viewport scaling function.
+        constexpr uint32_t scale[] = {0xf85f83a0u,0x6e201c00u,0xfc0003a1u,0xb8400001u,
+            0x8b1c8021u,0x6b16003fu,0x54000000u,0xfc407022u,0x1e610843u};
+        constexpr uint32_t masks[] = {~0u,~0u,kLoopImm9,kLoopImm9,~0u,~0u,kLoopCond,~0u,~0u};
+        const BytePattern pattern{reinterpret_cast<const uint8_t*>(scale),
+            reinterpret_cast<const uint8_t*>(masks),sizeof(scale)};
+        uintptr_t first = 0;
+        if (call < 56u || !DecodeBlTarget(call-56u,InsnAt(image,call-56u),&first)) return false;
+        const size_t span = DartBodySpan(image,first,0x2000u);
+        for (uintptr_t pc=reverse; pc<reverse+reverse_span; pc+=4u) {
+            uintptr_t helper=0;
+            if (!DecodeBlTarget(pc,InsnAt(image,pc),&helper) || !IsDartPrologue(image,helper) ||
+                InsnAt(image,helper+12u)!=0xf81f83a2u) continue;
+            const size_t size = DartBodySpan(image,helper,0x1000u);
+            for (uintptr_t p=helper; p+sizeof(scale)<=helper+size; p+=4u) {
+                if (!LoopMatch(image,p,pattern)) continue;
+                for (uintptr_t q=first; q<first+span; q+=4u) {
+                    uintptr_t target=0;
+                    if (DecodeBlTarget(q,InsnAt(image,q),&target) && target==helper) {
+                        viewport_at=p+4u;
+                        ++viewport_hits;
+                    }
+                }
+            }
+        }
     }
     uint32_t viewport = 0u;
     if (viewport_hits != 1u || !DecodeTaggedFieldOffset(InsnAt(image, viewport_at + 8u), &viewport) ||
@@ -209,7 +268,7 @@ bool DecodeLoop(const Image& image, uintptr_t block, uintptr_t user, uintptr_t f
 }
 
 const SiteSpec kWorkspaceLoopSites[] = {
-    {"overscroll_target", kLoopBlockPattern, nullptr, true, kLoopHookVerify, kLoopHook * 4u},
+    {"overscroll_target", {}, FindExtentBlock, true, kLoopHookVerify, kLoopHook * 4u},
     {"user_driven", kUserDrivenPattern, nullptr, true, kUserDrivenPattern, 0u},
     {"page_position", kPositionFactoryPattern, nullptr, true, kPositionFactoryPattern, 0u},
     {"go_ballistic", kGoBallisticPattern, nullptr, true, kGoBallisticPattern, 0u},

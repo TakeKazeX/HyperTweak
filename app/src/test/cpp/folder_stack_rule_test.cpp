@@ -81,6 +81,7 @@ int main(int argc, char** argv) {
         {0x3250, 0x1cd8, 0xf240, 0xff68, 0x1318},
         {0x33d0, 0x1d30, 0x12658, 0xfad8, 0x1320},  // MiuiHome 9239
         {0x3490, 0x1de0, 0x1fad0, 0x1d410, 0x1320}, // MiuiHome 801030308
+        {0x3bf0, 0x2218, 0x25438, 0x22fb0, 0x1330}, // MiuiHome 801031029
     };
     bool known_fixture = false;
     for (const auto& f : fixtures)
@@ -93,7 +94,7 @@ int main(int argc, char** argv) {
     assert(dart::VerifyFolderStackIdentity(image,decoded.refresh_id,decoded));
     assert(dart::VerifyFolderStackFrame(reinterpret_cast<uintptr_t>(image_bytes.data())+decoded.refresh_return));
     // A saved frame slot must match its reload across the native builder call.
-    for (const auto offset : {resolved.sites[7].offset + 0x50}) {
+    for (const auto offset : {resolved.sites[7].offset + (decoded.model_slot==0x3bf0 ? 0x58 : 0x50)}) {
         uint32_t original = 0; assert(dart::ReadInsn(image, offset, &original));
         const auto changed = original + (8u << 12u);
         memcpy(image_bytes.data()+offset, &changed, 4);
@@ -105,7 +106,7 @@ int main(int argc, char** argv) {
     bool moved_id=false;
     for(size_t i=8;i<dart::FolderStackSiteSpan(image,7,owner);i+=4) {
         uint32_t store=0,load=0;assert(dart::ReadInsn(image,owner+i,&store));
-        if(store!=0xb8017002u)continue;
+        if(store!=0xb8017002u && store!=0xb8017001u)continue;
         assert(dart::ReadInsn(image,owner+i-4,&load));
         const auto shifted=load+(1u<<10u);memcpy(image_bytes.data()+owner+i-4,&shifted,4);
         Layout shifted_id{};assert(Decode(resolution,&shifted_id));assert(shifted_id.layout_id_pool==decoded.layout_id_pool+8);

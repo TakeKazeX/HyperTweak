@@ -228,9 +228,27 @@ bool DecodeDesktopGridLayout(const Image& image,const uintptr_t* sites,DesktopGr
  const auto header=((lo>>5)&65535u)|(((hi>>5)&65535u)<<16);if((header&4095u)!=0x31cu)return false;v.cell_cid=header>>12;if(!v.cell_cid)return false;
  // The legacy calculator validates the CellCountXY ABI only. It is NOT the
  // producer of current GridConfig instances; those come from ComputePipeline.
- if(!Contains(image,legacy_cal,7372,kFlagRead|kFlagExec))return false;
- const auto guard0=InsnAt(image,legacy_cal+0x3b4),guard1=InsnAt(image,legacy_cal+0xc84);
- if((guard0&0xffc003ffu)!=0xf100003fu||(guard1&0xffc003ffu)!=0xf100001fu||((guard0>>10)&4095u)!=v.cell_cid||((guard1>>10)&4095u)!=v.cell_cid)return false;
+ // Both CellCountXY type checks branch to the same error block. Locate the
+ // paired header reads instead of assuming a fixed instruction distance.
+ const size_t legacy_span=GridFunctionSpan(image,legacy_cal);
+ uintptr_t mismatch=0;
+ unsigned guards=0;
+ for(size_t i=8;i+8<=legacy_span;i+=4){
+  const uintptr_t pc=legacy_cal+i;
+  const auto cmp=InsnAt(image,pc);
+  if((cmp&0xffc0001fu)!=0xf100001fu || ((cmp>>10)&4095u)!=v.cell_cid)continue;
+  const unsigned reg=(cmp>>5)&31u;
+  if(reg>1 || InsnAt(image,pc-8)!=(reg?0xf85ff001u:0xf85ff040u) ||
+     InsnAt(image,pc-4)!=(0xd34c7c00u|(reg<<5)|reg))continue;
+  const auto branch=InsnAt(image,pc+4);
+  uintptr_t target=0;
+  if((branch&0xff00001fu)!=0x54000001u || !DecodeLocalBranch(pc+4,branch,&target) ||
+     target<=pc || target>=legacy_cal+legacy_span || (guards && target!=mismatch) ||
+     (guards&(1u<<reg)))return false;
+  mismatch=target;
+  guards|=1u<<reg;
+ }
+ if(guards!=3u)return false;
  if(!find_owned(kGridHandler,0,handler,&v.handler)||!GridCall(image,v.handler+0x8c,&call)||call!=sites[6]||!GridCall(image,v.handler+0x9c,&call)||call!=sites[5]||!GridCall(image,v.handler+0xa8,&values)||!verify(values,kGridValues))return false;
  if(!GridCall(image,values+0x714,&copy))return false;
  v.context_x=Imm9Raw(InsnAt(image,sites[5]+0x3c));

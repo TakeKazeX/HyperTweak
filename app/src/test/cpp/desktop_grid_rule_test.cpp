@@ -48,6 +48,20 @@ int main(int argc,char** argv){
  for(unsigned i=0;i<8;++i){const auto at=resolved.sites[i].offset;const auto saved=image_bytes[at];image_bytes[at]^=0xff;const auto bad=dart::ResolveTarget(image,dart::kDesktopGridTarget);assert(!bad.resolved||!bad.verified);image_bytes[at]=saved;}
  uintptr_t sites[8]{};for(unsigned i=0;i<8;++i)sites[i]=resolved.sites[i].offset;
  dart::DesktopGridLayout decoded{};assert(dart::DecodeDesktopGridLayout(image,sites,&decoded));
+ // Either consumer branching to another type-error block breaks the pair.
+ uintptr_t calculator=0; uint32_t producer=0;
+ assert(dart::ReadInsn(image,sites[2]+152,&producer) && dart::DecodeBlTarget(sites[2]+152,producer,&calculator));
+ unsigned changed_guards=0;
+ const size_t calculator_span=dart::DartBodySpan(image,calculator,0x4000);
+ for(size_t i=0;i+8<=calculator_span;i+=4){
+  uint32_t word=0;assert(dart::ReadInsn(image,calculator+i,&word));
+  if((word&0xffc0001fu)!=0xf100001fu || ((word>>10)&4095u)!=decoded.cell_cid)continue;
+  image_bytes[calculator+i+4]^=0x20;
+  dart::DesktopGridLayout rejected{};assert(!dart::DecodeDesktopGridLayout(image,sites,&rejected));
+  image_bytes[calculator+i+4]^=0x20;
+  ++changed_guards;
+ }
+ assert(changed_guards==2);
  // The launcher margin rule patches a window inside the verified phone values
  // body. Its patch is rejected unless the decoder is handed the original bytes.
  {const auto margin=dart::ResolveTarget(image,dart::kLauncherMarginTarget);assert(margin.resolved&&margin.sites[0].candidates==1u);

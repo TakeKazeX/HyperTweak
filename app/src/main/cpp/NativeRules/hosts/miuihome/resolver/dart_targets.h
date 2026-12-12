@@ -51,6 +51,7 @@ extern const TargetSpec kLauncherShareAppTarget;
 // Close the open folder on app launch: the laptop-mode gate in
 // AppIconRemoteClick.handleRemoteClick, and the host block it guards.
 extern const TargetSpec kWidgetClockTarget;
+bool VerifyClockContext(const Image& image, uintptr_t at);
 extern const TargetSpec kFolderLaunchCloseTarget;
 struct FolderLaunchCloseGate {
     uintptr_t gate;          // tbnz w0, #4, resume (laptop mode off skips the block)
@@ -117,7 +118,7 @@ struct WorkspaceLoopLayout {
     uintptr_t hook, native_return, target_return;
     uint32_t min_field, viewport_field, velocity_field, activity_field, drag_cid, ballistic_cid, position_cid;
 };
-// The overscroll_target site starts at the reverse-fling call; the hook is its fcmp.
+// The overscroll_target anchor precedes the extent comparisons and their fcmp hook.
 constexpr uintptr_t kWorkspaceLoopHookDelta = 80u;
 bool DecodeWorkspaceLoopLayout(const Image&, uintptr_t block, uintptr_t user,
                                uintptr_t factory, uintptr_t ballistic, WorkspaceLoopLayout*);

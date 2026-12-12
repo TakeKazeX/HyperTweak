@@ -60,6 +60,23 @@ int main(int argc, char** argv) {
     assert(dart::ParseImage(image_bytes.data(), &image));
     resolved = dart::ResolveTarget(image, dart::kWidgetClockTarget);
     assert(resolved.resolved && resolved.verified);
+    // A duplicated reload would read the action flag as the widget title.
+    for (unsigned site : {1u, 2u}) {
+        const auto at = resolved.sites[site].offset;
+        bool mutated = false;
+        for (unsigned i = 12; i <= 64; ++i) {
+            uint32_t words[12]{};
+            assert(dart::ReadInsns(image, at-i*4, words, 12));
+            if (words[9] != 0xb801b041u || words[11] != 0xb801f043u) continue;
+            auto* title = image_bytes.data() + at-i*4+32;
+            const uint32_t duplicate = (words[10] & ~31u) | 1u;
+            memcpy(title, &duplicate, 4);
+            assert(!dart::VerifyClockContext(image,at));
+            memcpy(title, &words[8], 4);
+            mutated = true;
+        }
+        assert(mutated);
+    }
     void* handle = image_bytes.data();
     SetWidgetClockEnabled(true);
     assert(PrepareWidgetClock(handle, true) && installs == 2 && g_clock_active);

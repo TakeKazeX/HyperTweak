@@ -319,6 +319,19 @@ The Android-widget-stack rule (`widget_stack`) resolves the launcher's paired el
 
 The OS4 Android-widget rule resolves a unique eligibility/serializer family from the current Dart image, deriving the provider flag displacement and AppWidget CID. The span-check argument register is masked (x6 on 9239, x5 on 801030308; the accepted block reloads its registers), and the second rejection may be a tail-merged copy of the first block's first word plus a branch to its second. Its assembly replays the stolen instructions and bypasses the MIUI identity and size eligibility rejection only for ordinary AppWidgets of that CID. It derives and verifies the native success continuation; model dimensions/identity, Bundle metadata, placement, and drop acknowledgement remain stock. MIUI providers and other card types keep their size policy. It uses the same preparation/cache/settings/remap lifecycle and restores its owned hook when disabled. Test the structural contract with `assistant_widget_target_test.cpp` and the actual assembly offline with `run_assistant_widget_abi_test.py` (Unicorn + pyelftools, Android NDK clang). Current 7722 static/build verification is not manual drag acceptance.
 
+## Launcher compiler changes
+
+On the 801031029 fixture, validate the paired CellCountXY header extractions
+and their shared type-error destination within the legacy calculator. A grid
+site match alone does not validate the layout. The Dock list allocation may
+be inline. Anchor on the flag-to-factory path and trace the saved x5 argument
+through the object stores and two Smi unboxing branches for adaptive width.
+The split fling helpers must agree on the viewport scaling callee and field.
+Folder preview accepts compact dispatch indices and the expanded builder
+context with a linked ID store and context reload. The notification depth
+argument must agree across the compare, unbox, bit test and boxed load.
+Small-window log pool loads and the share action field can move independently.
+
 ## Back gesture 0.16.2 integration
 
 `dart_runtime_resolver.cpp` stays byte-identical to upstream `840946f`.
@@ -716,7 +729,8 @@ Tests:
 The OS4 switch `launcher_clock_widget` defaults off. Setting 22 travels as the optional
 `hypertweak_rule_clock_widget` boolean, ledger slot 26. The widget_clock family pairs
 the two MamlLifecycleGuard transitions by their shared closure allocator, logger and
-sendAction calls, verifies their saved context and derives the string CID pair from
+sendAction calls, verifies distinct title and action frame reloads in either order
+at discovery and installation, and derives the string CID pair from
 String equality. The hooks observe transitions before the controller call. They retain
 only numeric widget IDs in the Flutter UI thread, exclude thumbnails and match 时钟,
 時鐘 or Clock/clock in MAML titles. This excludes arbitrary Android AppWidgets and

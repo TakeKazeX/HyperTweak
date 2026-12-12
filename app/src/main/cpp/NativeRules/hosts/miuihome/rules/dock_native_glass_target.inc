@@ -20,12 +20,6 @@ constexpr uint32_t kSetFrame = 0xaa0f03fdu;   // mov x29, x15
 // The phone Hotseat LayoutBuilder creates its child list, then appends the
 // background factory's result only while a captured Rx flag is true.
 constexpr uint32_t kBranch[] = {
-    0xf9400361,  // ldr x1, [pp, #list_type]
-    0xd2800002,  // mov x2, #0
-    0x94000000,  // bl allocate growable list
-    0xaa0003e2,  // mov x2, x0
-    0xf85f83a0,  // ldur x0, [fp, #-8]
-    0xf81d83a2,  // stur x2, [fp, #-0x28]
     0xb8400001,  // ldur w1, [x0, #flag]       <- gate
     0x8b1c8021,  // add x1, x1, heap, lsl #32
     0x37200001,  // tbnz w1, #4, skip
@@ -39,12 +33,11 @@ constexpr uint32_t kBranch[] = {
     0xb8400001,  // ldur w1, [x0, #length]
 };
 constexpr uint32_t kBranchMasks[] = {
-    kLoad, ~0u, kCall, ~0u, ~0u, ~0u, kField, ~0u, kTest, ~0u, ~0u, ~0u, kCall, ~0u,
+    kField, ~0u, kTest, ~0u, ~0u, ~0u, kCall, ~0u,
     kField, kField, kField,
 };
-constexpr size_t kResumeOffset = 52;
-constexpr size_t kGateOffset = 24;
-constexpr size_t kFactoryCallOffset = 48;
+constexpr size_t kResumeOffset = 28;
+constexpr size_t kFactoryCallOffset = 24;
 
 // `return BackgroundWidget()`: the factory body is one allocation.
 constexpr uint32_t kFactory[] = {
@@ -613,7 +606,35 @@ bool DecodeAdaptive(const Image& image, uintptr_t closure, uintptr_t gate, uintp
     uintptr_t list_load = 0;
     uintptr_t context_load = 0;
     uint32_t context_register = 0;
-    if (!TraceCompressedField(image, closure, call, 5u, 24u, &list_load)) return false;
+    if (!TraceCompressedField(image, closure, call, 5u, 24u, &list_load)) {
+        // The inlined argument builder saves the list across allocation, then
+        // copies x5 into the new object before unboxing two unrelated Smis.
+        constexpr uint32_t args[] = {
+            0xf84003a5, 0xb800f085, 0xf84003a0, 0x93417c01, 0x36000040, 0xf8407001,
+            0xf8013081, 0xf84003a0, 0xb801f080, 0xf84003a0, 0x93417c01, 0x36000040,
+            0xf8407001, 0xf8023081, 0xfc4003a0, 0xfc02b080, 0xf84003a0, 0xb8033080,
+            0xf84003a1, 0xb840f022, 0x8b1c8042, 0xf84003a1, 0xb8400023, 0x8b1c8063,
+            0xb8400026, 0x8b1c80c6, 0xaa0203e1, 0xaa0303e2, 0xaa0603e3, 0xaa0003e6
+        };
+        constexpr uint32_t masks[] = {
+            kField,~0u,kField,~0u,~0u,~0u,~0u,kField,~0u,kField,~0u,~0u,~0u,~0u,
+            kField,~0u,kField,~0u,kField,~0u,~0u,kField,kField,~0u,kField,~0u,~0u,~0u,~0u,~0u
+        };
+        if (call < gate + sizeof(args) || !MatchBytes(image,call-sizeof(args),Words(args,masks),kExec))
+            return false;
+        const uintptr_t reload = call-sizeof(args);
+        const int32_t saved = Slot(InsnAt(image,reload));
+        uintptr_t store = 0;
+        for (uintptr_t at=gate; at<reload; at+=4)
+            if (WritesFrameSlot(InsnAt(image,at),saved)) store=at;
+        if (!store || (InsnAt(image,store)&0xffe00fe0u)!=0xf80003a0u ||
+            !TraceCompressedField(image,closure,store,InsnAt(image,store)&31u,24u,&list_load)) return false;
+        for (uintptr_t at=closure; at<call; at+=4) {
+            uintptr_t target=0;
+            if (DecodeLocalBranch(at,InsnAt(image,at),&target) && target>store && target<=call &&
+                at!=reload+16 && at!=reload+44) return false;
+        }
+    }
     const uint32_t list_word = InsnAt(image, list_load);
     if (!TraceGprSource(image, closure, list_load, (list_word >> 5u) & 31u, 24u, &context_load,
                         &context_register)) return false;
@@ -895,8 +916,8 @@ void DecodeMaterial(const Image& image, uintptr_t glass, NativeDockGlassLayout* 
 bool Decode(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t glass,
             uintptr_t insets, uintptr_t padding, uintptr_t center, uintptr_t wrap,
             NativeDockGlassLayout* out) {
-    if (gate < kGateOffset || glass < kGlassOffset ||
-        !MatchBytes(image, gate - kGateOffset, Words(kBranch, kBranchMasks), kExec) ||
+    if (glass < kGlassOffset ||
+        !MatchBytes(image, gate, Words(kBranch, kBranchMasks), kExec) ||
         !MatchBytes(image, factory, Words(kFactory, kFactoryMasks), kExec) ||
         !MatchBytes(image, glass - kGlassOffset, Words(kStrategy, kStrategyMasks), kExec)) return false;
 
@@ -905,9 +926,9 @@ bool Decode(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t gla
     uintptr_t stub = 0;
     uintptr_t glass_stub = 0;
     const uintptr_t test = gate + 8;
-    if (!Calls(image, gate - kGateOffset + kFactoryCallOffset, &called) || called != factory ||
+    if (!Calls(image, gate + kFactoryCallOffset, &called) || called != factory ||
         !DecodeBitTestTarget(test, InsnAt(image, test), &skip) ||
-        skip <= gate - kGateOffset + sizeof(kBranch) || skip - gate > 0x200 ||
+        skip <= gate + sizeof(kBranch) || skip - gate > 0x200 ||
         !Calls(image, factory + 8, &stub) ||
         !Calls(image, glass, &glass_stub) || stub == glass_stub) return false;
 
@@ -924,10 +945,10 @@ bool Decode(const Image& image, uintptr_t gate, uintptr_t factory, uintptr_t gla
     out->flag_field = flag;
     out->branch_skip = skip;
     out->factory_stub = stub;
-    out->factory_return = gate - kGateOffset + kFactoryCallOffset + 4;
+    out->factory_return = gate + kFactoryCallOffset + 4;
     out->glass_entry = glass;
     out->strategy_frame = kStrategyFrame;
-    const uintptr_t resume = gate - kGateOffset + kResumeOffset;
+    const uintptr_t resume = gate + kResumeOffset;
     out->resume_list_slot = Slot(InsnAt(image, resume + 4));
     out->resume_result_slot = Slot(InsnAt(image, resume + 8));
     out->resume_length_field = UnscaledOffset(InsnAt(image, resume + 12));
@@ -984,7 +1005,7 @@ bool FindFamily(const Image& image, uintptr_t* sites) {
         !FindOne(image, Words(kStrategy, kStrategyMasks), &strategy) ||
         !Calls(image, branch + kFactoryCallOffset, &factory) ||
         !FindInsets(image, &sites[3], &sites[4])) return false;
-    sites[0] = branch + kGateOffset;
+    sites[0] = branch;
     sites[1] = factory;
     sites[2] = strategy + kGlassOffset;
     // The item builder is the function the Hotseat builder passes the
@@ -1021,7 +1042,7 @@ bool Find(const Image& image, uintptr_t* out, uint32_t* count) {
 
 const SiteSpec kSites[] = {
     {"dock_glass_branch", {}, Find<0>, true,
-        {reinterpret_cast<const uint8_t*>(kBranch + 6), reinterpret_cast<const uint8_t*>(kBranchMasks + 6), 16}, 0},
+        {reinterpret_cast<const uint8_t*>(kBranch), reinterpret_cast<const uint8_t*>(kBranchMasks), 16}, 0},
     {"dock_glass_factory", {}, Find<1>, true, Words(kFactory, kFactoryMasks), 0},
     {"dock_glass_arm", {}, Find<2>, true,
         {reinterpret_cast<const uint8_t*>(kStrategy + 6), reinterpret_cast<const uint8_t*>(kStrategyMasks + 6), 48}, 0},

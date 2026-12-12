@@ -36,22 +36,6 @@ void Queue(bool value) {
     miui_home_hook::detail::WakeDartStatePublisher();
 }
 
-bool ContextMatches(const dart::Image& image, uintptr_t at) {
-    // Both guard methods allocate the same five-slot context. The two named
-    // string arguments are copied from the frame before the pending check.
-    constexpr uint32_t stores[] = {
-        0xaa0003e2u, 0xf85e03a0u, 0xf81d03a2u, 0xb800f040u,
-        0xf85d83a5u, 0xb8013045u, 0xf85e83a1u, 0xb8017041u,
-        0xf85f03a1u, 0xb801b041u, 0xf85f83a3u, 0xb801f043u};
-    uint32_t words[12]{};
-    unsigned matches = 0;
-    for (unsigned i = 12; i <= 64 && at >= i * 4u; ++i) {
-        if (dart::ReadInsns(image, at - i * 4u, words, 12) &&
-            !memcmp(words, stores, sizeof(stores))) ++matches;
-    }
-    return matches == 1;
-}
-
 bool Install(void* handle) {
     const dart::TargetSpec* specs[] = {&dart::kWidgetClockTarget};
     DartResolution r{};
@@ -61,7 +45,7 @@ bool Install(void* handle) {
     if (!dart::ParseImage(r.base, &image)) return false;
     const auto base = reinterpret_cast<uintptr_t>(r.base);
     const auto resume = r.Find("resume"), pause = r.Find("pause");
-    if (!ContextMatches(image, resume - base) || !ContextMatches(image, pause - base)) return false;
+    if (!dart::VerifyClockContext(image, resume - base) || !dart::VerifyClockContext(image, pause - base)) return false;
     // Closure allocation, logging and sendAction must converge pairwise.
     auto sameCall = [](uintptr_t a, uintptr_t b) {
         uintptr_t x = 0, y = 0;

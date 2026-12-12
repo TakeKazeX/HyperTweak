@@ -60,10 +60,31 @@ constexpr uint32_t kClockStringMask[] = {
 };
 const BytePattern kClockStrings{reinterpret_cast<const uint8_t*>(kClockStringCode),
     reinterpret_cast<const uint8_t*>(kClockStringMask), sizeof(kClockStringCode)};
+// Both guards capture tag/title in the same context fields. Named argument
+// parsing can exchange the final two frame slots, but they must stay distinct.
+bool ClockContext(const Image& image, uintptr_t at) {
+    constexpr uint32_t prefix[] = {
+        0xaa0003e2u, 0xf85e03a0u, 0xf81d03a2u, 0xb800f040u,
+        0xf85d83a5u, 0xb8013045u, 0xf85e83a1u, 0xb8017041u};
+    uint32_t words[12]{};
+    unsigned matches = 0;
+    for (unsigned i = 12; i <= 64 && at >= i * 4u; ++i) {
+        if (!ReadInsns(image, at - i * 4u, words, 12) || memcmp(words,prefix,sizeof(prefix)) ||
+            words[9] != 0xb801b041u || words[11] != 0xb801f043u) continue;
+        if ((words[8] == 0xf85f03a1u && words[10] == 0xf85f83a3u) ||
+            (words[8] == 0xf85f83a1u && words[10] == 0xf85f03a3u)) ++matches;
+    }
+    return matches == 1;
+}
+template<const BytePattern& pattern>
+bool FindClockGuard(const Image& image, uintptr_t* at, uint32_t* count) {
+    return FindUniqueBytes(image,pattern,at,count) && ClockContext(image,*at);
+}
 const SiteSpec kWidgetClockSites[] = {
     {"strings", kClockStrings, nullptr, true, kClockStrings, 0u},
-    {"resume", kClockResume, nullptr, true, kClockResume, 0u},
-    {"pause", kClockPause, nullptr, true, kClockPause, 0u},
+    {"resume", {}, FindClockGuard<kClockResume>, true, kClockResume, 0u},
+    {"pause", {}, FindClockGuard<kClockPause>, true, kClockPause, 0u},
 };
 }
+bool VerifyClockContext(const Image& image, uintptr_t at) { return ClockContext(image,at); }
 const TargetSpec kWidgetClockTarget{"widget_clock", "libapp.so", kWidgetClockSites, 3u};

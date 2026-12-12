@@ -190,6 +190,28 @@ constexpr uint32_t kStackLayoutOwnerMasks[] = {
     0xffffffffu, 0xffffffffu, 0xffc003ffu, 0xffffffffu,
     0xffffffffu, 0xffffffffu, 0xfc000000u, 0xffffffffu,
 };
+// The dispatch table index may fit an ADD immediate instead of MOVZ/MOVK/ADD.
+constexpr size_t kDispatchIndex = 18;
+const BytePattern kRefreshSeed{reinterpret_cast<const uint8_t*>(kStackRefreshWords),
+    reinterpret_cast<const uint8_t*>(kStackRefreshMasks), kDispatchIndex * 4u};
+size_t RefreshSpan(const Image& image, uintptr_t at) {
+    if (!MatchBytes(image,at,kRefreshSeed,kFlagRead|kFlagExec)) return 0;
+    const bool compact = (InsnAt(image,at+kDispatchIndex*4u)&0xffc003ffu)==0x9100001eu;
+    const size_t tail = compact ? 21u : kDispatchIndex;
+    const BytePattern suffix{reinterpret_cast<const uint8_t*>(kStackRefreshWords+tail),
+        reinterpret_cast<const uint8_t*>(kStackRefreshMasks+tail),sizeof(kStackRefreshWords)-tail*4u};
+    const size_t start = (kDispatchIndex + (compact ? 1u : 0u))*4u;
+    return MatchBytes(image,at+start,suffix,kFlagRead|kFlagExec) ? start+suffix.size : 0;
+}
+bool FindStackRefresh(const Image& image,uintptr_t* out,uint32_t* count) {
+    uintptr_t offsets[64]{};
+    size_t stored=0;
+    uint32_t total=0;
+    *count=0;
+    if(!CollectBytes(image,kRefreshSeed,offsets,64,&stored,&total) || total!=stored)return false;
+    for(size_t i=0;i<stored;++i) if(RefreshSpan(image,offsets[i])) { *out=offsets[i]; ++*count; }
+    return *count==1;
+}
 bool FindStackGetter(const Image&,uintptr_t*,uint32_t*);
 bool FindStackProducer(const Image&,uintptr_t*,uint32_t*);
 bool FindStackBuilder(const Image&,uintptr_t*,uint32_t*);
@@ -210,8 +232,8 @@ const SiteSpec kFolderStackSites[] = {
     {"builder", {}, FindStackBuilder, true, {reinterpret_cast<const uint8_t*>(kStackBuilderWords), reinterpret_cast<const uint8_t*>(kStackBuilderMasks), 32u}, 0u},
     {"children", {}, FindStackChildren, true, {reinterpret_cast<const uint8_t*>(kStackChildrenWords), reinterpret_cast<const uint8_t*>(kStackChildrenMasks), 32u}, 0u},
     {"frame", {reinterpret_cast<const uint8_t*>(kStackFrameWords), reinterpret_cast<const uint8_t*>(kStackFrameMasks), sizeof(kStackFrameWords)}, nullptr, true, {reinterpret_cast<const uint8_t*>(kStackFrameWords), reinterpret_cast<const uint8_t*>(kStackFrameMasks), 16u}, 0u},
-    {"refresh", {reinterpret_cast<const uint8_t*>(kStackRefreshWords), reinterpret_cast<const uint8_t*>(kStackRefreshMasks), sizeof(kStackRefreshWords)}, nullptr, true, {reinterpret_cast<const uint8_t*>(kStackRefreshWords), reinterpret_cast<const uint8_t*>(kStackRefreshMasks), 16u}, 0u},
-    {"layout_owner", {}, FindStackOwner, true, {reinterpret_cast<const uint8_t*>(kStackLayoutOwnerWords), reinterpret_cast<const uint8_t*>(kStackLayoutOwnerMasks), 32u}, 0u},
+    {"refresh", {}, FindStackRefresh, true, {reinterpret_cast<const uint8_t*>(kStackRefreshWords), reinterpret_cast<const uint8_t*>(kStackRefreshMasks), 16u}, 0u},
+    {"layout_owner", {}, FindStackOwner, true, {reinterpret_cast<const uint8_t*>(kStackLayoutOwnerWords), reinterpret_cast<const uint8_t*>(kStackLayoutOwnerMasks), 12u}, 0u},
 };
 } // namespace
 const TargetSpec kFolderStackTarget = {"folder_stack_preview", "libapp.so", kFolderStackSites, 8};
@@ -288,8 +310,9 @@ bool ValidateStackSite(const Image& image,unsigned site,uintptr_t at) {
                 (InsnAt(image,at+i+12)&0xff00001fu)==0x5400000au)++secondary;
         } else if(site==7) {
             PoolRef id{};
-            if(i>=8 && word==0xb8017002u && DecodePoolRef(InsnAt(image,at+i-8),InsnAt(image,at+i-4),&id) &&
-                id.dest_reg==2 && InsnAt(image,at+i+4)==0xf85e83a2u && InsnAt(image,at+i+8)==0xb8017040u)++matches;
+            if(i>=8 && DecodePoolRef(InsnAt(image,at+i-8),InsnAt(image,at+i-4),&id) &&
+                ((id.dest_reg==2 && word==0xb8017002u && InsnAt(image,at+i+4)==0xf85e83a2u && InsnAt(image,at+i+8)==0xb8017040u) ||
+                 (id.dest_reg==1 && word==0xb8017001u && InsnAt(image,at+i+4)==0xf85e03a3u && InsnAt(image,at+i+8)==0xb8017060u)))++matches;
             // The cached builder is saved across the GetBuilder constructor.
             if(word==0xaa0003e3u && InsnAt(image,at+i+4)==0x910082c0u &&
                 (InsnAt(image,at+i+8)&0xffe00fffu)==0xf80003a3u && InsnAt(image,at+i+12)==0xb8013060u) {
@@ -322,7 +345,16 @@ bool FindStackGetter(const Image& image,uintptr_t* out,uint32_t* n){return FindS
 bool FindStackProducer(const Image& image,uintptr_t* out,uint32_t* n){return FindStackContract(image,1,kStackProducerWords,kStackProducerMasks,out,n);}
 bool FindStackBuilder(const Image& image,uintptr_t* out,uint32_t* n){return FindStackContract(image,3,kStackBuilderWords,kStackBuilderMasks,out,n);}
 bool FindStackChildren(const Image& image,uintptr_t* out,uint32_t* n){return FindStackContract(image,4,kStackChildrenWords,kStackChildrenMasks,out,n);}
-bool FindStackOwner(const Image& image,uintptr_t* out,uint32_t* n){return FindStackContract(image,7,kStackLayoutOwnerWords,kStackLayoutOwnerMasks,out,n);}
+bool FindStackOwner(const Image& image,uintptr_t* out,uint32_t* n) {
+    constexpr uint32_t expanded[] = {0xa9bf79fdu,0xaa0f03fdu,0xd100a1efu,0xaa0103e0u,
+        0xf81f83a1u,0xaa0203e1u,0xf81f03a2u,0xd28000c1u};
+    constexpr uint32_t masks[] = {~0u,~0u,0xffc003ffu,~0u,~0u,~0u,~0u,~0u};
+    uint32_t other=0;
+    FindStackContract(image,7,kStackLayoutOwnerWords,kStackLayoutOwnerMasks,out,n);
+    FindStackContract(image,7,expanded,masks,out,&other);
+    *n+=other;
+    return *n==1;
+}
 bool StackFactoryArguments(const Image& image, uintptr_t factory, size_t span) {
     int saved[2] = {}, argument[2] = {};
     unsigned stores = 0, pairs = 0;
@@ -425,7 +457,8 @@ size_t FolderStackSiteSpan(const Image& image,unsigned site,uintptr_t offset) {
     if(site>=8)return 0;
     if(site==0)return StackGetterSpan(image,offset);
     if(site==2)return StackFunctionSpan(image,offset);
-    return site==5 || site==6 ? kFolderStackSites[site].pattern.size : StackBodySpan(image,offset);
+    if(site==6)return RefreshSpan(image,offset);
+    return site==5 ? kFolderStackSites[site].pattern.size : StackBodySpan(image,offset);
 }
 bool VerifyFolderStackReturn(uintptr_t address) {
     return MatchPatternAtAddress(address, {kStackReturn, nullptr, sizeof(kStackReturn)});
@@ -596,8 +629,9 @@ bool VerifyFolderStackChildren(uintptr_t address, bool loop) {
 // Both functions must match; no Dart call from a C++ frame or synthetic GC frame.
 bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t refresh, uintptr_t owner,
                              FolderStackLayout* out, const uint8_t* identity) {
+    const size_t refresh_span=RefreshSpan(image,refresh);
     if (!out || !MatchBytes(image,frame,kFolderStackSites[5].pattern,kFlagRead|kFlagExec) ||
-        !MatchBytes(image,refresh,kFolderStackSites[6].pattern,kFlagRead|kFlagExec) ||
+        !refresh_span ||
         !ValidateStackSite(image,7,owner)) return false;
     unsigned returns=0;
     for(size_t i=4;i+16<=sizeof(kStackFrameWords);i+=4) {
@@ -620,7 +654,7 @@ bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t ref
     // The native method handles all folders and only notifies preview listeners.
     // Guard the DI singleton as well; do not initialize it from a background isolate.
     unsigned singleton=0;
-    for(size_t i=20;i+8<sizeof(kStackRefreshWords);i+=4) {
+    for(size_t i=20;i+8<refresh_span;i+=4) {
         if (InsnAt(image,refresh+i)!=0xf9403f40u ||
             !IsLdrImm(InsnAt(image,refresh+i+4),&rt,&rn,&offset) || rt!=0 || rn!=0) continue;
         out->registry_slot=offset*8u; ++singleton; break;
@@ -631,14 +665,14 @@ bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t ref
     unsigned ids=0, windows=0, exits=0;
     for(size_t i=8;i+4<=owner_span;i+=4) {
         PoolRef id{};
-        if(InsnAt(image,owner+i)==0xb8017002u &&
-           DecodePoolRef(InsnAt(image,owner+i-8),InsnAt(image,owner+i-4),&id) && id.dest_reg==2) {
+        if(DecodePoolRef(InsnAt(image,owner+i-8),InsnAt(image,owner+i-4),&id) &&
+           (id.dest_reg==1 || id.dest_reg==2) && InsnAt(image,owner+i)==(0xb8017000u|id.dest_reg)) {
             out->layout_id_pool=id.add_bytes+id.ldr_offset; ++ids;
         }
     }
     // Allocation of the original single-ID array precedes this window. The
     // following native stores/calls remain untouched, including Dart barriers.
-    for(size_t i=20;i+24<=sizeof(kStackRefreshWords);i+=4) {
+    for(size_t i=20;i+24<=refresh_span;i+=4) {
         if(InsnAt(image,refresh+i-20)==0xaa1603e1u &&
            InsnAt(image,refresh+i-16)==0xd2800042u &&
            (InsnAt(image,refresh+i-12)&0xffe00fffu)==0xf80003a0u &&
@@ -648,7 +682,7 @@ bool DecodeFolderStackRefresh(const Image& image, uintptr_t frame, uintptr_t ref
         }
         // Shared normal/catch join is the sole null-return epilogue at the end
         // of the function's main body, followed by a cold collection error path.
-        if(i+20<sizeof(kStackRefreshWords) &&
+        if(i+20<refresh_span &&
            InsnAt(image,refresh+i+16)==0xaa0303e1u &&
            InsnAt(image,refresh+i+20)==0xaa0403e0u &&
            IsBl(InsnAt(image,refresh+i-4))) {

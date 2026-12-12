@@ -127,8 +127,11 @@ bool HapticConstructor(const Image& image, uintptr_t at, HapticUpdate* out) {
             !HapticStore(InsnAt(image,p+124),0xf8000000u,31,3,&depth) ||
             context!=metrics+4 || !HapticFields(depth,metrics,drag,delta)) continue;
         // Optional depth is unboxed before writing the very same primitive slot.
-        if (InsnAt(image,p+128)!=0x6b1600ffu || InsnAt(image,p+132)!=0x540000a0u ||
-            InsnAt(image,p+136)!=0x93417ce1u || InsnAt(image,p+140)!=0x36000047u || InsnAt(image,p+144)!=0xf84070e1u ||
+        const uint32_t depth_reg = (InsnAt(image,p+128) >> 5) & 31u;
+        if (depth_reg < 4 || depth_reg > 14 || depth_reg == delta_source ||
+            InsnAt(image,p+128)!=(0x6b16001fu|(depth_reg<<5)) || InsnAt(image,p+132)!=0x540000a0u ||
+            InsnAt(image,p+136)!=(0x93417c01u|(depth_reg<<5)) || InsnAt(image,p+140)!=(0x36000040u|depth_reg) ||
+            InsnAt(image,p+144)!=(0xf8407001u|(depth_reg<<5)) ||
             InsnAt(image,p+148)!=(0xf8000061u|(static_cast<uint32_t>(depth)<<12))) continue;
         out->depth=depth;out->metrics=metrics;out->drag=drag;out->delta=delta;++found;
     }
