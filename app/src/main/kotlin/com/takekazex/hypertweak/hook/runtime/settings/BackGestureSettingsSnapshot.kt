@@ -18,7 +18,7 @@ internal data class BackGestureSettingsSnapshot(val values: List<Boolean>, val r
             PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_HAPTICS, BackGestureKeys.KEY_FULLSCREEN_DIRECT_BACK,
             BackGestureKeys.KEY_BACK_GESTURE_INDICATOR_BLUR, BackGestureKeys.KEY_BACK_GESTURE_HAPTICS_DISABLED,
             BackGestureKeys.KEY_BACK_GESTURE_UPSTREAM_DETECTION_DISABLED,
-            BackGestureKeys.KEY_STATUS_BAR_FOLLOW, BackGestureKeys.KEY_RETURN_HOME_ICON_PREVIEW)
+            BackGestureKeys.KEY_STATUS_BAR_FOLLOW, BackGestureKeys.KEY_RECENTS_SHOW_STATUS_BAR, BackGestureKeys.KEY_RETURN_HOME_ICON_PREVIEW)
         fun read(values: Map<String, *>): BackGestureSettingsSnapshot? = runCatching {
             val flags = KEYS.map { key ->
                 val value = values[key]

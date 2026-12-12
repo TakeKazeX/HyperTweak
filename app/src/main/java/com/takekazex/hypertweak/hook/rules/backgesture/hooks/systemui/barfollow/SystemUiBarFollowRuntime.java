@@ -27,6 +27,7 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
     private static final String RECENTS = "com.android.wm.shell.recents.RecentsTransitionHandler";
     protected static final String BAR_PREPARE = "systemui_recents_bar_follow_prepare_common";
     protected static final String BAR_START = "systemui_recents_bar_follow_start";
+    protected static final String BAR_GESTURE_PRIME = "systemui_recents_bar_gesture_callback_prime";
     protected static final String BAR_REUSE_BIND = "systemui_recents_bar_reuse_bind";
     protected static final String BAR_REUSE_DIRECTION = "systemui_recents_bar_reuse_direction";
     protected static final String BAR_REUSE_TARGETS = "systemui_recents_bar_reuse_appeared_targets";
@@ -55,6 +56,9 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
     protected static final String BAR_HIDE_ROLE = "systemui_app_bar_hide_role";
     protected static final String BAR_CLOCK_SHOW_ROLE = "systemui_app_bar_clock_show_role";
     protected static final String BAR_CLOCK_HIDE_ROLE = "systemui_app_bar_clock_hide_role";
+    protected static final String BAR_APP_STALE_ATTRIBUTES = "systemui_app_bar_stale_attributes";
+    protected static final String BAR_BURN_IN_SHIFT = "systemui_app_bar_burn_in_shift";
+    protected static final String BAR_BURN_IN_STOP = "systemui_app_bar_burn_in_stop";
     private boolean appViewRoleHooksReady;
     private volatile XiaomiShadeBarEvents shadeBarEvents;
     private volatile XiaomiBarFolme barFolmeProbe;
@@ -97,6 +101,10 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
     private boolean recentsOpenHooksActive;
     private volatile boolean nativeBarWindowActive;
     private final RecentsBarFollowController recentsBars = new RecentsBarFollowController(
+            () -> {
+                android.app.Application app = android.app.ActivityThread.currentApplication();
+                return app == null ? null : resolveMiuiHomePackage(app);
+            },
             (message, failure) -> {
                 if (failure == null) moduleLog(Log.INFO, TAG, "RecentsBarFollow: " + message);
                 else moduleLog(Log.WARN, TAG, "RecentsBarFollow: " + message, failure);
@@ -106,6 +114,10 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
         if (Build.VERSION.SDK_INT != 37) return;
         try {
             Class<?> handler = Class.forName(RECENTS, false, loader);
+            try { hookRecentsGestureCallbackPrime(loader, handler, present); }
+            catch (Throwable failure) {
+                moduleLog(Log.WARN, TAG, "Recents gesture-state callback priming unavailable", failure);
+            }
             Class<?> controller = Class.forName(RECENTS + "$RecentsController", false, loader);
             Method prepare = requireExactDeclaredMethod(handler, "startRecentsTransition",
                     IBinder.class.getName(), "android.app.PendingIntent", "android.content.Intent",
@@ -153,6 +165,8 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
                 moduleLog(Log.WARN, TAG, "Home status-bar startup recovery unavailable; retaining existing activation", failure);
             }
             hookBarFolmeProbe(loader, present);
+            hookAppBarBurnInMirror(loader, present);
+            hookAppBarStaleAttributes(loader, present);
             inspectNativeBarContentContracts(loader);
             barHooksReady = true;
             ensureBarFollowPreferenceListener(loader);
@@ -160,6 +174,72 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
         } catch (Throwable failure) {
             moduleLog(Log.WARN, TAG, "Recents bar hooks unavailable; preserving native bars", failure);
         }
+    }
+
+    // Shell adopts WMS's gesture-state callback only after a Recents-handled transition plays,
+    // but registers it with Launcher only when the next Recents starts. Launcher then keeps its
+    // first registration and reports the gesture start (state 6) from it, so the first swipes
+    // after boot reach WMS without state 6 and the App bar never fades. Before the native
+    // registration, adopt Shell's current WMS callback through Shell's own wrapper.
+    private void hookRecentsGestureCallbackPrime(ClassLoader loader, Class<?> handler,
+            Set<String> present) throws Throwable {
+        Method start = requireExactDeclaredMethod(handler, "startRecentsTransitionHyper", IBinder.class.getName(),
+                "android.app.PendingIntent", "android.content.Intent", "android.os.Bundle",
+                "android.window.WindowContainerTransaction", "android.app.IApplicationThread",
+                "com.android.wm.shell.recents.IRecentsAnimationRunner", "android.view.IBarFollowAnimationRunner");
+        Class<?> callback = Class.forName("android.window.IGestureStateUpdateCallback", false, loader);
+        Method adopt = handler.getDeclaredMethod("updateGestureStateCallback", callback);
+        if (adopt.getReturnType() != void.class
+                || handler.getDeclaredField("mGestureStateUpdateCallback").getType() != callback
+                || handler.getDeclaredField("mTransitions").getType().getDeclaredField(
+                "mGestureStateUpdateCallback").getType() != callback)
+            throw new NoSuchMethodException("Recents gesture-state callback contract changed");
+        start.setAccessible(true);
+        adopt.setAccessible(true);
+        if (!present.contains(BAR_GESTURE_PRIME)) registerHook(start, BAR_GESTURE_PRIME, this::primeRecentsGestureCallback);
+    }
+
+    protected Object primeRecentsGestureCallback(XposedInterface.Chain chain) throws Throwable {
+        Object handler = chain.getThisObject();
+        IBinder firstRunner = null;
+        if (barHooksReady && barFeatureState.enabled() && nativeBarWindowActive) {
+            try {
+                if (readField(handler, "mGestureStateUpdateCallback") == null) {
+                    Object latest = readField(readField(handler, "mTransitions"), "mGestureStateUpdateCallback");
+                    if (latest != null) {
+                        invokeAnyMethod(handler, "updateGestureStateCallback", new Object[]{latest});
+                        moduleLog(Log.INFO, TAG, "Recents gesture-state callback adopted before Launcher registration");
+                    }
+                }
+                // Launcher receives its runner's callback only inside this call, after it has
+                // already reported the gesture start. A runner Shell has not seen before therefore
+                // cannot have delivered state 6 for this gesture.
+                Object runner = chain.getArg(6);
+                Object previous = readField(handler, "mBarFollowRunner");
+                IBinder binder = runner == null ? null : (IBinder) invokeAnyMethod(runner, "asBinder", new Object[0]);
+                IBinder previousBinder = previous == null ? null
+                        : (IBinder) invokeAnyMethod(previous, "asBinder", new Object[0]);
+                if (binder != null && binder.isBinderAlive() && !binder.equals(previousBinder)) firstRunner = binder;
+            } catch (Throwable failure) {
+                moduleLog(Log.WARN, TAG, "Recents gesture-state callback priming failed; native registration kept", failure);
+                firstRunner = null;
+            }
+        }
+        Object result = chain.proceed();
+        if (firstRunner == null) return result;
+        try {
+            Object registered = readField(handler, "mBarFollowRunner");
+            Object callback = readField(handler, "mGestureStateUpdateCallback");
+            if (callback != null && registered != null
+                    && firstRunner.equals(invokeAnyMethod(registered, "asBinder", new Object[0]))) {
+                // Same wrapper and state Launcher reports for every later gesture start.
+                invokeAnyMethod(callback, "onGestureStateUpdated", new Object[]{6});
+                moduleLog(Log.INFO, TAG, "Recents gesture start delivered for Launcher's first callback registration");
+            }
+        } catch (Throwable failure) {
+            moduleLog(Log.WARN, TAG, "Recents first gesture-start delivery failed; native state kept", failure);
+        }
+        return result;
     }
 
     private void hookRecentsBarReuse(ClassLoader loader, Class<?> controller,
@@ -1340,6 +1420,78 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
         }
     }
 
+    // Xiaomi's OLED burn-in helper shifts only the native Home window's status_bar_container.
+    // Home and App bars cross-fade during navigation, so the App bar must carry the same
+    // offset. Observe the helper's own tick/stop boundaries and copy; never derive an offset.
+    private void hookAppBarBurnInMirror(ClassLoader loader, Set<String> present) {
+        try {
+            Class<?> helper = Class.forName("com.miui.systemui.display.OLEDScreenHelper", false, loader);
+            Class<?> handler = Class.forName(helper.getName() + "$mHandler$1", false, loader);
+            Method shift = handler.getDeclaredMethod("handleMessage", android.os.Message.class);
+            Method stop = helper.getDeclaredMethod("stop", boolean.class);
+            if (!android.os.Handler.class.isAssignableFrom(handler)
+                    || handler.getDeclaredField("this$0").getType() != helper
+                    || shift.getReturnType() != void.class || stop.getReturnType() != void.class
+                    || !helper.getDeclaredField("statusBarWindowController").getType().getName()
+                    .equals("com.android.systemui.statusbar.window.StatusBarWindowController"))
+                throw new NoSuchMethodException("OLED burn-in contract changed");
+            if (!present.contains(BAR_BURN_IN_SHIFT)) registerHook(shift, BAR_BURN_IN_SHIFT, this::mirrorAppBarBurnIn);
+            if (!present.contains(BAR_BURN_IN_STOP)) registerHook(stop, BAR_BURN_IN_STOP, this::mirrorAppBarBurnIn);
+        } catch (Throwable failure) {
+            moduleLog(Log.WARN, TAG, "OLED burn-in mirror unavailable; App bar keeps its native offset", failure);
+        }
+    }
+
+    private void hookAppBarStaleAttributes(ClassLoader loader, Set<String> present) {
+        try {
+            Class<?> callback = Class.forName("com.android.systemui.statusbar.data.repository."
+                    + "StatusBarModePerDisplayRepositoryImpl$commandQueueCallback$1", false, loader);
+            Class<?> regions = java.lang.reflect.Array.newInstance(
+                    Class.forName("com.android.internal.view.AppearanceRegion", false, loader), 0).getClass();
+            Class<?> letterbox = java.lang.reflect.Array.newInstance(
+                    Class.forName("com.android.internal.statusbar.LetterboxDetails", false, loader), 0).getClass();
+            Method changed = callback.getDeclaredMethod("onSystemBarAttributesChanged", int.class, int.class,
+                    regions, boolean.class, int.class, int.class, String.class, letterbox);
+            if (changed.getReturnType() != void.class) throw new NoSuchMethodException("App attributes contract changed");
+            if (!present.contains(BAR_APP_STALE_ATTRIBUTES)) registerHook(changed, BAR_APP_STALE_ATTRIBUTES, this::filterAppBarStaleAttributes);
+        } catch (Throwable failure) {
+            moduleLog(Log.WARN, TAG, "App bar stale-attribute filter unavailable; native packets kept", failure);
+        }
+    }
+
+    protected Object filterAppBarStaleAttributes(XposedInterface.Chain chain) throws Throwable {
+        if (pendingAppContentCleanup != null && barFeatureState.enabled()) {
+            try {
+                if (AppBarModeBinding.isStaleTransitionPacket(chain.getThisObject(),
+                        (Integer) chain.getArg(1), (Object[]) chain.getArg(2))) {
+                    if (moduleLogEnabled(Log.INFO))
+                        moduleLog(Log.INFO, TAG, "BarAppearance ignored stale App region packet during pending tint");
+                    return null;
+                }
+            } catch (Throwable failure) {
+                moduleLog(Log.WARN, TAG, "App bar stale-attribute check failed; native packet kept", failure);
+            }
+        }
+        return chain.proceed();
+    }
+
+    protected Object mirrorAppBarBurnIn(XposedInterface.Chain chain) throws Throwable {
+        Object result = chain.proceed();
+        if (pendingAppContentCleanup == null) return result;
+        if (barPreferenceHandler.getLooper().isCurrentThread()) syncAppBarBurnIn();
+        else barPreferenceHandler.post(this::syncAppBarBurnIn);
+        return result;
+    }
+
+    private void syncAppBarBurnIn() {
+        AppBarContentPreparation owner = pendingAppContentCleanup;
+        if (owner == null) return;
+        try { owner.mirrorHomeBurnInOffset(); }
+        catch (Throwable failure) {
+            moduleLog(Log.WARN, TAG, "App bar burn-in offset mirror failed", failure);
+        }
+    }
+
     // Inspect without class initialization or constructing another system window.
     // A16's content graph must exist before an A17 window can be safely attached.
     private void inspectNativeBarContentContracts(ClassLoader loader) {
@@ -1772,17 +1924,16 @@ public abstract class SystemUiBarFollowRuntime extends com.takekazex.hypertweak.
         }
     }
 
-    // Only MiuiHome is accepted: hookRecentsBarFollow installs on Android 17 alone, where
-    // POCO Launcher has no supported Java or native path. If POCO ever gains Android 17
-    // support, bind this to the process's selected launcher package (miuiHomePackage)
-    // instead of trusting either package.
+    // Bind to one selected launcher package per process generation. Never trust either
+    // package interchangeably, including after POCO gained Android 17 support.
     private boolean authenticBarCaller(int uid) {
         try {
             android.app.Application app = android.app.ActivityThread.currentApplication();
             if (app == null) return false;
+            String selected = resolveMiuiHomePackage(app);
+            if (selected == null) return false;
             String[] packages = app.getPackageManager().getPackagesForUid(uid);
-            if (packages != null) for (String name : packages)
-                if ("com.miui.home".equals(name)) return true;
+            return packages != null && java.util.Arrays.asList(packages).contains(selected);
         } catch (Throwable ignored) { }
         return false;
     }

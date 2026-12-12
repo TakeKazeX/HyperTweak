@@ -163,6 +163,7 @@ extern void* g_launcher_handle;
 extern void* g_original_motion_get_action_masked;
 extern void* g_original_gesture_stub_back_handler;
 extern void* g_original_contextual_long_press_handler;
+extern uint32_t g_contextual_long_press_completion_external;
 // The frozen RETURN_TO_HOME preview pose SystemUI hands over at commit; consumed
 // once by the matching task's CLOSE_TO_HOME start (report 028).
 struct ReturnHomeHandoffRecord {

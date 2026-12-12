@@ -24,6 +24,30 @@ class BackGesture0130HostContractTest {
         return dex.dexEntryNames.flatMap { dex.getEntry(it)!!.dexFile.classes }.associateBy { it.type }
     }
 
+    @Test fun recentsStatusRecordsAreMergedByTheHookedService() {
+        val host = classes("BACK_GESTURE_SERVICES_JAR")
+        val service = host.getValue("Lcom/android/server/statusbar/StatusBarManagerService;")
+        val record = host.getValue("Lcom/android/server/statusbar/StatusBarManagerService\$DisableRecord;")
+        val gather = service.methods.single { it.name == "gatherDisableActionsLocked" }
+        assertEquals("II", gather.parameterTypes.joinToString(""))
+        assertEquals("I", gather.returnType)
+        val reads = gather.implementation!!.instructions.filterIsInstance<ReferenceInstruction>()
+            .mapNotNull { it.reference as? FieldReference }.map { it.name }.toSet()
+        assertTrue(reads.containsAll(setOf("mDisableRecords", "userId")))
+        val flags = gather.implementation!!.instructions.filterIsInstance<ReferenceInstruction>()
+            .mapNotNull { it.reference as? MethodReference }
+            .single { it.definingClass == record.type && it.name == "getFlags" }
+        assertTrue(record.methods.single { it.name == flags.name }.implementation!!.instructions
+            .filterIsInstance<ReferenceInstruction>().mapNotNull { it.reference as? FieldReference }
+            .any { it.name == "what1" && it.type == "I" })
+        assertEquals("Ljava/lang/String;", record.fields.single { it.name == "pkg" }.type)
+        val disable = service.methods.single { it.name == "disableLocked" }
+        val calls = disable.implementation!!.instructions.filterIsInstance<ReferenceInstruction>()
+            .mapNotNull { it.reference as? MethodReference }.filter { it.definingClass == service.type }
+            .map { it.name }.toList()
+        assertTrue(calls.indexOf("manageDisableListLocked") in 0 until calls.indexOf("gatherDisableActionsLocked"))
+    }
+
     @Test fun connectionNotificationsUseTheSameLiveProxyAsInitialRegistration() {
         val host = classes("BACK_GESTURE_SYSTEMUI_APK")
         val proxy = host.getValue("Lcom/android/systemui/LauncherProxyService;")

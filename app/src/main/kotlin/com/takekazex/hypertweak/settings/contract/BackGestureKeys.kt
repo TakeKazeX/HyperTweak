@@ -3,6 +3,7 @@ package com.takekazex.hypertweak.settings.contract
 /** Persisted contract; values remain independent of storage and host implementations. */
 object BackGestureKeys {
     const val KEY_STATUS_BAR_FOLLOW = "back_gesture_status_bar_follow"
+    const val KEY_RECENTS_SHOW_STATUS_BAR = "back_gesture_recents_show_status_bar"
     const val KEY_RETURN_HOME_ICON_PREVIEW = "back_gesture_return_home_icon_preview"
     const val KEY_BACK_GESTURE_UPSTREAM_DETECTION_DISABLED = "back_gesture_upstream_detection_disabled"
     const val KEY_BACK_GESTURE_ENABLED = "back_gesture_enabled"

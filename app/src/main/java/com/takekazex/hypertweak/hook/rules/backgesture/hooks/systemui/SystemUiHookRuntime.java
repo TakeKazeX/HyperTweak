@@ -1099,6 +1099,7 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
             context.getApplicationContext().sendBroadcast(reply, null, options);
             moduleLog(Log.INFO, TAG, "Published module runtime status reply"
                     + ", nonce=" + nonce + ", nativeResponse=" + nativeResponse
+                    + ", launcherPackage=" + (nativeResponse ? resolveMiuiHomePackage(context) : "")
                     + ", systemUiReady=" + systemUiReady
                     + ", statusReady=" + statusReady
                     + ", profileResolved=" + profileResolved
@@ -1524,7 +1525,8 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
                 Context context = ((Context) readField(edgeHandler, "mContext")).getApplicationContext();
                 if (launcherConnection != null) launcherConnection.close();
                 launcherConnection = new LauncherConnectionObserver(service,
-                        () -> systemUiInputArbiterGeneration, (source, receipt) -> {
+                        resolveMiuiHomePackage(context), () -> systemUiInputArbiterGeneration,
+                        (source, receipt) -> {
                     // Native onServiceConnected must finish before notifying its newly
                     // initialized Launcher. A retained monitor does not reattach when
                     // only Launcher restarts, so its normal advertisement never reruns.

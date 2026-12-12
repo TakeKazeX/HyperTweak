@@ -37,6 +37,10 @@ struct OverviewCandidate {
     uintptr_t shared_pool_object;
     uintptr_t prepare_target;
     uintptr_t publish_target;
+    // Static result cache checked before the lazy state initializer in newer
+    // snapshots; zero for layouts without that fast path.
+    uintptr_t cache_slot;
+    uintptr_t epilogue;
 };
 
 struct EditingCandidate {
@@ -135,6 +139,35 @@ bool ReadInstructions(const ElfView& view, uintptr_t offset, uint32_t* values,
                     count * sizeof(*values)) != nullptr);
 }
 
+constexpr uint32_t kDartFramePrologue = 0xa9bf79fdu;  // stp x29, x30, [x15, #-16]!
+
+// Visits every word-aligned offset of the executable LOAD segments with at
+// least |tail| bytes remaining in that segment. Reads the mapped words
+// directly; matchers still bounds-check every multi-word read they perform.
+template <typename Visit>
+void ForEachExecutableWord(const ElfView& view, size_t tail, Visit visit) {
+    for (size_t segment_index = 0u; segment_index < view.load_count;
+         ++segment_index) {
+        const LoadSegment& load = view.loads[segment_index];
+        if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
+        for (uintptr_t offset = (load.start + 3u) & ~uintptr_t{3u};
+             offset < load.end && load.end - offset >= tail; offset += 4u) {
+            uint32_t instruction = 0u;
+            memcpy(&instruction, view.base + offset, sizeof(instruction));
+            visit(offset, instruction);
+        }
+    }
+}
+
+// Every Dart callback matcher requires the standard Dart frame prologue as
+// its first instruction, so only those entries need the full matcher.
+template <typename Visit>
+void ForEachDartEntry(const ElfView& view, size_t tail, Visit visit) {
+    ForEachExecutableWord(view, tail, [&](uintptr_t offset, uint32_t first) {
+        if (first == kDartFramePrologue) visit(offset);
+    });
+}
+
 bool IsLoadX0FromX0(uint32_t instruction, uintptr_t* byte_offset) {
     if ((instruction & 0xffc003ffu) != 0xf9400000u) return false;
     if (byte_offset != nullptr) {
@@ -193,6 +226,77 @@ bool DecodePoolObject(uint32_t add, uint32_t load, uint32_t register_index,
     *object_offset = add_value +
             static_cast<uintptr_t>((load >> 10u) & 0xfffu) * 8u;
     return *object_offset < 0x1000000u;
+}
+
+bool DecodeBranchTarget(uintptr_t instruction_offset, uint32_t instruction,
+                        uint32_t opcode, uint32_t mask, uint32_t shift,
+                        uint32_t bits, uintptr_t* target) {
+    if (target == nullptr || (instruction & mask) != opcode) return false;
+    int64_t immediate = static_cast<int64_t>(
+            (instruction >> shift) & ((uint32_t{1} << bits) - 1u));
+    if ((immediate & (int64_t{1} << (bits - 1u))) != 0) {
+        immediate -= int64_t{1} << bits;
+    }
+    const int64_t signed_target = static_cast<int64_t>(instruction_offset) +
+            immediate * 4;
+    if (signed_target < 0) return false;
+    *target = static_cast<uintptr_t>(signed_target);
+    return true;
+}
+
+// b.ne <target>
+bool DecodeBneTarget(uintptr_t offset, uint32_t instruction, uintptr_t* target) {
+    return DecodeBranchTarget(offset, instruction, 0x54000001u, 0xff00001fu,
+                              5u, 19u, target);
+}
+
+// b <target>
+bool DecodeBTarget(uintptr_t offset, uint32_t instruction, uintptr_t* target) {
+    return DecodeBranchTarget(offset, instruction, 0x14000000u, 0xfc000000u,
+                              0u, 26u, target);
+}
+
+// Newer snapshots guard the lazy state initializer and the prepare call with a
+// static result cache compared against null (x22). Both paths join at the
+// argument reload before the unchanged publish call. Prove this exact shape:
+//   ldr x0, [x26, #0x78]; ldr x0, [x0, #cache]; cmp w0, w22; b.ne join
+//   ... lazy state check, unbox, prepare ...; mov x1, x0; b reload
+//   join: mov x1, x0
+//   reload: ...
+// |guard| indexes the first `ldr x0, [x26, #0x78]`; returns the state slot,
+// cache slot, unbox/prepare targets and the reload index.
+bool MatchCachedOverviewInit(const ElfView& view, uintptr_t offset,
+                             const uint32_t* code, size_t guard,
+                             uintptr_t unbox_target, uintptr_t* state_slot,
+                             uintptr_t* cache_slot, uintptr_t* prepare,
+                             size_t* reload) {
+    const size_t i = guard;
+    uintptr_t unbox = 0u;
+    uintptr_t join = 0u;
+    uintptr_t resume = 0u;
+    if (code[i] != 0xf9403f40u || !IsLoadX0FromX0(code[i + 1u], cache_slot) ||
+            *cache_slot == 0u || code[i + 2u] != 0x6b16001fu ||
+            !DecodeBneTarget(offset + (i + 3u) * 4u, code[i + 3u], &join) ||
+            join != offset + (i + 18u) * 4u ||
+            code[i + 4u] != 0xf9403f40u ||
+            !IsLoadX0FromX0(code[i + 5u], state_slot) ||
+            *state_slot == 0u || *state_slot == *cache_slot ||
+            code[i + 6u] != 0xf9402370u || code[i + 7u] != 0x6b10001fu ||
+            code[i + 8u] != 0x54000061u ||
+            (code[i + 9u] & 0xffc003ffu) != 0xf9400362u ||
+            !DecodeBlTarget(offset + (i + 10u) * 4u, code[i + 10u], &unbox) ||
+            unbox != unbox_target || code[i + 13u] != 0xf90001f0u ||
+            code[i + 14u] != 0xf9402b64u ||
+            !DecodeBlTarget(offset + (i + 15u) * 4u, code[i + 15u], prepare) ||
+            !Contains(view, *prepare, sizeof(uint32_t), PF_R | PF_X) ||
+            code[i + 16u] != 0xaa0003e1u ||
+            !DecodeBTarget(offset + (i + 17u) * 4u, code[i + 17u], &resume) ||
+            resume != offset + (i + 19u) * 4u ||
+            code[i + 18u] != 0xaa0003e1u) {
+        return false;
+    }
+    *reload = i + 19u;
+    return true;
 }
 
 bool MatchDrawer(const ElfView& view, uintptr_t offset,
@@ -275,45 +379,72 @@ bool FindUniqueDrawerCallerEpilogue(
     size_t direct_call_count = 0u;
     size_t valid_caller_count = 0u;
     uintptr_t match = 0u;
-    for (size_t segment_index = 0u; segment_index < view.load_count;
-         ++segment_index) {
-        const LoadSegment& load = view.loads[segment_index];
-        if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-        for (uintptr_t cursor = (load.start + 3u) & ~uintptr_t{3u};
-             cursor < load.end && load.end - cursor >= sizeof(uint32_t);
-             cursor += 4u) {
-            uint32_t instruction = 0u;
-            uintptr_t target = 0u;
-            if (!ReadInstruction(view, cursor, &instruction) ||
-                    !DecodeBlTarget(cursor, instruction, &target) ||
-                    target != transition) {
-                continue;
-            }
-            ++direct_call_count;
-            if (cursor < sizeof(kCallerPrefix)) continue;
-            const uintptr_t caller = cursor - sizeof(kCallerPrefix);
-            uint32_t prefix[sizeof(kCallerPrefix) / sizeof(uint32_t)]{};
-            if (!ReadInstructions(
-                        view, caller, prefix,
-                        sizeof(prefix) / sizeof(prefix[0])) ||
-                    memcmp(prefix, kCallerPrefix, sizeof(prefix)) != 0 ||
-                    !IsDartReturnEpilogue(
-                            view, cursor + sizeof(uint32_t),
-                            kDartReturnX22)) {
-                continue;
-            }
-            ++valid_caller_count;
-            match = cursor + sizeof(uint32_t);
+    ForEachExecutableWord(view, sizeof(uint32_t),
+                          [&](uintptr_t cursor, uint32_t instruction) {
+        uintptr_t target = 0u;
+        if (!DecodeBlTarget(cursor, instruction, &target) ||
+                target != transition) {
+            return;
         }
-    }
+        ++direct_call_count;
+        if (cursor < sizeof(kCallerPrefix)) return;
+        const uintptr_t caller = cursor - sizeof(kCallerPrefix);
+        uint32_t prefix[sizeof(kCallerPrefix) / sizeof(uint32_t)]{};
+        if (!ReadInstructions(
+                    view, caller, prefix,
+                    sizeof(prefix) / sizeof(prefix[0])) ||
+                memcmp(prefix, kCallerPrefix, sizeof(prefix)) != 0 ||
+                !IsDartReturnEpilogue(
+                        view, cursor + sizeof(uint32_t),
+                        kDartReturnX22)) {
+            return;
+        }
+        ++valid_caller_count;
+        match = cursor + sizeof(uint32_t);
+    });
     if (direct_call_count != 1u || valid_caller_count != 1u) return false;
     *result = match;
+    return true;
+}
+
+bool MatchCachedOverviewEnter(const ElfView& view, uintptr_t offset,
+                              uintptr_t unbox_target,
+                              OverviewCandidate* candidate) {
+    uint32_t code[35]{};
+    uintptr_t state = 0u;
+    uintptr_t cache = 0u;
+    uintptr_t prepare = 0u;
+    uintptr_t argument = 0u;
+    uintptr_t shared = 0u;
+    uintptr_t publish = 0u;
+    size_t reload = 0u;
+    if (candidate == nullptr || !ReadInstructions(view, offset, code, 35u) ||
+            code[0] != 0xa9bf79fdu || code[1] != 0xaa0f03fdu ||
+            code[2] != 0xd10041efu || code[3] != 0xaa0103e2u ||
+            code[4] != 0xf81f83a1u ||
+            !MatchCachedOverviewInit(view, offset, code, 5u, unbox_target,
+                                     &state, &cache, &prepare, &reload) ||
+            reload != 24u || code[24] != 0xf85f83a2u ||
+            !DecodePoolObject(code[25], code[26], 3u, &argument) ||
+            !DecodePoolObject(code[27], code[28], 5u, &shared) ||
+            (code[29] & 0xffc003ffu) != 0xf9400364u ||
+            !DecodeBlTarget(offset + 30u * 4u, code[30], &publish) ||
+            !Contains(view, publish, sizeof(uint32_t), PF_R | PF_X) ||
+            code[31] != kDartReturnX22 || code[32] != kDartRestoreFrame ||
+            code[33] != kDartPopFrame || code[34] != kDartReturn) {
+        return false;
+    }
+    *candidate = {offset, state, argument, shared, prepare, publish, cache,
+                  offset + 31u * 4u};
     return true;
 }
 
 bool MatchOverviewEnter(const ElfView& view, uintptr_t offset,
                         uintptr_t unbox_target,
                         OverviewCandidate* candidate) {
+    if (MatchCachedOverviewEnter(view, offset, unbox_target, candidate)) {
+        return true;
+    }
     uint32_t code[29]{};
     uintptr_t state_slot = 0u;
     uintptr_t unbox = 0u;
@@ -365,16 +496,52 @@ bool MatchOverviewEnter(const ElfView& view, uintptr_t offset,
             return false;
         }
         *candidate = {offset, modern_state, argument, shared, prepare,
-                      publish};
+                      publish, 0u, offset + 25u * 4u};
         return true;
     }
-    *candidate = {offset, state_slot, argument, shared, prepare, publish};
+    *candidate = {offset, state_slot, argument, shared, prepare, publish, 0u,
+                  offset + 25u * 4u};
+    return true;
+}
+
+bool MatchCachedOverviewExit(const ElfView& view, uintptr_t offset,
+                             uintptr_t unbox_target,
+                             OverviewCandidate* candidate) {
+    uint32_t code[50]{};
+    uintptr_t state = 0u;
+    uintptr_t cache = 0u;
+    uintptr_t prepare = 0u;
+    uintptr_t shared = 0u;
+    uintptr_t publish = 0u;
+    size_t reload = 0u;
+    if (candidate == nullptr || !ReadInstructions(view, offset, code, 50u) ||
+            code[0] != 0xa9bf79fdu || code[1] != 0xaa0f03fdu ||
+            code[2] != 0xd10041efu || code[3] != 0xb8413080u ||
+            code[4] != 0xb841f081u || code[5] != 0x8b1c8021u ||
+            // Optional argument selection stores the final value at fp-8.
+            code[19] != 0xf81f83a5u ||
+            !MatchCachedOverviewInit(view, offset, code, 20u, unbox_target,
+                                     &state, &cache, &prepare, &reload) ||
+            reload != 39u || code[39] != 0xf85f83a5u ||
+            !DecodePoolObject(code[40], code[41], 2u, &shared) ||
+            (code[44] & 0xffc003ffu) != 0xf9400364u ||
+            !DecodeBlTarget(offset + 45u * 4u, code[45], &publish) ||
+            !Contains(view, publish, sizeof(uint32_t), PF_R | PF_X) ||
+            code[46] != kDartReturnX22 || code[47] != kDartRestoreFrame ||
+            code[48] != kDartPopFrame || code[49] != kDartReturn) {
+        return false;
+    }
+    *candidate = {offset, state, 0u, shared, prepare, publish, cache,
+                  offset + 46u * 4u};
     return true;
 }
 
 bool MatchOverviewExit(const ElfView& view, uintptr_t offset,
                        uintptr_t unbox_target,
                        OverviewCandidate* candidate) {
+    if (MatchCachedOverviewExit(view, offset, unbox_target, candidate)) {
+        return true;
+    }
     uint32_t code[44]{};
     uintptr_t state_slot = 0u;
     uintptr_t unbox = 0u;
@@ -430,10 +597,11 @@ bool MatchOverviewExit(const ElfView& view, uintptr_t offset,
             return false;
         }
         *candidate = {offset, modern_state, 0u, modern_shared,
-                      modern_prepare, modern_publish};
+                      modern_prepare, modern_publish, 0u, offset + 40u * 4u};
         return true;
     }
-    *candidate = {offset, state_slot, 0u, shared, prepare, publish};
+    *candidate = {offset, state_slot, 0u, shared, prepare, publish, 0u,
+                  offset + 40u * 4u};
     return true;
 }
 
@@ -446,7 +614,8 @@ bool SameOverviewFamily(const OverviewCandidate& enter,
             enter.prepare_target != 0u &&
             enter.prepare_target == exit.prepare_target &&
             enter.publish_target != 0u &&
-            enter.publish_target == exit.publish_target;
+            enter.publish_target == exit.publish_target &&
+            enter.cache_slot == exit.cache_slot;
 }
 
 bool SelectOverviewPair(const OverviewCandidate* enters, size_t enter_count,
@@ -758,17 +927,11 @@ bool ResolveContextualActionSite(const uint8_t* base, ContextualActionSite* site
     if (!ParseElf(base, &view)) return false;
     uint32_t count = 0u;
     ContextualActionSite found{};
-    for (size_t index = 0u; index < view.load_count; ++index) {
-        const auto& load = view.loads[index];
-        if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-        for (uintptr_t offset = (load.start + 3u) & ~uintptr_t{3};
-             offset + 16u <= load.end; offset += 4u) {
-            uint32_t first = 0u;
-            if (!ReadInstruction(view, offset, &first) || first != 0xaa0003e1u) continue;
-            ContextualActionSite current{};
-            if (MatchContextualAction(view, offset, &current)) { found = current; ++count; }
-        }
-    }
+    ForEachExecutableWord(view, 16u, [&](uintptr_t offset, uint32_t first) {
+        if (first != 0xaa0003e1u) return;
+        ContextualActionSite current{};
+        if (MatchContextualAction(view, offset, &current)) { found = current; ++count; }
+    });
     if (count != 1u) return false;
     *site = found;
     return true;
@@ -816,83 +979,58 @@ bool ResolveDartFeatureProfile(
 
     diagnostics->stage = ResolveStage::kResolvingDrawer;
     DrawerCandidate drawer{};
-    for (size_t segment_index = 0u; segment_index < view.load_count;
-         ++segment_index) {
-        const LoadSegment& load = view.loads[segment_index];
-        if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-        uintptr_t offset = (load.start + 3u) & ~uintptr_t{3u};
-        while (offset < load.end && load.end - offset >= 44u * 4u) {
-            uint32_t first = 0u;
-            if (!ReadInstruction(view, offset, &first)) break;
-            if (first == 0xa9bf79fdu) {
-                DrawerCandidate current_drawer{};
-                if (MatchDrawer(view, offset, &current_drawer)) {
-                    Increment(&diagnostics->drawer_candidate_count);
-                    drawer = current_drawer;
-                }
-            }
-            offset += 4u;
+    ForEachDartEntry(view, 44u * 4u, [&](uintptr_t offset) {
+        DrawerCandidate current_drawer{};
+        if (MatchDrawer(view, offset, &current_drawer)) {
+            Increment(&diagnostics->drawer_candidate_count);
+            drawer = current_drawer;
         }
-    }
+    });
     if (diagnostics->drawer_candidate_count != 1u) {
         diagnostics->stage = ResolveStage::kRejectedDrawer;
         return false;
     }
 
+    // Transition and Overview callbacks depend only on the drawer's unbox
+    // target, so a single entry pass collects both families.
     diagnostics->stage = ResolveStage::kResolvingTransition;
     uintptr_t transition_offset = 0u;
-    for (size_t segment_index = 0u; segment_index < view.load_count;
-         ++segment_index) {
-        const LoadSegment& load = view.loads[segment_index];
-        if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-        uintptr_t offset = (load.start + 3u) & ~uintptr_t{3u};
-        while (offset < load.end && load.end - offset >= 44u * 4u) {
-            if (MatchTransition(view, offset, drawer.unbox_target)) {
-                Increment(&diagnostics->transition_candidate_count);
-                transition_offset = offset;
-            }
-            offset += 4u;
+    OverviewCandidate enter{};
+    OverviewCandidate exit{};
+    OverviewCandidate enter_candidates[kMaxOverviewCandidates]{};
+    OverviewCandidate exit_candidates[kMaxOverviewCandidates]{};
+    ForEachDartEntry(view, 44u * 4u, [&](uintptr_t offset) {
+        if (MatchTransition(view, offset, drawer.unbox_target)) {
+            Increment(&diagnostics->transition_candidate_count);
+            transition_offset = offset;
         }
-    }
+        OverviewCandidate candidate{};
+        if (MatchOverviewEnter(view, offset, drawer.unbox_target,
+                               &candidate)) {
+            const uint32_t candidate_index =
+                    diagnostics->overview_enter_candidate_count;
+            if (candidate_index < kMaxOverviewCandidates) {
+                enter_candidates[candidate_index] = candidate;
+            }
+            Increment(&diagnostics->overview_enter_candidate_count);
+        }
+        candidate = {};
+        if (MatchOverviewExit(view, offset, drawer.unbox_target,
+                              &candidate)) {
+            const uint32_t candidate_index =
+                    diagnostics->overview_exit_candidate_count;
+            if (candidate_index < kMaxOverviewCandidates) {
+                exit_candidates[candidate_index] = candidate;
+            }
+            Increment(&diagnostics->overview_exit_candidate_count);
+        }
+    });
     if (diagnostics->transition_candidate_count != 1u) {
         diagnostics->stage = ResolveStage::kRejectedTransition;
         return false;
     }
 
     diagnostics->stage = ResolveStage::kResolvingOverview;
-    OverviewCandidate enter{};
-    OverviewCandidate exit{};
-    OverviewCandidate enter_candidates[kMaxOverviewCandidates]{};
-    OverviewCandidate exit_candidates[kMaxOverviewCandidates]{};
-    for (size_t segment_index = 0u; segment_index < view.load_count;
-         ++segment_index) {
-        const LoadSegment& load = view.loads[segment_index];
-        if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-        uintptr_t offset = (load.start + 3u) & ~uintptr_t{3u};
-        while (offset < load.end && load.end - offset >= 44u * 4u) {
-            OverviewCandidate candidate{};
-            if (MatchOverviewEnter(view, offset, drawer.unbox_target,
-                                   &candidate)) {
-                const uint32_t candidate_index =
-                        diagnostics->overview_enter_candidate_count;
-                if (candidate_index < kMaxOverviewCandidates) {
-                    enter_candidates[candidate_index] = candidate;
-                }
-                Increment(&diagnostics->overview_enter_candidate_count);
-            }
-            candidate = {};
-            if (MatchOverviewExit(view, offset, drawer.unbox_target,
-                                  &candidate)) {
-                const uint32_t candidate_index =
-                        diagnostics->overview_exit_candidate_count;
-                if (candidate_index < kMaxOverviewCandidates) {
-                    exit_candidates[candidate_index] = candidate;
-                }
-                Increment(&diagnostics->overview_exit_candidate_count);
-            }
-            offset += 4u;
-        }
-    }
     if (!SelectOverviewPair(
                 enter_candidates,
                 diagnostics->overview_enter_candidate_count,
@@ -909,31 +1047,19 @@ bool ResolveDartFeatureProfile(
     uintptr_t home_surface_notify = 0u;
     uintptr_t home_surface_published = 0u;
     uint32_t editing_notify_candidates = 0u;
-    for (size_t segment_index = 0u; segment_index < view.load_count;
-         ++segment_index) {
-        const LoadSegment& load = view.loads[segment_index];
-        if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-        uintptr_t offset = (load.start + 3u) & ~uintptr_t{3u};
-        while (offset < load.end && load.end - offset >= 63u * 4u) {
-            uintptr_t refresh = 0u;
-            if (MatchNotifyBackStatus(view, offset, &refresh)) {
-                Increment(&editing_notify_candidates);
-                editing_refresh = refresh;
-                home_surface_notify = offset;
-            }
-            offset += 4u;
+    ForEachDartEntry(view, 63u * 4u, [&](uintptr_t offset) {
+        uintptr_t refresh = 0u;
+        if (MatchNotifyBackStatus(view, offset, &refresh)) {
+            Increment(&editing_notify_candidates);
+            editing_refresh = refresh;
+            home_surface_notify = offset;
         }
-    }
+    });
     if (editing_notify_candidates == 1u &&
             MatchHomeSurfacePublication(view, home_surface_notify, &home_surface_published) &&
             editing_refresh <= UINTPTR_MAX - 0x500u) {
         const uintptr_t refresh_end = editing_refresh + 0x500u;
-        for (size_t segment_index = 0u; segment_index < view.load_count;
-             ++segment_index) {
-            const LoadSegment& load = view.loads[segment_index];
-            if ((load.flags & (PF_R | PF_X)) != (PF_R | PF_X)) continue;
-            uintptr_t query = (load.start + 3u) & ~uintptr_t{3u};
-            while (query < load.end && load.end - query >= 16u * 4u) {
+        ForEachDartEntry(view, 16u * 4u, [&](uintptr_t query) {
                 if (MatchEditingQuery(view, query)) {
                     uintptr_t returns[2]{};
                     uint32_t return_count = 0u;
@@ -956,9 +1082,7 @@ bool ResolveDartFeatureProfile(
                                    returns[0], returns[1]};
                     }
                 }
-                query += 4u;
-            }
-        }
+        });
     }
     if (diagnostics->editing_candidate_count != 1u) {
         diagnostics->stage = ResolveStage::kRejectedEditing;
@@ -966,8 +1090,8 @@ bool ResolveDartFeatureProfile(
     }
 
     uintptr_t drawer_epilogue = 0u;
-    const uintptr_t enter_epilogue = enter.offset + 25u * 4u;
-    const uintptr_t exit_epilogue = exit.offset + 40u * 4u;
+    const uintptr_t enter_epilogue = enter.epilogue;
+    const uintptr_t exit_epilogue = exit.epilogue;
     if (!FindUniqueDrawerCallerEpilogue(
                 view, transition_offset, &drawer_epilogue) ||
             !IsDartReturnEpilogue(

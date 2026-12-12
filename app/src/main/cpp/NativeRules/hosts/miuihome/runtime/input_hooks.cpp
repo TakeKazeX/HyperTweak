@@ -402,7 +402,8 @@ void HookContextualLongPressHandler(void* closure, uint32_t trigger_mode) {
     // original callback. The two validated native modes are MarkOnly/Feature.
     if (AtomicLoad(&g_contextual_search_enabled) == 0u || invoke == nullptr || !observer_ready
             || original == nullptr || trigger_mode > 1u || closure == nullptr
-            || AtomicLoad(reinterpret_cast<void**>(closure)) == nullptr) {
+            || (!AtomicLoad(&g_contextual_long_press_completion_external) &&
+                AtomicLoad(reinterpret_cast<void**>(closure)) == nullptr)) {
         if (original != nullptr) original(closure, trigger_mode);
         return;
     }
@@ -550,6 +551,8 @@ bool InstallContextualSearchLongPressHook(
             "contextual-search native route rejected profile fingerprints");
         return false;
     }
+    AtomicStore(&g_contextual_long_press_completion_external,
+                profile->contextual_long_press_completion_external);
     __atomic_store_n(&g_contextual_long_press_hook_state, uint32_t{1},
                      __ATOMIC_RELEASE);
     AtomicStore(&g_contextual_search_invoke,

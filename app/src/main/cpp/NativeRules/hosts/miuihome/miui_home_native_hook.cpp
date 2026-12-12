@@ -143,6 +143,7 @@ void* g_launcher_handle = nullptr;
 void* g_original_motion_get_action_masked = nullptr;
 void* g_original_gesture_stub_back_handler = nullptr;
 void* g_original_contextual_long_press_handler = nullptr;
+uint32_t g_contextual_long_press_completion_external = 0;
 pthread_mutex_t g_return_home_handoff_lock = PTHREAD_MUTEX_INITIALIZER;
 ReturnHomeHandoffRecord g_return_home_handoff{};
 void* g_dart_app_handle = nullptr;

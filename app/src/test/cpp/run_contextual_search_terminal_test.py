@@ -20,6 +20,7 @@ preamble = r'''
 using ContextualLongPressHandlerFn = void (*)(void*, uint32_t);
 using ContextualSearchInvokeFn = uint8_t (*)(uint32_t);
 void* g_original_contextual_long_press_handler = nullptr;
+uint32_t g_contextual_long_press_completion_external = 0;
 void* g_contextual_search_invoke = nullptr;
 uint32_t g_contextual_long_press_trigger_count, g_contextual_long_press_passthrough_count;
 uint32_t g_contextual_long_press_upward_cancel_count, g_contextual_search_enabled = 1;
@@ -39,7 +40,7 @@ uint32_t last_mode = 0;
 uint8_t response = 1;
 void Original(void* p, uint32_t mode) {
     ++originals; last_mode = mode;
-    if (p) *static_cast<uint8_t*>(*static_cast<void**>(p)) = 1;
+    if (p && !g_contextual_long_press_completion_external) *static_cast<uint8_t*>(*static_cast<void**>(p)) = 1;
 }
 uint8_t Invoke(uint32_t entry) { assert(entry == 1 && last_mode == 0); ++invocations; return response; }
 '''
@@ -71,6 +72,10 @@ int main() {
     response = 0;
     HookContextualLongPressHandler(closure, 1);
     assert(originals == 6 && invocations == 2 && g_contextual_search_invoke_last_result == 0);
+    closure[0] = nullptr;
+    g_contextual_long_press_completion_external = 1;
+    HookContextualLongPressHandler(closure, 1);
+    assert(originals == 7 && last_mode == 0 && invocations == 3);
     puts("production CTS: native Fn completion, physical cancellation, released stream and unavailable observer passed");
 }
 '''

@@ -218,7 +218,10 @@ Worker preparation changes also run the Bionic runtime test under [Eventfd worke
 - `assistant_widget_target_test.cpp` against the verified snapshot and `run_assistant_widget_abi_test.py <NDK-clang>`.
 - The user checks widget binding, placement, RemoteViews updates and restart restoration.
 
-### Back gesture 0.13.0 features
+### Back gesture 0.16.2 features
+
+Include `ServerRecentsStatusReleaseTest` and verify the Recents status bar
+opt-in with bar following both enabled and disabled. Check OPEN progress with Home preview off.
 
 - `BackGesture0130HostContractTest` with the current SystemUI, services and Shell inputs, plus `BACK_GESTURE_MIUI_SERVICES_JAR` for the state-6/state-10 status and navigation split. Run the back-gesture JVM suite.
 - Native: `run_backgesture_0130_test.py <libapp_launcher.so> <libapp.so>` under ASan/UBSan, `run_contextual_search_terminal_test.py`, the status-query, IPC, owner and broadcast harnesses, and the Dart-state ABI harness. The Home action assembly runs with the upstream `contextual_home_action_test` sources.

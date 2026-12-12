@@ -31,6 +31,9 @@ fun LauncherRecentsPage(onBack: () -> Unit) {
     var recentsHideStatusBar by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR, settingsStore::putBoolean) {
         settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HIDE_STATUS_BAR, false)
     }
+    var recentsShowStatusBar by rememberStoredSetting(BackGestureKeys.KEY_RECENTS_SHOW_STATUS_BAR, settingsStore::putBoolean) {
+        settingsStore.getBoolean(BackGestureKeys.KEY_RECENTS_SHOW_STATUS_BAR, false)
+    }
     var recentsHeaderCenter by rememberStoredSetting(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, settingsStore::putBoolean) {
         settingsStore.getBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, false)
     }
@@ -65,11 +68,21 @@ fun LauncherRecentsPage(onBack: () -> Unit) {
                     title = stringResource(R.string.settings_recents_card_haptic_title),
                     summary = stringResource(R.string.settings_recents_card_haptic_summary),
                 )
-                SwitchPreference(
-                    checked = recentsHideStatusBar,
-                    onCheckedChange = { recentsHideStatusBar = it },
+                OverlayDropdownPreference(
                     title = stringResource(R.string.settings_recents_hide_status_bar_title),
                     summary = stringResource(R.string.settings_recents_hide_status_bar_summary),
+                    items = listOf(
+                        stringResource(R.string.recents_status_bar_system),
+                        stringResource(R.string.recents_status_bar_show),
+                        stringResource(R.string.recents_status_bar_hide),
+                    ),
+                    selectedIndex = if (recentsHideStatusBar) 2 else if (recentsShowStatusBar) 1 else 0,
+                    onSelectedIndexChange = { index ->
+                        if (index != 1 && recentsShowStatusBar) recentsShowStatusBar = false
+                        if (index != 2 && recentsHideStatusBar) recentsHideStatusBar = false
+                        if (index == 1) recentsShowStatusBar = true
+                        if (index == 2) recentsHideStatusBar = true
+                    },
                 )
                 SwitchPreference(
                     checked = recentsHeaderCenter,

@@ -26,7 +26,7 @@ private object BackGestureRuntimeProvider {
 private fun BaseHooker.backGestureRegistrar() = object : HookRuntimeCore.HookRegistrar {
     override fun register(method: Executable, id: String, hooker: XposedInterface.Hooker) =
         registerRuntimeHook(method, "backgesture:$id") { chain ->
-            val lifecycle = id.startsWith("server_bar_") ||
+            val lifecycle = id.startsWith("server_bar_") || id.startsWith("server_recents_status_release_") ||
                 id.startsWith("systemui_app_bar_") || id.startsWith("systemui_recents_bar_") ||
                 id.startsWith("systemui_recents_open_") || id.startsWith("systemui_bar_") ||
                 id.startsWith("systemui_edge_back_") ||

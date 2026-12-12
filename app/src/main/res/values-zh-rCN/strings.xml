@@ -1402,8 +1402,11 @@
     <string name="settings_launcher_recents_section">最近任务</string>
     <string name="settings_launcher_summary">桌面布局、小部件、最近任务与返回手势</string>
     <string name="settings_recents_clear_button_title">隐藏最近任务清理按钮</string>
-    <string name="settings_recents_hide_status_bar_title">最近任务隐藏状态栏</string>
-    <string name="settings_recents_hide_status_bar_summary">松手进入最近任务后淡出状态栏，不影响应用布局</string>
+    <string name="settings_recents_hide_status_bar_title">最近任务状态栏</string>
+    <string name="settings_recents_hide_status_bar_summary">跟随桌面默认行为，或指定进入最近任务时显示或隐藏状态栏。</string>
+    <string name="recents_status_bar_system">跟随系统</string>
+    <string name="recents_status_bar_show">显示</string>
+    <string name="recents_status_bar_hide">隐藏</string>
     <string name="settings_recents_clear_button_summary">隐藏清理按钮；重新打开最近任务后生效</string>
     <string name="settings_opened_folder_columns_title">打开文件夹后的图标列数</string>
     <string name="settings_opened_folder_columns_summary">调整文件夹内的图标列数；重新打开文件夹后生效</string>

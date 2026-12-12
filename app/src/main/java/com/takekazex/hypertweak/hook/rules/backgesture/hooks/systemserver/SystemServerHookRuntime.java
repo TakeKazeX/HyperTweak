@@ -96,6 +96,7 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
             }
             hookReturnHomeTouchOcclusion(serverClassLoader);
             restoreNativeSideGestureExclusion(serverClassLoader);
+            hookRecentsStatusRelease(serverClassLoader, Collections.emptySet());
             hookServerBarLifetime(serverClassLoader, Collections.emptySet());
             moduleLog(Log.INFO, TAG, "Installed system_server back navigation hooks, build="
                     + BUILD_MARK
@@ -125,7 +126,7 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
             SystemServerPlatformImpl implementation = systemServerPlatformImpl;
             String callerPackage = implementation != null
                     && implementation.nativeLauncherOwnsContextualSearchLongPress()
-                    ? MIUI_HOME : SYSTEM_UI;
+                    ? "selectedLauncher" : SYSTEM_UI;
             moduleLog(Log.INFO, TAG,
                     "Installed contextual-search compatibility bridge"
                             + ", callerPackage=" + callerPackage
@@ -267,16 +268,34 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
 
     protected Object bridgeContextualSearchSystemUiCall(
             XposedInterface.Chain chain) throws Throwable {
+        if (!isContextualSearchLongPressEnabled()) {
+            return chain.proceed();
+        }
         SystemServerPlatformImpl implementation = systemServerPlatformImpl;
         if (implementation == null) {
             moduleLog(Log.WARN, TAG,
                     "Contextual-search caller policy unavailable; preserving platform call");
             return chain.proceed();
         }
-        String requiredPackage = implementation
-                .nativeLauncherOwnsContextualSearchLongPress()
-                ? MIUI_HOME : SYSTEM_UI;
+        String requiredPackage = resolveContextualSearchCallerPackage(implementation);
         return runContextualSearchBridge(chain, requiredPackage);
+    }
+
+    private String resolveContextualSearchCallerPackage(
+            SystemServerPlatformImpl implementation) {
+        if (!implementation.nativeLauncherOwnsContextualSearchLongPress()) {
+            return SYSTEM_UI;
+        }
+        Context context = resolveContextualSearchSystemContext();
+        if (context == null) {
+            return null;
+        }
+        long identity = Binder.clearCallingIdentity();
+        try {
+            return resolveMiuiHomePackage(context);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
     }
 
     protected Object bridgeContextualSearchProviderCall(
@@ -302,7 +321,8 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
 
     private Object runContextualSearchBridge(
             XposedInterface.Chain chain, String requiredPackage) throws Throwable {
-        if (!isContextualSearchLongPressEnabled()
+        if (requiredPackage == null
+                || !isContextualSearchLongPressEnabled()
                 || !callingUidOwnsPackage(requiredPackage)) {
             return chain.proceed();
         }
@@ -349,36 +369,41 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
         return false;
     }
 
+    private Context resolveContextualSearchSystemContext() {
+        try {
+            Class<?> activityThreadClass = ActivityThread.class;
+            Object application = ActivityThread.currentApplication();
+            if (application instanceof Context) {
+                return (Context) application;
+            }
+            Object activityThread = activityThreadClass
+                    .getDeclaredMethod("currentActivityThread")
+                    .invoke(null);
+            if (activityThread != null) {
+                Method getSystemContext = activityThreadClass
+                        .getDeclaredMethod("getSystemContext");
+                getSystemContext.setAccessible(true);
+                Object systemContext = getSystemContext.invoke(activityThread);
+                if (systemContext instanceof Context) {
+                    return (Context) systemContext;
+                }
+            }
+        } catch (Throwable throwable) {
+            moduleLog(Log.WARN, TAG,
+                    "Could not resolve system Context for contextual search", throwable);
+        }
+        return null;
+    }
+
     private PackageManager resolveContextualSearchPackageManager() {
         PackageManager cached = contextualSearchPackageManager;
         if (cached != null) {
             return cached;
         }
-        try {
-            Class<?> activityThreadClass = ActivityThread.class;
-            Object application = ActivityThread.currentApplication();
-            Context context = application instanceof Context ? (Context) application : null;
-            if (context == null) {
-                Object activityThread = activityThreadClass
-                        .getDeclaredMethod("currentActivityThread")
-                        .invoke(null);
-                if (activityThread != null) {
-                    Method getSystemContext = activityThreadClass
-                            .getDeclaredMethod("getSystemContext");
-                    getSystemContext.setAccessible(true);
-                    Object systemContext = getSystemContext.invoke(activityThread);
-                    if (systemContext instanceof Context) {
-                        context = (Context) systemContext;
-                    }
-                }
-            }
-            if (context != null) {
-                cached = context.getPackageManager();
-                contextualSearchPackageManager = cached;
-            }
-        } catch (Throwable throwable) {
-            moduleLog(Log.WARN, TAG,
-                    "Could not resolve system PackageManager for contextual search", throwable);
+        Context context = resolveContextualSearchSystemContext();
+        if (context != null) {
+            cached = context.getPackageManager();
+            contextualSearchPackageManager = cached;
         }
         return cached;
     }
@@ -1826,6 +1851,16 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
         return true;
     }
 
+    // Controller whose native Folme onUpdate frame is running on this thread.
+    private final ThreadLocal<Object> serverBarFrameController = new ThreadLocal<>();
+    private final ServerRecentsStatusRelease recentsStatusRelease =
+            new ServerRecentsStatusRelease((message, failure) -> {
+                if (failure == null) moduleLog(Log.INFO, TAG, message);
+                else moduleLog(Log.WARN, TAG, message, failure);
+            }, this::modulePreferences);
+    protected static final String SERVER_BAR_HOME_APPEARANCE_ROUTE = "server_bar_home_window_appearance_route";
+    protected static final String SERVER_RECENTS_STATUS_GATHER = ServerRecentsStatusRelease.GATHER_ID;
+    protected static final String SERVER_RECENTS_STATUS_MANAGE = ServerRecentsStatusRelease.MANAGE_ID;
     protected static final String SERVER_BAR_LISTENER_CREATE = "server_bar_follow_listener_create";
 
     protected static final String SERVER_BAR_LISTENER_UPDATE = "server_bar_follow_listener_update";
@@ -1962,6 +1997,10 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
                             && !java.lang.reflect.Modifier.isNative(method.getModifiers()))
                         ready &= deoptimize(method);
             serverBarLifetimeHooksReady = ready;
+            try { hookServerBarHomeAppearanceRoute(loader, impl, present); }
+            catch (Throwable failure) {
+                moduleLog(Log.WARN, TAG, "Home-window bar appearance routing unavailable; native routing kept", failure);
+            }
             Method systemReady = impl.getDeclaredMethod("systemReady",
                     Class.forName("com.android.server.wm.WindowManagerService", false, loader));
             if (!present.contains(SERVER_BAR_BRIDGE_READY)) registerHook(systemReady, SERVER_BAR_BRIDGE_READY, this::serverBarBridgeReady);
@@ -1987,9 +2026,18 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
         Object controller = readField(callback, "this$0");
         try (ServerBarFollowLifecycle.Permit permit = serverBarFollowLifecycle.enter(callback, controller)) {
             if (permit == null) return null;
-            Object result = chain.proceed();
+            Object previousFrame = serverBarFrameController.get();
+            serverBarFrameController.set(controller);
+            Object result;
+            try {
+                result = chain.proceed();
+            } finally {
+                if (previousFrame == null) serverBarFrameController.remove();
+                else serverBarFrameController.set(previousFrame);
+            }
             ServerBarWindowBridge bridge = serverBarWindowBridge;
             if (bridge != null) bridge.recordNative(controller, null);
+            if (bridge != null && bridge.animationEnabled()) recentsStatusRelease.onFrame(controller);
             return result;
         }
     }
@@ -2084,10 +2132,42 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
             ServerBarWindowBridge bridge, String operation) throws Throwable {
         if (bridge != null)
             bridge.recordDecision(chain.getThisObject(), operation, "before", chain.getArgs());
-        Object result = chain.proceed();
+        Object result;
+        Float homeAlpha = operation.equals("updateHomeBarAlpha") && bridge != null
+                && bridge.animationEnabled()
+                && serverBarFrameController.get() == chain.getThisObject()
+                && chain.getArgs().size() == 3 && chain.getArg(1) instanceof Float
+                ? recentsStatusRelease.homeAlphaOverride(chain.getThisObject(),
+                        (Float) chain.getArg(1))
+                : null;
+        result = homeAlpha == null ? chain.proceed()
+                : chain.proceed(new Object[]{chain.getArg(0), homeAlpha, chain.getArg(2)});
+        if (bridge != null && bridge.animationEnabled() && operation.equals("animateStatusBarTo"))
+            recentsStatusRelease.onStatusBarTarget(chain.getThisObject(), chain.getArgs().toArray());
         if (bridge != null)
             bridge.recordDecision(chain.getThisObject(), operation, "after", chain.getArgs());
         return result;
+    }
+
+    private void hookRecentsStatusRelease(ClassLoader loader, Set<String> present) {
+        try {
+            recentsStatusRelease.resolve(loader, this::deoptimize);
+            recentsStatusRelease.connectPreferences();
+            if (!present.contains(SERVER_RECENTS_STATUS_GATHER))
+                registerHook(recentsStatusRelease.gatherMethod(), SERVER_RECENTS_STATUS_GATHER, this::gatherRecentsStatusDisable);
+            if (!present.contains(SERVER_RECENTS_STATUS_MANAGE))
+                registerHook(recentsStatusRelease.manageMethod(), SERVER_RECENTS_STATUS_MANAGE, this::manageRecentsStatusDisable);
+        } catch (Throwable failure) {
+            moduleLog(Log.WARN, TAG, "Recents status release unavailable; launcher timing kept", failure);
+        }
+    }
+
+    protected Object gatherRecentsStatusDisable(XposedInterface.Chain chain) throws Throwable {
+        return recentsStatusRelease.gather(chain);
+    }
+
+    protected Object manageRecentsStatusDisable(XposedInterface.Chain chain) throws Throwable {
+        return recentsStatusRelease.manage(chain);
     }
 
     private Object syntheticBarController(Object owner) throws ReflectiveOperationException {
@@ -2188,6 +2268,39 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
         }
     }
 
+    // MiuiStatusBarController.isAppTaskBarOnTop returns App whenever the Home target is
+    // hidden, without checking the controlling window. During an interrupted Home return
+    // that is reopened, Launcher's appearance is then delivered to the App bar, which follows
+    // the App task, and shows Home's icon tint for the whole reopen. A Home-task window is
+    // routed to the Home bar, matching the native branch that already checks the window.
+    private void hookServerBarHomeAppearanceRoute(ClassLoader loader, Class<?> impl, Set<String> present)
+            throws Throwable {
+        Class<?> windowState = Class.forName("com.android.server.wm.WindowState", false, loader);
+        Method route = impl.getDeclaredMethod("getDisplayIdWithStatusIdBit", windowState, int.class);
+        if (route.getReturnType() != int.class) throw new NoSuchMethodException("Bar status routing contract changed");
+        Method update = Class.forName("com.android.server.wm.DisplayPolicy", false, loader)
+                .getDeclaredMethod("updateSystemBarAttributes");
+        if (!deoptimize(update)) throw new IllegalStateException("Bar status routing caller could not be deoptimized");
+        if (!present.contains(SERVER_BAR_HOME_APPEARANCE_ROUTE)) registerHook(route, SERVER_BAR_HOME_APPEARANCE_ROUTE, this::routeServerBarHomeAppearance);
+    }
+
+    protected Object routeServerBarHomeAppearance(XposedInterface.Chain chain) throws Throwable {
+        Object result = chain.proceed();
+        if (!(result instanceof Integer) || !(chain.getArg(1) instanceof Integer)) return result;
+        int displayId = (Integer) chain.getArg(1);
+        if (displayId != 0 || ((Integer) result >>> 24) != 1) return result;
+        ServerBarWindowBridge bridge = serverBarWindowBridge;
+        if (bridge == null || !bridge.animationEnabled()) return result;
+        try {
+            Object task = invokeAnyMethod(chain.getArg(0), "getTask", new Object[0]);
+            if (task != null && Boolean.TRUE.equals(invokeAnyMethod(task, "isActivityTypeHome", new Object[0])))
+                return displayId;
+        } catch (Throwable failure) {
+            moduleLog(Log.WARN, TAG, "Home-window bar appearance routing unreadable; native route kept", failure);
+        }
+        return result;
+    }
+
     protected Object serverBarOwnedFeature(XposedInterface.Chain chain) throws Throwable {
         ServerBarWindowBridge bridge = serverBarWindowBridge;
         return bridge != null && bridge.animationEnabled() ? true : chain.proceed();
@@ -2239,8 +2352,11 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
             });
             else serverBarFollowLifecycle.cancelReloadReservation();
             moduleLog(Log.WARN, TAG, "Native bar retirement not committed; rejected reload keeps old runtime recovery");
-        } else if (bridge != null) {
-            moduleLog(Log.INFO, TAG, "Native bar restoration and lease cleanup completed within this hot-reload request");
+        } else {
+            // Publish the launcher's real disable state before the merge hooks are replaced.
+            recentsStatusRelease.retire();
+            if (bridge != null)
+                moduleLog(Log.INFO, TAG, "Native bar restoration and lease cleanup completed within this hot-reload request");
         }
         return ready;
     }

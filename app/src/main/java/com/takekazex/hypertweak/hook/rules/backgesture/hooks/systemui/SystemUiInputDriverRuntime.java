@@ -1773,7 +1773,7 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
             return () -> {
                 if (exactIdentity) {
                     recoverStaleCloseTransitionRequest(
-                            finishedController, currentTracker, queuedTracker,
+                            finishedController, queuedTracker, currentTracker,
                             finishCallback, session.id);
                 }
                 if (!exactIdentity) {
@@ -3113,12 +3113,7 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
             AtomicBoolean claimed = new AtomicBoolean();
             boolean completed = executeShellBlocking(owner.executor, () -> {
                 try {
-                    ActivityManager.RunningTaskInfo task = findCompletedRecentsTaskOnOwner(opening);
-                    // A retained Activity above the root can now expose a cross-Activity
-                    // destination; a root task only a Return-to-Home preview runner. Without
-                    // one, root-task OPEN keeps its existing release behavior.
-                    if (task == null
-                            || (task.numActivities <= 1 && !isReturnHomePreviewEnabled())
+                    if (findCompletedRecentsTaskOnOwner(opening) == null
                             || activeShellSession != previous
                             || !isShellSessionOwnerCurrent(previous)
                             || !isCurrentAcceptedInputIdentity(input, previous.edge,

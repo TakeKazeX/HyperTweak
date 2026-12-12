@@ -1323,6 +1323,10 @@ public abstract class HookRuntimeCore {
         }
         return null;
     }
+    protected static String resolveMiuiHomePackage(android.content.Context context) {
+        return MiuiHomePackages.resolve(context);
+    }
+
     protected final SharedPreferences modulePreferences() {
         return Preferences.INSTANCE.backGesturePreferences();
     }

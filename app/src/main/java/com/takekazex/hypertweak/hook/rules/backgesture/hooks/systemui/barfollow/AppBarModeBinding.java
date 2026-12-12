@@ -215,6 +215,27 @@ final class AppBarModeBinding implements AutoCloseable {
                 && Looper.myLooper() == Looper.getMainLooper();
     }
 
+    private static final int LIGHT_STATUS_BARS = 1 << 3; // WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+    /**
+     * WMS can publish a packet whose controlling appearance is already the App's while its
+     * single full-display region is still the previous layout's (Home's) region; the
+     * corrected packet follows on the next layout pass. Native region tinting applies
+     * areas immediately even while the tint transition is pending, so the fully visible
+     * App bar would flash Home's icon color. Only this exact App repository's callback,
+     * during its own pending tint transition, ignores that self-contradictory packet.
+     */
+    static boolean isStaleTransitionPacket(Object callback, int appearance, Object[] regions)
+            throws ReflectiveOperationException {
+        AppBarModeBinding owner = active();
+        if (owner == null || owner.closing || owner.repository == null
+                || Looper.myLooper() != Looper.getMainLooper()
+                || read(owner.repository, "commandQueueCallback") != callback
+                || regions == null || regions.length != 1 || regions[0] == null) return false;
+        int regionAppearance = (Integer) call(regions[0], "getAppearance");
+        if (((regionAppearance ^ appearance) & LIGHT_STATUS_BARS) == 0) return false;
+        return Boolean.TRUE.equals(read(read(owner.dark, "mTransitionsController"), "mTransitionPending"));
+    }
+
     static void settlePendingTintBeforeUpdate(Object controller) throws ReflectiveOperationException {
         AppBarModeBinding owner = active();
         if (owner == null || !ownsLightController(controller)) return;

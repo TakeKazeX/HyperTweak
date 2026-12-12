@@ -319,9 +319,15 @@ The Android-widget-stack rule (`widget_stack`) resolves the launcher's paired el
 
 The OS4 Android-widget rule resolves a unique eligibility/serializer family from the current Dart image, deriving the provider flag displacement and AppWidget CID. The span-check argument register is masked (x6 on 9239, x5 on 801030308; the accepted block reloads its registers), and the second rejection may be a tail-merged copy of the first block's first word plus a branch to its second. Its assembly replays the stolen instructions and bypasses the MIUI identity and size eligibility rejection only for ordinary AppWidgets of that CID. It derives and verifies the native success continuation; model dimensions/identity, Bundle metadata, placement, and drop acknowledgement remain stock. MIUI providers and other card types keep their size policy. It uses the same preparation/cache/settings/remap lifecycle and restores its owned hook when disabled. Test the structural contract with `assistant_widget_target_test.cpp` and the actual assembly offline with `run_assistant_widget_abi_test.py` (Unicorn + pyelftools, Android NDK clang). Current 7722 static/build verification is not manual drag acceptance.
 
-## Back gesture 0.13.0 native extensions
+## Back gesture 0.16.2 integration
 
-`dart_runtime_resolver.cpp` stays byte-identical to upstream `c4a39e0`.
+`dart_runtime_resolver.cpp` stays byte-identical to upstream `840946f`.
+The runtime resolver retains HyperTweak's independent broadcast profile,
+structural side prologue and SfAnim task metadata. The contextual completion
+layout is derived from the callback body. Only an external completion allows
+a null optional callback in closure word zero. The SystemUI and system_server
+bar hooks use the local hook registrar. The Recents status bar opt-in travels
+through the back gesture settings snapshot and defaults off.
 The optional NavLongPress selector preserves the native Dart action setting and
 replays the resolved frame/register contract; the settings table (`contextual_search`)
 remains the sole writer of the contextual-search switch. Physical cancellation is observed before native
