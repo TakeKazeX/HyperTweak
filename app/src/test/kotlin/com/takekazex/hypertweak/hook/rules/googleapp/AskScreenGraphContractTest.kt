@@ -102,6 +102,23 @@ class AskScreenGraphContractTest {
             AskScreenGraphContract.fragmentLookup(index, "Lec;", "Landroid/support/v4/app/Fragment;"))
     }
 
+    @Test fun removedAttachmentBranchStillResolvesHintAndSuppression() {
+        val apk = artifact("GOOGLE_APP_1783_APK", "79ee3318a3305f63e2462c2a26cdb5c08a11dbf9e1830fffb005e177b29595da")
+        val index = DexOperandIndex(listOf(apk))
+        val result = resolve(index,
+            "Lcom/google/android/libraries/lens/view/main/MainFragmentPeer;->cj(Lfufg;)Z",
+            "Lerps;->f()Z",
+        ).single()
+        assertEquals("Lepcy;->e()Z", result.eligibility)
+        assertEquals("Letyp;->u:Z", result.hint)
+        assertEquals("Lepcy;->f:Z", result.cached)
+        assertEquals("Letyp;->g:Lepcy;", result.modelCoordinator)
+        assertEquals("Lepcy;->h:Lerps;", result.entryOwner)
+        assertEquals(AskScreenGraphContract.ModelFields(null, "Letyp;->w:Z"), modelFields(index, result))
+        assertEquals("Lec;->h(Landroid/view/View;)Landroid/support/v4/app/Fragment;",
+            AskScreenGraphContract.fragmentLookup(index, "Lec;", "Landroid/support/v4/app/Fragment;"))
+    }
+
     private fun modelFields(index: DexOperandIndex, graph: AskScreenGraphContract.Match) =
         AskScreenGraphContract.modelFields(index, graph, index.methods.filter { it.references(graph.hint, "IGET") })
 }

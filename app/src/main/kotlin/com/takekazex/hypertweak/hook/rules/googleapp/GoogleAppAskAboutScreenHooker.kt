@@ -114,7 +114,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
     private data class Prepared(val thumbnail: Method, val deoptimizations: List<Executable>, val full: Targets?)
     internal fun prepareInstall(apk: String, existingHookIds: Set<String>): () -> Unit {
         if (existingHookIds.containsAll(HOOK_IDS)) return {}
-        val prepared = resolveDexContract("googleapp.ask_screen", apk, schema = 5,
+        val prepared = resolveDexContract("googleapp.ask_screen", apk, schema = 6,
             compute = compute@ { bridge ->
                 val thumbnail = resolveThumbnail(bridge) ?: return@compute null
                 val full = resolveTargets(bridge, apk, thumbnail)
@@ -144,7 +144,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
                     require(coordinator.declaringClass.isAssignableFrom(constructor.declaringClass) && entryOwner.declaringClass.isAssignableFrom(coordinator.type))
                     require(entry.declaringClass.isAssignableFrom(entryOwner.type) && entry.parameterCount == 0)
                     capability?.also { require(!Modifier.isStatic(it.modifiers) && it.parameterCount == 0 && it.returnType == Boolean::class.javaPrimitiveType) }
-                    val attachment = members.field("attachment")
+                    val attachment = members.text("attachment").takeIf(String::isNotEmpty)?.let { members.field("attachment") }
                     val suppressHint = members.text("suppressHint").takeIf(String::isNotEmpty)?.let { members.field("suppressHint") }
                     val modelFields = listOfNotNull(hint, attachment, suppressHint)
                     require(modelFields.distinct().size == modelFields.size && modelFields.all {
@@ -523,7 +523,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
         modelCoordinator.isAccessible = true
         entryOwnerField.isAccessible = true
         entryMethod.isAccessible = true
-        val attachment = MethodDescriptorCodec.field(modelFields.attachment, classLoader) ?: return null
+        val attachment = modelFields.attachment?.let { MethodDescriptorCodec.field(it, classLoader) ?: return null }
         val suppressHint = modelFields.suppressHint?.let { MethodDescriptorCodec.field(it, classLoader) ?: return null }
         val peers = modelConstructor.parameterTypes.filterNot { it.isPrimitive }.flatMap { type ->
             type.declaredFields.filter { !Modifier.isStatic(it.modifiers) && it.type == modelConstructor.declaringClass }
@@ -559,7 +559,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
         val entry: Method,
         val capability: Method?,
         val deoptimizations: List<Executable>,
-        val attachment: Field,
+        val attachment: Field?,
         val suppressHint: Field?,
         val peer: Field,
         val cached: Field,
@@ -568,7 +568,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
     ) {
         val modelOverrides = buildMap {
             put(hint, true)
-            put(attachment, true)
+            attachment?.let { put(it, true) }
             suppressHint?.let { put(it, false) }
         }
 

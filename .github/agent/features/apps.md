@@ -7,13 +7,16 @@ Part of the [feature reference](../features.md). Search by feature or class name
 Download detail hooks select a semantically evidenced renderer, derive the download-model argument position and bind the original URL field from the host clipboard consumer. Same-prototype helper methods and other URL-like fields do not count as evidence. Credential row actions match the real Boolean-returning native launch call.
 
 Google Ask Screen resolves the `vidcip` thumbnail owner, native OMNI eligibility and the search-box
-model from DEX. It follows the eligibility-dependent bitmap binding to prove the attachment flag.
-When the model's hint renderer branches between an empty hint and the supplied string resource,
-the resolver records that suppression flag separately. All overridden fields require direct,
-unique constructor assignments. Google App 17.77.19 adds the suppression flag among the
+model from DEX. When the hint consumer still has an eligibility-gated `ImageView.setImageBitmap`
+attachment branch, the resolver proves that attachment flag (and fails closed if the branch exists
+but cannot be proven); when the host removes that branch (Google App 17.83.19+), `attachment` is
+null. When the model's hint renderer branches between an empty hint and the supplied string
+resource, the resolver records that suppression flag separately. All overridden fields require
+direct, unique constructor assignments. Google App 17.77.19 adds the suppression flag among the
 booleans before `Executor`, so that parameter grouping cannot identify the fields to enable.
-Cache schema 5 stores the individual roles. In OMNI, the live override enables the contextual
-hint and attachment fields and clears the proven suppression flag. Disable and generation
+Cache schema 6 stores the individual roles (with optional `attachment` and `suppressHint`). In
+OMNI, the live override enables the contextual hint (and attachment when present) and clears the
+proven suppression flag. Disable and generation
 retirement restore the original values. Google renders them on its next native bind.
 With a missing or empty hot-reload package snapshot, `HotReloadOrchestrator` recovers the living
 `:googleapp` application after verifying its package, UID and source path. It keeps the

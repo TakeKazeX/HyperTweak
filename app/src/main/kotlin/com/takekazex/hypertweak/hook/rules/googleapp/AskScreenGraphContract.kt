@@ -15,7 +15,7 @@ internal object AskScreenGraphContract {
         val modelCoordinator: String, val entryOwner: String, val entry: String,
     )
 
-    data class ModelFields(val attachment: String, val suppressHint: String?)
+    data class ModelFields(val attachment: String?, val suppressHint: String?)
 
     fun resolve(
         index: DexOperandIndex,
@@ -75,19 +75,26 @@ internal object AskScreenGraphContract {
     fun modelFields(index: DexOperandIndex, graph: Match, hintReaders: List<MethodReference>): ModelFields? {
         val constructor = index.definition(graph.constructor) ?: return null
         val model = constructor.definingClass
-        val attachment = hintReaders.flatMap { reader ->
+        val attachmentDecisions = hintReaders.flatMap { reader ->
             val code = index.code(reader)
             code.branches.mapNotNull { branch ->
                 val decision = branch.value as? Value.Call ?: return@mapNotNull null
                 if (!branch.skipsWhenFalse || !DexOperandIndex.isInstanceGetter(decision.method, model, "Z")) {
                     return@mapNotNull null
                 }
-                if (code.calls.none { it.method.definingClass == "Landroid/widget/ImageView;" &&
-                        it.method.name == "setImageBitmap" && branch.controls(code, it.address, onTrue = true)
-                    }) return@mapNotNull null
-                attachmentField(index, graph, decision.method)
+                decision.method.takeIf {
+                    code.calls.any { call ->
+                        call.method.definingClass == "Landroid/widget/ImageView;" &&
+                            call.method.name == "setImageBitmap" && branch.controls(code, call.address, onTrue = true)
+                    }
+                }
             }
-        }.distinctBy(Codec::descriptor).singleOrNull() ?: return null
+        }.distinctBy(Codec::descriptor)
+        val attachment = when (attachmentDecisions.size) {
+            0 -> null
+            1 -> attachmentField(index, graph, attachmentDecisions.single()) ?: return null
+            else -> return null
+        }
 
         val suppression = hintReaders.flatMap { renderingMethods(index, it, model) }
             .distinctBy(Codec::descriptor).flatMap { method ->
@@ -114,7 +121,7 @@ internal object AskScreenGraphContract {
             }.distinctBy(Codec::descriptor)
         if (suppression.size > 1) return null
 
-        val attachmentDescriptor = Codec.descriptor(attachment)
+        val attachmentDescriptor = attachment?.let(Codec::descriptor)
         val suppressionDescriptor = suppression.singleOrNull()?.let(Codec::descriptor)
         val fields = listOfNotNull(graph.hint, attachmentDescriptor, suppressionDescriptor)
         val arguments = fields.map { field ->
