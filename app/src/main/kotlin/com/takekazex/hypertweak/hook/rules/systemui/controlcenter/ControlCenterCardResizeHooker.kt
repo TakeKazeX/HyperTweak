@@ -135,6 +135,7 @@ class ControlCenterCardResizeHooker : DynamicHooker() {
 
     /** Item views carrying a size from this hook. Main thread only. */
     private val stamps = generationMainResource(WeakHashMap<View, Stamp>()) { it.clear() }
+    private val sliders = instanceTracker()
 
     /** Slider item views → listener keeping the rotated seek bar at the item size. */
     private val sliderListeners = generationMainResource(WeakHashMap<View, View.OnLayoutChangeListener>()) { map ->
@@ -146,13 +147,24 @@ class ControlCenterCardResizeHooker : DynamicHooker() {
 
     init {
         hostRecovery(HostRecoveryPhase.ADAPTER_POLICY) { scope ->
-            val adapterClass = host?.adapter ?: return@hostRecovery
+            val resolved = host ?: return@hostRecovery
+            val adapterClass = resolved.adapter
             // Panel RecyclerViews survive module upgrades in the plugin window; adopt the ones
             // whose adapter belongs to this plugin loader.
             scope.views.forEach { view ->
                 val getter = HostAccess.publicMethod(view.javaClass, "getAdapter", accessible = false) ?: return@forEach
                 val adapter = runCatching { getter.invoke(view) }.getOrNull() ?: return@forEach
-                if (adapterClass.isInstance(adapter)) HostAccess.onMain { adapters.putIfAbsent(adapter, 0) }
+                if (adapterClass.isInstance(adapter)) HostAccess.onMain {
+                    adapters.putIfAbsent(adapter, 0)
+                    val panel = view as? android.view.ViewGroup ?: return@onMain
+                    val childHolder = HostAccess.method(panel, "getChildViewHolder", View::class.java) ?: return@onMain
+                    HookFailurePolicy.open(TAG, "recover sliders", Unit) {
+                        for (i in 0 until panel.childCount) {
+                            val holder = childHolder.invoke(panel, panel.getChildAt(i)) ?: continue
+                            if (resolved.sliderHolder?.isInstance(holder) == true) applySize(resolved, holder)
+                        }
+                    }
+                }
             }
             refreshSettings()
         }
@@ -205,6 +217,11 @@ class ControlCenterCardResizeHooker : DynamicHooker() {
 
     private val applyPass = Runnable {
         if (!retiring) {
+            host?.let { resolved ->
+                sliders.snapshot().forEach { holder ->
+                    HookFailurePolicy.open(TAG, "refresh slider", Unit) { applySize(resolved, holder) }
+                }
+            }
             val target = revision
             val refreshed = adapters.keys.toList().count { adapter -> refreshAdapter(adapter, target) }
             // Holders rebind on the next layout; the stamp lines that follow show the result.
@@ -543,6 +560,8 @@ class ControlCenterCardResizeHooker : DynamicHooker() {
     }
 
     private fun applySlider(host: Host, holder: Any, view: View, size: Size?) {
+        sliders.add(holder)
+        restoreLegacyFill(host, holder, view)
         if (size == null || size == Element.SLIDER.stock) {
             release(host, host.sliderUpdateSize, holder, view)
             return
@@ -617,6 +636,34 @@ class ControlCenterCardResizeHooker : DynamicHooker() {
         HostAccess.cached(binding.javaClass, "ccResize:$name", Field::class.java) {
             runCatching { binding.javaClass.getField(name) }.getOrNull()?.takeIf { View::class.java.isAssignableFrom(it.type) }
         }?.get(binding) as? View
+
+    // Older class loaders left their outline on the living view. Each wrapper captured
+    // this slider and its previous provider, even when an earlier reload had already wrapped it.
+    private fun restoreLegacyFill(host: Host, holder: Any, view: View) {
+        val binding = host.sliderBinding?.invoke(holder) ?: return
+        val progress = bindingView(binding, "progress") ?: return
+        var provider = progress.outlineProvider ?: return
+        if (provider is HorizontalFill || provider.javaClass.classLoader === holder.javaClass.classLoader) return
+        val bar = host.sliderSeekBar?.invoke(holder) as? SeekBar ?: return
+        while (provider.javaClass.classLoader !== holder.javaClass.classLoader) {
+            val fields = provider.javaClass.declaredFields
+            val slider = fields.singleOrNull { it.type == SeekBar::class.java } ?: return
+            if (HostAccess.read(provider, slider.name) !== bar) return
+            val previous = fields.singleOrNull { it.type == android.view.ViewOutlineProvider::class.java } ?: return
+            provider = HostAccess.read(provider, previous.name) as? android.view.ViewOutlineProvider ?: return
+        }
+        val icon = bindingView(binding, "icon") ?: return
+        val lp = icon.layoutParams as? android.widget.FrameLayout.LayoutParams ?: return
+        // toggle_slider_item_view.xml supplies these defaults only at inflation.
+        bar.rotation = 270f
+        progress.outlineProvider = provider
+        progress.invalidateOutline()
+        lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        lp.marginStart = 0
+        lp.bottomMargin = dimen(view.resources, "toggle_slider_icon_bottom_margin")
+        icon.layoutParams = lp
+        DebugLog.i(TAG, "restored inherited slider@${System.identityHashCode(bar)} rotation=${bar.rotation}")
+    }
 
     private fun setHorizontal(host: Host, holder: Any, bar: SeekBar, horizontal: Boolean) {
         val binding = host.sliderBinding?.invoke(holder) ?: return
@@ -789,6 +836,15 @@ class ControlCenterCardResizeHooker : DynamicHooker() {
 
     override fun onPrepareHotReload() {
         retiring = true
+        val resolved = host ?: return
+        HostAccess.onMain {
+            sliders.snapshot().forEach { holder ->
+                HookFailurePolicy.open(TAG, "retire slider", Unit) {
+                    val bar = resolved.sliderSeekBar?.invoke(holder) as? SeekBar ?: return@open
+                    setHorizontal(resolved, holder, bar, false)
+                }
+            }
+        }
     }
 }
 
