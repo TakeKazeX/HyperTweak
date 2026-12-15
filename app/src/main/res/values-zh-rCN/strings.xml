@@ -1762,6 +1762,12 @@
     <string name="security_center_hide_app_report_summary">隐藏应用详情菜单中的「举报」入口</string>
     <string name="security_center_allow_app_disable">允许禁用更多应用</string>
     <string name="security_center_allow_app_disable_summary">为当前用户的更多应用显示「禁用」按钮，受保护应用除外</string>
+    <string name="settings_notification_expand_groups_title">放宽单应用通知上限</string>
+    <string name="settings_notification_expand_groups_summary">阻止通知栏超过 10 条时自动清除旧通知，展开分组最多显示 500 条</string>
+    <string name="settings_notification_ungroup_title">禁止通知分组</string>
+    <string name="settings_notification_ungroup_summary">将组内通知逐条显示，隐藏对应的汇总通知</string>
+    <string name="settings_notification_keep_together_title">同一应用的通知排在一起</string>
+    <string name="settings_notification_keep_together_summary">在同一通知分区内相邻排列，保留应用内的通知顺序</string>
     <string name="settings_notification_mini_window_title">解锁横幅通知小窗手势</string>
     <string name="settings_notification_mini_window_summary">移除应用白名单，允许更多横幅通知显示手势条并下拉打开小窗</string>
     <string name="settings_notification_heads_up_mini_bar_hidden_title">隐藏悬浮通知小横条</string>

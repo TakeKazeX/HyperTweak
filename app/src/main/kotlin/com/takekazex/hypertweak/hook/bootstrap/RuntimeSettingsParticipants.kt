@@ -12,6 +12,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardHideAppIconHo
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardHideDeviceSwitchHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MultiSessionMediaIslandHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardSwipeHooker
+import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationGroupHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMiniWindowHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationWhitelistBypassHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationIconLevelHooker
@@ -342,6 +343,9 @@ internal object RuntimeSettingsParticipants {
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_ICONS) { _ ->
             NotificationIconLevelHooker.refreshSettings()
             true
+        }
+        registerForProcess(RuntimeSettingsGroups.NOTIFICATION_GROUPS) { _ ->
+            NotificationGroupHooker.refreshSettings()
         }
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_MINI_WINDOW) { _ ->
             NotificationMiniWindowHooker.refreshSettings()

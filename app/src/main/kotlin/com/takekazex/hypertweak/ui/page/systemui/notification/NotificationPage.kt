@@ -31,6 +31,9 @@ fun NotificationPage(
     var barrageAnyApp by rememberStoredSetting(PlatformSettingsKeys.KEY_BARRAGE_ANY_APP, settingsStore::putBoolean) { settingsStore.getBoolean(PlatformSettingsKeys.KEY_BARRAGE_ANY_APP, false) }
     var notifMoreSettings by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_MORE_SETTINGS, settingsStore::putBoolean) { settingsStore.systemUi.notificationMoreSettings() }
     var notifBadge by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BADGE, settingsStore::putBoolean) { settingsStore.systemUi.notificationBadge() }
+    var expandGroups by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_EXPAND_GROUPS, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_EXPAND_GROUPS, false) }
+    var ungroup by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_UNGROUP, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_UNGROUP, false) }
+    var keepTogether by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_KEEP_TOGETHER, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_KEEP_TOGETHER, false) }
     var notifMiniWindow by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, false) }
     var notifHeadsUpBarHidden by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, false) }
     var notifBlockFold by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BLOCK_FOLD, settingsStore::putBoolean) { settingsStore.systemUi.notificationBlockFold() }
@@ -78,6 +81,26 @@ fun NotificationPage(
                 title = stringResource(R.string.settings_notification_block_fold_title),
                 summary = stringResource(R.string.settings_notification_block_fold_summary)
             )
+            SwitchPreference(
+                checked = expandGroups,
+                onCheckedChange = { expandGroups = it },
+                title = stringResource(R.string.settings_notification_expand_groups_title),
+                summary = stringResource(R.string.settings_notification_expand_groups_summary)
+            )
+            SwitchPreference(
+                checked = ungroup,
+                onCheckedChange = { ungroup = it },
+                title = stringResource(R.string.settings_notification_ungroup_title),
+                summary = stringResource(R.string.settings_notification_ungroup_summary)
+            )
+            if (ungroup) {
+                SwitchPreference(
+                    checked = keepTogether,
+                    onCheckedChange = { keepTogether = it },
+                    title = stringResource(R.string.settings_notification_keep_together_title),
+                    summary = stringResource(R.string.settings_notification_keep_together_summary)
+                )
+            }
             val iconLevelLabels = NotificationIconLevel.OPTIONS.map { stringResource(iconLevelLabel(it)) }
             val iconLevelIndex = NotificationIconLevel.OPTIONS.indexOf(iconLevel).coerceAtLeast(0)
             OverlayDropdownPreference(

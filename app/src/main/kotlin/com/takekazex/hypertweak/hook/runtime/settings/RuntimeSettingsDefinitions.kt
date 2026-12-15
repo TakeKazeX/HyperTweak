@@ -217,6 +217,11 @@ internal object RuntimeSettingsDefinitions {
         RuntimeSettingsGroups.AOD to Group(systemUi + "com.miui.aod", keys = aodKeys),
         RuntimeSettingsGroups.AOD_CAPABILITY to Group(systemUi + setOf("com.miui.aod", "com.android.settings"), keys = setOf(AodSettingsKeys.KEY_AOD_FULLSCREEN)),
         RuntimeSettingsGroups.NOTIFICATION_ICONS to Group(systemUi, keys = setOf(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE)),
+        RuntimeSettingsGroups.NOTIFICATION_GROUPS to Group(systemUi, keys = setOf(
+            SystemUiSettingsKeys.KEY_NOTIFICATION_EXPAND_GROUPS,
+            SystemUiSettingsKeys.KEY_NOTIFICATION_UNGROUP,
+            SystemUiSettingsKeys.KEY_NOTIFICATION_KEEP_TOGETHER,
+        )),
         RuntimeSettingsGroups.NOTIFICATION_MINI_WINDOW to Group(systemUi, keys = setOf(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN)),
         RuntimeSettingsGroups.NOTIFICATION_WHITELIST to Group(systemUi, strict = setOf(SystemUiSettingsKeys.KEY_NOTIFICATION_WHITELIST_BYPASS)),
         RuntimeSettingsGroups.FREEFORM_BLUR to Group(systemUi, keys = setOf(PlatformSettingsKeys.KEY_FREEFORM_BLUR_TRANSITION)),

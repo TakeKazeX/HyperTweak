@@ -62,6 +62,12 @@ object StaticFieldWriter {
         }
     }
 
+    @Suppress("DEPRECATION")
+    fun setInt(field: Field, value: Int) {
+        require(field.type == Int::class.javaPrimitiveType && java.lang.reflect.Modifier.isStatic(field.modifiers))
+        unsafe.putInt(staticFieldBase(field), staticFieldOffset(field), value)
+    }
+
     private fun staticFieldOffset(field: Field): Long =
         (staticFieldOffsetMethod.invoke(internalUnsafe, field) as Number).toLong()
 
