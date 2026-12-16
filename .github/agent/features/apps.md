@@ -6,17 +6,32 @@ Part of the [feature reference](../features.md). Search by feature or class name
 
 Download detail hooks select a semantically evidenced renderer, derive the download-model argument position and bind the original URL field from the host clipboard consumer. Same-prototype helper methods and other URL-like fields do not count as evidence. Credential row actions match the real Boolean-returning native launch call.
 
-Google Ask Screen resolves the `vidcip` thumbnail owner, native OMNI eligibility and the search-box
-model from DEX. When the hint consumer still has an eligibility-gated `ImageView.setImageBitmap`
-attachment branch, the resolver proves that attachment flag (and fails closed if the branch exists
-but cannot be proven); when the host removes that branch (Google App 17.83.19+), `attachment` is
-null. When the model's hint renderer branches between an empty hint and the supplied string
-resource, the resolver records that suppression flag separately. All overridden fields require
-direct, unique constructor assignments. Google App 17.77.19 adds the suppression flag among the
-booleans before `Executor`, so that parameter grouping cannot identify the fields to enable.
-Cache schema 6 stores the individual roles (with optional `attachment` and `suppressHint`). In
-OMNI, the live override enables the contextual hint (and attachment when present) and clears the
-proven suppression flag. Disable and generation
+Google Ask Screen resolves the `vidcip` thumbnail owner, native OMNI eligibility and (when present)
+the legacy search-box hint model from DEX. Older hosts (through Google App 17.83.x) guard the
+contextual hint via a separate search-box model constructor boolean (with optional `attachment`
+and `suppressHint` flags); Google App 17.84.12+ removes that model boolean and gates
+`TextView.setHint(CharSequence)` directly on the OMNI eligibility method, so the resolver accepts
+a direct eligibility-controlled `setHint` caller with no separate hint-model constructor hook. When
+the legacy hint consumer still has an eligibility-gated `ImageView.setImageBitmap` attachment
+branch, the resolver proves that attachment flag (and fails closed if the branch exists but cannot
+be proven); when the host removes that branch (Google App 17.83.19+), `attachment` is null. When
+the model's hint renderer branches between an empty hint and the supplied string resource, the
+resolver records that suppression flag separately. All overridden fields require direct, unique
+constructor assignments. Google App 17.77.19 adds the suppression flag among the booleans before
+`Executor`, so that parameter grouping cannot identify the fields to enable.
+Cache schema 10 stores the individual roles (with optional legacy hint model / `attachment` /
+`suppressHint`, model-indicator badge gate, and remembered-model persistence). In OMNI, the live
+override enables eligibility through the eligibility method without mutating the coordinator's
+cached boolean (mutating that field leaks `srpToAimEnabled` into Lens capabilities and breaks model
+switching), enables the contextual hint (and attachment when present), and clears the proven
+suppression flag. Image generation is not unlocked: on Xiaomi's OMNI entry the client already sends
+`udm=50`, `imgn=1` and `azm=4` and the server still answers with search, so the former
+`TOOL_MODE_IMAGE_GEN` gates (schema 8–9) are retired as inert hooks. When the host exposes the `MODEL_MODE_UNSPECIFIED` /
+`MODEL_MODE_GEMINI_REGULAR` enum, the resolver also independently proves the text-input peer's
+model-indicator badge boolean and the plus-menu model selector + default-model selector (recording
+the user's chosen model number in host `SharedPreferences` and reapplying it when no override flags
+are set and the server's supported-model list includes it). Each optional sub-contract fails closed
+independently if missing or ambiguous. Disable and generation
 retirement restore the original values. Google renders them on its next native bind.
 With a missing or empty hot-reload package snapshot, `HotReloadOrchestrator` recovers the living
 `:googleapp` application after verifying its package, UID and source path. It keeps the
