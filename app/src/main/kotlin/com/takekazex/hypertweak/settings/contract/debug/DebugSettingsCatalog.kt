@@ -451,6 +451,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("systemui_control_center_corner_slider_dp", "Float", 0f),
         DebugSetting("systemui_control_center_corner_tile_dp", "Float", 0f),
         DebugSetting("systemui_control_center_edit_enabled", "Boolean", false),
+        DebugSetting("systemui_control_center_extra_dim_icon_fix", "Boolean", false),
         DebugSetting("systemui_control_center_main_content_order", "String", ""),
         DebugSetting("systemui_control_center_resize_enabled", "Boolean", false),
         DebugSetting("systemui_control_center_size_brightness", "String", ""),

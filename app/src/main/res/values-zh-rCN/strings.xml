@@ -1682,6 +1682,8 @@
     <string name="tweaks_cc_hide_super_island_summary">打开控制中心时隐藏超级岛</string>
     <string name="cc_device_center_single_row_title">融合设备中心单行显示</string>
     <string name="cc_device_center_single_row_summary">仅显示一行，最多 3 个设备，第四个位置为“更多”</string>
+    <string name="cc_extra_dim_icon_fix_title">优化极暗磁贴图标尺寸</string>
+    <string name="cc_extra_dim_icon_fix_summary">修正控制中心极暗开关动画图标的缩放比例，使其与周围磁贴一致</string>
     <string name="cc_hide_edit_button_title">隐藏编辑按钮</string>
     <string name="cc_hide_security_footer_title">隐藏安全提示</string>
     <string name="cc_hide_security_footer_summary">移除控制中心底部的安全提示，例如安装用户 CA 证书后显示的“网络可能会受到监控”，以及 VPN、设备管理等提示</string>

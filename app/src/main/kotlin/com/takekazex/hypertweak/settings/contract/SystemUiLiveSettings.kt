@@ -78,6 +78,7 @@ internal object SystemUiLiveSettings {
         SystemUiSettingsKeys.KEY_CC_DEVICE_CENTER_SINGLE_ROW,
         SystemUiSettingsKeys.KEY_CC_HIDE_EDIT_BUTTON,
         SystemUiSettingsKeys.KEY_CC_HIDE_SECURITY_FOOTER,
+        SystemUiSettingsKeys.KEY_CC_EXTRA_DIM_ICON_FIX,
         SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME_AUTO_EXPAND,
         SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME_PERCENT,
         SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME_PERCENT_COLOR

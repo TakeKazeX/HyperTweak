@@ -70,6 +70,7 @@ object SystemUiSettingsKeys {
     const val KEY_CC_DEVICE_CENTER_SINGLE_ROW = "systemui_cc_device_center_single_row"
     const val KEY_CC_HIDE_EDIT_BUTTON = "systemui_cc_hide_edit_button"
     const val KEY_CC_HIDE_SECURITY_FOOTER = "systemui_cc_hide_security_footer"
+    const val KEY_CC_EXTRA_DIM_ICON_FIX = "systemui_control_center_extra_dim_icon_fix"
     const val KEY_CC_CELLULAR_FIVEG_TOGGLE = "systemui_cellular_detail_5g_toggle"
     const val KEY_CONTROL_CENTER_UNLOCK_CLASSIC_STYLE = "systemui_control_center_unlock_classic_style"
     const val KEY_VOLUME_APP_VOLUME = "systemui_volume_app_volume"

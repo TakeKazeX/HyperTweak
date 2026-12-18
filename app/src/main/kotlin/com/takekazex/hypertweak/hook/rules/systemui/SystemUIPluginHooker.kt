@@ -3,6 +3,7 @@ package com.takekazex.hypertweak.hook.rules.systemui
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterLayoutHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterEditButtonHooker
+import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterExtraDimIconHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterSecurityFooterHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterSuperIslandHooker
 import com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterVolumeKeyHooker
@@ -61,6 +62,9 @@ object SystemUIPluginHooker : StaticHooker() {
     private val settingCcCornerEnabled by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_CC_CORNER_ENABLED, false)
     }
+    private val settingCcExtraDimIconFix by hookSetting(false) {
+        Preferences.getBoolean(SystemUiSettingsKeys.KEY_CC_EXTRA_DIM_ICON_FIX, false)
+    }
 
     private data class PluginHookSession(
         var sliderPercentHooker: SliderPercentageHooker? = null,
@@ -81,6 +85,7 @@ object SystemUIPluginHooker : StaticHooker() {
         var mediaDeviceIconHooker: MediaPlayerDeviceIconHooker? = null,
         var deviceCenterSingleRowHooker: DeviceCenterSingleRowHooker? = null,
         var appVolumeHooker: AppVolumeHooker? = null,
+        var extraDimIconHooker: ControlCenterExtraDimIconHooker? = null,
         val mediaSuperIslandWhitelistHooker: MediaSuperIslandWhitelistHooker,
         /** The plugin's own loader; optional sub-hookers attach with the same one. */
         val classLoader: ClassLoader,
@@ -94,6 +99,7 @@ object SystemUIPluginHooker : StaticHooker() {
         fun attachMediaDeviceIcon(hooker: MediaPlayerDeviceIconHooker?) { mediaDeviceIconHooker = hooker }
         fun attachDeviceCenterSingleRow(hooker: DeviceCenterSingleRowHooker?) { deviceCenterSingleRowHooker = hooker }
         fun attachAppVolume(hooker: AppVolumeHooker?) { appVolumeHooker = hooker }
+        fun attachExtraDimIcon(hooker: ControlCenterExtraDimIconHooker?) { extraDimIconHooker = hooker }
     }
 
     private data class AodPluginSession(
@@ -150,7 +156,7 @@ object SystemUIPluginHooker : StaticHooker() {
                 .onFailure { DebugLog.w("SystemUIPlugin", "optional plugin hooks attach failed", it) }
             listOf(session.sliderPercentHooker, session.cornerHooker,
                 session.layoutHooker, session.cardResizeHooker, session.mediaDeviceIconHooker,
-                session.deviceCenterSingleRowHooker, session.appVolumeHooker)
+                session.deviceCenterSingleRowHooker, session.appVolumeHooker, session.extraDimIconHooker)
                 .filterNotNull()
                 .forEach { hooker ->
                     runCatching {
@@ -162,6 +168,7 @@ object SystemUIPluginHooker : StaticHooker() {
                             is MediaPlayerDeviceIconHooker -> hooker.refreshSettings()
                             is DeviceCenterSingleRowHooker -> hooker.refreshSettings()
                             is AppVolumeHooker -> hooker.refreshSettings()
+                            is ControlCenterExtraDimIconHooker -> hooker.refreshSettings()
                         }
                     }.onFailure { DebugLog.w("SystemUIPlugin", "optional plugin hook refresh failed", it) }
                 }
@@ -217,6 +224,11 @@ object SystemUIPluginHooker : StaticHooker() {
             runCatching { attach(hooker, loader) }.onSuccess { session.attachAppVolume(hooker) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach app volume hook", it) }
         }
+        if (settingCcExtraDimIconFix && session.extraDimIconHooker == null) {
+            val hooker = ControlCenterExtraDimIconHooker()
+            runCatching { attach(hooker, loader) }.onSuccess { session.attachExtraDimIcon(hooker) }
+                .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach extra-dim icon hook", it) }
+        }
     }
 
     override fun saveHotReloadState(): Any = activeSessions.bindings().map { (owner, session) ->
@@ -225,7 +237,8 @@ object SystemUIPluginHooker : StaticHooker() {
             session.tileMessageHooker.snapshotSlots(), session.layoutHooker?.saveHotReloadState(),
             session.cardResizeHooker?.saveHotReloadState(), session.flashlightHooker.snapshotController(),
             session.deviceCenterSingleRowHooker?.saveHotReloadState(), session.appVolumeHooker?.let { true },
-            session.editButtonHooker.saveHotReloadState(), session.securityFooterHooker.saveHotReloadState())
+            session.editButtonHooker.saveHotReloadState(), session.securityFooterHooker.saveHotReloadState(),
+            session.extraDimIconHooker?.saveHotReloadState())
     }
 
     override fun restoreHotReloadState(state: Any?) {
@@ -265,6 +278,12 @@ object SystemUIPluginHooker : StaticHooker() {
                 attach(hooker, session.classLoader)
                 session.attachAppVolume(hooker)
             }
+            if ((entry.getOrNull(13) != null || settingCcExtraDimIconFix) && session.extraDimIconHooker == null) {
+                val hooker = ControlCenterExtraDimIconHooker()
+                attach(hooker, session.classLoader)
+                session.attachExtraDimIcon(hooker)
+            }
+            session.extraDimIconHooker?.restoreHotReloadState(entry.getOrNull(13))
         }
     }
 
@@ -342,6 +361,11 @@ object SystemUIPluginHooker : StaticHooker() {
                             session.appVolumeHooker?.let { appVolume ->
                                 ignoreFailure { appVolume.prepareForHotReload() }
                                 detach(appVolume)
+                            }
+                            session.extraDimIconHooker?.let { extraDim ->
+                                runCatching { extraDim.prepareForHotReload() }
+                                    .onFailure { DebugLog.w("SystemUIPlugin", "extra-dim retirement failed", it) }
+                                detach(extraDim)
                             }
                             session.mediaSuperIslandWhitelistHooker.let { mediaWhitelist ->
                                 ignoreFailure { mediaWhitelist.prepareForHotReload() }
@@ -500,6 +524,9 @@ object SystemUIPluginHooker : StaticHooker() {
                 if (settingAppVolume) {
                     session.appVolumeHooker = AppVolumeHooker()
                 }
+                if (settingCcExtraDimIconFix) {
+                    session.extraDimIconHooker = ControlCenterExtraDimIconHooker()
+                }
             }
     }
 
@@ -523,6 +550,7 @@ object SystemUIPluginHooker : StaticHooker() {
         val mediaDeviceIconHooker = session.mediaDeviceIconHooker
         val deviceCenterSingleRowHooker = session.deviceCenterSingleRowHooker
         val appVolumeHooker = session.appVolumeHooker
+        val extraDimIconHooker = session.extraDimIconHooker
         val mediaSuperIslandWhitelistHooker = session.mediaSuperIslandWhitelistHooker
         val sharedSession = state.pluginApkPath.takeIf(String::isNotBlank)?.let(DexRuntime::beginSession)
         try {
@@ -590,6 +618,10 @@ object SystemUIPluginHooker : StaticHooker() {
             if (appVolumeHooker != null) {
                 runCatching { attach(appVolumeHooker, state.classLoader) }
                     .onFailure { t -> DebugLog.e("SystemUIPlugin", "failed to attach app volume hook", t) }
+            }
+            if (extraDimIconHooker != null) {
+                runCatching { attach(extraDimIconHooker, state.classLoader) }
+                    .onFailure { t -> DebugLog.e("SystemUIPlugin", "failed to attach extra-dim icon hook", t) }
             }
             run {
                 runCatching { attach(mediaSuperIslandWhitelistHooker, state.classLoader) }

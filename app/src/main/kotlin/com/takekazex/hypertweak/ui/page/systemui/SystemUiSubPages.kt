@@ -197,6 +197,9 @@ fun SystemUiControlCenterPage(
     var unlockClassicStyle by rememberStoredSetting(SystemUiSettingsKeys.KEY_CONTROL_CENTER_UNLOCK_CLASSIC_STYLE, settingsStore::putBoolean) {
         settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CONTROL_CENTER_UNLOCK_CLASSIC_STYLE, false)
     }
+    var ccExtraDimIconFix by rememberStoredSetting(SystemUiSettingsKeys.KEY_CC_EXTRA_DIM_ICON_FIX, settingsStore::putBoolean) {
+        settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CC_EXTRA_DIM_ICON_FIX, false)
+    }
     var tileMessageDialog by rememberSaveable { mutableStateOf(false) }
     var tileMessageSeconds by rememberSaveable {
         mutableFloatStateOf(
@@ -284,6 +287,12 @@ fun SystemUiControlCenterPage(
                     onCheckedChange = { unlockClassicStyle = it },
                     title = stringResource(R.string.cc_unlock_classic_style_title),
                     summary = stringResource(R.string.cc_unlock_classic_style_summary),
+                )
+                SwitchPreference(
+                    checked = ccExtraDimIconFix,
+                    onCheckedChange = { ccExtraDimIconFix = it },
+                    title = stringResource(R.string.cc_extra_dim_icon_fix_title),
+                    summary = stringResource(R.string.cc_extra_dim_icon_fix_summary),
                 )
             }
         }
