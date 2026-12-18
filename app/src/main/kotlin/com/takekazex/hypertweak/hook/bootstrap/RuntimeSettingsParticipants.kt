@@ -408,6 +408,7 @@ internal object RuntimeSettingsParticipants {
             true
         }
         registerForProcess(RuntimeSettingsGroups.CONTROL_CENTER_PRIVACY) { _ ->
+            com.takekazex.hypertweak.hook.rules.systemui.icon.PrivacyIndicatorHooker.refreshSettings()
             com.takekazex.hypertweak.hook.rules.systemui.icon.ControlCenterPrivacyHooker.refreshSettings()
             true
         }

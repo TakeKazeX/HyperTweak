@@ -14,8 +14,7 @@ import com.takekazex.hypertweak.util.logging.DebugLog
  *
  * On OS4 `IconManager.refreshIconGroup()` combines the observer flow, the tuner list, and each
  * manager's block list. Forcing `StatusBarIconView.isIconBlocked()` to false therefore defeats the
- * slot policy and left placement. The privacy option intentionally stays in the observer list:
- * `MiuiHomePrivacyController` consumes that `privacy` item to select its normal show-dot branch.
+ * slot policy and left placement.
  */
 internal object IgnoreSysIconSettingsHooker : IconRenderer() {
     init {
@@ -30,26 +29,23 @@ internal object IgnoreSysIconSettingsHooker : IconRenderer() {
 
     private var ignoreSysHide by generationState { false }
 
-    private var hidePrivacy by generationState { false }
-
     private var netSpeedShown by generationState { false }
 
     override fun onHook() {
         IconTunerFlows.init(classLoader)
         val snapshot = IconTunerOptions.snapshot()
         ignoreSysHide = snapshot.ignoreSystemHide
-        hidePrivacy = snapshot.hidePrivacy
         netSpeedShown = IconSlotMode.from(
             snapshot.policy.slotModes["network_speed"] ?: 0
         ) != IconSlotMode.HIDE_EVERYWHERE
 
-        if (!ignoreSysHide && !hidePrivacy) {
+        if (!ignoreSysHide) {
             DebugLog.hookSkippedDebug(TAG, "IgnoreSysIconSettings", "disabled")
             return
         }
 
         hookStatusBarIconObserver()
-        if (ignoreSysHide) hookNetworkSpeed()
+        hookNetworkSpeed()
     }
 
     internal fun recoverController(controller: Any) {
@@ -83,14 +79,8 @@ internal object IgnoreSysIconSettingsHooker : IconRenderer() {
             noParams()
         }?.observe {
             after { param ->
-                val original = param.result as? String ?: return@after
-                val slots = if (ignoreSysHide) {
-                    LinkedHashSet<String>()
-                } else {
-                    parseSlots(original)
-                }
-                if (hidePrivacy) slots += "privacy"
-                param.result = slots.joinToString(",")
+                if (!ignoreSysHide || param.result !is String) return@after
+                param.result = ""
             }
         } ?: DebugLog.hookSkipped(TAG, "$OBSERVER_CLASS#loadStatusBarIcon", "method not found")
     }
@@ -129,11 +119,4 @@ internal object IgnoreSysIconSettingsHooker : IconRenderer() {
             }
         } ?: DebugLog.hookSkipped(TAG, "$SPEED_CLASS nest mupdateVisibility", "method not found")
     }
-
-    private fun parseSlots(value: String): LinkedHashSet<String> = value
-        .split(',')
-        .asSequence()
-        .map(String::trim)
-        .filter(String::isNotEmpty)
-        .toCollection(LinkedHashSet())
 }

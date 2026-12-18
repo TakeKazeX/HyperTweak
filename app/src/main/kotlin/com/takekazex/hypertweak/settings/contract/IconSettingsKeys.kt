@@ -130,5 +130,8 @@ object IconSettingsKeys {
     const val KEY_ICON_EXT_BLOCKED = "icon_ext_blocked"
     // Ignore the system's own icon hiding.
     const val KEY_ICON_IGNORE_SYS_HIDE = "icon_ignore_sys_hide"
+    // Retired boolean toggle; migrated to KEY_ICON_PRIVACY_INDICATOR_MODE.
     const val KEY_ICON_HIDE_PRIVACY = "icon_hide_privacy"
+    const val KEY_ICON_PRIVACY_INDICATOR_MODE = "icon_privacy_indicator_mode"
+    const val KEY_ICON_PRIVACY_EXCLUDED_APPS = "icon_privacy_excluded_apps"
 }

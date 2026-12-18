@@ -56,7 +56,7 @@ for key, value in re.findall(r'put\(((?:IconSettingsKeys|SystemUiSettingsKeys|Pl
     elif value.startswith('emptySet'): typ = 'StringSet'
     elif value.endswith('f'): typ = 'Float'
     else: typ = 'Int'
-    if value.startswith(('ControlCenterPrivacyPolicy.', 'IconTunerContract.')):
+    if value.startswith(('ControlCenterPrivacyPolicy.', 'IconTunerContract.', 'PrivacyIndicatorPolicy.')):
         value = 'com.takekazex.hypertweak.settings.contract.' + value
     icon_defaults[key] = (typ, value, -1)
 reads.update(icon_defaults)
@@ -71,7 +71,8 @@ retired_icon_keys = {
     'KEY_ICON_STACKED_PADDING_START', 'KEY_ICON_STACKED_PADDING_END', 'KEY_ICON_STACKED_TYPE_SIZE',
     'KEY_ICON_STACKED_TYPE_WEIGHT', 'KEY_ICON_STACKED_TYPE_SINGLE_WEIGHT', 'KEY_ICON_STACKED_TYPE_WIDTH_CONDENSED',
     'KEY_ICON_STACKED_TYPE_PADDING_START', 'KEY_ICON_STACKED_TYPE_PADDING_END',
-    'KEY_ICON_STACKED_TYPE_VERTICAL_OFFSET', 'KEY_ICON_STACKED_TYPE_FONT'
+    'KEY_ICON_STACKED_TYPE_VERTICAL_OFFSET', 'KEY_ICON_STACKED_TYPE_FONT',
+    'KEY_ICON_HIDE_PRIVACY'
 }
 for name in retired_icon_keys:
     keys.pop('IconSettingsKeys.' + name, None)
@@ -117,7 +118,6 @@ manual = {
  'IconSettingsKeys.KEY_ICON_STACKED_TYPE_FONT':('String','""'),
  'IconSettingsKeys.KEY_ICON_EXT_BLOCKED':('String','""'),
  'IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE':('Boolean','false'),
- 'IconSettingsKeys.KEY_ICON_HIDE_PRIVACY':('Boolean','false'),
  'IconTunerContract.KEY_POSITION':('Int','0'),
  'IconTunerContract.KEY_POSITION_VALUES':('StringSet','emptySet<String>()'),
  'IconTunerContract.KEY_POSITION_REORDER':('Boolean','false'),

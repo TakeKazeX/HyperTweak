@@ -10,6 +10,7 @@ import com.takekazex.hypertweak.ui.page.systemui.SystemUiLockscreenPage
 import com.takekazex.hypertweak.ui.page.systemui.SystemUiNavigationBarPage
 import com.takekazex.hypertweak.ui.page.systemui.SystemUiVolumePanelPage
 import com.takekazex.hypertweak.ui.page.systemui.controlcenter.ControlCenterIconRowsPage
+import com.takekazex.hypertweak.ui.page.systemui.controlcenter.PrivacyExcludedAppsPage
 import com.takekazex.hypertweak.ui.page.systemui.controlcenter.PrivacyIndicatorPage
 import com.takekazex.hypertweak.ui.page.systemui.icon.CellularTypeNamesPage
 import com.takekazex.hypertweak.ui.page.systemui.icon.IconOrderPage
@@ -23,7 +24,13 @@ import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 internal fun NavEntryBuilder.systemPages(settings: NavigationSettings, navController: NavController) {
     with(settings) {
         routeEntry<Route.PrivacyIndicator> {
-            PrivacyIndicatorPage(onBack = { navController.pop() })
+            PrivacyIndicatorPage(
+                onBack = { navController.pop() },
+                onNavigateToExcludedApps = { navController.navigateTo(Route.PrivacyExcludedApps) },
+            )
+        }
+        routeEntry<Route.PrivacyExcludedApps> {
+            PrivacyExcludedAppsPage(onBack = { navController.pop() })
         }
         routeEntry<Route.IconTuner> {
             IconTunerPage(

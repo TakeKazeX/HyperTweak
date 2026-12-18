@@ -41,6 +41,7 @@ sealed interface Route : NavKey {
     data object SuperIsland : Route
     data object GoogleServices : Route
     data object PrivacyIndicator : Route
+    data object PrivacyExcludedApps : Route
     data object IconTuner : Route
     data object IconOrder : Route
     data object CellularTypeNames : Route
@@ -125,6 +126,7 @@ val Route.saveKey: String
         Route.SuperIsland -> "SuperIsland"
         Route.GoogleServices -> "GoogleServices"
         Route.PrivacyIndicator -> "PrivacyIndicator"
+        Route.PrivacyExcludedApps -> "PrivacyExcludedApps"
         Route.IconTuner -> "IconTuner"
         Route.IconOrder -> "IconOrder"
         Route.ControlCenterIconRows -> "ControlCenterIconRows"
@@ -204,6 +206,7 @@ fun routeFromSaveKey(key: String): Route? = when (key) {
     "SuperIsland" -> Route.SuperIsland
     "GoogleServices" -> Route.GoogleServices
     "PrivacyIndicator" -> Route.PrivacyIndicator
+    "PrivacyExcludedApps" -> Route.PrivacyExcludedApps
     "IconTuner" -> Route.IconTuner
     "IconOrder" -> Route.IconOrder
     "ControlCenterIconRows" -> Route.ControlCenterIconRows

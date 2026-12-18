@@ -643,8 +643,6 @@
     <string name="icon_hide_network_type_summary">Hide the 4G/5G badge at the top left of the standard signal icon.</string>
     <string name="icon_hide_mobile_on_wifi">Hide Cellular Signal on Wi-Fi</string>
     <string name="icon_hide_mobile_on_wifi_summary">Hide cellular signal and type when Wi-Fi is the default network.</string>
-    <string name="icon_hide_privacy_indicator">Hide Status Bar Privacy Indicator</string>
-    <string name="icon_hide_privacy_indicator_summary">Hide the camera/mic privacy dot in the status bar</string>
     <string name="icon_native_roaming">Native Roaming Indicators</string>
     <string name="icon_native_roaming_system">Follow System</string>
     <string name="icon_native_roaming_hide_regular">Hide Beside Signal</string>
@@ -1683,6 +1681,22 @@
     <string name="icon_cc_privacy_reset_summary">Centered row, 18 dp icons, 12 sp text, 8 dp downward offset</string>
     <string name="settings_privacy_indicator">Privacy indicator</string>
     <string name="settings_privacy_indicator_summary">Manage privacy indicators in the status bar and control center</string>
+    <string name="privacy_indicator_display_mode">Status bar privacy indicator</string>
+    <string name="privacy_indicator_mode_default">Default</string>
+    <string name="privacy_indicator_mode_cc_only">Control center only</string>
+    <string name="privacy_indicator_mode_sb_only">Status bar only</string>
+    <string name="privacy_indicator_excluded_apps">Hide in status bar for selected apps</string>
+    <string name="privacy_indicator_excluded_apps_summary_empty">No apps selected</string>
+    <plurals name="privacy_indicator_excluded_apps_count">
+        <item quantity="one">%d app selected</item>
+        <item quantity="other">%d apps selected</item>
+    </plurals>
+    <string name="privacy_indicator_excluded_apps_hint">Selected apps will not show the privacy indicator in the status bar while only they are using permissions.</string>
+    <string name="privacy_indicator_excluded_apps_search">Search apps or package names</string>
+    <string name="privacy_indicator_excluded_apps_show_system">Show system apps</string>
+    <string name="privacy_indicator_excluded_apps_loading">Loading apps…</string>
+    <string name="privacy_indicator_excluded_apps_empty">No matching apps</string>
+    <string name="privacy_indicator_excluded_apps_clear_search">Clear search</string>
     <string name="privacy_value_range">Range: %1$d to %2$d %3$s</string>
     <string name="fullscreen_back_behavior_title">Fullscreen back behavior</string>
     <string name="fullscreen_back_show_bars">Show system bars first</string>

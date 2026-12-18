@@ -4,7 +4,6 @@ data class IconTunerSnapshot(
     val policy: IconSlotPolicyConfig,
     val stackedEnabled: Boolean,
     val ignoreSystemHide: Boolean,
-    val hidePrivacy: Boolean,
     val leftMode: Int,
     val leftKeyguardCarrier: Int = IconTunerContract.LEFT_KEYGUARD_CARRIER_REPLACE
 )

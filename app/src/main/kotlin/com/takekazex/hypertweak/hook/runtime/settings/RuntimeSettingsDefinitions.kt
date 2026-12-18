@@ -70,6 +70,7 @@ internal object RuntimeSettingsDefinitions {
         SystemUiSettingsKeys.KEY_CC_PRIVACY_ARROW, SystemUiSettingsKeys.KEY_CC_PRIVACY_DOT,
         SystemUiSettingsKeys.KEY_CC_PRIVACY_ICON_SIZE, SystemUiSettingsKeys.KEY_CC_PRIVACY_TEXT_SIZE,
         SystemUiSettingsKeys.KEY_CC_PRIVACY_OFFSET,
+        IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE, IconSettingsKeys.KEY_ICON_PRIVACY_EXCLUDED_APPS,
     )
     private val watermarkKeys = setOf(
         PlatformSettingsKeys.KEY_WM_UNLOCK_MASTER, PlatformSettingsKeys.KEY_WM_LEICA, PlatformSettingsKeys.KEY_WM_XIAOMI,

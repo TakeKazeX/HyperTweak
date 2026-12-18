@@ -3,6 +3,7 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.ControlCenterPrivacyPolicy
+import com.takekazex.hypertweak.settings.contract.PrivacyIndicatorPolicy
 
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 
@@ -71,6 +72,9 @@ object ControlCenterPrivacyHooker : StaticHooker() {
     private val settingCcPrivacyOffset by hookSetting(ControlCenterPrivacyPolicy.DEFAULT_OFFSET) {
         Preferences.iconConfig().int(SystemUiSettingsKeys.KEY_CC_PRIVACY_OFFSET)
     }
+    private val settingPrivacyMode by hookSetting(PrivacyIndicatorPolicy.MODE_DEFAULT) {
+        Preferences.iconConfig().controlCenter.privacyIndicatorMode
+    }
 
     init {
         hostRecovery(HostRecoveryPhase.WINDOWS, icons = true) {
@@ -103,6 +107,7 @@ object ControlCenterPrivacyHooker : StaticHooker() {
     private var iconSize by generationState { ControlCenterPrivacyPolicy.DEFAULT_ICON_SIZE }
     private var textSize by generationState { ControlCenterPrivacyPolicy.DEFAULT_TEXT_SIZE }
     private var offset by generationState { ControlCenterPrivacyPolicy.DEFAULT_OFFSET }
+    private var privacyMode by generationState { PrivacyIndicatorPolicy.MODE_DEFAULT }
     private var dependencyGet: Method? by generationState { null }
     private var dependency: Any? by generationState { null }
     private var dependencyClass: Class<*>? by generationState { null }
@@ -274,6 +279,7 @@ object ControlCenterPrivacyHooker : StaticHooker() {
         iconSize = settingCcPrivacyIconSize.coerceIn(16, 32)
         textSize = settingCcPrivacyTextSize.coerceIn(9, 20)
         offset = settingCcPrivacyOffset.coerceIn(-16, 24)
+        privacyMode = settingPrivacyMode
     }
 
     /** Live settings: refresh cached values and restyle (or restore) living headers. */
@@ -481,6 +487,14 @@ object ControlCenterPrivacyHooker : StaticHooker() {
     private fun updatePresentation(binding: Binding) {
         val root = binding.root.get() ?: return
         if (!enabled || retiring || !ControlCenterHeaderHooker.supportsCompactLayout(root)) return
+        if (PrivacyIndicatorPolicy.shouldSuppressControlCenter(privacyMode)) {
+            stopTransition(binding)
+            scheduleExpiry(null)
+            root.visibility = View.GONE
+            binding.fake?.get()?.visibility = View.GONE
+            binding.renderedVisible = false
+            return
+        }
         if (binding.styledText != binding.text.text.toString()) binding.originalText = binding.text.text
         val fallback = binding.originalText.toString()
         val presentation = appPresentation(root, fallback)
@@ -494,7 +508,11 @@ object ControlCenterPrivacyHooker : StaticHooker() {
         root.visibility = if (visible) View.VISIBLE else View.GONE
         binding.fake?.get()?.let { fake ->
             val show = read(fake, "mVisibility") == true || permissions.isNotEmpty()
-            fake.visibility = if (show && read(fake, "mNeedShowing") != false) View.VISIBLE else View.GONE
+            fake.visibility = when {
+                !show || read(fake, "mNeedShowing") == false -> View.GONE
+                PrivacyIndicatorHooker.isStatusBarSuppressedNow() -> View.INVISIBLE
+                else -> View.VISIBLE
+            }
         }
         binding.icons.forEachIndexed { index, state ->
             state.view.visibility = if (ControlCenterPrivacyPolicy.Permission.entries[index] in permissions)

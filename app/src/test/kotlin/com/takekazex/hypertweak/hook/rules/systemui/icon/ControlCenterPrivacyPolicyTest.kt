@@ -1,8 +1,11 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
 import com.takekazex.hypertweak.settings.contract.ControlCenterPrivacyPolicy
+import com.takekazex.hypertweak.settings.contract.PrivacyIndicatorPolicy
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ControlCenterPrivacyPolicyTest {
@@ -25,6 +28,42 @@ class ControlCenterPrivacyPolicyTest {
         val expired = ControlCenterPrivacyPolicy.presentation(listOf(stopped), "Native", 16000)
         assertEquals(emptySet<ControlCenterPrivacyPolicy.Permission>(), expired.permissions)
         assertEquals(null, expired.nextExpiryMs)
+    }
+
+    @Test fun `privacy indicator policy enforces mode normalization and per-app status bar exclusion`() {
+        assertEquals(PrivacyIndicatorPolicy.MODE_DEFAULT, PrivacyIndicatorPolicy.normalizeMode(-1))
+        assertEquals(PrivacyIndicatorPolicy.MODE_DEFAULT, PrivacyIndicatorPolicy.normalizeMode(99))
+        assertEquals(PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY, PrivacyIndicatorPolicy.normalizeMode(1))
+        assertEquals(PrivacyIndicatorPolicy.MODE_STATUS_BAR_ONLY, PrivacyIndicatorPolicy.normalizeMode(2))
+
+        assertFalse(PrivacyIndicatorPolicy.isHookActive(PrivacyIndicatorPolicy.MODE_DEFAULT, emptySet()))
+        assertTrue(PrivacyIndicatorPolicy.isHookActive(PrivacyIndicatorPolicy.MODE_DEFAULT, setOf("com.example.a")))
+        assertTrue(PrivacyIndicatorPolicy.isHookActive(PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY, emptySet()))
+        assertTrue(PrivacyIndicatorPolicy.isHookActive(PrivacyIndicatorPolicy.MODE_STATUS_BAR_ONLY, emptySet()))
+
+        assertFalse(PrivacyIndicatorPolicy.shouldSuppressControlCenter(PrivacyIndicatorPolicy.MODE_DEFAULT))
+        assertFalse(PrivacyIndicatorPolicy.shouldSuppressControlCenter(PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY))
+        assertTrue(PrivacyIndicatorPolicy.shouldSuppressControlCenter(PrivacyIndicatorPolicy.MODE_STATUS_BAR_ONLY))
+
+        val excluded = setOf("com.example.mic")
+        assertTrue(PrivacyIndicatorPolicy.shouldSuppressStatusBar(
+            PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY, emptySet(), emptySet()
+        ))
+        assertFalse(PrivacyIndicatorPolicy.shouldSuppressStatusBar(
+            PrivacyIndicatorPolicy.MODE_DEFAULT, excluded, emptySet()
+        ))
+        assertTrue(PrivacyIndicatorPolicy.shouldSuppressStatusBar(
+            PrivacyIndicatorPolicy.MODE_DEFAULT, excluded, setOf("com.example.mic")
+        ))
+        assertFalse(PrivacyIndicatorPolicy.shouldSuppressStatusBar(
+            PrivacyIndicatorPolicy.MODE_DEFAULT, excluded, setOf("com.example.mic", "com.example.camera")
+        ))
+        assertTrue(PrivacyIndicatorPolicy.shouldSuppressStatusBar(
+            PrivacyIndicatorPolicy.MODE_STATUS_BAR_ONLY, excluded, setOf("com.example.mic")
+        ))
+        assertFalse(PrivacyIndicatorPolicy.shouldSuppressStatusBar(
+            PrivacyIndicatorPolicy.MODE_STATUS_BAR_ONLY, excluded, setOf("com.example.camera")
+        ))
     }
 
 }

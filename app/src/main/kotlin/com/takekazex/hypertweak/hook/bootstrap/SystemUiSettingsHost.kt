@@ -15,6 +15,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.icon.CellularIconHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.CellularTypeIconHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.ControlCenterHeaderHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.ControlCenterPrivacyHooker
+import com.takekazex.hypertweak.hook.rules.systemui.icon.PrivacyIndicatorHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.HideCarrierLabelHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconHostHooks
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconManagerHooker
@@ -69,7 +70,7 @@ internal class SystemUiSettingsHost(
         SlotMaskApplier, AirplaneIconHooker, IconSlotTintHooker, IgnoreSysIconSettingsHooker,
         LeftRenderer, DuoRenderer, StackedRenderer, HideCarrierLabelHooker, AirplaneLabelHooker,
         ControlCenterHeaderHooker, CcBatteryStyleHooker, CcRotationLockIconHooker, CarrierRenderer,
-        ControlCenterPrivacyHooker, RegionSamplingHooker, CellularTypeIconHooker, NotificationMaxNumberHooker
+        PrivacyIndicatorHooker, ControlCenterPrivacyHooker, RegionSamplingHooker, CellularTypeIconHooker, NotificationMaxNumberHooker
     )
 
     /**

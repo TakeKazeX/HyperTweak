@@ -29,7 +29,6 @@ data class SlotsIconConfig internal constructor(val values: Map<String, Any>, va
     val leftRotationLock: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK) as Boolean
     val extBlocked: String get() = values.getValue(IconSettingsKeys.KEY_ICON_EXT_BLOCKED) as String
     val ignoreSysHide: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE) as Boolean
-    val hidePrivacy: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY) as Boolean
     val position: Int get() = values.getValue(IconTunerContract.KEY_POSITION) as Int
     val positionValues: Set<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         checkedStringSet(values.getValue(IconTunerContract.KEY_POSITION_VALUES))
@@ -195,6 +194,10 @@ data class ControlCenterIconConfig internal constructor(val values: Map<String, 
     val privacyIconSize: Int get() = values.getValue(SystemUiSettingsKeys.KEY_CC_PRIVACY_ICON_SIZE) as Int
     val privacyTextSize: Int get() = values.getValue(SystemUiSettingsKeys.KEY_CC_PRIVACY_TEXT_SIZE) as Int
     val privacyOffset: Int get() = values.getValue(SystemUiSettingsKeys.KEY_CC_PRIVACY_OFFSET) as Int
+    val privacyIndicatorMode: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE) as Int
+    val privacyExcludedApps: Set<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        checkedStringSet(values.getValue(IconSettingsKeys.KEY_ICON_PRIVACY_EXCLUDED_APPS))
+    }
     val batteryPercentStyle: Int get() = values.getValue(SystemUiSettingsKeys.KEY_CC_BATTERY_PERCENT_STYLE) as Int
     val rotationLockIcon: Boolean get() = values.getValue(SystemUiSettingsKeys.KEY_CC_ROTATION_LOCK_ICON) as Boolean
 }
@@ -279,7 +282,7 @@ internal object IconConfigReload {
                 IconSlotPolicy.SLOT_WIFI, IconSlotPolicy.SLOT_DEMO_WIFI, "network_speed", "net_speed"
             )
             if (changed.any { it == IconSettingsKeys.KEY_ICON_EXT_BLOCKED ||
-                it == IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE || it == IconSettingsKeys.KEY_ICON_HIDE_PRIVACY ||
+                it == IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE ||
                 it == IconTunerContract.KEY_POSITION || it == IconTunerContract.KEY_POSITION_VALUES ||
                 it == IconTunerContract.KEY_POSITION_REORDER ||
                 it.startsWith(IconSettingsPreferencePolicy.SLOT_KEY_PREFIX) &&
@@ -382,7 +385,8 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK, false)
         put(IconSettingsKeys.KEY_ICON_EXT_BLOCKED, "")
         put(IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE, false)
-        put(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY, false)
+        put(IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE, PrivacyIndicatorPolicy.MODE_DEFAULT)
+        put(IconSettingsKeys.KEY_ICON_PRIVACY_EXCLUDED_APPS, emptySet<String>())
         put(IconTunerContract.KEY_POSITION, 0)
         put(IconTunerContract.KEY_POSITION_VALUES, emptySet<String>())
         put(IconTunerContract.KEY_POSITION_REORDER, false)
@@ -495,7 +499,11 @@ object IconConfigDecoder {
             if (key.startsWith(IconSettingsPreferencePolicy.SLOT_KEY_PREFIX) && value is Int) explicitSlotKeys += key
             if (value != null && (fallback is Set<*> && value is Set<*> || fallback !is Set<*> && fallback::class == value::class)) {
                 when {
+                    key == IconSettingsKeys.KEY_ICON_PRIVACY_EXCLUDED_APPS && value is Set<*> ->
+                        Collections.unmodifiableSet(PrivacyIndicatorPolicy.normalizeExcludedApps(value.filterIsInstance<String>()))
                     value is Set<*> -> Collections.unmodifiableSet(value.filterIsInstance<String>().toSet())
+                    key == IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE ->
+                        PrivacyIndicatorPolicy.normalizeMode(value as Int)
                     key == IconTunerContract.KEY_LEFT_MODE -> (value as Int).coerceIn(0, 2)
                     key == SystemUiSettingsKeys.KEY_CC_ICON_ROW_MODE -> (value as Int).takeIf { it in 0..2 }
                         ?: IconSlotPolicy.CC_ROW_MODE_CUSTOM
@@ -550,7 +558,6 @@ object IconConfigDecoder {
         IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK,
         IconSettingsKeys.KEY_ICON_EXT_BLOCKED,
         IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE,
-        IconSettingsKeys.KEY_ICON_HIDE_PRIVACY,
         IconTunerContract.KEY_POSITION,
         IconTunerContract.KEY_POSITION_VALUES,
         IconTunerContract.KEY_POSITION_REORDER,
@@ -653,6 +660,8 @@ object IconConfigDecoder {
         SystemUiSettingsKeys.KEY_CC_PRIVACY_ICON_SIZE,
         SystemUiSettingsKeys.KEY_CC_PRIVACY_TEXT_SIZE,
         SystemUiSettingsKeys.KEY_CC_PRIVACY_OFFSET,
+        IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE,
+        IconSettingsKeys.KEY_ICON_PRIVACY_EXCLUDED_APPS,
         SystemUiSettingsKeys.KEY_CC_BATTERY_PERCENT_STYLE,
         SystemUiSettingsKeys.KEY_CC_ROTATION_LOCK_ICON,
     )

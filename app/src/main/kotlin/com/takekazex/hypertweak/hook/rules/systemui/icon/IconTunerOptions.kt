@@ -57,7 +57,6 @@ object IconTunerOptions {
             policy = policy,
             stackedEnabled = stackedEnabled,
             ignoreSystemHide = config.slots.boolean(IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE),
-            hidePrivacy = config.slots.boolean(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY),
             leftMode = leftMode,
             leftKeyguardCarrier = config.slots.leftKeyguardCarrier
         )

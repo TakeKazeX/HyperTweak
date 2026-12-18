@@ -71,4 +71,59 @@ class ControlCenterPrivacyHostTest {
         assertTrue(constraints.fields.map { it.name }.containsAll(listOf("startToStart", "endToEnd",
             "topToTop", "bottomToBottom", "bottomToTop")))
     }
+
+    @Test fun `privacy visibility contracts match target SystemUI`() {
+        val classes = classes()
+        val promptParams = listOf(
+            "Lcom/android/systemui/plugins/miui/statusbar/MiuiPrivacyController\$MiuiPromptInfo;",
+            "Lcom/android/systemui/plugins/miui/statusbar/MiuiPrivacyController\$AndroidPromptInfo;"
+        )
+        val controller = classes.getValue("Lcom/android/systemui/statusbar/privacy/MiuiPrivacyControllerImpl;")
+        assertTrue(controller.fields.map { it.name }.containsAll(listOf(
+            "mMainHandler", "isDelayCheck", "mPrivacyFlaresDotController",
+            "mLastMiuiPromptInfo", "mLastPackageName", "mPromptInfo", "mHistoryTracker", "mPrivacyItems"
+        )))
+        assertTrue(controller.methods.any { it.name == "updatePrompt" && it.parameterTypes.isEmpty() })
+        assertTrue(controller.methods.any {
+            it.name == "updatePrompt" &&
+                it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/widget/LinearLayout;", "I")
+        })
+        assertTrue(controller.methods.any { it.name == "updateDotVisibility" && it.parameterTypes.isEmpty() })
+
+        val flares = classes.getValue("Lcom/android/systemui/statusbar/privacy/MiuiPrivacyFlaresDotController;")
+        assertTrue(flares.fields.any { it.name == "isShowing" && it.type == "Z" })
+        assertTrue(flares.methods.any { it.name == "show" && it.parameterTypes.size == 6 })
+        assertTrue(flares.methods.any { it.name == "hide" && it.parameterTypes.isEmpty() })
+
+        val home = classes.getValue("Lcom/android/systemui/statusbar/phone/MiuiHomePrivacyController;")
+        assertTrue(home.fields.any { it.name == "mDotView" })
+        assertTrue(home.methods.any {
+            it.name == "onPromptInfoChanged" && it.parameterTypes.map(CharSequence::toString) == promptParams
+        })
+        assertTrue(home.methods.any { it.name == "updateStatusBarDotViewVisibility" && it.parameterTypes.isEmpty() })
+
+        val keyguard = classes.getValue("Lcom/android/systemui/statusbar/phone/MiuiKeyguardStatusBarView;")
+        assertTrue(keyguard.methods.any {
+            it.name == "onPromptInfoChanged" && it.parameterTypes.map(CharSequence::toString) == promptParams
+        })
+
+        val header = classes.getValue("Lcom/android/systemui/controlcenter/shade/ControlCenterHeaderController;")
+        assertTrue(header.fields.any { it.name == "fakePrivacyContainer" })
+        assertTrue(header.methods.any {
+            it.name == "onPromptInfoChanged" && it.parameterTypes.map(CharSequence::toString) == promptParams
+        })
+        assertTrue(header.methods.any {
+            it.name == "updateCarrierAndPrivacyVisible" && it.parameterTypes.map(CharSequence::toString) == promptParams
+        })
+
+        val fake = classes.getValue("Lcom/android/systemui/controlcenter/shade/MiuiFakePrivacyContainerView;")
+        assertTrue(fake.methods.any {
+            it.name == "onPromptInfoChanged" && it.parameterTypes.map(CharSequence::toString) == promptParams
+        })
+
+        val qs = classes.getValue("Lcom/android/systemui/qs/MiuiQSHeaderView;")
+        assertTrue(qs.methods.any {
+            it.name == "onPromptInfoChanged" && it.parameterTypes.map(CharSequence::toString) == promptParams
+        })
+    }
 }

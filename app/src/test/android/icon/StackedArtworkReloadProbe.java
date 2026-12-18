@@ -107,8 +107,8 @@ public final class StackedArtworkReloadProbe {
         privateCall(renderer, "setRenderStacked", new Class<?>[]{boolean.class}, true);
         Object policy = module.loadClass(C + "IconSlotPolicyConfig").getConstructor().newInstance();
         Class<?> optionsType = module.loadClass(C + "IconTunerSnapshot");
-        Object options = optionsType.getConstructor(policy.getClass(), boolean.class, boolean.class, boolean.class, int.class, int.class)
-            .newInstance(policy, true, false, false, 0, 0);
+        Object options = optionsType.getConstructor(policy.getClass(), boolean.class, boolean.class, int.class, int.class)
+            .newInstance(policy, true, false, 0, 0);
         privateCall(renderer, "setOptions", new Class<?>[]{optionsType}, options);
         Class<?> styleType = module.loadClass(C + "SignalArtworkStyle");
         Class<?> stateType = module.loadClass(P + "MobileSignalState"), eventType = module.loadClass(P + "MobileSignalEvent");

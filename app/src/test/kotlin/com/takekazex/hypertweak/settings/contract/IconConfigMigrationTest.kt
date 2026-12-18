@@ -41,10 +41,44 @@ class IconConfigMigrationTest {
             "icon_tuner_left_zen" to true
         )
         assertEquals(true, config.slots.ignoreSysHide)
-        assertEquals(true, config.slots.hidePrivacy)
+        assertEquals(PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY, config.controlCenter.privacyIndicatorMode)
         assertEquals(true, config.network.hideNonDefaultSim)
         assertEquals(true, config.value(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_KEEP_ON_WIFI))
         assertEquals(true, config.slots.leftZen)
+    }
+
+    @Test
+    fun privacyIndicatorModeMigrationRespectsExplicitValueAndNormalizesInvalid() {
+        val currentKey = IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE
+        assertEquals(false, IconConfigMigration.legacyType(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY))
+        assertEquals(
+            PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY,
+            decode(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY to true).controlCenter.privacyIndicatorMode
+        )
+        assertEquals(
+            PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY,
+            decode(IconConfigMigration.LEGACY_HIDE_PRIVACY to true).controlCenter.privacyIndicatorMode
+        )
+        assertEquals(
+            PrivacyIndicatorPolicy.MODE_DEFAULT,
+            decode(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY to true, currentKey to PrivacyIndicatorPolicy.MODE_DEFAULT)
+                .controlCenter.privacyIndicatorMode
+        )
+        assertEquals(
+            PrivacyIndicatorPolicy.MODE_STATUS_BAR_ONLY,
+            decode(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY to true, currentKey to PrivacyIndicatorPolicy.MODE_STATUS_BAR_ONLY)
+                .controlCenter.privacyIndicatorMode
+        )
+        assertEquals(
+            PrivacyIndicatorPolicy.MODE_DEFAULT,
+            decode(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY to true, currentKey to 99)
+                .controlCenter.privacyIndicatorMode
+        )
+        assertEquals(
+            setOf("com.example.a", "com.example.b"),
+            decode(IconSettingsKeys.KEY_ICON_PRIVACY_EXCLUDED_APPS to setOf(" com.example.a ", "", "com.example.b"))
+                .controlCenter.privacyExcludedApps
+        )
     }
 
     @Test

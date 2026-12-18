@@ -33,6 +33,7 @@ internal object IconConfigMigration {
         add(IconSettingsKeys.KEY_ICON_STACKED_TYPE_HIDE_WIFI)
         add(IconSettingsKeys.KEY_ICON_HIDE_SIM_AUTO)
         add(LEGACY_IGNORE_SYS_HIDE)
+        add(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY)
         add(LEGACY_HIDE_PRIVACY)
         add(LEGACY_CC_HIDE_CARRIER_NAME)
         addAll(IconTunerContract.leftPreferenceSlots.values)
@@ -87,7 +88,11 @@ internal object IconConfigMigration {
             key == IconSettingsKeys.KEY_ICON_HIDE_NON_DEFAULT_SIM ->
                 true.takeIf { read(IconSettingsKeys.KEY_ICON_HIDE_SIM_AUTO) == true }
             key == IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE -> read(LEGACY_IGNORE_SYS_HIDE) as? Boolean
-            key == IconSettingsKeys.KEY_ICON_HIDE_PRIVACY -> read(LEGACY_HIDE_PRIVACY) as? Boolean
+            key == IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE ->
+                PrivacyIndicatorPolicy.MODE_CONTROL_CENTER_ONLY.takeIf {
+                    (read(IconSettingsKeys.KEY_ICON_HIDE_PRIVACY)
+                        ?: read(LEGACY_HIDE_PRIVACY)) == true
+                }
             key == IconSettingsKeys.KEY_ICON_EXT_BLOCKED ->
                 read(IconSettingsPreferencePolicy.LEGACY_EXTRA_BLOCKED)?.let { migrateSlotReferences(key, it) }
             key in IconTunerContract.leftPreferenceSlots ->
