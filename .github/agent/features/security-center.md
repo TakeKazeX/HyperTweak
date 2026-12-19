@@ -59,7 +59,7 @@ without small-window support) opens normally. Validation: `SecurityCenterDockSho
 
 ## PowerKeeper allowlist restore block
 
-`PowerKeeperWhitelistRestoreHooker` runs in every `com.miui.powerkeeper` process. Its switch is on the Features tab, key `powerkeeper_block_whitelist_restore`, group `PASSIVE_POLICIES`. Verified on PowerKeeper 4.2.00 / OS4.0.6.0.XPMCNXM (APK SHA-256 `164f2b62…5448c6`).
+`PowerKeeperWhitelistRestoreHooker` runs in every `com.miui.powerkeeper` process. Its switch is on the Features tab, key `powerkeeper_block_whitelist_restore`, group `PASSIVE_POLICIES`. Verified on OS4.0.8.0.XPMCNXM with PowerKeeper 4.2.00 (SHA-256 `6d9eeff68ef528775999ee8d15203c409e79f39d982fe04c4120a05b1bc7f473`) and Security Center (`e53a09e38772327e059f74cdaf02e8b3674f9f001e3eea29f10f77fda25448c6`).
 
 **Where PowerKeeper adds apps.** `DeviceIdlePolicyHelper.c(String[]) → CommonAdapter.addPowerSaveWhitelistApps → IDeviceIdleController.addPowerSaveWhitelistApps(List)` is its only allowlist add. Three sources feed it:
 - `DeviceIdleController.onHandleMessage(what=1)` re-adds `sAlwaysWhiteApps` on every rule pass. On CN builds that set is `array/doze_always_white_apps` (WeChat, QQ, QQ Lite) plus `pkg_deskclock`.
@@ -69,9 +69,10 @@ without small-window support) opens normally. Validation: `SecurityCenterDockSho
 PowerKeeper removes apps only through `IDeviceIdleController.removePowerSaveWhitelistApp(String)`. Rule flips also remove apps that the user allowlisted in Settings. Natively, PowerKeeper adds them back later.
 
 **What the hook does.** It sits on the framework `IDeviceIdleController$Stub$Proxy`, so it is independent of PowerKeeper obfuscation:
-- **Remove:** before each removal, it queries `getUserPowerWhitelist()`. If the package is on the list, it records the package in `AllowlistRestoreLedger`, whether or not the switch is on.
-- **Add, switch on:** it passes only recorded packages, each once, plus GMS while FCM Live is on, because FCM Live feeds GMS through `getDozeWhiteListApps`. It drops everything else. When the switch is off, adds pass unchanged but still consume their records.
-- **Settings:** writes from its own process and is unaffected.
+- **Remove:** while installed (`WHEN_ENABLED`), it queries `getUserPowerWhitelist()` before each removal and records listed packages in `AllowlistRestoreLedger`.
+- **Add:** allow one restore per recorded removal, GMS while FCM Live is on, and packages with a current `noRestrict` row. Query `content://com.miui.powerkeeper.configure/userTable` once per batch. Doze uses package names across profiles. When the query fails, pass the batch unchanged and consume its restore records.
+- **Security Center (#21):** `PowerDetailActivity` calls `IPowerKeeper.setPowerSaveAppConfigure` with `no_restrict`. PowerKeeper writes `bgControl=noRestrict` and schedules the Doze add. On re-entry, `PowerSaveConfigureManager.getPowerSaveAppConfigure` writes back `miuiAuto` if `isIgnoringBatteryOptimizations` is false. Read the raw table to avoid triggering that reconciliation inside the filter.
+- **Retesting with XMillet 1.6.0:** use the running PowerKeeper service's `IPowerKeeper` transactions 2 (set) and 3 (get). [P31 and P8](https://github.com/univers629/XMillet/blob/v1.6.0/app/src/main/java/io/github/univers629/millet/powerkeeper/PowerKeeperHooks.kt#L534-L609) rely on a [15-second intent record](https://github.com/univers629/XMillet/blob/v1.6.0/app/src/main/java/io/github/univers629/millet/powerkeeper/PowerKeeperState.kt#L487-L580). A direct table write or a setter in a separate process skips P31. P8 can then block the removal at CommonAdapter before HyperTweak sees it. Check the Binder proxy and actual user allowlist alongside the PowerKeeper helper log.
 - **Hot reload:** the ledger crosses as a `HashSet<String>`.
 - **Limitations:**
   - A PowerKeeper process restart, or an upgrade from a build that saved no state, forgets pending restores.

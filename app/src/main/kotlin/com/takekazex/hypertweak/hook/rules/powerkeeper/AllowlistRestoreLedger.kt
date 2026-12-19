@@ -10,9 +10,12 @@ internal class AllowlistRestoreLedger {
 
     @Synchronized fun recordRemoval(pkg: String) { restorable += pkg }
 
-    /** The packages to pass through; equals [requested] when [blocking] is off. */
-    @Synchronized fun filterAdds(requested: List<String>, blocking: Boolean, alwaysAllowed: (String) -> Boolean): List<String> =
-        requested.filter { pkg -> restorable.remove(pkg) || !blocking || alwaysAllowed(pkg) }
+    /** A null policy means blocking is off or the provider was unavailable. */
+    @Synchronized fun filterAdds(requested: List<String>, unrestricted: Set<String>?, fcmLive: Boolean): List<String> =
+        requested.filter { pkg ->
+            restorable.remove(pkg) || unrestricted == null || pkg in unrestricted ||
+                (fcmLive && pkg == "com.google.android.gms")
+        }
 
     @Synchronized fun snapshot(): HashSet<String> = HashSet(restorable)
 

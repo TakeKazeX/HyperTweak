@@ -1,5 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.powerkeeper
 
+import android.net.Uri
+import com.takekazex.hypertweak.hook.base.HostContext
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -15,13 +17,9 @@ import java.lang.reflect.Method
  * PowerKeeper 4.2.00 re-adds its built-in `doze_always_white_apps` (WeChat, QQ) and the desk clock
  * on every rule pass, and adds apps whose cloud or user rule allows them. Every add and remove it
  * makes goes through the framework `IDeviceIdleController` Binder proxy, so both are observed there,
- * inside the PowerKeeper process, independent of PowerKeeper obfuscation. Settings writes from its
- * own process and is unaffected.
+ * inside the PowerKeeper process. Security Center also delegates user choices to PowerKeeper.
  *
- * PowerKeeper may only restore what it removed itself: a removal of a package that is on the user
- * allowlist at that moment is recorded, and one later add of that package is let through. Every
- * other add is dropped, except GMS while FCM Live asks PowerKeeper to allowlist it. Removals are
- * recorded while the switch is off as well, so enabling it mid-cycle keeps pending restores.
+ * Allow current noRestrict choices, GMS for FCM Live and one restore per observed removal.
  */
 object PowerKeeperWhitelistRestoreHooker : StaticHooker() {
     // The FCM exception only matters while blocking. A removal PowerKeeper made before the switch was turned on is not in the ledger, exactly as after a hot reload from a build without state.
@@ -38,7 +36,7 @@ object PowerKeeperWhitelistRestoreHooker : StaticHooker() {
     override val hookerName = "PowerKeeperWhitelistRestore"
 
     private const val PROXY_CLASS = "android.os.IDeviceIdleController\$Stub\$Proxy"
-    private const val GMS_PACKAGE_NAME = "com.google.android.gms"
+    private val userTable = Uri.parse("content://com.miui.powerkeeper.configure/userTable")
 
     @Volatile private var retired = false
     init { generationCleanup { retired = true } }
@@ -133,15 +131,24 @@ object PowerKeeperWhitelistRestoreHooker : StaticHooker() {
         DebugLog.d(hookerName) { "PowerKeeper removed allowlisted $pkg; one restore allowed" }
     }
 
-    /**
-     * Returns the packages PowerKeeper may add, or null when nothing is filtered. Every requested
-     * package consumes its restore record, whether or not the switch is on.
-     */
+    // PowerSaveConfigureManager reverts noRestrict to miuiAuto on read if the Doze add was
+    // blocked. Read the raw policy once per batch, before taking the ledger lock.
+    private fun unrestrictedPackages(): Set<String>? {
+        val resolver = HostContext.appContextOrNull?.contentResolver ?: return null
+        return try {
+            resolver.query(userTable, arrayOf("pkgName"), "bgControl = ?", arrayOf("noRestrict"), null)?.use { cursor ->
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+        } catch (e: Exception) {
+            DebugLog.w(hookerName, "Cannot read user policies, leaving allowlist adds unchanged", e)
+            null
+        }
+    }
+
     private fun filterAdds(requested: List<String>): List<String>? {
-        val blocking = settingBlockRestore
-        val fcmLive = settingFcmLiveEnabled
-        val allowed = ledger.filterAdds(requested, blocking) { pkg -> fcmLive && pkg == GMS_PACKAGE_NAME }
-        if (!blocking) return null
+        val unrestricted = if (settingBlockRestore) unrestrictedPackages() else null
+        val allowed = ledger.filterAdds(requested, unrestricted, settingFcmLiveEnabled)
+        if (unrestricted == null) return null
         if (allowed.size != requested.size) {
             DebugLog.d(hookerName) { "blocked PowerKeeper allowlist add ${requested - allowed.toSet()} allowed=$allowed" }
         }
