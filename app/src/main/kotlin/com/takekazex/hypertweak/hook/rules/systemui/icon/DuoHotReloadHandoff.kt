@@ -26,6 +26,7 @@ internal object DuoHotReloadHandoff {
     const val ICONS = "icons"
     const val HOST_HIDE_BATTERY = "hostHideBattery"
     const val HOST_IGNORED_AIRPLANE = "hostIgnoredAirplane"
+    const val HOST_CLIP_CHILDREN = "hostClipChildren"
     /** [com.takekazex.hypertweak.presentation.icon.PlanSurface] name of the frozen row. */
     const val SURFACE = "surface"
     /** The container's host-owned ignored slots, without any module mask. */
@@ -68,6 +69,7 @@ internal object DuoHotReloadHandoff {
             val layout = field(parent.javaClass, BATTERY_FIELD)
             if (layout?.get(parent) === view) layout.set(parent, battery)
             field(parent.javaClass, HIDE_FIELD)?.setBoolean(parent, record[HOST_HIDE_BATTERY] as? Boolean ?: false)
+            (record[HOST_CLIP_CHILDREN] as? Boolean)?.let { parent.clipChildren = it }
             view.visibility = View.GONE
             parent.removeView(view)
             method(battery.javaClass, VISIBILITY_METHOD)?.invoke(battery)

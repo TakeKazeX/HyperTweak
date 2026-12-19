@@ -13,6 +13,7 @@ internal class DuoHandoffRow(val record: MutableMap<String, Any?>, val deadline:
     val oldView get() = record[DuoHotReloadHandoff.VIEW] as View
     val hostHideBattery get() = record[DuoHotReloadHandoff.HOST_HIDE_BATTERY] as? Boolean ?: false
     val hostIgnoredAirplane get() = record[DuoHotReloadHandoff.HOST_IGNORED_AIRPLANE] as? Boolean
+    val hostClipChildren get() = record[DuoHotReloadHandoff.HOST_CLIP_CHILDREN] as? Boolean
 }
 
 /**
@@ -48,6 +49,7 @@ internal fun DuoRenderer.freezeForHandoff(): List<MutableMap<String, Any?>> {
             put(DuoHotReloadHandoff.ICONS, binding.icons)
             put(DuoHotReloadHandoff.HOST_HIDE_BATTERY, binding.hostHideBattery)
             put(DuoHotReloadHandoff.HOST_IGNORED_AIRPLANE, binding.hostIgnoredAirplane)
+            binding.hostClipChildren?.let { put(DuoHotReloadHandoff.HOST_CLIP_CHILDREN, it) }
             put(DuoHotReloadHandoff.SURFACE, surface.name)
         }
         destination.add(record)

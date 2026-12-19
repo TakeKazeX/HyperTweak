@@ -15,6 +15,7 @@ import com.takekazex.hypertweak.presentation.icon.duo.DuoLayout
 import com.takekazex.hypertweak.presentation.icon.duo.DuoSizes
 import com.takekazex.hypertweak.settings.contract.CarrierRowVisibility
 import com.takekazex.hypertweak.settings.contract.CellularTypeNames
+import com.takekazex.hypertweak.settings.contract.DuoSpacing
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.MobileTypeTypography
 import com.takekazex.hypertweak.settings.contract.SignalStyle
@@ -573,6 +574,7 @@ internal fun DuoSignalSection(
     typography: MobileTypeTypography,
     componentSliders: List<SliderEditState>,
     sizeSlider: SliderEditState,
+    marginStartSlider: SliderEditState,
     mirrorAirplane: Boolean,
     expanded: Int,
     expandedSignalStyle: Int,
@@ -627,6 +629,16 @@ internal fun DuoSignalSection(
         TunerSwitch(clickExpand, stringResource(R.string.icon_duo_click_expand),
             stringResource(R.string.icon_duo_click_expand_summary)) { onChange(IconSettingsKeys.KEY_ICON_DUO_CLICK_EXPAND, it) }
         DuoSizeRow(sizeSlider) { onChange(IconSettingsKeys.KEY_ICON_DUO_SIZE, it) }
+        SliderRow(
+            title = stringResource(R.string.icon_duo_margin_start),
+            value = DuoSpacing.marginStart(marginStartSlider.value),
+            rangeStart = DuoSpacing.MARGIN_START_RANGE_DP.start,
+            rangeEnd = DuoSpacing.MARGIN_START_RANGE_DP.endInclusive,
+            normalize = ::dpStep,
+            valueLabel = { dp -> "%.1f dp".format(Locale.ROOT, dpStep(dp)) },
+            editState = marginStartSlider,
+            keyPoints = listOf(DuoSpacing.DEFAULT_MARGIN_START_DP)
+        ) { onChange(IconSettingsKeys.KEY_ICON_DUO_MARGIN_START, it) }
         var advanced by rememberSaveable { mutableStateOf(false) }
         TunerSwitch(advanced, stringResource(R.string.icon_duo_advanced)) { advanced = it }
         MiuixExpandableContent(visible = advanced) {

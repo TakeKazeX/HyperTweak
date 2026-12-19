@@ -80,6 +80,8 @@ internal data class StatusBarPreviewModel(
     val coreSlots: List<String>,
     /** Duo glyph height in dp, already clamped to the same range the hook uses. */
     val duoSizeDp: Float,
+    /** Space before the Duo icon in dp; negative pulls neighbouring icons closer. */
+    val duoMarginStartDp: Float = com.takekazex.hypertweak.settings.contract.DuoSpacing.DEFAULT_MARGIN_START_DP,
     val duoContent: DuoContent? = null,
     val small5GaEnabled: Boolean = false,
     val typography: com.takekazex.hypertweak.settings.contract.MobileTypeTypography = com.takekazex.hypertweak.settings.contract.MobileTypeTypography()
@@ -99,6 +101,7 @@ internal data class StatusBarPreviewInput(
     val stackedEnabled: Boolean,
     val duoEnabled: Boolean,
     val duoSizeDp: Float,
+    val duoMarginStartDp: Float = com.takekazex.hypertweak.settings.contract.DuoSpacing.DEFAULT_MARGIN_START_DP,
     val hideMobileOnWifi: Boolean,
     val hideWifiConnected: Boolean,
     val useSeparateCellularType: Boolean,
@@ -212,6 +215,7 @@ internal fun buildStatusBarPreview(input: StatusBarPreviewInput): StatusBarPrevi
         indicatorSlots = indicators,
         coreSlots = core,
         duoSizeDp = DuoLayout.safeSizeDp(input.duoSizeDp),
+        duoMarginStartDp = com.takekazex.hypertweak.settings.contract.DuoSpacing.marginStart(input.duoMarginStartDp),
         duoContent = if (input.duoEnabled) {
             DuoPolicy.applyVisibility(previewDuoContent, hidden, hideWifi = hideWifi)
                 .copy(typography = input.typography)

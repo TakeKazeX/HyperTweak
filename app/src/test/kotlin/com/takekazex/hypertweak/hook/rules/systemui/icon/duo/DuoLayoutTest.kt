@@ -19,4 +19,19 @@ class DuoLayoutTest {
         assertEquals(4, box.width - box.height)
     }
 
+    @Test fun negativeGapShrinksBoxWidthAndClampsToPositive() {
+        val tighter = DuoLayout.box(400, 30, 0, 0, 8, 0, 26, -6, false)
+        assertEquals(20, tighter.width)
+        assertEquals(392, tighter.left + tighter.width)
+        val clamped = DuoLayout.box(400, 30, 0, 0, 8, 0, 26, -100, false)
+        assertEquals(1, clamped.width)
+    }
+
+    @Test fun marginStartPxClampsOutOfRangeAndNonFinite() {
+        assertEquals(12, DuoLayout.marginStartPx(3f, Float.NaN))
+        assertEquals(-12, DuoLayout.marginStartPx(3f, -20f))
+        assertEquals(36, DuoLayout.marginStartPx(3f, 20f))
+        assertEquals(0, DuoLayout.marginStartPx(3f, 0f))
+    }
+
 }

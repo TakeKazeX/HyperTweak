@@ -65,6 +65,9 @@ internal class DuoIconView(context: Context) : View(context) {
     private var reportedDrawFailure = false
     /** User glyph height in dp; both measurement and explicit layout derive their box from it. */
     var iconSizeDp = DuoLayout.DEFAULT_ICON_SIZE_DP.toFloat()
+    /** Space before the icon in dp (negative pulls neighbouring icons closer); SystemUI sets the default. */
+    var marginStartDp = 0f
+    fun startGapPx(): Int = DuoLayout.marginStartPx(resources.displayMetrics.density, marginStartDp)
     /** The collapsed animation copy must retain HOME's actual glyph size. */
     var sourceIconSidePx: Int? = null
         set(value) {
@@ -111,18 +114,20 @@ internal class DuoIconView(context: Context) : View(context) {
     internal data class SettingsState(
         val topPercent: Boolean, val cellularDots: Boolean, val dualDots: Boolean,
         val mirrorAirplane: Boolean, val batteryOnly: Boolean, val percent: String,
-        val percentBelow: Boolean, val sizes: DuoSizes, val iconSizeDp: Float
+        val percentBelow: Boolean, val sizes: DuoSizes, val iconSizeDp: Float,
+        val marginStartDp: Float
     ) {
         fun sameArtwork(other: SettingsState) =
-            copy(sizes = other.sizes, iconSizeDp = other.iconSizeDp) == other
+            copy(sizes = other.sizes, iconSizeDp = other.iconSizeDp,
+                marginStartDp = other.marginStartDp) == other
     }
 
     /** What is drawn now, including an in-flight resize; the starting point of the next change. */
-    fun settingsState() = settingsState(icon.sizes, iconSizeDp)
+    fun settingsState() = settingsState(icon.sizes, iconSizeDp, marginStartDp)
 
-    private fun settingsState(sizes: DuoSizes, dp: Float) = SettingsState(icon.showTopPercent,
+    private fun settingsState(sizes: DuoSizes, dp: Float, marginDp: Float) = SettingsState(icon.showTopPercent,
         icon.dualCenterDots, icon.dualSignalDots, icon.mirrorAirplane, icon.batteryOnly,
-        percentText + percentMark, percentBelow, sizes, dp)
+        percentText + percentMark, percentBelow, sizes, dp, marginDp)
 
     private var settingsSnapshot: Picture? = null
     private var snapshotWidth = 0
@@ -133,6 +138,8 @@ internal class DuoIconView(context: Context) : View(context) {
     private var sizesTarget = DuoSizes()
     private var iconSizeFrom = 0f
     private var iconSizeTarget = iconSizeDp
+    private var marginStartFrom = 0f
+    private var marginStartTarget = marginStartDp
     private val addPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
 
     /** Records the frame the user currently sees, before a settings change mutates it. */
@@ -154,10 +161,11 @@ internal class DuoIconView(context: Context) : View(context) {
      * [frame] additively, so the unchanged ring keeps its full opacity throughout.
      */
     fun animateSettingsChange(before: SettingsState, frame: Picture?) {
-        val after = settingsState(sizesTarget, iconSizeTarget)
+        val after = settingsState(sizesTarget, iconSizeTarget, marginStartTarget)
         if (after == before || frame == null) return
         val crossfade = !before.sameArtwork(after)
-        val resize = before.sizes != after.sizes || before.iconSizeDp != after.iconSizeDp
+        val resize = before.sizes != after.sizes || before.iconSizeDp != after.iconSizeDp ||
+            before.marginStartDp != after.marginStartDp
         settingsAnimator?.cancel()
         if (crossfade) {
             settingsSnapshot = frame
@@ -168,6 +176,7 @@ internal class DuoIconView(context: Context) : View(context) {
         if (resize) {
             sizesFrom = before.sizes
             iconSizeFrom = before.iconSizeDp
+            marginStartFrom = before.marginStartDp
             applyAnimatedSizes(0f)
         }
         settingsAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -201,14 +210,30 @@ internal class DuoIconView(context: Context) : View(context) {
         }
     }
 
+    /** The settled start margin; an in-flight resize keeps measuring its interpolated value. */
+    fun setMarginStart(dp: Float) {
+        marginStartTarget = dp
+        if (sizesFrom == null && marginStartDp != dp) {
+            marginStartDp = dp
+            requestLayout()
+        }
+    }
+
     private fun applyAnimatedSizes(fraction: Float) {
         val from = sizesFrom ?: return
         icon.sizes = DuoSizes.lerp(from, sizesTarget, fraction)
         val dp = iconSizeFrom + (iconSizeTarget - iconSizeFrom) * fraction
+        val marginDp = marginStartFrom + (marginStartTarget - marginStartFrom) * fraction
+        var layoutChanged = false
         if (dp != iconSizeDp) {
             iconSizeDp = dp
-            requestLayout()
+            layoutChanged = true
         }
+        if (marginDp != marginStartDp) {
+            marginStartDp = marginDp
+            layoutChanged = true
+        }
+        if (layoutChanged) requestLayout()
     }
 
     private fun finishSettingsTransition() {
@@ -217,10 +242,16 @@ internal class DuoIconView(context: Context) : View(context) {
         if (sizesFrom != null) {
             sizesFrom = null
             icon.sizes = sizesTarget
+            var layoutChanged = false
             if (iconSizeDp != iconSizeTarget) {
                 iconSizeDp = iconSizeTarget
-                requestLayout()
+                layoutChanged = true
             }
+            if (marginStartDp != marginStartTarget) {
+                marginStartDp = marginStartTarget
+                layoutChanged = true
+            }
+            if (layoutChanged) requestLayout()
         }
         invalidate()
     }
@@ -407,8 +438,8 @@ internal class DuoIconView(context: Context) : View(context) {
         // back into resolveSize() makes an AT_MOST spec consume the parent's whole allowance.
         // position() aligns the box with the current parent's end edge once active.
         setMeasuredDimension(
-            resolveSize(maxOf(desired + paddingStart + paddingEnd + leadingPercentSlotWidthPx(),
-                suggestedMinimumWidth), widthMeasureSpec),
+            resolveSize(maxOf(desired + startGapPx() + leadingPercentSlotWidthPx(),
+                suggestedMinimumWidth, 1), widthMeasureSpec),
             resolveSize(maxOf(desired, suggestedMinimumHeight), heightMeasureSpec)
         )
     }
@@ -509,7 +540,7 @@ internal class DuoIconView(context: Context) : View(context) {
             if (percentBelow && percentText.isNotEmpty() && !powerInMotion) {
                 drawPercentBelow(canvas, iconLeft, iconSide, iconTop)
             } else if (!percentBelow && percentText.isNotEmpty()) {
-                val startX = if (rtl) iconLeft + iconSide + percentGapPx else paddingLeft.toFloat()
+                val startX = if (rtl) iconLeft + iconSide + percentGapPx else startGapPx().toFloat()
                 drawSpacedText(canvas, percentText, startX, centeredBaseline(percentPaint),
                     percentPaint, percentLetterSpacing)
                 val markX = startX + spacedTextWidth(percentText, percentPaint, percentLetterSpacing)

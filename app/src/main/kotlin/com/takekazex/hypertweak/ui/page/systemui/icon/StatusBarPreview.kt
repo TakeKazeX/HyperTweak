@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -102,7 +103,7 @@ internal fun StatusBarPreview(model: StatusBarPreviewModel, duoSizes: DuoSizes =
                     fontSize = CLOCK_SP.sp,
                     modifier = Modifier.padding(end = 6.dp)
                 )
-                model.leftSlots.forEach { slot -> PreviewGlyph(slot, model.duoSizeDp, duoSizes, mirrorAirplane) }
+                model.leftSlots.forEach { slot -> PreviewGlyph(slot, model.duoSizeDp, model.duoMarginStartDp, duoSizes, mirrorAirplane) }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -110,7 +111,7 @@ internal fun StatusBarPreview(model: StatusBarPreviewModel, duoSizes: DuoSizes =
                 Modifier.align(Alignment.CenterEnd).horizontalScroll(indicatorScroll),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                model.indicatorSlots.forEach { slot -> PreviewGlyph(slot, model.duoSizeDp, duoSizes, mirrorAirplane) }
+                model.indicatorSlots.forEach { slot -> PreviewGlyph(slot, model.duoSizeDp, model.duoMarginStartDp, duoSizes, mirrorAirplane) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,7 +119,7 @@ internal fun StatusBarPreview(model: StatusBarPreviewModel, duoSizes: DuoSizes =
                 if (slot == PREVIEW_NATIVE_TYPE_SLOT) {
                     PreviewNetworkType(model)
                 } else {
-                    PreviewGlyph(slot, model.duoSizeDp, duoSizes, mirrorAirplane, model.duoContent)
+                    PreviewGlyph(slot, model.duoSizeDp, model.duoMarginStartDp, duoSizes, mirrorAirplane, model.duoContent)
                 }
             }
         }
@@ -152,12 +153,13 @@ private fun PreviewNetworkType(model: StatusBarPreviewModel) {
 private fun PreviewGlyph(
     slot: String,
     duoSizeDp: Float,
+    duoMarginStartDp: Float,
     duoSizes: DuoSizes,
     mirrorAirplane: Boolean,
     duoContent: DuoContent? = null
 ) {
     if (slot == PREVIEW_DUO_SLOT) {
-        if (duoContent != null) DuoPreviewGlyph(duoSizeDp, duoSizes, duoContent)
+        if (duoContent != null) DuoPreviewGlyph(duoSizeDp, duoMarginStartDp, duoSizes, duoContent)
         return
     }
     StatusBarSlotGlyph(
@@ -173,14 +175,25 @@ private fun PreviewGlyph(
 
 /** Uses the production drawable, so the preview cannot drift from the real Duo artwork. */
 @Composable
-private fun DuoPreviewGlyph(duoSizeDp: Float, sizes: DuoSizes, content: DuoContent) {
+private fun DuoPreviewGlyph(duoSizeDp: Float, marginStartDp: Float, sizes: DuoSizes, content: DuoContent) {
     val context = LocalContext.current
     val drawable = remember(context) { DuoDrawable(context) }
     drawable.content = content
     drawable.sizes = sizes
     drawable.foreground = MiuixTheme.colorScheme.onSurface.toArgb()
-    // The hook lays the glyph out at exactly the configured dp, so the mock must too.
-    Canvas(Modifier.size(duoSizeDp.dp)) {
+    // Match DuoIconView: positive margin reserves space before the glyph; negative pulls it closer.
+    Canvas(
+        Modifier
+            .size(duoSizeDp.dp)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val gap = marginStartDp.dp.roundToPx()
+                val width = (placeable.width + gap).coerceAtLeast(1)
+                layout(width, placeable.height) {
+                    placeable.placeRelative(width - placeable.width, 0)
+                }
+            }
+    ) {
         drawable.setBounds(0, 0, size.width.toInt(), size.height.toInt())
         drawIntoCanvas { drawable.draw(it.nativeCanvas) }
     }

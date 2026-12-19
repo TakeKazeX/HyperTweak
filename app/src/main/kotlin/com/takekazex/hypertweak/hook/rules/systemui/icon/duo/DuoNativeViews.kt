@@ -157,6 +157,7 @@ internal fun DuoRenderer.restore(binding: DuoBinding) {
         binding.view.sourceIconSidePx = null
         binding.view.finishTransition()
         setPrivacyInset(binding, 0)
+        restoreParentClip(binding)
         binding.view.translationX = 0f
         binding.view.setBatteryOnly(false, null)
         binding.view.setPercent(false, false, null, null, null)

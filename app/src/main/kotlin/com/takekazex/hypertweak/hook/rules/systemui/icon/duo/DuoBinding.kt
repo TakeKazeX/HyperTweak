@@ -35,6 +35,8 @@ internal class DuoBinding(val battery: View, val parent: ViewGroup, val icons: V
     var observer: ViewTreeObserver? = null
     var preDraw: ViewTreeObserver.OnPreDrawListener? = null
     var hostHideBattery = false
+    /** Original parent clipChildren saved only while a negative start margin overflows the box. */
+    var hostClipChildren: Boolean? = null
     val privacyId = ResourceLookup.identifier(battery.resources, "mini_state_container", "id", battery.context.packageName)
     var privacyView: View? = null
     val privacyRect = RectF()

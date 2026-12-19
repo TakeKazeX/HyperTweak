@@ -75,9 +75,10 @@ internal fun DuoRenderer.attach(battery: View) {
         // own values come from the retiring generation's record.
         binding.hostHideBattery = handoff?.hostHideBattery ?: (read(parent, "mIsHideBattery") as? Boolean ?: false)
         binding.hostIgnoredAirplane = handoff?.hostIgnoredAirplane
+        binding.hostClipChildren = handoff?.hostClipChildren
         binding.rowPhase = aodController.phaseFor(binding.keyguardRoot)
         binding.view.setIconSize(iconSizeDp)
-        binding.view.setPaddingRelative((4f * battery.resources.displayMetrics.density).roundToInt(), 0, 0, 0)
+        binding.view.setMarginStart(marginStartDp)
         captureAirplaneMaskBaseline(binding)
         bindings[battery] = binding
         binding.view.drawFailed = { _ ->
@@ -153,15 +154,33 @@ internal fun DuoRenderer.surface(view: View): DuoSurface {
         return DuoSurface.UNSUPPORTED
     }
 
+internal fun DuoRenderer.updateParentClip(binding: DuoBinding) {
+    if (binding.view.startGapPx() < 0) {
+        if (binding.hostClipChildren == null) {
+            binding.hostClipChildren = binding.parent.clipChildren
+        }
+        if (binding.parent.clipChildren) binding.parent.clipChildren = false
+    } else {
+        restoreParentClip(binding)
+    }
+}
+
+internal fun DuoRenderer.restoreParentClip(binding: DuoBinding) {
+    val saved = binding.hostClipChildren ?: return
+    binding.hostClipChildren = null
+    if (binding.parent.clipChildren != saved) binding.parent.clipChildren = saved
+}
+
     /** Use current parent geometry, never the GONE battery's stale portrait coordinates. */
 internal fun DuoRenderer.position(binding: DuoBinding) {
         val parent = binding.parent
         val view = binding.view
         if (parent.width <= 0 || parent.height <= 0) return
+        updateParentClip(binding)
         val box = DuoLayout.box(parent.width, parent.height, parent.paddingLeft, parent.paddingTop,
             parent.paddingRight, parent.paddingBottom,
             view.desiredIconSidePx(),
-            view.paddingStart + view.paddingEnd + view.leadingPercentSlotWidthPx(),
+            view.startGapPx() + view.leadingPercentSlotWidthPx(),
             parent.layoutDirection == View.LAYOUT_DIRECTION_RTL,
             preserveSourceHeight = view.sourceIconSidePx != null)
         view.measure(View.MeasureSpec.makeMeasureSpec(box.width, View.MeasureSpec.EXACTLY),
@@ -410,6 +429,7 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
                 // Establish a measured, visible replacement before claiming the signal mask.
                 batteryLayoutField?.set(binding.parent, binding.view)
                 binding.active = true
+                updateParentClip(binding)
                 field(binding.parent.javaClass, "mIsHideBattery")?.setBoolean(binding.parent, false)
                 binding.view.visibility = View.VISIBLE
                 battery.visibility = View.GONE

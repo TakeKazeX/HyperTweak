@@ -141,6 +141,7 @@ data class DuoIconConfig internal constructor(val values: Map<String, Any>) {
     val duoExpanded: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_DUO_EXPANDED) as Int
     val expandedSignalStyle: Int get() = int(IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE)
     val duoSize: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_DUO_SIZE) as Int
+    val duoMarginStart: Float get() = float(IconSettingsKeys.KEY_ICON_DUO_MARGIN_START)
     val duoRingScale: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_DUO_RING_SCALE) as Int
     val duoWifiScale: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_DUO_WIFI_SCALE) as Int
     val duoCellularScale: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_SCALE) as Int
@@ -440,6 +441,7 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_DUO_EXPANDED, 1)
         put(IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE, 0)
         put(IconSettingsKeys.KEY_ICON_DUO_SIZE, 26)
+        put(IconSettingsKeys.KEY_ICON_DUO_MARGIN_START, DuoSpacing.DEFAULT_MARGIN_START_DP)
         put(IconSettingsKeys.KEY_ICON_DUO_RING_SCALE, 100)
         put(IconSettingsKeys.KEY_ICON_DUO_WIFI_SCALE, 100)
         put(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_SCALE, 100)
@@ -519,6 +521,7 @@ object IconConfigDecoder {
                         key == IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END -> StackedSpacing.margin(value as Float)
                     key == IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START ||
                         key == IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END -> StackedSpacing.typeMargin(value as Float)
+                    key == IconSettingsKeys.KEY_ICON_DUO_MARGIN_START -> DuoSpacing.marginStart(value as Float)
                     key == IconSettingsKeys.KEY_ICON_CC_CARRIER_HIDING -> CarrierRowVisibility.normalize(value as Int)
                     key == IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE ||
                         key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE -> (value as Int).takeIf { it in 0..1 } ?: 0
@@ -623,6 +626,7 @@ object IconConfigDecoder {
         IconSettingsKeys.KEY_ICON_DUO_EXPANDED,
         IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE,
         IconSettingsKeys.KEY_ICON_DUO_SIZE,
+        IconSettingsKeys.KEY_ICON_DUO_MARGIN_START,
         IconSettingsKeys.KEY_ICON_DUO_RING_SCALE,
         IconSettingsKeys.KEY_ICON_DUO_WIFI_SCALE,
         IconSettingsKeys.KEY_ICON_DUO_CELLULAR_SCALE,

@@ -37,6 +37,10 @@ internal object DuoLayout {
             ?.coerceIn(MIN_ICON_SIZE_DP.toFloat(), MAX_ICON_SIZE_DP.toFloat())
             ?: DEFAULT_ICON_SIZE_DP.toFloat()
 
+    /** Start spacing in pixels; negative pulls the neighbouring icons closer. */
+    fun marginStartPx(density: Float, marginDp: Float): Int =
+        (com.takekazex.hypertweak.settings.contract.DuoSpacing.marginStart(marginDp) * density).roundToInt()
+
     /** Snaps a dragged value to the default to keep its default detent consistent with the setting. */
     fun snapSizeDp(value: Float): Int {
         val clamped = value.coerceIn(MIN_ICON_SIZE_DP.toFloat(), MAX_ICON_SIZE_DP.toFloat())
@@ -59,7 +63,7 @@ internal object DuoLayout {
         // The control-center copy follows the HOME glyph, not its independent host row height.
         val height = if (preserveSourceHeight) desired else
             minOf(desired, (parentHeight - topPadding - bottomPadding).coerceAtLeast(0))
-        val width = minOf(height + gap, (parentWidth - leftPadding - rightPadding).coerceAtLeast(0))
+        val width = minOf((height + gap).coerceAtLeast(1), (parentWidth - leftPadding - rightPadding).coerceAtLeast(0))
         return Box(if (rtl) leftPadding else parentWidth - rightPadding - width,
             topPadding + (parentHeight - topPadding - bottomPadding - height) / 2, width, height)
     }

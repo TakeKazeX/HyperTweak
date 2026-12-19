@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.icon.duo.DuoLayout
+import com.takekazex.hypertweak.settings.contract.DuoSpacing
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
 import com.takekazex.hypertweak.settings.contract.StackedSpacing
@@ -239,6 +240,9 @@ fun IconTunerPage(
     val duoSizeSlider = rememberSliderEdit(
         pref(IconSettingsKeys.KEY_ICON_DUO_SIZE, DuoLayout.DEFAULT_ICON_SIZE_DP).toFloat()
     )
+    val duoMarginStartSlider = rememberSliderEdit(
+        pref(IconSettingsKeys.KEY_ICON_DUO_MARGIN_START, DuoSpacing.DEFAULT_MARGIN_START_DP)
+    )
     val previewModel = buildStatusBarPreview(
         StatusBarPreviewInput(
             position = pref(IconTunerContract.KEY_POSITION, IconSlotPolicyConfig.POSITION_SYSTEM),
@@ -258,6 +262,7 @@ fun IconTunerPage(
             stackedEnabled = config.signalStyle == SignalStyle.STACKED,
             duoEnabled = config.signalStyle == SignalStyle.DUO,
             duoSizeDp = DuoLayout.snapSizeDp(duoSizeSlider.value).toFloat(),
+            duoMarginStartDp = DuoSpacing.marginStart(duoMarginStartSlider.value),
             hideMobileOnWifi = pref(IconSettingsKeys.KEY_ICON_HIDE_MOBILE_ON_WIFI, false),
             hideWifiConnected = pref(IconSettingsKeys.KEY_ICON_HIDE_WIFI_UNAVAILABLE, false),
             hideNonDefaultSim = config.network.hideNonDefaultSim,
@@ -345,6 +350,7 @@ fun IconTunerPage(
                         typography = typography,
                         componentSliders = duoComponentSliders,
                         sizeSlider = duoSizeSlider,
+                        marginStartSlider = duoMarginStartSlider,
                         mirrorAirplane = pref(IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE, false),
                         expanded = pref(IconSettingsKeys.KEY_ICON_DUO_EXPANDED, 1),
                         expandedSignalStyle = pref(IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE, 0),

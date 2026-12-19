@@ -52,6 +52,8 @@ object IconSettingsKeys {
     const val KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE = "icon_duo_expanded_signal_style"
     /** Duo glyph height in dp, clamped by `DuoLayout` to its own range. */
     const val KEY_ICON_DUO_SIZE = "icon_duo_size"
+    /** Space before the Duo icon in dp, clamped by `DuoLayout`; negative pulls neighbours closer. */
+    const val KEY_ICON_DUO_MARGIN_START = "icon_duo_margin_start_dp"
     const val KEY_ICON_DUO_RING_SCALE = "icon_duo_ring_scale"
     const val KEY_ICON_DUO_WIFI_SCALE = "icon_duo_wifi_scale"
     const val KEY_ICON_DUO_CELLULAR_SCALE = "icon_duo_cellular_scale"

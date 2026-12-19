@@ -43,6 +43,7 @@ import com.takekazex.hypertweak.presentation.icon.duo.NativeWifiDrawable
 import com.takekazex.hypertweak.presentation.icon.toDuoNetwork
 import com.takekazex.hypertweak.settings.contract.AodSettingsKeys
 import com.takekazex.hypertweak.settings.contract.CcBatteryPercentStyle
+import com.takekazex.hypertweak.settings.contract.DuoSpacing
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.IconSurface
 import com.takekazex.hypertweak.settings.contract.SignalStyle
@@ -76,6 +77,9 @@ internal object DuoRenderer : IconRenderer() {
     internal val settingIconDuoExpanded by hookSetting(1) { Preferences.iconConfig().int(IconSettingsKeys.KEY_ICON_DUO_EXPANDED) }
     internal val settingIconDuoSize by hookSetting(DuoLayout.DEFAULT_ICON_SIZE_DP) {
         Preferences.iconConfig().int(IconSettingsKeys.KEY_ICON_DUO_SIZE)
+    }
+    internal val settingIconDuoMarginStart by hookSetting(DuoSpacing.DEFAULT_MARGIN_START_DP) {
+        Preferences.iconConfig().float(IconSettingsKeys.KEY_ICON_DUO_MARGIN_START)
     }
     internal val settingIconDuoRingScale by hookSetting(100) { Preferences.iconConfig().int(IconSettingsKeys.KEY_ICON_DUO_RING_SCALE) }
     internal val settingIconDuoWifiScale by hookSetting(100) { Preferences.iconConfig().int(IconSettingsKeys.KEY_ICON_DUO_WIFI_SCALE) }
@@ -178,6 +182,7 @@ internal object DuoRenderer : IconRenderer() {
     internal val shadeSwitchSettledToControlCenter get() = PanelHub.state.settledToControlCenter
     internal var expandedStyle by generationState { DuoExpandedStyle.RESTORE_NATIVE }
     internal var iconSizeDp by generationState { DuoLayout.DEFAULT_ICON_SIZE_DP.toFloat() }
+    internal var marginStartDp by generationState { DuoSpacing.DEFAULT_MARGIN_START_DP }
     internal var small5GaEnabled by generationState { false }
     internal val mobile: MobileSignalState get() = MobileSignalHub.state
     internal var slotIndices: Map<Int, Int> by generationState { emptyMap() }
@@ -216,6 +221,7 @@ internal object DuoRenderer : IconRenderer() {
         iconSizeDp = DuoLayout.safeSizeDp(
             settingIconDuoSize.toFloat()
         )
+        marginStartDp = DuoSpacing.marginStart(settingIconDuoMarginStart)
         componentSizes = DuoSizes(
             ring = DuoSizes.ratio(settingIconDuoRingScale),
             wifi = DuoSizes.ratio(settingIconDuoWifiScale),

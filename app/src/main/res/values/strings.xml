@@ -1554,6 +1554,8 @@
     <string name="icon_duo_size_value">%1$d dp</string>
     <string name="icon_duo_size_summary">Adjust the three-in-one icon height; default is 26 dp</string>
     <string name="icon_duo_size_unit">dp</string>
+    <string name="icon_duo_margin_start">Icon left margin</string>
+    <string name="icon_duo_margin_start_summary">Adjust spacing before the three-in-one icon; default is 4 dp, negative pulls it closer</string>
     <string name="icon_duo_keep">Keep Duo power ring</string>
     <string name="icon_duo_native">Original battery</string>
     <string name="icon_duo_preview">Preview: normal Wi-Fi, charging 5G, low battery 4G, battery saver 5GA</string>

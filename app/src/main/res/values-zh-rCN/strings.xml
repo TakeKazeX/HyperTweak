@@ -1544,6 +1544,8 @@
     <string name="icon_duo_size_value">%1$d dp</string>
     <string name="icon_duo_size_summary">调整三合一图标高度，默认 26 dp</string>
     <string name="icon_duo_size_unit">dp</string>
+    <string name="icon_duo_margin_start">图标左边距</string>
+    <string name="icon_duo_margin_start_summary">调整三合一图标与左侧图标的间距，默认 4 dp，负值可继续拉近</string>
     <string name="icon_duo_keep">保留 Duo 电量环</string>
     <string name="icon_duo_native">原生电池</string>
     <string name="icon_duo_preview">样式预览：普通 Wi-Fi、充电 5G、低电量 4G、省电 5GA</string>

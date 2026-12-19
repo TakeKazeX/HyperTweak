@@ -42,6 +42,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.icon.NetworkHub
 import com.takekazex.hypertweak.hook.rules.systemui.icon.MobileSignalHub
 import com.takekazex.hypertweak.hook.rules.systemui.icon.HandoverCoordinator
 import com.takekazex.hypertweak.settings.contract.AodSettingsKeys
+import com.takekazex.hypertweak.settings.contract.DuoSpacing
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.CcBatteryPercentStyle
 import com.takekazex.hypertweak.util.logging.DebugLog
@@ -57,6 +58,7 @@ internal fun DuoRenderer.createAodDuoViewImpl(context: Context): View = DuoIconV
         iconSizeDp = DuoLayout.safeSizeDp(
             settingIconDuoSize.toFloat()
         )
+        marginStartDp = DuoSpacing.marginStart(settingIconDuoMarginStart)
         icon.sizes = DuoSizes(
             ring = DuoSizes.ratio(settingIconDuoRingScale),
             wifi = DuoSizes.ratio(settingIconDuoWifiScale),
@@ -128,6 +130,7 @@ internal fun DuoRenderer.refreshLiveSettings(source: String) {
         iconSizeDp = DuoLayout.safeSizeDp(
             settingIconDuoSize.toFloat()
         )
+        marginStartDp = DuoSpacing.marginStart(settingIconDuoMarginStart)
         componentSizes = DuoSizes(
             ring = DuoSizes.ratio(settingIconDuoRingScale),
             wifi = DuoSizes.ratio(settingIconDuoWifiScale),
@@ -145,6 +148,7 @@ internal fun DuoRenderer.refreshLiveSettings(source: String) {
                 val before = binding.view.settingsState()
                 val frame = binding.view.captureSettingsFrame()
                 binding.view.setIconSize(iconSizeDp)
+                binding.view.setMarginStart(marginStartDp)
                 reconcile(binding)
                 binding.view.animateSettingsChange(before, frame)
                 binding.view.invalidate()
