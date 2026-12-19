@@ -18,8 +18,13 @@ import java.util.LinkedHashMap
 class SignalArtwork internal constructor(
     val width: Float,
     val height: Float,
-    val rows: List<List<String>>
+    val rows: List<List<String>>,
+    val bounds: List<RowBounds>
 ) {
+    data class RowBounds(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    val splitFraction: Float get() = (bounds[0].bottom + bounds[1].top) / (2f * height)
+
     init {
         require(width > 0f && height > 0f && width.isFinite() && height.isFinite())
         require(rows.size in 1..2 && rows.all { it.size == 4 })

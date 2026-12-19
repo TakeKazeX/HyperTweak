@@ -27,12 +27,12 @@ public final class DuoStackedEndpointProbe {
         for(String style:new String[]{"HyperOS3","iOS27"})for(float weight:new float[]{0f,1f})for(boolean reverse:new boolean[]{false,true}){
             Object state=DuoTransportProbe.state(cl,mode<2,count,active);Object icon=drawable.getConstructor(Context.class,layer).newInstance(context,composite);
             drawable.getMethod("setContent",contentType).invoke(icon,state);drawable.getMethod("setBounds",int.class,int.class,int.class,int.class).invoke(icon,0,0,128,128);
-            drawable.getMethod("setCellularDots",boolean.class).invoke(icon,mode==2);drawable.getMethod("setDualSignalDots",boolean.class).invoke(icon,mode==1);drawable.getMethod("setForeground",int.class).invoke(icon,Color.GREEN);
+            drawable.getMethod("setDualCenterDots",boolean.class).invoke(icon,mode==2);drawable.getMethod("setDualSignalDots",boolean.class).invoke(icon,mode==1);drawable.getMethod("setForeground",int.class).invoke(icon,Color.GREEN);
             List<Integer> sourceLevels=count==1?Arrays.asList(4):Arrays.asList(4,2);
             Picture sourcePicture=(Picture)picture.invoke(rendering,count==1?single:stacked,sourceLevels,.28f,.28f,weight);
             drawable.getMethod("setCellularSignalPicture",Picture.class).invoke(icon,sourcePicture);
-            List<Object> sourceMorphs=new ArrayList<>();for(int row=0;row<count;row++)sourceMorphs.add(make.invoke(mc,count==1?single:stacked,single,row,count,.632f,weight));
-            Object targetDoc=load(cl,"Signal-"+style+(count==1?"-Single.svg":"-Stacked.svg"));float split=style.equals("HyperOS3")?.632f:.610455f;
+            List<Object> sourceMorphs=new ArrayList<>();for(int row=0;row<count;row++)sourceMorphs.add(make.invoke(mc,count==1?single:stacked,single,row,count,DuoNetworkProbe.split(stacked),weight));
+            Object targetDoc=load(cl,"Signal-"+style+(count==1?"-Single.svg":"-Stacked.svg"));float split=DuoNetworkProbe.split(count==1?stacked:targetDoc);
             List<Object> targetRows=new ArrayList<>((List)contentType.getMethod("getCellularSignalRows").invoke(state));if(reverse)Collections.reverse(targetRows);
             List<Integer> levels=new ArrayList<>();List<Object> contours=new ArrayList<>();
             for(int row=0;row<count;row++){levels.add((Integer)targetRows.get(row).getClass().getMethod("getLevel").invoke(targetRows.get(row)));Object m=make.invoke(mc,targetDoc,single,row,count,split,weight);contours.add(morph.getMethod("getSource").invoke(m));}

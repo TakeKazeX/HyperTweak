@@ -8,7 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.widget.Switch
-import androidx.core.content.ContextCompat
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import com.takekazex.hypertweak.BuildConfig
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.hook.Preferences
@@ -472,7 +472,7 @@ internal object ControlCenterFiveGTileHooker : StaticHooker() {
                 val tileState = FiveGTilePolicy.resolveState(capable, airplaneOn, enabled)
                 val moduleContext = context.createPackageContext(BuildConfig.APPLICATION_ID, 0)
                 val label = moduleContext.getString(R.string.qs_tile_5g_label)
-                val drawable = ContextCompat.getDrawable(moduleContext, R.drawable.ic_qs_tile_5g)?.mutate()
+                val drawable = IconCatalog.FIVE_G.drawable(moduleContext)
 
                 c.stateValueField.setInt(state, tileState)
                 c.stateLabelField.set(state, label)
@@ -480,9 +480,7 @@ internal object ControlCenterFiveGTileHooker : StaticHooker() {
                 c.stateA11yClassField.set(state, Switch::class.java.name)
                 c.stateHandlesLongClickField.setBoolean(state, true)
                 c.stateSpecField.set(state, FiveGTilePolicy.TILE_SPEC)
-                if (drawable != null) {
-                    c.stateIconField.set(state, c.drawableIconCtor.newInstance(drawable))
-                }
+                c.stateIconField.set(state, c.drawableIconCtor.newInstance(drawable))
             }
         }
 

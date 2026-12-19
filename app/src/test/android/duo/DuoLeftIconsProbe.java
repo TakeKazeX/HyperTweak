@@ -14,7 +14,7 @@ public final class DuoLeftIconsProbe {
     static void run(Context context,ClassLoader cl,String output)throws Exception{
         Class<?> motionType=cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.left.LeftPanelMotion"),function=cl.loadClass("kotlin.jvm.functions.Function0");
         Object callback=Proxy.newProxyInstance(cl,new Class[]{function},(proxy,method,args)->cl.loadClass("kotlin.Unit").getField("INSTANCE").get(null));
-        Method update=motionType.getMethod("update",ViewGroup.class,View.class,View.class,float.class,Float.class),clear=motionType.getMethod("clear");
+        Method update=motionType.getMethod("update",ViewGroup.class,View.class,View.class,float.class,Float.class,boolean.class,android.graphics.Picture.class,android.graphics.Picture.class,cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.EndpointAlpha"),boolean.class,android.graphics.RectF.class),clear=motionType.getMethod("clear");
         Class<?> genericType=cl.loadClass(DuoNetworkProbe.H+"DuoStatusIconsMotion"),ownersType=cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.EndpointOwnership");
         Method genericUpdate=genericType.getMethod("update",ViewGroup.class,View.class,View.class,View.class,float.class,ownersType),exclude=genericType.getMethod("setExcludedSlots",Set.class);
         Bitmap sheet=Bitmap.createBitmap(960,8*224,Bitmap.Config.ARGB_8888);Canvas sheetCanvas=new Canvas(sheet);sheetCanvas.drawColor(Color.BLACK);int count=0,scenario=0;
@@ -34,8 +34,10 @@ public final class DuoLeftIconsProbe {
             for(int step:new int[]{0,1,2,3,4,3,2,1,0}){
                 float p=step/4f;expanded.setTranslationX(-26*(1-p));expanded.setTranslationY(-64*(1-p));expanded.setAlpha(p);fake.setAlpha(1-p);
                 genericUpdate.invoke(generic,root,right,fake,expanded,p,owners);
-                update.invoke(motion,root,source,target,p,null);frame(root);
-                if(!(Boolean)update.invoke(motion,root,source,target,p,null))throw new AssertionError("Hidden HOME interrupted left continuation");
+                update.invoke(motion,root,source,target,p,null,false,null,null,null,false,null);frame(root);
+                // A software canvas has no compositor callback. Draw the first visible frame and its successor.
+                if (forward[0] == null) { frame(root); frame(root); }
+                if(!(Boolean)update.invoke(motion,root,source,target,p,null,false,null,null,null,false,null))throw new AssertionError("Hidden HOME interrupted left continuation");
                 source.setAlpha(p>0?0f:1f);duplicate.setAlpha(p==1?1f:0f);
                 if(target.getAlpha()!=(p==1?1f:0f))throw new AssertionError("Left endpoint appeared before arrival");
                 Bitmap b=frame(root);float[] a={source.getWidth()/2f,source.getHeight()/2f},z={target.getWidth()/2f,target.getHeight()/2f};
@@ -45,7 +47,7 @@ public final class DuoLeftIconsProbe {
                 int[] now=pixels(b);if(forward[step]!=null&&!Arrays.equals(now,forward[step]))throw new AssertionError("Left reverse path differs");
                 if(forward[step]==null)sheetCanvas.drawBitmap(b,step*192,scenario*224,null);forward[step]=now;count++;
             }
-            target.setAlpha(.6f);update.invoke(motion,root,source,target,.5f,null);frame(root);clear.invoke(motion);
+            target.setAlpha(.6f);update.invoke(motion,root,source,target,.5f,null,false,null,null,null,false,null);frame(root);clear.invoke(motion);
             if(Math.abs(target.getAlpha()-.6f)>.001f)throw new AssertionError("Left cleanup discarded the host's newer alpha");
             genericType.getMethod("clear").invoke(generic);scenario++;
         }

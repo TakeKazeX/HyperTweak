@@ -17,6 +17,7 @@ import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.presentation.icon.SignalArtwork
 import com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer
 import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
+import com.takekazex.hypertweak.presentation.icon.SignalGlyphs
 import com.takekazex.hypertweak.presentation.icon.SignalRenderConfig
 import com.takekazex.hypertweak.presentation.icon.MobileSignalState
 import com.takekazex.hypertweak.presentation.icon.NativeMobileMask
@@ -167,13 +168,7 @@ internal object StackedRenderer : IconRenderer() {
         val labeled: StackedTypeLabels.Labeled? = null)
 
     /** The selected family at the current spacing; [destination] is the native HyperOS single. */
-    private class SignalAssets(
-        val style: SignalArtworkStyle,
-        val extraGap: Float,
-        val single: SignalArtwork,
-        val stacked: SignalArtwork,
-        val destination: SignalArtwork
-    ) {
+    private class SignalAssets(val glyphs: SignalGlyphs) {
         var morphKey: Pair<Int, Float>? = null
         var morphs: List<SignalBarMorph> = emptyList()
         fun morphs(rows: Int, weight: Float): List<SignalBarMorph> {
@@ -182,8 +177,8 @@ internal object StackedRenderer : IconRenderer() {
                 morphKey = key
                 morphs = runCatching { (0 until rows).map { row ->
                     SignalBarMorph.create(
-                        if (rows > 1) stacked else single, destination,
-                        row, rows, style.stackedSplitFraction, weight)
+                        glyphs.artwork(rows), SignalGlyphs.default.single,
+                        row, rows, glyphs.split, weight)
                 } }.getOrDefault(emptyList())
             }
             return morphs
@@ -405,7 +400,7 @@ internal object StackedRenderer : IconRenderer() {
         val config = renderConfig()
         // Key the bitmap by the artwork, not just levels/geometry: a live style switch must
         // republish even while every SIM stays at the same strength.
-        val artwork = if (renderRows.size == 1) assets.single else assets.stacked
+        val artwork = assets.glyphs.artwork(renderRows.size)
         val labels = settingRowTypeLabels?.let { style ->
             StackedTypeLabels.labels(state, renderRows.map { it.subId }, style).takeIf { it.any { label -> label != null } }
         }
@@ -426,10 +421,10 @@ internal object StackedRenderer : IconRenderer() {
                 if (labeled != null) {
                     SignalArtworkRenderer.renderPicture(labeled.picture, config)
                 } else if (renderRows.size == 1) {
-                    SignalArtworkRenderer.renderSingle(assets.single, renderRows[0].level, config)
+                    SignalArtworkRenderer.renderSingle(artwork, renderRows[0].level, config)
                 } else {
                     SignalArtworkRenderer.renderStacked(
-                        assets.stacked, renderRows[0].level, renderRows[1].level, config
+                        artwork, renderRows[0].level, renderRows[1].level, config
                     )
                 }
             }.onFailure { DebugLog.w(TAG, "cellular signal render failed", it) }.getOrNull()
@@ -456,10 +451,10 @@ internal object StackedRenderer : IconRenderer() {
         // The handover always morphs the bars alone; with labels it reads them from their span of
         // the holder, and the labels leave with the home icons.
         publishedSignalPicture = if (replacementVisible) PublishedSignalPicture(SignalArtworkRenderer.signalPicture(
-            if (renderRows.size > 1) assets.stacked else assets.single,
+            artwork,
             renderRows.map { it.level }, SIGNAL_ALPHA_BG, SIGNAL_ALPHA_ERROR,
             weight = settingIconStackedWeight),
-            assets.style.stackedSplitFraction, assets.morphs(renderRows.size, settingIconStackedWeight),
+            assets.glyphs.split, assets.morphs(renderRows.size, settingIconStackedWeight),
             labeled?.let { it.barsStart..it.barsEnd }, labeled) else null
         if (panelMotions.isNotEmpty()) {
             val commands = publishedSignalPicture.takeIf { stackHasHomeSource() }
@@ -594,10 +589,9 @@ internal object StackedRenderer : IconRenderer() {
     private fun signalAssets(): SignalAssets? {
         val style = SignalArtworkStyle.fromStored(currentStyle)
         val extraGap = dpFraction(settingBarGap) * SignalBarArtwork.HEIGHT
-        signalAssets?.takeIf { it.style == style && it.extraGap == extraGap }?.let { return it }
+        signalAssets?.takeIf { it.glyphs.style == style && it.glyphs.extraGap == extraGap }?.let { return it }
         return runCatching {
-            SignalAssets(style, extraGap, SignalBarArtwork.single(style, extraGap),
-                SignalBarArtwork.stacked(style, extraGap), SignalBarArtwork.single(SignalArtworkStyle.HYPEROS3))
+            SignalAssets(SignalGlyphs(style, extraGap))
         }.onFailure { DebugLog.w(TAG, "signal artwork unavailable style=${style.name}", it) }
             .getOrNull()?.also { signalAssets = it }
     }

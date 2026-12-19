@@ -206,7 +206,7 @@ private fun SlotOrderRow(slot: String) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         SlotRowGlyph(
-            iconRes = info?.iconRes ?: IconSlotCatalog.fallbackIconRes(),
+            info = info,
             tint = MiuixTheme.colorScheme.onSurfaceVariantActions
         )
         Spacer(Modifier.width(12.dp))

@@ -1,10 +1,9 @@
 package com.takekazex.hypertweak.ui.page.home
 
 import com.takekazex.hypertweak.ui.chrome.AppIcons
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import android.os.Build
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
@@ -73,7 +72,7 @@ fun HomeScreenContent(
     val containerColor = status.container
     val statusIcon = when {
         hotReloadAvailable -> AppIcons.Update
-        moduleActive -> CheckCircleOutline
+        moduleActive -> ImageVector.vectorResource(IconCatalog.ACTIVE.resource)
         else -> AppIcons.Error
     }
     val statusTint = status.accent
@@ -261,17 +260,4 @@ internal fun friendlyProcessName(context: android.content.Context, processName: 
         "com.takekazex.hypertweak" -> "HyperTweak"
         else -> processName
     }
-}
-
-/** Material Rounded CheckCircleOutline (Apache-2.0), as on KernelSU's status card; Miuix has no circled check. */
-private val CheckCircleOutline: ImageVector by lazy {
-    ImageVector.Builder("CheckCircleOutline", 24.dp, 24.dp, 24f, 24f).addPath(
-        pathData = addPathNodes(
-            "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8" +
-                "s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM15.88,8.29L10,14.17l-1.88,-1.88c-0.39,-0.39 -1.02,-0.39" +
-                " -1.41,0 -0.39,0.39 -0.39,1.02 0,1.41l2.59,2.59c0.39,0.39 1.02,0.39 1.41,0L17.3,9.7c0.39,-0.39" +
-                " 0.39,-1.02 0,-1.41 -0.39,-0.39 -1.03,-0.39 -1.42,0z"
-        ),
-        fill = SolidColor(Color.Black),
-    ).build()
 }

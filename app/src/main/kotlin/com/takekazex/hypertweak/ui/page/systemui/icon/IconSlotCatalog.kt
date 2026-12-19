@@ -21,7 +21,7 @@ data class IconSlotInfo(
      * `ic_stat_sys_*` foreground layers, with the rounded-square tile background removed so the
      * artwork matches what the status bar actually draws.
      */
-    @DrawableRes val iconRes: Int
+    @DrawableRes val iconRes: Int?
 )
 
 /**
@@ -90,9 +90,9 @@ object IconSlotCatalog {
         IconSlotInfo("hd", R.string.icon_slot_hd, R.drawable.ic_stat_sys_speech_hd),
         IconSlotInfo("airplane", R.string.icon_slot_airplane, R.drawable.ic_stat_sys_airplane),
         IconSlotInfo(
-            "hypertweak_stacked_mobile_icon",
+            IconSlotPolicy.SLOT_STACKED_SIGNAL,
             R.string.icon_slot_stacked_mobile_icon,
-            R.drawable.ic_stat_sys_stacked_icon
+            null // Generated from SignalGlyphs.
         ),
         IconSlotInfo("mobile", R.string.icon_slot_mobile, R.drawable.ic_stat_sys_mobile),
         IconSlotInfo("demo_mobile", R.string.icon_slot_demo_mobile, R.drawable.ic_stat_sys_mobile),

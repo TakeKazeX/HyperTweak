@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.ControlCenterPrivacyPolicy
@@ -10,12 +11,8 @@ import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.hook.base.HostAccess
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
-import android.graphics.Canvas
+import com.takekazex.hypertweak.presentation.icon.PrivacyCircleDrawable
 import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.PixelFormat
-import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -522,7 +519,8 @@ object ControlCenterPrivacyHooker : StaticHooker() {
         binding.styledText = value
         val color = binding.text.currentTextColor
         if (binding.lastColor != color) {
-            val chevron = if (arrow) PrivacyChevronDrawable(color).apply {
+            val chevron = if (arrow) IconCatalog.CHEVRON.drawable(root.context).apply {
+                setTint(color)
                 setBounds(0, 0, dp(root, 7), dp(root, 12))
             } else null
             binding.text.setCompoundDrawablesRelative(null, null, chevron, null)
@@ -848,34 +846,4 @@ object ControlCenterPrivacyHooker : StaticHooker() {
     private val COLORS = intArrayOf(0xff34c759.toInt(), 0xffff9f0a.toInt(), 0xff0a84ff.toInt(), 0xffaf52de.toInt())
     private val ANCHOR_FIELDS = listOf("startToStart", "startToEnd", "endToStart", "endToEnd",
         "topToTop", "topToBottom", "bottomToBottom", "bottomToTop", "topMargin", "bottomMargin")
-
-    private class PrivacyCircleDrawable(private val glyph: Drawable, color: Int) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        override fun draw(canvas: Canvas) {
-            val b = bounds
-            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()) / 2f, paint)
-            val inset = (minOf(b.width(), b.height()) * .23f).roundToInt()
-            glyph.setBounds(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset)
-            glyph.draw(canvas)
-        }
-        override fun setAlpha(alpha: Int) { paint.alpha = alpha; glyph.alpha = alpha; invalidateSelf() }
-        override fun setColorFilter(colorFilter: ColorFilter?) { glyph.colorFilter = colorFilter; invalidateSelf() }
-        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
-    }
-    private class PrivacyChevronDrawable(color: Int) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
-        }
-        override fun draw(canvas: Canvas) {
-            val b = bounds
-            paint.strokeWidth = b.width() * .2f
-            canvas.drawLine(b.left + b.width() * .2f, b.top + b.height() * .15f,
-                b.left + b.width() * .75f, b.exactCenterY(), paint)
-            canvas.drawLine(b.left + b.width() * .75f, b.exactCenterY(),
-                b.left + b.width() * .2f, b.bottom - b.height() * .15f, paint)
-        }
-        override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
-        override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
-        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
-    }
 }

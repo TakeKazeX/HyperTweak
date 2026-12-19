@@ -1,0 +1,4 @@
+<resources>
+    <!-- Cupertino Icons bolt_fill (MIT). Centred at the origin for the rotating/scaling Canvas. -->
+    <string name="path_charging_bolt" translatable="false">M-2.34646 0.6093Q-2.605325 0.6093 -2.605325 0.3993Q-2.605325 0.2943 -2.501825 0.1892L0.84548 -3.4566Q1.03523 -3.6666 1.250855 -3.5691Q1.466595 -3.4716 1.363095 -3.2315L0.2415 -0.6209H2.34646Q2.605325 -0.6209 2.605325 -0.4109Q2.605325 -0.2909 2.501825 -0.2008L-0.84548 3.46Q-1.03523 3.67 -1.24223 3.565Q-1.449345 3.46 -1.345845 3.2199L-0.25875 0.6093Z</string>
+</resources>

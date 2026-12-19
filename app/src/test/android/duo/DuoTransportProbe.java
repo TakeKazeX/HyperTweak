@@ -15,7 +15,7 @@ public final class DuoTransportProbe {
         Constructor<?> row=cl.loadClass(P+"DuoSignalRow").getConstructor(int.class,int.class,int.class);
         List<Integer> levels=rows==1?Arrays.asList(4):Arrays.asList(4,2);
         List<Object> signals=new ArrayList<>();for(int i=0;i<rows;i++)signals.add(row.newInstance(i+1,i,levels.get(i)));
-        Constructor<?> content=Arrays.stream(cl.loadClass(P+"DuoContent").getConstructors()).filter(c->c.getParameterCount()==11).findFirst().get();
+        Constructor<?> content=Arrays.stream(cl.loadClass(P+"DuoContent").getConstructors()).filter(c->c.getParameterCount() == 12).findFirst().get();
         return DuoRenderProbe.content(content,battery,wifi?Integer.valueOf(4):null,label,active==2?2:4,false,false,false,levels,signals,active);
     }
     static Bitmap frame(Object drawable)throws Exception{
@@ -33,6 +33,7 @@ public final class DuoTransportProbe {
         Class<?> doc=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtwork");
         Object single=DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Single.svg");
         Object stacked=DuoNetworkProbe.artwork(cl,"Signal-HyperOS3-Stacked.svg");
+        float split=DuoNetworkProbe.split(stacked);
         Class<?> barsType=cl.loadClass(P+"DuoSignalBars");Object barsCompanion=barsType.getField("Companion").get(null);
         Object bars=barsCompanion.getClass().getMethod("fromArtwork",doc).invoke(barsCompanion,single);
         Class<?> morphType=cl.loadClass(P+"SignalBarMorph");Object companion=morphType.getField("Companion").get(null);
@@ -49,14 +50,14 @@ public final class DuoTransportProbe {
             Object cell=drawable.getConstructor(Context.class,layerType).newInstance(context,composite),wifi=drawable.getConstructor(Context.class,layerType).newInstance(context,composite);
             Object cellState=state(cl,false,rows,active),wifiState=state(cl,true,rows,active);
             drawable.getMethod("setContent",contentType).invoke(cell,cellState);drawable.getMethod("setContent",contentType).invoke(wifi,wifiState);
-            drawable.getMethod("setCellularDots",boolean.class).invoke(cell,dots);
+            drawable.getMethod("setDualCenterDots",boolean.class).invoke(cell,dots);
             drawable.getMethod("setDualSignalDots",boolean.class).invoke(wifi,dual);
             List<Integer> levels=rows==1?Arrays.asList(4):Arrays.asList(4,2);
             Picture source=(Picture)picture.invoke(rendering,rows==1?single:stacked,levels,.28f,.28f,weight);
             drawable.getMethod("setCellularSignalPicture",Picture.class).invoke(cell,source);
             for(Object d:new Object[]{cell,wifi}){drawable.getMethod("setBounds",int.class,int.class,int.class,int.class).invoke(d,0,0,128,128);drawable.getMethod("setHidePowerTrack",boolean.class).invoke(d,true);}
             drawable.getMethod("setHideNetwork",boolean.class).invoke(wifi,true);
-            List<Object> geometry=new ArrayList<>();for(int row=0;row<rows;row++)geometry.add(create.invoke(companion,rows==1?single:stacked,single,row,rows,.632f,weight));
+            List<Object> geometry=new ArrayList<>();for(int row=0;row<rows;row++)geometry.add(create.invoke(companion,rows==1?single:stacked,single,row,rows,split,weight));
             Object motion=motionType.getConstructor().newInstance();
             if(!(Boolean)prepare.invoke(motion,cell,wifi,geometry,bars))throw new AssertionError("Transport geometry not ready");
             int[][] forward=new int[5][];double last=0;
@@ -68,7 +69,7 @@ public final class DuoTransportProbe {
                 forward[step]=now;if(step==0)similar(b,frame(cell),"cell");if(step==4)similar(b,frame(wifi),"wifi");cases++;
             }
             int preview=scenario==0?0:scenario==8?1:scenario==12?2:scenario==20?3:-1;
-            checkView(context,cl,state(cl,false,rows,active,"5G"),wifiState,source,geometry,bars,dots,dual,compositeCanvas,preview);
+            checkView(context,cl,state(cl,false,rows,active,"5G"),wifiState,source,split,geometry,bars,dots,dual,compositeCanvas,preview);
             scenario++;
         }
         try(FileOutputStream out=new FileOutputStream(output)){sheet.compress(Bitmap.CompressFormat.PNG,100,out);}
@@ -76,30 +77,30 @@ public final class DuoTransportProbe {
         System.out.println("PASS transport_signal_frames="+cases+" interrupted_view_cases="+scenario+" spring_clock_cases="+scenario);
         return cases;
     }
-    static void checkView(Context context,ClassLoader cl,Object cell,Object wifi,Picture picture,List<Object> geometry,Object bars,boolean dots,boolean dual,Canvas preview,int previewRow)throws Exception{
+    static void checkView(Context context,ClassLoader cl,Object cell,Object wifi,Picture picture,float split,List<Object> geometry,Object bars,boolean dots,boolean dual,Canvas preview,int previewRow)throws Exception{
         Class<?> type=cl.loadClass(H+"DuoIconView"),contentType=cl.loadClass(P+"DuoContent");
         View view=(View)type.getConstructor(Context.class).newInstance(context);type.getMethod("setSourceIconSidePx",Integer.class).invoke(view,Integer.valueOf(128));
         type.getMethod("setTransportRows",List.class).invoke(view,geometry);type.getMethod("setTransportBars",bars.getClass()).invoke(view,bars);
-        Object icon=type.getMethod("getIcon").invoke(view);icon.getClass().getMethod("setCellularDots",boolean.class).invoke(icon,dots);icon.getClass().getMethod("setDualSignalDots",boolean.class).invoke(icon,dual);
+        Object icon=type.getMethod("getIcon").invoke(view);icon.getClass().getMethod("setDualCenterDots",boolean.class).invoke(icon,dots);icon.getClass().getMethod("setDualSignalDots",boolean.class).invoke(icon,dual);
         view.measure(View.MeasureSpec.makeMeasureSpec(128,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(128,View.MeasureSpec.EXACTLY));view.layout(0,0,128,128);
-        Method submit=type.getMethod("submit",contentType,boolean.class,Picture.class);submit.invoke(view,cell,false,picture);Bitmap initial=frame(view);
-        submit.invoke(view,wifi,false,picture);Field animator=type.getDeclaredField("animator");animator.setAccessible(true);((ValueAnimator)animator.get(view)).cancel();
+        Method submit=type.getMethod("submit",contentType,boolean.class,Picture.class,float.class);submit.invoke(view,cell,false,picture,split);Bitmap initial=frame(view);
+        submit.invoke(view,wifi,false,picture,split);Field animator=type.getDeclaredField("animator");animator.setAccessible(true);((ValueAnimator)animator.get(view)).cancel();
         Field transition=type.getDeclaredField("transition");transition.setAccessible(true);Object t=transition.get(view);Method advance=t.getClass().getMethod("advance",float.class);
         if(previewRow>=0)for(int step=0;step<5;step++){advance.invoke(t,step/4f);preview.drawBitmap(frame(view),step*128,previewRow*128,null);}
         advance.invoke(t,.4f);Bitmap before=frame(view);
-        submit.invoke(view,cell,false,picture);((ValueAnimator)animator.get(view)).cancel();advance.invoke(t,0f);
+        submit.invoke(view,cell,false,picture,split);((ValueAnimator)animator.get(view)).cancel();advance.invoke(t,0f);
         if(!Arrays.equals(pixels(before),pixels(frame(view))))throw new AssertionError("Reversing transport teleported visible contours");
         advance.invoke(t,1f);if(!Arrays.equals(pixels(initial),pixels(frame(view))))throw new AssertionError("Cellular endpoint did not restore exactly");
         type.getMethod("finishTransition").invoke(view);
         // Exercise the real animator listener/clock, not only direct geometry fractions.
-        submit.invoke(view,wifi,false,picture);
+        submit.invoke(view,wifi,false,picture,split);
         ValueAnimator forward=(ValueAnimator)animator.get(view);forward.setCurrentPlayTime(120);forward.cancel();
         Method getWeights=t.getClass().getMethod("getWeights");
         Object wifiKey=cl.loadClass(H+"DuoRepresentation").getConstructor(boolean.class,String.class,boolean.class).newInstance(true,null,false);
         float moving=(Float)((Map)getWeights.invoke(t)).get(wifiKey);
         if(moving<.5f||moving>.9f)throw new AssertionError("Animator clock skipped smooth curve: "+moving);
         Bitmap movingFrame=frame(view);
-        submit.invoke(view,cell,false,picture);ValueAnimator reverse=(ValueAnimator)animator.get(view);
+        submit.invoke(view,cell,false,picture,split);ValueAnimator reverse=(ValueAnimator)animator.get(view);
         reverse.setCurrentPlayTime(0);
         if(!Arrays.equals(pixels(movingFrame),pixels(frame(view))))throw new AssertionError("Spring retarget changed current pose");
         reverse.setCurrentPlayTime(1);

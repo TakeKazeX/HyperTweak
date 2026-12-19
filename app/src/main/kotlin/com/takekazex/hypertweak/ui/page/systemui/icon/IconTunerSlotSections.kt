@@ -239,7 +239,7 @@ internal fun LeftContainerSection(
                     title = stringResource(row.labelRes),
                     startAction = {
                         SlotRowGlyph(
-                            iconRes = info?.iconRes ?: IconSlotCatalog.fallbackIconRes(),
+                            info = info,
                             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                             // The row title already names the icon group.
                             modifier = Modifier.padding(end = 8.dp)
@@ -407,7 +407,7 @@ internal fun SlotsSection(
                 },
                 startAction = {
                     SlotRowGlyph(
-                        iconRes = info?.iconRes ?: IconSlotCatalog.fallbackIconRes(),
+                        info = info,
                         tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                         // The row title already names the slot, so the preview stays decorative.
                         modifier = Modifier.padding(end = 8.dp)

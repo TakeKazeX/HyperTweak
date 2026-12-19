@@ -35,6 +35,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.takekazex.hypertweak.R
+import com.takekazex.hypertweak.presentation.icon.SignalGlyphs
+import com.takekazex.hypertweak.settings.contract.IconConfig
+import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
+import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
+import com.takekazex.hypertweak.settings.contract.StackedSpacing
 import com.takekazex.hypertweak.settings.contract.MobileTypeLabelStyle
 import com.takekazex.hypertweak.presentation.icon.duo.DuoContent
 import com.takekazex.hypertweak.presentation.icon.duo.DuoDrawable
@@ -75,7 +80,7 @@ private const val CLOCK_REFRESH_MS = 30_000L
  * it - exactly what the module's own view does in the host row.
  */
 @Composable
-internal fun StatusBarPreview(model: StatusBarPreviewModel, duoSizes: DuoSizes = DuoSizes(), mirrorAirplane: Boolean = false) {
+internal fun StatusBarPreview(model: StatusBarPreviewModel, config: IconConfig, duoSizes: DuoSizes = DuoSizes(), mirrorAirplane: Boolean = false) {
     val clock = rememberClockText()
     val leftScroll = rememberScrollState()
     val indicatorScroll = rememberScrollState()
@@ -103,7 +108,7 @@ internal fun StatusBarPreview(model: StatusBarPreviewModel, duoSizes: DuoSizes =
                     fontSize = CLOCK_SP.sp,
                     modifier = Modifier.padding(end = 6.dp)
                 )
-                model.leftSlots.forEach { slot -> PreviewGlyph(slot, model.duoSizeDp, model.duoMarginStartDp, duoSizes, mirrorAirplane) }
+                model.leftSlots.forEach { slot -> PreviewGlyph(slot, model, config, duoSizes, mirrorAirplane) }
             }
         }
         Box(Modifier.weight(1f)) {
@@ -111,15 +116,15 @@ internal fun StatusBarPreview(model: StatusBarPreviewModel, duoSizes: DuoSizes =
                 Modifier.align(Alignment.CenterEnd).horizontalScroll(indicatorScroll),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                model.indicatorSlots.forEach { slot -> PreviewGlyph(slot, model.duoSizeDp, model.duoMarginStartDp, duoSizes, mirrorAirplane) }
+                model.indicatorSlots.forEach { slot -> PreviewGlyph(slot, model, config, duoSizes, mirrorAirplane) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             model.coreSlots.forEach { slot ->
                 if (slot == PREVIEW_NATIVE_TYPE_SLOT) {
-                    PreviewNetworkType(model)
+                    if (!config.stackedRowTypeLabels) PreviewNetworkType(model)
                 } else {
-                    PreviewGlyph(slot, model.duoSizeDp, model.duoMarginStartDp, duoSizes, mirrorAirplane, model.duoContent)
+                    PreviewGlyph(slot, model, config, duoSizes, mirrorAirplane)
                 }
             }
         }
@@ -152,14 +157,31 @@ private fun PreviewNetworkType(model: StatusBarPreviewModel) {
 @Composable
 private fun PreviewGlyph(
     slot: String,
-    duoSizeDp: Float,
-    duoMarginStartDp: Float,
+    model: StatusBarPreviewModel,
+    config: IconConfig,
     duoSizes: DuoSizes,
-    mirrorAirplane: Boolean,
-    duoContent: DuoContent? = null
+    mirrorAirplane: Boolean
 ) {
     if (slot == PREVIEW_DUO_SLOT) {
-        if (duoContent != null) DuoPreviewGlyph(duoSizeDp, duoMarginStartDp, duoSizes, duoContent)
+        model.duoContent?.let { DuoPreviewGlyph(model.duoSizeDp, model.duoMarginStartDp, duoSizes, it, config) }
+        return
+    }
+    if (slot == IconSlotPolicy.SLOT_STACKED_SIGNAL ||
+        (config.hasStackedSignal && slot in listOf(SLOT_SINGLE_SIM1, SLOT_SINGLE_SIM2))) {
+        val stacked = config.stacked
+        val height = SLOT_HEIGHT_DP * StackedSpacing.size(stacked.sizePercent) / 100f
+        val glyphs = remember(stacked) {
+            SignalGlyphs(SignalArtworkStyle.fromStored(stacked.stackedSignalStyle), stacked.barGap * SLOT_HEIGHT_DP / height)
+        }
+        val levels = when (slot) {
+            SLOT_SINGLE_SIM1 -> listOf(4)
+            SLOT_SINGLE_SIM2 -> listOf(2)
+            else -> listOf(4, 2)
+        }
+        val labels = if (config.stackedRowTypeLabels && model.showNetworkType && !config.cellular.hideCellularType)
+            listOf("5G", "4G").take(levels.size) else null
+        SignalPreviewGlyph(glyphs, levels, MiuixTheme.colorScheme.onSurface, heightDp = height,
+            weight = stacked.stackedWeight, labels = labels, typography = model.typography, gap = stacked.typeGap / height)
         return
     }
     StatusBarSlotGlyph(
@@ -175,9 +197,20 @@ private fun PreviewGlyph(
 
 /** Uses the production drawable, so the preview cannot drift from the real Duo artwork. */
 @Composable
-private fun DuoPreviewGlyph(duoSizeDp: Float, marginStartDp: Float, sizes: DuoSizes, content: DuoContent) {
+private fun DuoPreviewGlyph(duoSizeDp: Float, marginStartDp: Float, sizes: DuoSizes, content: DuoContent, config: IconConfig) {
     val context = LocalContext.current
     val drawable = remember(context) { DuoDrawable(context) }
+    val style = SignalArtworkStyle.fromStored(config.stacked.stackedSignalStyle)
+    val glyphs = remember(style) { SignalGlyphs(style) }
+    drawable.cellularSignalPicture = remember(glyphs, content, config.stacked.stackedWeight) {
+        if (content.hasCellularSignal) glyphs.picture(content.cellularSignalLevels, config.stacked.stackedWeight) else null
+    }
+    drawable.cellularSignalSplit = glyphs.split
+    drawable.showTopPercent = config.duo.duoTopPercent
+    drawable.dualSignalDots = config.duo.duoDualDots
+    drawable.dualCenterDots = config.duo.duoCellularDots
+    drawable.mirrorAirplane = config.misc.mirrorAirplane
+    drawable.small5GaEnabled = config.cellular.cellularTypeSmall5ga
     drawable.content = content
     drawable.sizes = sizes
     drawable.foreground = MiuixTheme.colorScheme.onSurface.toArgb()

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.os.Handler
@@ -85,7 +86,7 @@ internal object CcRotationLockIconHooker : StaticHooker() {
         val remove = HostAccess.requireDeclaredMethod(source.javaClass, "removeCallback", Any::class.java, accessible = true)
         val context = HostAccess.read(controller, "mContext") as? Context ?: return
         val module = context.createPackageContext(HostIconBridge.MODULE_PACKAGE, 0)
-        val artwork = Icon.createWithResource(module, R.drawable.ic_stat_sys_rotation_lock_ios)
+        val artwork = Icon.createWithResource(module, IconCatalog.ROTATION_LOCK.resource)
         val callback = Proxy.newProxyInstance(classLoader, arrayOf(callbackType)) { proxy, method, args ->
             when (method.name) {
                 "hashCode" -> System.identityHashCode(proxy)

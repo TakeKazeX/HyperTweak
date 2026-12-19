@@ -18,8 +18,9 @@ import java.util.List;
 public final class DuoRenderProbe {
     private static final String P = "com.takekazex.hypertweak.presentation.icon.duo.";
     static Object content(Constructor<?> constructor, Object... args) throws Exception {
-        Object[] values = Arrays.copyOf(args, 11);
-        values[10] = constructor.getParameterTypes()[10].getConstructor().newInstance();
+        Object[] values = Arrays.copyOf(args, 12);
+        values[10] = true;
+        values[11] = constructor.getParameterTypes()[11].getConstructor().newInstance();
         return constructor.newInstance(values);
     }
     public static void main(String[] args) {
@@ -31,7 +32,7 @@ public final class DuoRenderProbe {
         Class<?> thread = Class.forName("android.app.ActivityThread");
         Object main = thread.getMethod("systemMain").invoke(null);
         Context system = (Context) thread.getMethod("getSystemContext").invoke(main);
-        Context context = system.createPackageContext("com.takekazex.hypertweak", Context.CONTEXT_IGNORE_SECURITY);
+        Context context = new ProbeResources(system.createPackageContext("com.takekazex.hypertweak", 0), args[0]);
         ClassLoader cl = new PathClassLoader(args[0], ClassLoader.getSystemClassLoader().getParent());
         MobileTypeTypographyProbe.run(context, cl);
         MobileSignalHostProbe.run(context, cl);
@@ -40,7 +41,7 @@ public final class DuoRenderProbe {
         Object layer = Enum.valueOf((Class) layerType, "COMPOSITE");
         Constructor<?> battery = cl.loadClass(P + "DuoBattery").getConstructor(int.class, boolean.class, boolean.class, Integer.class);
         Class<?> contentType = cl.loadClass(P + "DuoContent");
-        Constructor<?> content = Arrays.stream(contentType.getConstructors()).filter(c -> c.getParameterCount() == 11).findFirst().get();
+        Constructor<?> content = Arrays.stream(contentType.getConstructors()).filter(c -> c.getParameterCount() == 12).findFirst().get();
         Constructor<?> row = cl.loadClass(P + "DuoSignalRow").getConstructor(int.class, int.class, int.class);
         List<?> rows = Arrays.asList(row.newInstance(1, 0, 4), row.newInstance(2, 1, 2));
         String[] labels = {"charging / bolt only", "charging / 60 + bolt", "23 / dual SIM", "96 / LTE", "normal / no number", "100 + bolt / dual SIM", "airplane / offline", "23 / single SIM", "85 / bolt + Wi-Fi / dual SIM", "85 + bolt / Wi-Fi / dual SIM"};
@@ -95,7 +96,7 @@ public final class DuoRenderProbe {
             }
             if (number) {
                 Class<?> headerType = cl.loadClass(P + "DuoTopRenderer");
-                Object header = headerType.getConstructor().newInstance();
+                Object header = headerType.getConstructor(Context.class).newInstance(context);
                 Class<?> sizesType = cl.loadClass(P + "DuoSizes");
                 Object sizes = drawableType.getMethod("getSizes").invoke(icon);
                 Object headerLayout = headerType.getMethod("measure", int.class, boolean.class, boolean.class, sizesType)
@@ -211,7 +212,8 @@ public final class DuoRenderProbe {
         Drawable homeIcon = (Drawable) viewType.getMethod("getIcon").invoke(home);
         drawableType.getMethod("setContent", contentType).invoke(homeIcon, viewState);
         drawableType.getMethod("setShowTopPercent", boolean.class).invoke(homeIcon, true);
-        viewType.getMethod("submit", contentType, boolean.class, Picture.class).invoke(expanded, viewState, false, null);
+        viewType.getMethod("submit", contentType, boolean.class, Picture.class, float.class).invoke(expanded, viewState, false, null,
+            DuoNetworkProbe.split(DuoNetworkProbe.artwork(cl, "Signal-HyperOS3-Stacked.svg")));
         viewType.getMethod("setBatteryOnly", boolean.class, Drawable.class).invoke(expanded, true,
             new android.graphics.drawable.ColorDrawable(Color.WHITE));
         viewType.getMethod("setPercent", boolean.class, boolean.class, android.view.View.class,
@@ -238,8 +240,13 @@ public final class DuoRenderProbe {
             Bitmap bitmap = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888);
             motionType.getMethod("drawFrame", Canvas.class).invoke(motion, new Canvas(bitmap));
             int[] pixels = new int[192 * 192]; bitmap.getPixels(pixels, 0, 192, 0, 0, 192, 192);
-            if (forwardFrames[index] != null && !Arrays.equals(forwardFrames[index], pixels))
-                throw new AssertionError("Power reverse drag differs at " + fraction);
+            if (forwardFrames[index] != null && !Arrays.equals(forwardFrames[index], pixels)) {
+                android.graphics.Rect diff = new android.graphics.Rect();
+                for (int k = 0; k < pixels.length; k++) {
+                    if (forwardFrames[index][k] != pixels[k]) diff.union(k % 192, k / 192, k % 192 + 1, k / 192 + 1);
+                }
+                throw new AssertionError("Power reverse drag differs at " + fraction + " in " + diff);
+            }
             forwardFrames[index] = pixels;
             if (motionCases < 5) {
                 motionCanvas.drawBitmap(bitmap, index * 192, 0, null);
@@ -279,6 +286,8 @@ public final class DuoRenderProbe {
         int percentTravelCases = 0;
         for (int direction : new int[]{android.view.View.LAYOUT_DIRECTION_LTR, android.view.View.LAYOUT_DIRECTION_RTL}) {
             copy.setLayoutDirection(direction);
+            copy.layout(0, 0, 64, 64);
+            if (copy.getLayoutDirection() != direction) throw new AssertionError("Unresolved test layout direction " + direction);
             int[][] heldFrames = new int[21][];
             for (int step = 0; step <= 40; step++) {
                 int index = step <= 20 ? step : 40 - step;
@@ -314,6 +323,8 @@ public final class DuoRenderProbe {
         drawableType.getMethod("setShowTopPercent", boolean.class).invoke(homeIcon, false);
         for (int direction : new int[]{android.view.View.LAYOUT_DIRECTION_LTR, android.view.View.LAYOUT_DIRECTION_RTL}) {
             copy.setLayoutDirection(direction);
+            copy.layout(0, 0, 64, 64);
+            if (copy.getLayoutDirection() != direction) throw new AssertionError("Unresolved test layout direction " + direction);
             int[][] boltFrames = new int[21][];
             for (int step = 0; step <= 40; step++) {
                 int index = step <= 20 ? step : 40 - step;
@@ -336,7 +347,7 @@ public final class DuoRenderProbe {
                         int pixel = pixels[y*192+x];
                         if (Color.alpha(pixel)>230 && Color.red(pixel)>240 && Color.blue(pixel)>240) white++;
                     }
-                if (white < 15) throw new AssertionError("Charging bolt disappeared at " + fraction);
+                if (white < 15) throw new AssertionError("Charging bolt disappeared at " + fraction + " direction=" + direction + " white=" + white);
             }
         }
         motionType.getMethod("clear").invoke(motion);

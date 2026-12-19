@@ -17,7 +17,7 @@ public final class DuoNetworkProbe {
             .newInstance(77,true,false,null);
         Constructor<?> row = cl.loadClass(P+"DuoSignalRow").getConstructor(int.class,int.class,int.class);
         Constructor<?> content = Arrays.stream(cl.loadClass(P+"DuoContent").getConstructors())
-            .filter(c -> c.getParameterCount()==11).findFirst().get();
+            .filter(c -> c.getParameterCount() == 12).findFirst().get();
         return DuoRenderProbe.content(content,battery,wifi?Integer.valueOf(4):null,label,4,false,false,false,
             Arrays.asList(4,2),Arrays.asList(row.newInstance(1,0,4),row.newInstance(2,1,2)),Integer.valueOf(1));
     }
@@ -26,7 +26,7 @@ public final class DuoNetworkProbe {
         Object sizes=sizesType.getConstructor().newInstance();
         Class<?> motionType=cl.loadClass(H+"DuoPanelMotion"), wifiType=cl.loadClass(P+"NativeWifiDrawable");
         Method update=motionType.getMethod("update",ViewGroup.class,View.class,View.class,contentType,
-            int.class,float.class,boolean.class,sizesType,wifiType);
+            int.class,float.class,boolean.class,sizesType,wifiType,cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.GlyphEndpoint"));
         Context systemUi=context.createPackageContext("com.android.systemui",Context.CONTEXT_IGNORE_SECURITY);
         int wifiId=systemUi.getResources().getIdentifier("stat_sys_wifi_signal_3_tint","drawable","com.android.systemui");
         if(wifiId==0) throw new AssertionError("Verified SystemUI Wi-Fi artwork missing");
@@ -54,9 +54,9 @@ public final class DuoNetworkProbe {
             int[][] forward=new int[5][];
             for(int index:new int[]{0,1,2,3,4,3,2,1,0}) {
                 float fraction=index/4f;
-                update.invoke(motion,root,source,target,content,Color.WHITE,fraction,item==3,sizes,wifi?nativeWifi:null);
+                update.invoke(motion,root,source,target,content,Color.WHITE,fraction,item==3,sizes,wifi?nativeWifi:null,null);
                 root.draw(new Canvas(Bitmap.createBitmap(160,140,Bitmap.Config.ARGB_8888)));
-                boolean ready=(Boolean)update.invoke(motion,root,source,target,content,Color.WHITE,fraction,item==3,sizes,wifi?nativeWifi:null);
+                boolean ready=(Boolean)update.invoke(motion,root,source,target,content,Color.WHITE,fraction,item==3,sizes,wifi?nativeWifi:null,null);
                 if(!ready) throw new AssertionError("Network overlay not ready: "+labels[item]);
                 if(target.getAlpha()!=(fraction==1?1f:0f)) throw new AssertionError("Early network endpoint duplication");
                 Bitmap frame=Bitmap.createBitmap(160,140,Bitmap.Config.ARGB_8888);root.draw(new Canvas(frame));
@@ -102,7 +102,7 @@ public final class DuoNetworkProbe {
         icon.setBounds(0,0,128,128);
         int[] original=null;
         for(boolean dots:new boolean[]{false,true,false}){
-            drawType.getMethod("setCellularDots",boolean.class).invoke(icon,dots);
+            drawType.getMethod("setDualCenterDots",boolean.class).invoke(icon,dots);
             Bitmap bitmap=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);icon.draw(new Canvas(bitmap));
             if(!dots){
                 int[] pixels=new int[128*128];bitmap.getPixels(pixels,0,128,0,0,128,128);
@@ -131,6 +131,9 @@ public final class DuoNetworkProbe {
         Class<?> art=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalBarArtwork");
         return art.getMethod(file.contains("Stacked")?"stacked":"single",styleType,float.class).invoke(art.getField("INSTANCE").get(null),style,0f);
     }
+    static float split(Object stacked) throws Exception {
+        return (Float) stacked.getClass().getMethod("getSplitFraction").invoke(stacked);
+    }
     static int checkBars(Context context,ClassLoader cl)throws Exception{
         Class<?> styleType=cl.loadClass("com.takekazex.hypertweak.settings.contract.SignalArtworkStyle");
         Class<?> rendererType=cl.loadClass("com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer");
@@ -146,7 +149,8 @@ public final class DuoNetworkProbe {
         int count=0;
         for(String family:new String[]{"HyperOS3","iOS27"})for(float weight:new float[]{0f,1f})for(int row=0;row<2;row++){
             Object source=artwork(cl,"Signal-"+family+"-Stacked.svg");
-            Object morph=create.invoke(companion,source,target,row,2,family.equals("HyperOS3")?.632f:.610455f,weight);
+            float split=split(source);
+            Object morph=create.invoke(companion,source,target,row,2,split,weight);
             java.util.List<?> from=(java.util.List<?>)morphType.getMethod("getSource").invoke(morph);
             java.util.List<?> to=(java.util.List<?>)morphType.getMethod("getTarget").invoke(morph);
             if(from.size()!=4||to.size()!=4)throw new AssertionError("Stacked bar topology missing");
@@ -168,7 +172,6 @@ public final class DuoNetworkProbe {
             sourceView.layout(0,0,sourcePicture.getWidth(),100);
             targetView.measure(View.MeasureSpec.makeMeasureSpec(64,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(64,View.MeasureSpec.EXACTLY));targetView.layout(200,120,264,184);
             RectF sourceBox=new RectF(sourceView.getDrawable().getBounds());sourceView.getImageMatrix().mapRect(sourceBox);
-            float split=family.equals("HyperOS3")?.632f:.610455f;
             float top=row==0?0:split,bottom=row==0?split:1;
             RectF local=new RectF(sourceBox.left,sourceBox.top+sourceBox.height()*top,sourceBox.right,sourceBox.top+sourceBox.height()*bottom);
             RectF crop=new RectF(0,sourcePicture.getHeight()*top,sourcePicture.getWidth(),sourcePicture.getHeight()*bottom);

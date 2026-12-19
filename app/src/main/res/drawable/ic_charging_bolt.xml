@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="5.210648dp" android:height="7.2dp"
+    android:viewportWidth="5.210648" android:viewportHeight="7.2">
+    <!-- Cupertino Icons bolt_fill (MIT), see META-INF/CUPERTINO_ICONS_LICENSE.txt. -->
+    <group android:translateX="2.605324" android:translateY="3.6">
+        <path android:fillColor="#FFFFFFFF" android:pathData="@string/path_charging_bolt" />
+    </group>
+</vector>

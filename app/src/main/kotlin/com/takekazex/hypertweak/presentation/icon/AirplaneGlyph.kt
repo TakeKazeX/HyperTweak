@@ -7,7 +7,6 @@ import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Shared host-resource artwork for live status icons and settings previews. */
 object AirplaneGlyph {
-    private const val MODULE_PACKAGE = "com.takekazex.hypertweak"
     /** Resolve by resource name on each host, never by a build-specific integer ID. */
     fun loadGlyph(context: Context): Drawable? {
         val host = runCatching {
@@ -23,10 +22,7 @@ object AirplaneGlyph {
         if (native != null) return native
         // Settings previews and hosts without this resource use an exact copy of the OS4 vector.
         return runCatching {
-            val module = if (context.packageName == MODULE_PACKAGE) context
-                else context.createPackageContext(MODULE_PACKAGE, 0)
-            val id = ResourceLookup.identifier(module.resources, "ic_stat_sys_airplane", "drawable", MODULE_PACKAGE)
-            if (id == 0) null else module.getDrawable(id)?.mutate()
+            IconCatalog.AIRPLANE.drawable(context)
         }.onFailure { DebugLog.w("AirplaneIcon", "native glyph unavailable", it) }.getOrNull()
     }
 }

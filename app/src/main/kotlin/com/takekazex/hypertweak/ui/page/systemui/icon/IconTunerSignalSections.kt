@@ -582,6 +582,7 @@ internal fun DuoSignalSection(
     dualDots: Boolean,
     cellularDots: Boolean,
     artworkStyle: Int,
+    weight: Float,
     clickExpand: Boolean,
     small5GaEnabled: Boolean,
     onChange: (String, Any) -> Unit
@@ -590,7 +591,7 @@ internal fun DuoSignalSection(
     val componentPercents = componentSliders.map { it.value.roundToInt() }
     val sizes = duoSizes(componentPercents)
     DuoSignalPreview(small5GaEnabled, sizes, mirrorAirplane, topPercent, dualDots, cellularDots,
-        SignalArtworkStyle.fromStored(artworkStyle), typography)
+        SignalArtworkStyle.fromStored(artworkStyle), weight, typography)
     AppSection {
         // A single SIM always shows bars in the centre and four dots on Wi-Fi; these choose
         // what two SIMs show in each place.

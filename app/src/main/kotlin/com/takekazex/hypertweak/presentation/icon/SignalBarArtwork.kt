@@ -152,7 +152,10 @@ object SignalBarArtwork {
                 bar(x, row.tops[level - 1], layout.barWidth, row.bottom, sized.radius, family.corner)
             }
         }
-        return SignalArtwork(width, HEIGHT, rows)
+        val bounds = layout.rows.map { row ->
+            SignalArtwork.RowBounds(sized.left, row.tops.min(), width - sized.right, row.bottom)
+        }
+        return SignalArtwork(width, HEIGHT, rows, bounds)
     }
 
     /** One bar's closed contour as path data, clockwise from the top-left corner. */

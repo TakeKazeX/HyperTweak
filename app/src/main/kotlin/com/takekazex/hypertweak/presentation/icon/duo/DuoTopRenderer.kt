@@ -1,5 +1,7 @@
 package com.takekazex.hypertweak.presentation.icon.duo
 
+import android.content.Context
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -8,7 +10,7 @@ import android.graphics.Typeface
 import androidx.core.graphics.withSave
 
 /** Owns header paint and ink metrics; network labels never inherit its alignment or text size. */
-internal class DuoTopRenderer {
+internal class DuoTopRenderer(context: Context) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 700, false)
         fontFeatureSettings = "tnum"
@@ -16,14 +18,20 @@ internal class DuoTopRenderer {
         textAlign = Paint.Align.LEFT
         style = Paint.Style.FILL
     }
-    private val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val ink = Rect()
     // One natural font size for every value. Preserve digit overshoots and normal width.
     private val numberGlyphScale = Rect().let { zero ->
         textPaint.getTextBounds("0", 0, 1, zero)
         DuoTopGeometry.NUMBER_HEIGHT / zero.height().coerceAtLeast(1)
     }
-    private val bolt = DuoBoltArtwork.path()
+    private val bolt = IconCatalog.chargingBolt(context)
+    private val boltPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun drawBolt(canvas: Canvas, tint: Int, alpha: Int) {
+        boltPaint.color = tint
+        boltPaint.alpha = Color.alpha(tint) * alpha / 255
+        canvas.drawPath(bolt, boltPaint)
+    }
 
     data class Layout(val geometry: DuoTopGeometry.Header, val text: String,
                       val glyphScale: Float, val inkLeft: Int, val inkWidth: Int, val inkCenterY: Float)
@@ -55,10 +63,8 @@ internal class DuoTopRenderer {
             x += geometry.numberWidth + if (geometry.bolt) DuoTopGeometry.NUMBER_BOLT_GAP else 0f
         }
         if (geometry.bolt && drawBolt) {
-            boltPaint.color = foreground
-            boltPaint.alpha = alpha
             translate(x + DuoTopGeometry.BOLT_WIDTH / 2f, 0f)
-            drawPath(bolt, boltPaint)
+            drawBolt(this, foreground, opacity)
         }
     }
 

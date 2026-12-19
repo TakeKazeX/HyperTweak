@@ -1,6 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon.duo
 
 import com.takekazex.hypertweak.presentation.icon.duo.DuoDrawable
+import com.takekazex.hypertweak.presentation.icon.duo.WifiGlyph
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -111,8 +112,8 @@ class DuoDrawableGeometryTest {
 
     private fun drawWifi(canvas: Graphics2D, level: Int) {
         val g = compact(canvas)
-        wifiArc(g, DuoDrawable.WIFI_OUTER_START_X, DuoDrawable.WIFI_OUTER_END_X, DuoDrawable.WIFI_OUTER_END_Y, DuoDrawable.WIFI_OUTER_CONTROL_Y, DuoDrawable.WIFI_OUTER_STROKE, level >= 3)
-        wifiArc(g, DuoDrawable.WIFI_INNER_START_X, DuoDrawable.WIFI_INNER_END_X, DuoDrawable.WIFI_INNER_END_Y, DuoDrawable.WIFI_INNER_CONTROL_Y, DuoDrawable.WIFI_INNER_STROKE, level >= 2)
+        wifiArc(g, WifiGlyph.WIFI_OUTER_START_X, WifiGlyph.WIFI_OUTER_END_X, WifiGlyph.WIFI_OUTER_END_Y, WifiGlyph.WIFI_OUTER_CONTROL_Y, WifiGlyph.WIFI_OUTER_STROKE, level >= 3)
+        wifiArc(g, WifiGlyph.WIFI_INNER_START_X, WifiGlyph.WIFI_INNER_END_X, WifiGlyph.WIFI_INNER_END_Y, WifiGlyph.WIFI_INNER_CONTROL_Y, WifiGlyph.WIFI_INNER_STROKE, level >= 2)
         drawMark(g, level >= 1)
         g.dispose()
     }
@@ -122,15 +123,15 @@ class DuoDrawableGeometryTest {
         path.moveTo(startX.toDouble(), endY.toDouble())
         path.quadTo(DuoDrawable.CENTER.toDouble(), controlY.toDouble(), endX.toDouble(), endY.toDouble())
         g.stroke = BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-        g.color = AwtColor(255, 255, 255, if (lit) 255 else (255 * DuoDrawable.GLYPH_RESERVE).toInt())
+        g.color = AwtColor(255, 255, 255, if (lit) 255 else (255 * WifiGlyph.GLYPH_RESERVE).toInt())
         g.draw(path)
     }
 
     private fun drawMark(g: Graphics2D, lit: Boolean) {
         val c = DuoDrawable.CENTER
-        val r = DuoDrawable.MARK_RADIUS
-        val top = DuoDrawable.MARK_TOP_Y
-        val bottom = DuoDrawable.MARK_BOTTOM_Y
+        val r = WifiGlyph.MARK_RADIUS
+        val top = WifiGlyph.MARK_TOP_Y
+        val bottom = WifiGlyph.MARK_BOTTOM_Y
         val path = Path2D.Float()
         path.moveTo(c.toDouble(), top.toDouble())
         path.quadTo((c + r).toDouble(), top.toDouble(), (c + r * 0.85f).toDouble(), (top + r * 0.6f).toDouble())
@@ -139,7 +140,7 @@ class DuoDrawableGeometryTest {
         path.lineTo((c - r * 0.85f).toDouble(), (top + r * 0.6f).toDouble())
         path.quadTo((c - r).toDouble(), top.toDouble(), c.toDouble(), top.toDouble())
         path.closePath()
-        g.color = AwtColor(255, 255, 255, if (lit) 255 else (255 * DuoDrawable.GLYPH_RESERVE).toInt())
+        g.color = AwtColor(255, 255, 255, if (lit) 255 else (255 * WifiGlyph.GLYPH_RESERVE).toInt())
         g.fill(path)
     }
 

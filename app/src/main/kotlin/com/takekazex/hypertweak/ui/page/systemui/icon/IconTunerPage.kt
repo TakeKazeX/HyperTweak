@@ -305,6 +305,7 @@ fun IconTunerPage(
         topBarContent = {
             StatusBarPreview(
                 model = previewModel,
+                config = config,
                 mirrorAirplane = pref(IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE, false),
                 duoSizes = duoSizes(duoComponentPercents)
             )
@@ -358,6 +359,7 @@ fun IconTunerPage(
                         cellularDots = pref(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_DOTS, false),
                         dualDots = pref(IconSettingsKeys.KEY_ICON_DUO_DUAL_DOTS, false),
                         artworkStyle = pref(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, 0),
+                        weight = config.stacked.stackedWeight,
                         clickExpand = pref(IconSettingsKeys.KEY_ICON_DUO_CLICK_EXPAND, true),
                         small5GaEnabled = pref(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA, false),
                         onChange = onChange

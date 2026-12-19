@@ -97,8 +97,8 @@ public final class MobileTypeSlotProbe {
         Class<?> typography=cl.loadClass("com.takekazex.hypertweak.settings.contract.MobileTypeTypography");
         Object heavy=typography.getConstructor(boolean.class,float.class,int.class).newInstance(true,100f,900);
         Object[] values={contentType.getMethod("getBattery").invoke(state),null,"5G",4,false,false,false,
-            contentType.getMethod("getCellularSignalLevels").invoke(state),contentType.getMethod("getCellularSignalRows").invoke(state),1,heavy};
-        Object custom=Arrays.stream(contentType.getConstructors()).filter(c->c.getParameterCount()==11).findFirst().get().newInstance(values);
+            contentType.getMethod("getCellularSignalLevels").invoke(state),contentType.getMethod("getCellularSignalRows").invoke(state),1,true,heavy};
+        Object custom=Arrays.stream(contentType.getConstructors()).filter(c->c.getParameterCount() == 12).findFirst().get().newInstance(values);
         Bitmap bold=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);
         setContent.invoke(icon.drawable,custom);icon.drawable.draw(new Canvas(bold));
         if(paint.getFontVariationSettings()==null||!paint.getFontVariationSettings().contains("900")||mass(bold)<mass(regular)*1.15)
@@ -144,12 +144,12 @@ public final class MobileTypeSlotProbe {
         Bitmap endpoint=draw(root);
         Class<?> motionType=cl.loadClass(DuoNetworkProbe.H+"DuoPanelMotion"),content=cl.loadClass(DuoNetworkProbe.P+"DuoContent"),sizes=cl.loadClass(DuoNetworkProbe.P+"DuoSizes"),wifi=cl.loadClass(DuoNetworkProbe.P+"NativeWifiDrawable");
         Object motion=motionType.getConstructor(Context.class,boolean.class).newInstance(context,false);
-        Method update=motionType.getMethod("update",ViewGroup.class,View.class,View.class,content,int.class,float.class,boolean.class,sizes,wifi);
+        Method update=motionType.getMethod("update",ViewGroup.class,View.class,View.class,content,int.class,float.class,boolean.class,sizes,wifi,cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.GlyphEndpoint"));
         Object state=DuoNetworkProbe.state(cl,false,"5G"),scale=sizes.getConstructor().newInstance();
         Map<Float,Bitmap> forward=new HashMap<>();int frames=0;
         for(float p:new float[]{0f,.5f,.99f,1f,.99f,.5f,0f}) {
-            update.invoke(motion,root,source,target,state,Color.WHITE,p,false,scale,null);draw(root);
-            update.invoke(motion,root,source,target,state,Color.WHITE,p,false,scale,null);
+            update.invoke(motion,root,source,target,state,Color.WHITE,p,false,scale,null,null);draw(root);
+            update.invoke(motion,root,source,target,state,Color.WHITE,p,false,scale,null,null);
             Bitmap actual=draw(root);Bitmap previous=forward.putIfAbsent(p,actual);
             if(previous!=null&&!previous.sameAs(actual))throw new AssertionError("5G endpoint size changes on reverse");
             if(p==1f&&!endpoint.sameAs(actual))throw new AssertionError("5G jumps to a different size at native arrival");

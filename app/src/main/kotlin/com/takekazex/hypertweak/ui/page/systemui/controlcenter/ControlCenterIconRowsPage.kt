@@ -74,7 +74,7 @@ fun ControlCenterIconRowsPage(onBack: () -> Unit) {
                         title = stringResource(info.labelRes), items = rowChoices,
                         startAction = {
                             SlotRowGlyph(
-                                iconRes = info.iconRes,
+                                info = info,
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                 modifier = Modifier.padding(end = 8.dp)
                             )

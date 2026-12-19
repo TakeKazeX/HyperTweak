@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.volume
 
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.cachedDeclaredMethod
@@ -9,12 +10,6 @@ import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import android.app.Dialog
 import android.app.NotificationManager
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.PixelFormat
-import android.graphics.RectF
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.provider.Settings
 import android.util.SparseArray
@@ -275,11 +270,11 @@ object AospVolumeExtrasHooker : StaticHooker() {
 
         val dnd = ImageButton(context).apply {
             tag = DND_TAG
-            setImageDrawable(DndDrawable(dp(context, 24)))
+            setImageDrawable(IconCatalog.DND.drawable(context))
             val backgroundId = ResourceLookup.identifier(resources, "ripple_drawable_20dp", "drawable", SYSTEM_UI_PACKAGE)
             if (backgroundId != 0) setBackgroundResource(backgroundId)
             val color = resolveColor(context, "materialColorPrimary", android.R.color.white)
-            (drawable as? DndDrawable)?.setTintColor(color)
+            drawable.setTint(color)
             setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
             isSoundEffectsEnabled = false
             isClickable = true
@@ -477,7 +472,7 @@ object AospVolumeExtrasHooker : StaticHooker() {
 
         fun updateDnd(dndOn: Boolean) {
             dnd.isSelected = dndOn
-            (dnd.drawable as? DndDrawable)?.setActive(dndOn)
+            dnd.imageAlpha = if (dndOn) 255 else 150
             dnd.contentDescription = if (dndOn) "Do Not Disturb on" else "Do Not Disturb off"
         }
 
@@ -529,57 +524,5 @@ object AospVolumeExtrasHooker : StaticHooker() {
 
         private fun dp(value: Float): Int =
             (value * root.resources.displayMetrics.density).roundToInt()
-    }
-
-    private class DndDrawable(size: Int) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val rect = RectF()
-        private val size = size.toFloat()
-        private var tint = 0xffffffff.toInt()
-        private var active = false
-
-        init {
-            paint.strokeCap = Paint.Cap.ROUND
-        }
-
-        override fun draw(canvas: Canvas) {
-            val bounds = bounds
-            val cx = bounds.exactCenterX()
-            val cy = bounds.exactCenterY()
-            val radius = minOf(bounds.width(), bounds.height()) * 0.32f
-            paint.color = tint
-            paint.alpha = if (active) 255 else 150
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = minOf(bounds.width(), bounds.height()) * 0.10f
-            canvas.drawCircle(cx, cy, radius, paint)
-            paint.style = Paint.Style.FILL
-            rect.set(cx - radius * 0.62f, cy - paint.strokeWidth * 0.55f, cx + radius * 0.62f, cy + paint.strokeWidth * 0.55f)
-            canvas.drawRoundRect(rect, paint.strokeWidth, paint.strokeWidth, paint)
-        }
-
-        fun setActive(value: Boolean) {
-            active = value
-            invalidateSelf()
-        }
-
-        fun setTintColor(value: Int) {
-            tint = value
-            invalidateSelf()
-        }
-
-        override fun setAlpha(alpha: Int) {
-            paint.alpha = alpha
-            invalidateSelf()
-        }
-
-        override fun setColorFilter(colorFilter: ColorFilter?) {
-            paint.colorFilter = colorFilter
-            invalidateSelf()
-        }
-
-        @Deprecated("Drawable.getOpacity is deprecated on newer Android versions")
-        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-        override fun getIntrinsicWidth(): Int = size.toInt()
-        override fun getIntrinsicHeight(): Int = size.toInt()
     }
 }

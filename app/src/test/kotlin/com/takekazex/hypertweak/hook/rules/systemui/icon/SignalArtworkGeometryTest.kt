@@ -76,11 +76,11 @@ class SignalArtworkGeometryTest {
                 Triple(style, "${style.name} spacing $dp dp", SignalBarArtwork.stacked(style, dp))
             }
         }
-        for ((style, family, source) in artwork) {
+        for ((_, family, source) in artwork) {
             val width = source.width.toDouble()
             val height = source.height.toDouble()
             assertEquals(20.0, height, 0.0)
-            val split = style.stackedSplitFraction * height
+            val split = source.splitFraction * height
             val paths = ids(source)
             assertEquals(8, paths.size)
             for (weight in listOf(0f, .5f, 1f)) {

@@ -1,18 +1,10 @@
 package com.takekazex.hypertweak.settings.contract
 
-/**
- * Persisted artwork families (shown as HyperOS, iOS and HarmonyOS). Their geometry is generated
- * by `SignalBarArtwork`; [stackedSplitFraction] is the height fraction between the two rows.
- */
-enum class SignalArtworkStyle(
-    val storedValue: Int,
-    val stackedSplitFraction: Float
-) {
-    HYPEROS3(0, .632f),
-    /** Midway between its rows once scaled to HyperOS's height. */
-    IOS27(1, .603146f),
-    /** Two equal graduated capsule rows; the row gap is centred on y=10 of 20. */
-    CAPSULE(2, .5f);
+/** Persisted choices only. SignalBarArtwork owns the scaled geometry. */
+enum class SignalArtworkStyle(val storedValue: Int) {
+    HYPEROS3(0),
+    IOS27(1),
+    CAPSULE(2);
 
     companion object {
         fun fromStored(value: Int): SignalArtworkStyle =

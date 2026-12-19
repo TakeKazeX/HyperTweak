@@ -14,8 +14,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import com.takekazex.hypertweak.settings.contract.SignalArtworkStyle
-import com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer
-import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
+import com.takekazex.hypertweak.presentation.icon.SignalGlyphs
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,14 +31,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes = DuoSizes(), mirrorAirplane: Boolean = false,
     topPercent: Boolean = false, dualDots: Boolean = false, cellularDots: Boolean = false,
     artworkStyle: SignalArtworkStyle = SignalArtworkStyle.HYPEROS3,
+    weight: Float = 0f,
     typography: com.takekazex.hypertweak.settings.contract.MobileTypeTypography = com.takekazex.hypertweak.settings.contract.MobileTypeTypography()) {
     val foreground = MiuixTheme.colorScheme.onSurface.toArgb()
     val description = stringResource(R.string.icon_duo_preview)
     val context = LocalContext.current
     val artwork = remember(artworkStyle) {
-        SignalBarArtwork.single(artworkStyle) to SignalBarArtwork.stacked(artworkStyle)
+        SignalGlyphs(artworkStyle)
     }
-    val icons = remember(context, small5GaEnabled, artwork, sizes, mirrorAirplane, topPercent, dualDots, cellularDots, typography) {
+    val icons = remember(context, small5GaEnabled, artwork, sizes, mirrorAirplane, topPercent, dualDots, cellularDots, weight, typography) {
         listOf(
             DuoContent(DuoBattery(100, false, false), 4, null, 4, false, false,
                 cellularSignalRows = listOf(DuoSignalRow(1, 0, 4), DuoSignalRow(2, 1, 2)), activeDataSubId = 1),
@@ -56,9 +56,8 @@ internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes 
                 this.sizes = sizes
                 this.small5GaEnabled = small5GaEnabled
                 content = state.copy(typography = typography)
-                val signal = if (state.cellularSignalLevels.size > 1) artwork.second else artwork.first
-                cellularSignalPicture = SignalArtworkRenderer.signalPicture(signal, state.cellularSignalLevels)
-                cellularSignalSplit = artworkStyle.stackedSplitFraction
+                if (state.hasCellularSignal) cellularSignalPicture = artwork.picture(state.cellularSignalLevels, weight)
+                cellularSignalSplit = artwork.split
             }
         }
     }

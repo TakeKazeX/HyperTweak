@@ -1,6 +1,16 @@
 package com.takekazex.hypertweak.ui.page.systemui.icon
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.unit.IntSize
+import com.takekazex.hypertweak.presentation.icon.SignalGlyphs
+import com.takekazex.hypertweak.presentation.icon.SignalRenderConfig
+import com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer
+import com.takekazex.hypertweak.presentation.icon.StackedTypeLabels
+import com.takekazex.hypertweak.settings.contract.MobileTypeTypography
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -42,10 +52,15 @@ internal val SlotRowGlyphBox = DpSize(32.dp, 32.dp)
  */
 @Composable
 internal fun SlotRowGlyph(
-    @DrawableRes iconRes: Int,
+    info: IconSlotInfo?,
     tint: Color,
     modifier: Modifier = Modifier
 ) {
+    val iconRes = if (info == null) IconSlotCatalog.fallbackIconRes() else info.iconRes
+    if (iconRes == null) {
+        SignalPreviewGlyph(SignalGlyphs.default, listOf(4, 2), tint, modifier.size(SlotRowGlyphBox))
+        return
+    }
     Icon(
         painter = painterResource(iconRes),
         contentDescription = null,
@@ -140,4 +155,32 @@ private fun DpSize.artworkBox(padding: Dp): DpSize {
         (value - padding).takeIf { it.isSpecified && it > 1.dp } ?: SLOT_HEIGHT_DP.dp
     }
     return DpSize(width = edge(width), height = edge(height))
+}
+
+@Composable
+internal fun SignalPreviewGlyph(
+    glyphs: SignalGlyphs,
+    levels: List<Int>,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    heightDp: Float = SLOT_HEIGHT_DP,
+    weight: Float = 0f,
+    labels: List<String>? = null,
+    typography: MobileTypeTypography = MobileTypeTypography(),
+    gap: Float = 0f
+) {
+    val density = LocalDensity.current
+    val height = with(density) { heightDp.dp.roundToPx() }
+    val bitmap = remember(glyphs, levels, height, weight, labels, typography, gap) {
+        val artwork = glyphs.artwork(levels.size)
+        val bars = SignalArtworkRenderer.signalPicture(artwork, levels, .4f, .2f, weight)
+        val picture = labels?.let {
+            StackedTypeLabels.picture(artwork, bars, it, null, null, typography, false, false, gap)?.picture
+        } ?: bars
+        SignalArtworkRenderer.renderPicture(picture, SignalRenderConfig(height)).asImageBitmap()
+    }
+    val width = heightDp * bitmap.width / bitmap.height
+    Canvas(modifier.size(width.dp, heightDp.dp)) {
+        drawImage(bitmap, dstSize = IntSize(size.width.toInt(), size.height.toInt()), colorFilter = ColorFilter.tint(tint))
+    }
 }

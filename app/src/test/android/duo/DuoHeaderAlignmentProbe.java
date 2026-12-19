@@ -17,10 +17,10 @@ public final class DuoHeaderAlignmentProbe {
         Class<?> contentType = cl.loadClass(p + "DuoContent");
         Class<?> sizesType = cl.loadClass(p + "DuoSizes");
         Constructor<?> battery = cl.loadClass(p + "DuoBattery").getConstructor(int.class, boolean.class, boolean.class, Integer.class);
-        Constructor<?> content = Arrays.stream(contentType.getConstructors()).filter(c -> c.getParameterCount() == 11).findFirst().get();
+        Constructor<?> content = Arrays.stream(contentType.getConstructors()).filter(c -> c.getParameterCount() == 12).findFirst().get();
         Constructor<?> row = cl.loadClass(p + "DuoSignalRow").getConstructor(int.class, int.class, int.class);
         Class<?> rendererType = cl.loadClass(p + "DuoTopRenderer");
-        Object renderer = rendererType.getConstructor().newInstance();
+        Object renderer = rendererType.getConstructor(Context.class).newInstance(context);
         java.lang.reflect.Field textPaintField = rendererType.getDeclaredField("textPaint");
         textPaintField.setAccessible(true);
         Paint numberPaint = (Paint) textPaintField.get(renderer);

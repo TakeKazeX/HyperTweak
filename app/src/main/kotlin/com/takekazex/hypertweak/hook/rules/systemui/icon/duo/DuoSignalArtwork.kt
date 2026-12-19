@@ -3,9 +3,8 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon.duo
 import android.graphics.Picture
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
-import com.takekazex.hypertweak.presentation.icon.SignalArtwork
 import com.takekazex.hypertweak.presentation.icon.SignalArtworkRenderer
-import com.takekazex.hypertweak.presentation.icon.SignalBarArtwork
+import com.takekazex.hypertweak.presentation.icon.SignalGlyphs
 import com.takekazex.hypertweak.presentation.icon.duo.DuoContent
 import com.takekazex.hypertweak.presentation.icon.duo.DuoSignalBars
 import com.takekazex.hypertweak.presentation.icon.duo.SignalBarMorph
@@ -27,24 +26,19 @@ internal fun prepareDuoSignalArtworkSettings() { settingIconStackedWeight; setti
  * the [rowMorph] target) stay HyperOS, the native control-center carrier signal.
  */
 internal class DuoSignalArtwork {
-    private class CellularSignalAssets(
-        val style: SignalArtworkStyle,
-        val single: SignalArtwork,
-        val stacked: SignalArtwork
-    )
-    private var cellularSignalAssets: CellularSignalAssets? = null
-    private val nativeSingle: SignalArtwork by lazy { SignalBarArtwork.single(SignalArtworkStyle.HYPEROS3) }
+    private var cellularSignalAssets: SignalGlyphs? = null
+    private val nativeSingle get() = SignalGlyphs.default.single
     private data class CellularPictureKey(val style: SignalArtworkStyle, val levels: List<Int>, val weight: Float)
     private val cellularPictures = LinkedHashMap<CellularPictureKey, Picture>()
 
     /** Row split of the centre artwork, for the drawable's per-row crops. */
-    val centerSplit: Float get() = settingSignalArtwork.stackedSplitFraction
+    val centerSplit: Float get() = cellularSignalAssets()?.split ?: SignalGlyphs.default.split
 
-    private fun cellularSignalAssets(): CellularSignalAssets? {
+    private fun cellularSignalAssets(): SignalGlyphs? {
         val style = settingSignalArtwork
         cellularSignalAssets?.takeIf { it.style == style }?.let { return it }
         return runCatching {
-            CellularSignalAssets(style, SignalBarArtwork.single(style), SignalBarArtwork.stacked(style))
+            SignalGlyphs(style)
                 .also { cellularSignalAssets = it; rowMorphs.clear(); rowMorphWeight = null }
         }.onFailure { DebugLog.w(TAG, "cellular signal artwork unavailable style=$style", it) }
             .getOrNull()
@@ -60,8 +54,7 @@ internal class DuoSignalArtwork {
             cellularPictures[key]?.let { return it }
             val assets = cellularSignalAssets()?.takeIf { it.style == key.style } ?: return null
             val picture = runCatching {
-                SignalArtworkRenderer.signalPicture(if (levels.size > 1) assets.stacked else assets.single,
-                    levels, weight = key.weight)
+                assets.picture(levels, key.weight)
             }.onFailure { DebugLog.w(TAG, "cellular signal vector recording failed", it) }
                 .getOrNull() ?: return null
             // Reuse the recording through pre-draw and panel callbacks. A new Picture would
@@ -105,8 +98,8 @@ internal class DuoSignalArtwork {
         return rowMorphs.getOrPut(rows) {
             runCatching { (0 until rows).map { index ->
                 SignalBarMorph.create(
-                    if (rows > 1) assets.stacked else assets.single, nativeSingle, index, rows,
-                    assets.style.stackedSplitFraction, weight)
+                    assets.artwork(rows), nativeSingle, index, rows,
+                    assets.split, weight)
             } }.onFailure { DebugLog.w(TAG, "cellular row morph unavailable", it) }.getOrDefault(emptyList())
         }.getOrNull(row)
     }

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.volume.app
 
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Matrix
@@ -53,7 +54,7 @@ internal class AppVolumePanel(
     private var entry: EntryFrame? = null
     private var entryBlur: View? = null
     private var entryStandard: View? = null
-    private var glyph: AppVolumeGlyph? = null
+    private var glyph: android.graphics.drawable.Drawable? = null
     private val columns = LinkedHashMap<String, AppVolumeColumn>()
     private var rows: List<AppVolumeCandidates.Row> = emptyList()
     private var open = false
@@ -370,7 +371,7 @@ internal class AppVolumePanel(
         val icon = requireNotNull(standard.findViewById<ImageView>(host.idIcon)) { "icon" }
         val size = host.buttonIconSize(context)
         icon.layoutParams = icon.layoutParams.apply { width = size; height = size }
-        val glyph = AppVolumeGlyph(INACTIVE_ICON)
+        val glyph = IconCatalog.MIXER.drawable(context).apply { setTint(INACTIVE_ICON) }
         icon.setImageDrawable(glyph)
         blur.contentDescription = entryLabel(context)
         blur.setOnClickListener { view ->
@@ -402,7 +403,7 @@ internal class AppVolumePanel(
         if (styledOn == open) return
         runCatching {
             host.styleButton(blur, standard, open)
-            glyph?.color = if (open) ACTIVE_ICON else INACTIVE_ICON
+            glyph?.setTint(if (open) ACTIVE_ICON else INACTIVE_ICON)
             blur.isSelected = open
             styledOn = open
         }.onFailure { DebugLog.w(TAG, "Cannot style app volume entry", it) }

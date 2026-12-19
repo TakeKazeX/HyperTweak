@@ -6,8 +6,8 @@ import kotlin.math.cos
 /** Fit the opening to its content, placing circular caps just below the number's visual centre. */
 internal object DuoTopGeometry {
     const val NUMBER_HEIGHT = 7.2f
-    const val BOLT_WIDTH = DuoBoltArtwork.WIDTH
-    const val BOLT_HEIGHT = DuoBoltArtwork.HEIGHT
+    const val BOLT_WIDTH = 5.210648f
+    const val BOLT_HEIGHT = 7.2f
     const val NUMBER_BOLT_GAP = 1.3f
     const val MAX_HEIGHT = 9f
     const val MAX_NUMBER_BOTTOM = 9.35f

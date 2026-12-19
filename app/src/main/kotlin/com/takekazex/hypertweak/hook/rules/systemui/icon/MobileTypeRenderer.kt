@@ -1,7 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
-import com.takekazex.hypertweak.settings.contract.MobileTypeLabelStyle
-
+import com.takekazex.hypertweak.presentation.icon.NetworkLabel
 import com.takekazex.hypertweak.presentation.icon.applyTo
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -83,32 +82,9 @@ object MobileTypeRenderer {
             textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
         }
         safe.typography.applyTo(paint)
-        val small5Ga = if (safe.small5GaEnabled) {
-            MobileTypeLabelStyle.small5GaParts(output.text)
-        } else {
-            null
-        }
-        val specialSuffix = if (small5Ga == null && useCondensed && output.text.length > 2 &&
-            output.text in setOf("4G+", "5G+", "5GA")
-        ) output.text.drop(2) else null
-        val suffixPaint = TextPaint(paint).apply {
-            textSize = paint.textSize * if (small5Ga != null) {
-                MobileTypeLabelStyle.SMALL_5GA_SUFFIX_SCALE
-            } else {
-                0.7f
-            }
-        }
-        val hasDoublePlus = small5Ga == null && specialSuffix == null && output.text.endsWith("++")
-        val baseText = when {
-            small5Ga != null -> small5Ga.baseText
-            specialSuffix != null -> output.text.take(2)
-            hasDoublePlus -> output.text.dropLast(2)
-            else -> output.text
-        }
-        val baseWidth = paint.measureText(baseText)
-        val suffixText = small5Ga?.suffixText ?: specialSuffix ?: if (hasDoublePlus) "++" else ""
-        val suffixWidth = if (suffixText.isNotEmpty()) suffixPaint.measureText(suffixText) else 0f
-        val contentWidth = ceil(baseWidth + suffixWidth).toInt().coerceAtLeast(1)
+        val label = NetworkLabel(output.text, paint, safe.small5GaEnabled,
+            carrierCondensed = useCondensed, carrierPlus = true)
+        val contentWidth = ceil(label.width).toInt().coerceAtLeast(1)
         val width = ceil((padStart + contentWidth + padEnd).toDouble())
             .toInt()
             .coerceIn(1, 2048)
@@ -119,11 +95,7 @@ object MobileTypeRenderer {
         val baseline = height / 2f - (metrics.ascent + metrics.descent) / 2f +
             safe.verticalOffsetSp * density
         val baseX = if (rtl) width - padEnd else padStart
-        canvas.drawText(baseText, baseX, baseline, paint)
-        if (suffixText.isNotEmpty()) {
-            val suffixX = if (rtl) baseX - baseWidth else baseX + baseWidth
-            canvas.drawText(suffixText, suffixX, baseline, suffixPaint)
-        }
+        label.draw(canvas, baseX, baseline)
         synchronized(cache) { cache.put(key, bitmap) }
         return bitmap
     }

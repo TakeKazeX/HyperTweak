@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -16,7 +15,8 @@ import com.takekazex.hypertweak.presentation.icon.applyTo
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.withSave
-import com.takekazex.hypertweak.settings.contract.MobileTypeLabelStyle
+import com.takekazex.hypertweak.presentation.icon.NetworkLabel
+import com.takekazex.hypertweak.presentation.icon.SignalGlyphs
 import com.takekazex.hypertweak.presentation.icon.AirplaneGlyph
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -58,15 +58,13 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        typeface = Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 800, false)
-        textAlign = Paint.Align.CENTER
     }
-    private val headerRenderer = DuoTopRenderer()
+    private val headerRenderer = DuoTopRenderer(context)
     private val networkSuffixPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
-    private val track = RectF()
+    private val ring = BatteryRing()
     private val signalBounds = RectF()
     private val batteryBounds = Rect()
+    private var defaultSignal: Pair<List<Int>, Picture>? = null
     private val signalPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var opacity = 255
     private var dotsKey: DotKey? = null
@@ -173,40 +171,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     /** Reserve ring first, then the charged portion of the same arc on top. */
     private fun drawPowerTrack(canvas: Canvas, state: DuoContent, top: DuoTopGeometry.Header?) = canvas.withSave {
         scale(sizes.ring, sizes.ring, CENTER, CENTER)
-        drawPowerTrackUnscaled(this, state, top)
-    }
-
-    private fun drawPowerTrackUnscaled(canvas: Canvas, state: DuoContent, top: DuoTopGeometry.Header?) {
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = TRACK_STROKE
-        track.set(CENTER - TRACK_RADIUS, CENTER - TRACK_RADIUS, CENTER + TRACK_RADIUS, CENTER + TRACK_RADIUS)
-        colorOf(foreground, TRACK_RESERVE)
-        drawTrackArcs(canvas, 1f, top)
-        val percent = state.battery.percent.coerceIn(0, 100)
-        if (percent == 0) return
-        colorOf(when (state.battery.tone) {
-            BatteryTone.PERFORMANCE -> state.battery.performanceColor ?: foreground
-            BatteryTone.NORMAL -> foreground
-            BatteryTone.CHARGING -> Color.rgb(48, 209, 88)
-            BatteryTone.LOW -> Color.rgb(255, 69, 58)
-            BatteryTone.POWER_SAVE -> Color.rgb(255, 204, 0)
-        })
-        drawTrackArcs(canvas, percent / 100f, top)
-    }
-
-    private fun drawTrackArcs(canvas: Canvas, fraction: Float, top: DuoTopGeometry.Header?) {
-        if (top == null || topGapProgress >= 1f && topGapEndHalfDegrees == null) {
-            canvas.drawArc(track, TRACK_START, TRACK_SWEEP * fraction, false, paint)
-            return
-        }
-        val p = topGapProgress.coerceIn(0f, 1f)
-        val halfGap = top.halfGapDegrees * (1f - p) + (topGapEndHalfDegrees ?: 0f) * p
-        val halfSweep = 270f - halfGap - TRACK_START
-        val sweep = halfSweep * 2f * fraction
-        canvas.drawArc(track, TRACK_START, minOf(sweep, halfSweep), false, paint)
-        if (sweep > halfSweep) {
-            canvas.drawArc(track, 270f + halfGap, sweep - halfSweep, false, paint)
-        }
+        ring.draw(this, state.battery, top, foreground, opacity, topGapProgress, topGapEndHalfDegrees)
     }
 
     /** Header-only drawing in the authored viewport, for the finger-driven percentage path. */
@@ -250,12 +215,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         return true
     }
 
-    private val chargingBolt = DuoBoltArtwork.path()
-    fun drawChargingBolt(canvas: Canvas) = canvas.withSave {
-        paint.style = Paint.Style.FILL
-        colorOf(foreground)
-        drawPath(chargingBolt, paint)
-    }
+    fun drawChargingBolt(canvas: Canvas) = headerRenderer.drawBolt(canvas, foreground, opacity)
 
     fun signalDotRows(): List<DuoSignalRow> {
         val state = content
@@ -310,51 +270,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
             native.draw(canvas)
             return
         }
-        val level = rawLevel.coerceAtLeast(0)
-        wifiArc(
-            canvas,
-            WIFI_OUTER_START_X, WIFI_OUTER_END_X, WIFI_OUTER_END_Y, WIFI_OUTER_CONTROL_Y,
-            WIFI_OUTER_STROKE, lit = level >= 3
-        )
-        wifiArc(
-            canvas,
-            WIFI_INNER_START_X, WIFI_INNER_END_X, WIFI_INNER_END_Y, WIFI_INNER_CONTROL_Y,
-            WIFI_INNER_STROKE, lit = level >= 2
-        )
-        drawWifiCentreMark(canvas, lit = level >= 1)
-    }
-
-    /** One shallow arc: a quadratic with round caps reads closer to the artwork than a circle arc. */
-    private fun wifiArc(
-        canvas: Canvas,
-        startX: Float,
-        endX: Float,
-        endY: Float,
-        controlY: Float,
-        strokeWidth: Float,
-        lit: Boolean
-    ) {
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = strokeWidth
-        colorOf(foreground, if (lit) 1f else GLYPH_RESERVE)
-        path.reset()
-        path.moveTo(startX, endY)
-        path.quadTo(CENTER, controlY, endX, endY)
-        canvas.drawPath(path, paint)
-    }
-
-    /** Rounded kite under the arcs; the reference reads it as a small solid drop. */
-    private fun drawWifiCentreMark(canvas: Canvas, lit: Boolean) {
-        paint.style = Paint.Style.FILL
-        colorOf(foreground, if (lit) 1f else GLYPH_RESERVE)
-        path.reset()
-        path.moveTo(CENTER - MARK_RADIUS, MARK_TOP_Y + MARK_RADIUS * 0.30f)
-        path.quadTo(CENTER, MARK_TOP_Y - MARK_RADIUS * 0.30f, CENTER + MARK_RADIUS, MARK_TOP_Y + MARK_RADIUS * 0.30f)
-        path.quadTo(CENTER + MARK_RADIUS * 0.95f, MARK_TOP_Y + MARK_RADIUS * 0.95f, CENTER + MARK_RADIUS * 0.42f, MARK_BOTTOM_Y - MARK_RADIUS * 0.25f)
-        path.quadTo(CENTER, MARK_BOTTOM_Y + MARK_RADIUS * 0.15f, CENTER - MARK_RADIUS * 0.42f, MARK_BOTTOM_Y - MARK_RADIUS * 0.25f)
-        path.quadTo(CENTER - MARK_RADIUS * 0.95f, MARK_TOP_Y + MARK_RADIUS * 0.95f, CENTER - MARK_RADIUS, MARK_TOP_Y + MARK_RADIUS * 0.30f)
-        path.close()
-        canvas.drawPath(path, paint)
+        WifiGlyph.draw(canvas, paint, rawLevel, foreground, opacity)
     }
 
     /** Draw the host vector with its native aspect ratio; mirror around the ring centre. */
@@ -393,53 +309,25 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     private fun drawNetworkLabelUnscaled(canvas: Canvas, state: DuoContent, centerY: Float) {
         val label = state.networkLabel.orEmpty()
         if (label.isEmpty()) return
-        colorOf(foreground)
-        val paint = networkLabelPaint.apply { set(this@DuoDrawable.paint) }
-        paint.textAlign = Paint.Align.CENTER
-        paint.style = Paint.Style.FILL
+        val paint = networkLabelPaint
+        paint.color = foreground
+        paint.alpha = Color.alpha(foreground) * opacity / 255
         paint.textSize = LABEL_TEXT_SIZE
         // The header/strokes use a heavy paint; network text has its own system baseline.
         paint.typeface = networkTypeface ?: Typeface.DEFAULT
-        networkFontVariationSettings?.let { paint.fontVariationSettings = it }
+        paint.fontVariationSettings = networkFontVariationSettings
         state.typography.copy(sizePercent = 100f).applyTo(paint)
         val fontHeight = paint.fontMetrics.let { it.descent - it.ascent }
         if (fontHeight > LABEL_MAX_HEIGHT) paint.textSize *= LABEL_MAX_HEIGHT / fontHeight
-        val small5Ga = if (small5GaEnabled) {
-            MobileTypeLabelStyle.small5GaParts(label)
-        } else {
-            null
-        }
-        if (small5Ga != null) {
-            paint.textAlign = Paint.Align.LEFT
-            val suffixPaint = networkSuffixPaint.apply {
-                set(paint)
-                textSize = paint.textSize * MobileTypeLabelStyle.SMALL_5GA_SUFFIX_SCALE
-            }
-            var baseWidth = paint.measureText(small5Ga.baseText)
-            var suffixWidth = suffixPaint.measureText(small5Ga.suffixText)
-            val width = baseWidth + suffixWidth
-            if (width > LABEL_MAX_WIDTH && width > 0f) {
-                val scale = LABEL_MAX_WIDTH / width
-                paint.textSize *= scale
-                suffixPaint.textSize *= scale
-                baseWidth = paint.measureText(small5Ga.baseText)
-                suffixWidth = suffixPaint.measureText(small5Ga.suffixText)
-            }
-            val metrics = paint.fontMetrics
-            val baseline = centerY - (metrics.ascent + metrics.descent) / 2f
-            val left = CENTER - (baseWidth + suffixWidth) / 2f
-            canvas.drawText(small5Ga.baseText, left, baseline, paint)
-            canvas.drawText(small5Ga.suffixText, left + baseWidth, baseline, suffixPaint)
-            paint.textAlign = Paint.Align.CENTER
-            return
-        }
-        val measured = paint.measureText(label)
-        if (measured > LABEL_MAX_WIDTH && measured > 0f) {
-            paint.textSize *= LABEL_MAX_WIDTH / measured
-        }
+        paint.textAlign = Paint.Align.LEFT
+        val run = NetworkLabel(label, paint, small5GaEnabled, networkSuffixPaint)
+        val scale = if (run.width > LABEL_MAX_WIDTH) LABEL_MAX_WIDTH / run.width else 1f
         val metrics = paint.fontMetrics
-        val baseline = centerY - (metrics.ascent + metrics.descent) / 2f
-        canvas.drawText(label, CENTER, baseline, paint)
+        canvas.withSave {
+            translate(CENTER, centerY)
+            scale(scale, scale)
+            run.draw(this, -run.width / 2f, -(metrics.ascent + metrics.descent) / 2f)
+        }
     }
 
     fun signalDotsPicture(): Picture? {
@@ -451,13 +339,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
             dotsPicture = Picture().apply {
                 val canvas = beginRecording(VIEWPORT.toInt(), VIEWPORT.toInt())
                 try {
-                    rows.forEachIndexed { rowIndex, row ->
-                        for (index in 0 until SIGNAL_DOT_COUNT) {
-                            dotPaint.alpha = if (index < row.level) 255 else (255 * SIGNAL_DOT_RESERVE).toInt()
-                            canvas.drawCircle(dotX(index, rows.size), dotY(index, rowIndex, rows.size),
-                                dotRadius(rows.size), dotPaint)
-                        }
-                    }
+                    drawSignalDots(canvas, rows, dotPaint, Color.WHITE, 255, emptySet())
                 } finally { endRecording() }
             }
             dotsKey = key
@@ -528,66 +410,44 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     private fun signalAspect(picture: Picture): Float =
         if (picture.height > 0) picture.width.toFloat() / picture.height else 1f
 
-    /** Reuse the module's single/stacked SVG when available; the compact fallback keeps previews useful. */
     private fun drawCellularSignal(canvas: Canvas, state: DuoContent) = canvas.withSave {
         scale(sizes.cellular, sizes.cellular, CENTER, CELL_SIGNAL_CENTER_Y)
         drawCellularSignalUnscaled(this, state)
     }
 
     private fun drawCellularSignalUnscaled(canvas: Canvas, state: DuoContent) {
-        val picture = cellularSignalPicture
-        if (picture != null) {
-            if (signalFilterColor != foreground) {
-                signalFilterColor = foreground
-                signalColorFilter = PorterDuffColorFilter(foreground, PorterDuff.Mode.SRC_IN)
+        val picture = cellularSignalPicture ?: defaultSignal?.takeIf { it.first == state.cellularSignalLevels }?.second
+            ?: SignalGlyphs.default.picture(state.cellularSignalLevels.take(2)).also {
+                defaultSignal = state.cellularSignalLevels to it
             }
-            signalPaint.colorFilter = signalColorFilter
-            signalPaint.alpha = opacity
-            // Families differ in width (iOS is wider than HyperOS's square canvas); keep the height.
-            val halfWidth = CELL_SIGNAL_SIZE * signalAspect(picture) / 2f
-            signalBounds.set(CENTER - halfWidth, CELL_SIGNAL_CENTER_Y - CELL_SIGNAL_SIZE / 2f,
-                CENTER + halfWidth, CELL_SIGNAL_CENTER_Y + CELL_SIGNAL_SIZE / 2f)
-            val count = canvas.saveLayer(signalBounds, signalPaint)
-            try {
-                val rows = state.cellularSignalLevels.size.coerceAtMost(2)
-                for (row in 0 until rows) {
-                    if (row in hiddenSignalRows) continue
-                    canvas.withSave {
-                        if (rows == 2) {
-                            val divider = signalBounds.top + signalBounds.height() * cellularSignalSplit
-                            clipRect(signalBounds.left, if (row == 0) signalBounds.top else divider,
-                                signalBounds.right, if (row == 0) divider else signalBounds.bottom)
-                        }
-                        drawPicture(picture, signalBounds)
+        val split = if (cellularSignalPicture == null) DEFAULT_SIGNAL_SPLIT else cellularSignalSplit
+        if (signalFilterColor != foreground) {
+            signalFilterColor = foreground
+            signalColorFilter = PorterDuffColorFilter(foreground, PorterDuff.Mode.SRC_IN)
+        }
+        signalPaint.colorFilter = signalColorFilter
+        signalPaint.alpha = opacity
+        // Families differ in width (iOS is wider than HyperOS's square canvas); keep the height.
+        val halfWidth = CELL_SIGNAL_SIZE * signalAspect(picture) / 2f
+        signalBounds.set(CENTER - halfWidth, CELL_SIGNAL_CENTER_Y - CELL_SIGNAL_SIZE / 2f,
+            CENTER + halfWidth, CELL_SIGNAL_CENTER_Y + CELL_SIGNAL_SIZE / 2f)
+        val count = canvas.saveLayer(signalBounds, signalPaint)
+        try {
+            val rows = state.cellularSignalLevels.size.coerceAtMost(2)
+            for (row in 0 until rows) {
+                if (row in hiddenSignalRows) continue
+                canvas.withSave {
+                    if (rows == 2) {
+                        val divider = signalBounds.top + signalBounds.height() * split
+                        clipRect(signalBounds.left, if (row == 0) signalBounds.top else divider,
+                            signalBounds.right, if (row == 0) divider else signalBounds.bottom)
                     }
+                    drawPicture(picture, signalBounds)
                 }
-            } finally { canvas.restoreToCount(count) }
-            return
-        }
-
-        val levels = state.cellularSignalLevels.take(2)
-        when (levels.size) {
-            0 -> Unit
-            1 -> if (0 !in hiddenSignalRows) drawFallbackSignalRow(canvas, levels[0], 21.8f, SINGLE_SIGNAL_HEIGHTS)
-            else -> {
-                if (0 !in hiddenSignalRows) drawFallbackSignalRow(canvas, levels[0], 15.0f, STACKED_SIGNAL_TOP_HEIGHTS)
-                if (1 !in hiddenSignalRows) drawFallbackSignalRow(canvas, levels[1], 23.0f, STACKED_SIGNAL_BOTTOM_HEIGHTS)
             }
-        }
+        } finally { canvas.restoreToCount(count) }
     }
 
-    private fun drawFallbackSignalRow(canvas: Canvas, level: Int, bottom: Float, heights: FloatArray) {
-        paint.style = Paint.Style.FILL
-        for (index in 0 until SIGNAL_DOT_COUNT) {
-            val lit = level >= 0 && index < level
-            colorOf(foreground, if (lit) 1f else SIGNAL_DOT_RESERVE)
-            val left = SIGNAL_BAR_LEFT + index * SIGNAL_BAR_PITCH
-            signalBounds.set(left, bottom - heights[index], left + SIGNAL_BAR_WIDTH, bottom)
-            canvas.drawRoundRect(signalBounds, SIGNAL_BAR_RADIUS, SIGNAL_BAR_RADIUS, paint)
-        }
-    }
-
-    /** Draw the host's current solid/hollow battery glyph without taking its drawable ownership. */
     private fun drawInnerBattery(canvas: Canvas) = canvas.withSave {
         scale(sizes.battery, sizes.battery, CENTER, CENTER)
         drawInnerBatteryUnscaled(this)
@@ -620,21 +480,18 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     }
 
     /** The same per-SIM geometry feeds center cellular dots and lower Wi-Fi signal dots. */
-    private fun drawSignalDots(canvas: Canvas) {
-        paint.style = Paint.Style.FILL
-        val rows = signalDotRows()
+    private fun drawSignalDots(canvas: Canvas, rows: List<DuoSignalRow> = signalDotRows(),
+                               brush: Paint = paint, tint: Int = foreground, alpha: Int = opacity,
+                               hidden: Set<Int> = hiddenDotRows) {
+        brush.style = Paint.Style.FILL
+        brush.color = tint
+        val active = Color.alpha(tint) * alpha / 255f
         rows.forEachIndexed { rowIndex, row ->
-            if (rowIndex !in hiddenDotRows) for (index in 0 until SIGNAL_DOT_COUNT) {
-                colorOf(foreground, if (index < row.level) 1f else SIGNAL_DOT_RESERVE)
-                canvas.drawCircle(dotX(index, rows.size), dotY(index, rowIndex, rows.size), dotRadius(rows.size), paint)
+            if (rowIndex !in hidden) for (index in 0 until SIGNAL_DOT_COUNT) {
+                brush.alpha = (active * if (index < row.level) 1f else SIGNAL_DOT_RESERVE).toInt()
+                canvas.drawCircle(dotX(index, rows.size), dotY(index, rowIndex, rows.size), dotRadius(rows.size), brush)
             }
         }
-    }
-
-    private fun colorOf(value: Int, fraction: Float = 1f) {
-        paint.color = value
-        paint.alpha = (Color.alpha(value) * opacity / 255f * fraction.coerceIn(0f, 1f))
-            .toInt().coerceIn(0, 255)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -663,25 +520,6 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         const val TRACK_SWEEP = 242f
         const val TRACK_RESERVE = 0.20f
 
-        const val GLYPH_RESERVE = 0.30f
-
-        /** Wi-Fi arcs are pixel-calibrated to the reference; the outer one is wider and thicker. */
-        const val WIFI_OUTER_START_X = 10.2f
-        const val WIFI_OUTER_END_X = 21.8f
-        const val WIFI_OUTER_END_Y = 14.1f
-        const val WIFI_OUTER_CONTROL_Y = 9.7f
-        const val WIFI_OUTER_STROKE = 2.10f
-
-        const val WIFI_INNER_START_X = 12.65f
-        const val WIFI_INNER_END_X = 19.35f
-        const val WIFI_INNER_END_Y = 16.65f
-        const val WIFI_INNER_CONTROL_Y = 14.2f
-        const val WIFI_INNER_STROKE = 1.95f
-
-        const val MARK_TOP_Y = 18.2f
-        const val MARK_BOTTOM_Y = 21.05f
-        const val MARK_RADIUS = 1.82f
-
         // Keep the cellular label in the compact glyph's lower opening. The metric-derived baseline
         // keeps it optically aligned even when MIUI swaps the concrete typeface implementation.
         const val LABEL_TEXT_SIZE = 10.5f
@@ -696,23 +534,11 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         const val COMPACT_RING_CENTER_Y = 16f
         const val CELL_SIGNAL_SIZE = 18f
         /** HyperOS's row split; the fallback before an artwork reports its own. */
-        const val DEFAULT_SIGNAL_SPLIT = .632f
+        val DEFAULT_SIGNAL_SPLIT get() = SignalGlyphs.default.split
         const val CELL_SIGNAL_CENTER_Y = 15.0f
-
-        const val SIGNAL_BAR_LEFT = 8.1f
-        const val SIGNAL_BAR_PITCH = 4.0f
-        const val SIGNAL_BAR_WIDTH = 2.45f
-        const val SIGNAL_BAR_RADIUS = 0.85f
-        val SINGLE_SIGNAL_HEIGHTS = floatArrayOf(3.2f, 5.9f, 8.7f, 11.5f)
-        val STACKED_SIGNAL_TOP_HEIGHTS = floatArrayOf(1.5f, 2.8f, 4.5f, 7.4f)
-        val STACKED_SIGNAL_BOTTOM_HEIGHTS = floatArrayOf(1.7f, 1.7f, 1.7f, 1.7f)
 
         const val BATTERY_GLYPH_MAX_WIDTH = 20.0f
         const val BATTERY_GLYPH_MAX_HEIGHT = 12.0f
-        const val BATTERY_GLYPH_STROKE = 1.15f
-        const val BATTERY_GLYPH_RADIUS = 1.7f
-        const val BATTERY_TERMINAL_WIDTH = 1.4f
-        const val BATTERY_TERMINAL_HEIGHT = 3.2f
         const val FALLBACK_BATTERY_RATIO = 1.8f
 
         const val SIGNAL_DOT_COUNT = 4

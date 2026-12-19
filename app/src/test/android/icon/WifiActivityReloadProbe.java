@@ -40,8 +40,8 @@ public final class WifiActivityReloadProbe {
         Object original = flows.getMethod("createMutableStateFlow", Object.class).invoke(flowFactory, 1234);
         check(original != null, "actual host mutable flow");
         Class<?> gateType = module.loadClass(P + "LiveFlowGate");
-        Object gate = gateType.getConstructor(String.class, boolean.class, boolean.class)
-            .newInstance("Wi-Fi activity test", true, false);
+        Object gate = gateType.getConstructor(String.class, boolean.class)
+            .newInstance("Wi-Fi activity test", true);
         Class<?> function1 = module.loadClass("kotlin.jvm.functions.Function1");
         Object zero = Proxy.newProxyInstance(module, new Class<?>[]{function1}, (p, m, a) -> 0);
         Class<?> stateFlow = host.loadClass("kotlinx.coroutines.flow.StateFlow");

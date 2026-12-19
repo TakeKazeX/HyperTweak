@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.downloads
 
+import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.app.Notification
 import android.app.NotificationManager
@@ -8,8 +9,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.widget.RemoteViews
@@ -348,18 +347,12 @@ object DownloadFocusNotificationHooker : StaticHooker() {
 
     /** The native recorder's 22dp finish vector: a #1DCD3A 2dp ring with a round-capped check. */
     private fun doneIcon(context: Context): Icon = islandIcons.getOrPut("done") {
-        val scale = context.resources.displayMetrics.density
-        val bitmap = createBitmap((22 * scale).toInt(), (22 * scale).toInt())
-        val canvas = Canvas(bitmap).apply { scale(scale, scale) }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2f
-            color = 0xFF1DCD3A.toInt()
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
+        val size = (22 * context.resources.displayMetrics.density).toInt()
+        val bitmap = createBitmap(size, size)
+        IconCatalog.DOWNLOAD_DONE.drawable(context).apply {
+            setBounds(0, 0, size, size)
+            draw(Canvas(bitmap))
         }
-        canvas.drawCircle(11f, 11f, 9f, paint)
-        canvas.drawPath(Path().apply { moveTo(7.89f, 10.826f); lineTo(9.986f, 13.578f); lineTo(14.452f, 8.384f) }, paint)
         Icon.createWithBitmap(bitmap)
     }
 
