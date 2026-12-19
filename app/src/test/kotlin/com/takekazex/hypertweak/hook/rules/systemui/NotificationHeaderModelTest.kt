@@ -16,34 +16,54 @@ class NotificationHeaderModelTest {
     )
 
     @Test
-    fun regionPrecedesTheSingleSelectedWeatherDatum() {
+    fun formatsAnyOrderedPairOfWeatherItemsAndDeduplicatesRepeats() {
         assertEquals(
             "9月19日 周六 · 北京 · 多云",
             NotificationHeaderModel.formatDateWeather(
                 "9月19日 周六",
                 weather,
-                showRegion = true,
-                weatherType = NotificationHeaderModel.WEATHER_CONDITION,
+                firstType = NotificationHeaderModel.WEATHER_REGION,
+                secondType = NotificationHeaderModel.WEATHER_CONDITION,
                 rainLabel = "降雨"
             )
         )
         assertEquals(
-            "9月19日 周六 · 北京 · 25°",
+            "9月19日 周六 · 25° · 降雨30%",
             NotificationHeaderModel.formatDateWeather(
                 "9月19日 周六",
                 weather,
-                showRegion = true,
-                weatherType = NotificationHeaderModel.WEATHER_TEMPERATURE,
+                firstType = NotificationHeaderModel.WEATHER_TEMPERATURE,
+                secondType = NotificationHeaderModel.WEATHER_RAIN,
                 rainLabel = "降雨"
             )
         )
         assertEquals(
-            "9月19日 周六 · 北京 · 降雨30%",
+            "9月19日 周六 · 多云",
             NotificationHeaderModel.formatDateWeather(
                 "9月19日 周六",
                 weather,
-                showRegion = true,
-                weatherType = NotificationHeaderModel.WEATHER_RAIN,
+                firstType = NotificationHeaderModel.WEATHER_CONDITION,
+                secondType = NotificationHeaderModel.WEATHER_CONDITION,
+                rainLabel = "降雨"
+            )
+        )
+        assertEquals(
+            "9月19日 周六 · 北京",
+            NotificationHeaderModel.formatDateWeather(
+                "9月19日 周六",
+                weather,
+                firstType = NotificationHeaderModel.WEATHER_REGION,
+                secondType = NotificationHeaderModel.WEATHER_NONE,
+                rainLabel = "降雨"
+            )
+        )
+        assertEquals(
+            "9月19日 周六 · 多云",
+            NotificationHeaderModel.formatDateWeather(
+                "9月19日 周六",
+                weather.copy(rainProbability = "--"),
+                firstType = NotificationHeaderModel.WEATHER_RAIN,
+                secondType = NotificationHeaderModel.WEATHER_CONDITION,
                 rainLabel = "降雨"
             )
         )

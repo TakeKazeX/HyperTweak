@@ -300,7 +300,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("notification_header_time_alignment", "Int", com.takekazex.hypertweak.settings.contract.NotificationHeaderModel.ALIGN_START),
         DebugSetting("notification_header_time_scale", "Float", 1f),
         DebugSetting("notification_header_weather_enabled", "Boolean", false),
-        DebugSetting("notification_header_weather_region", "Boolean", false),
+        DebugSetting("notification_header_weather_second_type", "Int", com.takekazex.hypertweak.settings.contract.NotificationHeaderModel.WEATHER_NONE),
         DebugSetting("notification_header_weather_type", "Int", com.takekazex.hypertweak.settings.contract.NotificationHeaderModel.WEATHER_CONDITION),
         DebugSetting("notification_heads_up_mini_bar_hidden", "Boolean", false),
         DebugSetting("notification_icon_filter_mode", "Int", com.takekazex.hypertweak.settings.contract.NotificationIconLevel.NATIVE),

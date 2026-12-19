@@ -15,6 +15,7 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 
 /** Discovers host surfaces once; installed owners supply recovery at dependency barriers. */
 internal object StatusIconHotReloadRecovery {
+    private const val NOTIFICATION_HEADER_CLASS = "com.android.systemui.qs.MiuiNotificationHeaderView"
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var active = true
     fun cancel() { active = false; main.removeCallbacksAndMessages(null) }
@@ -79,6 +80,9 @@ internal object StatusIconHotReloadRecovery {
             dispatch(HostRecoveryPhase.WINDOWS)
             dispatch(HostRecoveryPhase.CONTENT)
             dispatch(HostRecoveryPhase.HEADERS)
+            if (scope.headers.isEmpty()) {
+                scope.headers = discoverHeaderRoots(component, scope.views)
+            }
             val headerViews = ArrayList<View>()
             scope.headers.forEach { collectViews(it, headerViews) }
             scope.views = (scope.views + headerViews).distinct()
@@ -127,6 +131,12 @@ internal object StatusIconHotReloadRecovery {
                 "views=${scope.views.size} managers=${scope.managers.size} progress=${scope.progress} " +
                 "visible=${scope.visible} elapsedMs=${SystemClock.elapsedRealtime() - start}")
         }.onFailure { DebugLog.w("HostRecovery", "hot reload host discovery failed", it) }
+    }
+
+    private fun discoverHeaderRoots(component: Any?, views: List<View>): List<ViewGroup> {
+        val combined = component?.let { provider(it, "combinedHeaderControllerProvider") }
+        return (views.filterIsInstance<ViewGroup>().filter { it.javaClass.name == NOTIFICATION_HEADER_CLASS } +
+            listOfNotNull(combined?.let { read(it, "notificationHeaderView") as? ViewGroup })).distinct()
     }
 
     private fun component(app: Context): Any? = read(app, "mSysUIComponent")

@@ -39,11 +39,11 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
     private val settingNotificationHeaderWeatherEnabled by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_ENABLED, false)
     }
-    private val settingNotificationHeaderWeatherRegion by hookSetting(false) {
-        Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_REGION, false)
-    }
     private val settingNotificationHeaderWeatherType by hookSetting(NotificationHeaderModel.WEATHER_CONDITION) {
         Preferences.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_TYPE, NotificationHeaderModel.WEATHER_CONDITION)
+    }
+    private val settingNotificationHeaderWeatherSecondType by hookSetting(NotificationHeaderModel.WEATHER_NONE) {
+        Preferences.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_SECOND_TYPE, NotificationHeaderModel.WEATHER_NONE)
     }
 
     init {
@@ -57,6 +57,7 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
     private const val CLOCK_CLASS = "com.android.systemui.statusbar.views.MiuiClock"
     private const val FETCHER_CLASS = "com.miui.clock.utils.WeatherFetcherController"
     private const val CALLBACK_CLASS = "com.miui.clock.utils.WeatherFetcherController\$Callback"
+    private const val CARRIER_LAYOUT_CLASS = "com.android.systemui.controlcenter.shade.MiuiCarrierTextLayout"
     private const val SUCCESS_REFRESH_MS = 30 * 60 * 1000L
     private const val FAILURE_RETRY_MS = 5 * 60 * 1000L
 
@@ -78,8 +79,8 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
     private val dateLayouts = generationMainResource(WeakHashMap<TextView, DateLayoutState>()) { it.clear() }
     private val stateLock = Any()
 
-    private var showRegion by generationState { false }
     private var weatherType by generationState { NotificationHeaderModel.WEATHER_CONDITION }
+    private var secondWeatherType by generationState { NotificationHeaderModel.WEATHER_NONE }
     private var weatherSnapshot: NotificationHeaderModel.WeatherSnapshot? by generationState { null }
     private var lastSuccessElapsed by generationState { Long.MIN_VALUE }
     private var lastAttemptElapsed by generationState { Long.MIN_VALUE }
@@ -157,6 +158,7 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
         }
 
         weatherType = NotificationHeaderModel.WEATHER_CONDITION
+        secondWeatherType = NotificationHeaderModel.WEATHER_NONE
     }
 
     /**
@@ -168,16 +170,18 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
      */
     fun refreshSettings() {
         val nextEnabled = settingNotificationHeaderWeatherEnabled
-        val nextRegion = settingNotificationHeaderWeatherRegion
         val nextType = NotificationHeaderModel.normalizeWeatherType(
             settingNotificationHeaderWeatherType
         )
-        val changed = nextEnabled != enabled || nextRegion != showRegion || nextType != weatherType
+        val nextSecondType = NotificationHeaderModel.normalizeOptionalWeatherType(
+            settingNotificationHeaderWeatherSecondType
+        )
+        val changed = nextEnabled != enabled || nextType != weatherType || nextSecondType != secondWeatherType
         if (!changed) return
         retiring = false
         enabled = nextEnabled
-        showRegion = nextRegion
         weatherType = nextType
+        secondWeatherType = nextSecondType
         HostAccess.onMain {
             if (enabled) {
                 (headers.keys.toList() + com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationHeaderRegistry.headerRoots()).distinct()
@@ -187,7 +191,7 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
                 releaseWeather()
             }
         }
-        DebugLog.i(TAG, "settings applied enabled=" + enabled + " region=" + showRegion + " type=" + weatherType)
+        DebugLog.i(TAG, "settings applied enabled=$enabled first=$weatherType second=$secondWeatherType")
     }
 
     /** Releases the weather suffix and the state this module owns without retiring the hooks. */
@@ -214,9 +218,11 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
     override fun onHook() {
         retiring = false
         enabled = settingNotificationHeaderWeatherEnabled
-        showRegion = settingNotificationHeaderWeatherRegion
         weatherType = NotificationHeaderModel.normalizeWeatherType(
             settingNotificationHeaderWeatherType
+        )
+        secondWeatherType = NotificationHeaderModel.normalizeOptionalWeatherType(
+            settingNotificationHeaderWeatherSecondType
         )
         // Install for the generation even while disabled: an accepted change reaches the living
         // header through refreshSettings instead of requiring a SystemUI restart.
@@ -275,7 +281,7 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
         prepareFetcher()
         DebugLog.hookRegistered(
             TAG,
-            "date weather enabled region=$showRegion type=$weatherType refresh=${SUCCESS_REFRESH_MS / 60_000}min"
+            "date weather enabled first=$weatherType second=$secondWeatherType refresh=${SUCCESS_REFRESH_MS / 60_000}min"
         )
     }
 
@@ -317,9 +323,47 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
     private fun updateDateBounds(root: ViewGroup, date: TextView, carrier: View?) {
         if (root.width <= 0) return
         val spacing = (8f * root.resources.displayMetrics.density).toInt()
-        val carrierWidth = if (carrier?.visibility == View.VISIBLE) carrier.measuredWidth + spacing else 0
-        val available = root.width - root.paddingStart - root.paddingEnd - carrierWidth
+        val carrierWidth = carrier?.let(::carrierContentWidth) ?: 0
+        val reserved = if (carrierWidth > 0) carrierWidth + spacing else 0
+        val dateMargins = date.layoutParams as? ViewGroup.MarginLayoutParams
+        val horizontalMargins = (dateMargins?.marginStart ?: 0) + (dateMargins?.marginEnd ?: 0)
+        val available = root.width - root.paddingStart - root.paddingEnd - horizontalMargins - reserved
         if (available > 0 && date.maxWidth != available) date.maxWidth = available
+    }
+
+    /**
+     * MiuiCarrierTextLayout measures itself with EXACTLY its remaining ConstraintLayout width in
+     * the notification header. Using carrier.measuredWidth shrinks date.maxWidth by spacing on
+     * every layout pass, collapsing the date view to an ellipsis. Sum visible content instead.
+     */
+    private fun carrierContentWidth(carrier: View): Int {
+        if (carrier.visibility != View.VISIBLE) return 0
+        if (carrier.javaClass.name == CARRIER_LAYOUT_CLASS && carrier is ViewGroup) {
+            return visibleChildrenWidth(carrier)
+        }
+        if (carrier is ViewGroup) {
+            for (index in 0 until carrier.childCount) {
+                val child = carrier.getChildAt(index)
+                if (child.visibility == View.VISIBLE &&
+                    child.javaClass.name == CARRIER_LAYOUT_CLASS &&
+                    child is ViewGroup
+                ) {
+                    return visibleChildrenWidth(child) + carrier.paddingStart + carrier.paddingEnd
+                }
+            }
+        }
+        return carrier.measuredWidth
+    }
+
+    private fun visibleChildrenWidth(group: ViewGroup): Int {
+        var total = group.paddingStart + group.paddingEnd
+        for (index in 0 until group.childCount) {
+            val child = group.getChildAt(index)
+            if (child.visibility != View.VISIBLE) continue
+            val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
+            total += child.measuredWidth + (lp?.marginStart ?: 0) + (lp?.marginEnd ?: 0)
+        }
+        return total
     }
 
     private fun render(date: TextView) {
@@ -330,8 +374,8 @@ object NotificationHeaderWeatherHooker : StaticHooker() {
         date.text = NotificationHeaderModel.formatDateWeather(
             baseDate = base,
             weather = weatherSnapshot,
-            showRegion = showRegion,
-            weatherType = weatherType,
+            firstType = weatherType,
+            secondType = secondWeatherType,
             rainLabel = rainLabel
         )
     }

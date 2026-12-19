@@ -27,8 +27,8 @@ internal object SystemUiLiveSettings {
         SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_TIME_ALIGNMENT,
         SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_TIME_SCALE,
         SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_ENABLED,
-        SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_REGION,
-        SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_TYPE
+        SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_TYPE,
+        SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_SECOND_TYPE
     )
 
     /** Text styling of already displayed notifications. */

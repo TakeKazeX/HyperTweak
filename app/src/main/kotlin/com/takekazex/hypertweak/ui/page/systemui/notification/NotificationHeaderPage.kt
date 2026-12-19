@@ -39,8 +39,8 @@ fun NotificationHeaderPage(onBack: () -> Unit) {
     var timeScale by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_TIME_SCALE, settingsStore::putFloat) { NotificationHeaderModel.normalizeTimeScale(settingsStore.systemUi.getNotificationHeaderTimeScale()) }
     val timeScaleSlider = rememberSliderEdit(timeScale)
     var weatherEnabled by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_ENABLED, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_ENABLED, false) }
-    var weatherRegion by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_REGION, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_REGION, false) }
     var weatherType by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_TYPE, settingsStore::putInt) { NotificationHeaderModel.normalizeWeatherType(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_TYPE, NotificationHeaderModel.WEATHER_CONDITION)) }
+    var weatherSecondType by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_SECOND_TYPE, settingsStore::putInt) { NotificationHeaderModel.normalizeOptionalWeatherType(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_SECOND_TYPE, NotificationHeaderModel.WEATHER_NONE)) }
 
     val alignmentItems = listOf(
         stringResource(R.string.notification_header_alignment_start),
@@ -155,27 +155,33 @@ fun NotificationHeaderPage(onBack: () -> Unit) {
                 summary = stringResource(R.string.notification_header_weather_enabled_summary)
             )
             MiuixExpandableContent(visible = weatherEnabled) {
-                SwitchPreference(
-                    checked = weatherRegion,
-                    onCheckedChange = {
-                        weatherRegion = it
-
-                    },
-                    title = stringResource(R.string.notification_header_weather_region),
-                    summary = stringResource(R.string.notification_header_weather_region_summary)
-                )
                 OverlayDropdownPreference(
                     title = stringResource(R.string.notification_header_weather_type),
                     summary = stringResource(R.string.notification_header_weather_type_summary),
                     items = listOf(
                         stringResource(R.string.notification_header_weather_condition),
                         stringResource(R.string.notification_header_weather_temperature),
-                        stringResource(R.string.notification_header_weather_rain)
+                        stringResource(R.string.notification_header_weather_rain),
+                        stringResource(R.string.notification_header_weather_region_option)
                     ),
                     selectedIndex = weatherType,
                     onSelectedIndexChange = { index ->
                         weatherType = NotificationHeaderModel.normalizeWeatherType(index)
-
+                    }
+                )
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.notification_header_weather_second_type),
+                    summary = stringResource(R.string.notification_header_weather_second_type_summary),
+                    items = listOf(
+                        stringResource(R.string.notification_header_weather_none),
+                        stringResource(R.string.notification_header_weather_condition),
+                        stringResource(R.string.notification_header_weather_temperature),
+                        stringResource(R.string.notification_header_weather_rain),
+                        stringResource(R.string.notification_header_weather_region_option)
+                    ),
+                    selectedIndex = weatherSecondType + 1,
+                    onSelectedIndexChange = { index ->
+                        weatherSecondType = NotificationHeaderModel.normalizeOptionalWeatherType(index - 1)
                     }
                 )
             }

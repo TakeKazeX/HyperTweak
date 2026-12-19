@@ -107,8 +107,8 @@ internal class SystemUiSettingsHost(
         val layoutKeys = SystemUiLiveSettings.HEADER_KEYS - CLOCK_SECONDS_KEYS
         val weatherKeys = setOf(
             SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_ENABLED,
-            SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_REGION,
-            SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_TYPE
+            SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_TYPE,
+            SystemUiSettingsKeys.KEY_NOTIFICATION_HEADER_WEATHER_SECOND_TYPE
         )
         if (keys.isEmpty() || keys.any { it in layoutKeys }) NotificationHeaderHooker.refreshSettings()
         if (keys.isEmpty() || keys.any { it in weatherKeys }) NotificationHeaderWeatherHooker.refreshSettings()

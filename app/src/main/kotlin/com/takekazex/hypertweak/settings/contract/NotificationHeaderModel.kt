@@ -8,9 +8,11 @@ object NotificationHeaderModel {
     const val ALIGN_CENTER = 1
     const val ALIGN_END = 2
 
+    const val WEATHER_NONE = -1
     const val WEATHER_CONDITION = 0
     const val WEATHER_TEMPERATURE = 1
     const val WEATHER_RAIN = 2
+    const val WEATHER_REGION = 3
 
     const val MIN_TIME_SCALE = 0.8f
     const val MAX_TIME_SCALE = 2f
@@ -29,8 +31,13 @@ object NotificationHeaderModel {
     }
 
     fun normalizeWeatherType(value: Int): Int = when (value) {
-        WEATHER_TEMPERATURE, WEATHER_RAIN -> value
+        WEATHER_TEMPERATURE, WEATHER_RAIN, WEATHER_REGION -> value
         else -> WEATHER_CONDITION
+    }
+
+    fun normalizeOptionalWeatherType(value: Int): Int = when (value) {
+        WEATHER_CONDITION, WEATHER_TEMPERATURE, WEATHER_RAIN, WEATHER_REGION -> value
+        else -> WEATHER_NONE
     }
 
     fun normalizeTimeScale(value: Float): Float =
@@ -38,15 +45,15 @@ object NotificationHeaderModel {
             ?: DEFAULT_TIME_SCALE
 
     /**
-     * Produces one compact line in the requested order:
-     * date + optional region + exactly one selected weather datum.
-     * Missing provider values are omitted instead of exposing Xiaomi's `--` placeholders.
+     * Produces one compact line: date + first selected datum + optional second selected datum.
+     * Duplicate selections are emitted once, and missing provider values are omitted instead of
+     * exposing Xiaomi's `--` placeholders.
      */
     fun formatDateWeather(
         baseDate: String,
         weather: WeatherSnapshot?,
-        showRegion: Boolean,
-        weatherType: Int,
+        firstType: Int,
+        secondType: Int,
         rainLabel: String
     ): String {
         val base = baseDate.trim()
@@ -54,17 +61,27 @@ object NotificationHeaderModel {
 
         val parts = ArrayList<String>(3)
         parts += base
-        if (showRegion) weather.region.cleanValue()?.let(parts::add)
-
-        val selected = when (normalizeWeatherType(weatherType)) {
-            WEATHER_TEMPERATURE -> weather.temperature?.let { "$it°" }
-            WEATHER_RAIN -> weather.rainProbability.cleanRain()?.let { value ->
-                "$rainLabel${if (value.endsWith('%')) value else "$value%"}"
-            }
-            else -> weather.condition.cleanValue()
+        val first = normalizeWeatherType(firstType)
+        val second = normalizeOptionalWeatherType(secondType)
+        formatWeatherItem(weather, first, rainLabel)?.let(parts::add)
+        if (second != WEATHER_NONE && second != first) {
+            formatWeatherItem(weather, second, rainLabel)?.let(parts::add)
         }
-        selected?.let(parts::add)
         return parts.joinToString(" · ")
+    }
+
+    private fun formatWeatherItem(
+        weather: WeatherSnapshot,
+        type: Int,
+        rainLabel: String
+    ): String? = when (type) {
+        WEATHER_TEMPERATURE -> weather.temperature?.let { "$it°" }
+        WEATHER_RAIN -> weather.rainProbability.cleanRain()?.let { value ->
+            "$rainLabel${if (value.endsWith('%')) value else "$value%"}"
+        }
+        WEATHER_REGION -> weather.region.cleanValue()
+        WEATHER_CONDITION -> weather.condition.cleanValue()
+        else -> null
     }
 
     private fun String?.cleanValue(): String? = this?.trim()?.takeIf {
