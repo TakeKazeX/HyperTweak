@@ -1714,6 +1714,9 @@
     <string name="cc_hide_security_footer_summary">Remove the notice at the bottom of Control Center, such as \"Network may be monitored\" shown when a user CA certificate is installed, and the VPN or device management notices</string>
     <string name="cc_cellular_5g_toggle_title">5G Switches in Mobile Data Details</string>
     <string name="cc_cellular_5g_toggle_summary">Long-press mobile data in Control Center to get a "Use 5G networks" switch for each SIM under Other settings, before Smart dual SIM. Whether a SIM shows one follows the system 5G settings</string>
+    <string name="cc_5g_tile_title">5G Quick Settings Tile</string>
+    <string name="cc_5g_tile_summary">Add a 5G toggle tile to Control Center\'s Edit list. Tap to switch 5G on the default data SIM; long-press to open 5G network settings</string>
+    <string name="qs_tile_5g_label">5G</string>
     <string name="cc_unlock_classic_style_title">Unlock Classic Control Center Style</string>
     <string name="cc_unlock_classic_style_summary">Lift the system lock on the new Control Center so Settings → Notifications &amp; status bar → Control center style lets you switch between Classic and New styles. Turning this off restores the new style</string>
     <string name="cc_hide_edit_button_summary">Remove the Edit button from Control Center. Edit mode, including the card editor, can no longer be opened</string>

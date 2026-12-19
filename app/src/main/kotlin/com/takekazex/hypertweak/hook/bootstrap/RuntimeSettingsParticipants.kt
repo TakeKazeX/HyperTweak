@@ -401,6 +401,10 @@ internal object RuntimeSettingsParticipants {
             com.takekazex.hypertweak.hook.rules.systemui.controlcenter.CellularDetailFiveGHooker.refreshSettings()
             true
         }
+        registerForProcess(RuntimeSettingsGroups.CONTROL_CENTER_FIVEG_TILE) { _ ->
+            com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterFiveGTileHooker.refreshSettings()
+            true
+        }
         registerForProcess(RuntimeSettingsGroups.CONTROL_CENTER_STYLE) { _ ->
             if (processName == "com.android.systemui") {
                 com.takekazex.hypertweak.hook.rules.systemui.controlcenter.ControlCenterStyleHooker.refreshSettings()

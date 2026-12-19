@@ -194,6 +194,9 @@ fun SystemUiControlCenterPage(
     var ccCellularFiveG by rememberStoredSetting(SystemUiSettingsKeys.KEY_CC_CELLULAR_FIVEG_TOGGLE, settingsStore::putBoolean) {
         settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CC_CELLULAR_FIVEG_TOGGLE, false)
     }
+    var ccFiveGTile by rememberStoredSetting(SystemUiSettingsKeys.KEY_CC_FIVEG_TILE, settingsStore::putBoolean) {
+        settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CC_FIVEG_TILE, false)
+    }
     var unlockClassicStyle by rememberStoredSetting(SystemUiSettingsKeys.KEY_CONTROL_CENTER_UNLOCK_CLASSIC_STYLE, settingsStore::putBoolean) {
         settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CONTROL_CENTER_UNLOCK_CLASSIC_STYLE, false)
     }
@@ -281,6 +284,12 @@ fun SystemUiControlCenterPage(
                     onCheckedChange = { ccCellularFiveG = it },
                     title = stringResource(R.string.cc_cellular_5g_toggle_title),
                     summary = stringResource(R.string.cc_cellular_5g_toggle_summary),
+                )
+                SwitchPreference(
+                    checked = ccFiveGTile,
+                    onCheckedChange = { ccFiveGTile = it },
+                    title = stringResource(R.string.cc_5g_tile_title),
+                    summary = stringResource(R.string.cc_5g_tile_summary),
                 )
                 SwitchPreference(
                     checked = unlockClassicStyle,
