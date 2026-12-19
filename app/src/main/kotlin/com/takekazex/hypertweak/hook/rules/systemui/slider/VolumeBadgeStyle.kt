@@ -38,6 +38,13 @@ internal object VolumeBadgePolicy {
 
     fun isDark(context: Context) = nightMode(context) == Configuration.UI_MODE_NIGHT_YES
 
+    /**
+     * Whether the capsule's text sits on a dark surface. Glass shows the wallpaper through it, so it
+     * takes light text in both themes, like the host's collapsed super-volume blend
+     * (`miui_seekbar_fg_blend_colors_collapsed`, no night variant, ending in #99FFFFFF).
+     */
+    fun onDarkSurface(applied: VolumeBadgeSurface, context: Context) =
+        applied == VolumeBadgeSurface.GLASS || isDark(context)
 }
 
 /** Explicit materials scoped to the percentage view, independent of the host's global mode. */

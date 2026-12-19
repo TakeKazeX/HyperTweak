@@ -45,10 +45,11 @@ internal class AppVolumePercentStyle(private val hostLoader: ClassLoader) {
         // Same rule as the native capsule: it grows with a larger label, never below native size.
         capsule.restoreNativeSize(background, hostLoader, (policy.typography.effective().sizePercent / 100f).coerceAtLeast(1f))
         capsule.detachTextBackground(label)
-        capsule.applyCapsule(background, expanded = false, hostLoader = hostLoader, style = policy.popupStyle)
-        text.popup(label, if (neutral) policy.copy(unifiedColor = false) else policy)
+        val applied = capsule.applyCapsule(background, expanded = false, hostLoader = hostLoader, style = policy.popupStyle)
+        val dark = VolumeBadgePolicy.onDarkSurface(applied, label.context)
+        text.popup(label, if (neutral) policy.copy(unifiedColor = false) else policy, darkSurface = dark)
         if (accent != null) {
-            val surface = SliderPercentageColors.popup(VolumeBadgePolicy.isDark(label.context)).background
+            val surface = SliderPercentageColors.popup(dark).background
             label.setTextColor(legible(accent, ColorUtils.setAlphaComponent(surface, 255)))
         }
     }

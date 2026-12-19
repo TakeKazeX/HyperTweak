@@ -85,13 +85,23 @@ internal class PercentLabelStyle(private val labels: PercentLabels, private val 
         }
     }
 
-    fun popup(label: TextView, policy: SliderPercentagePolicy, iconColor: Int? = null) {
-        popupColor(label, policy, iconColor)
+    fun popup(
+        label: TextView,
+        policy: SliderPercentagePolicy,
+        iconColor: Int? = null,
+        darkSurface: Boolean = VolumeBadgePolicy.isDark(label.context)
+    ) {
+        popupColor(label, policy, iconColor, darkSurface)
         typography(label, policy, POPUP_TYPEFACE)
     }
 
-    fun popupColor(label: TextView, policy: SliderPercentagePolicy, iconColor: Int?) {
-        val color = iconColor ?: if (policy.unifiedColor) ACTIVE_BLUE else SliderPercentageColors.popup(VolumeBadgePolicy.isDark(label.context)).text
+    fun popupColor(
+        label: TextView,
+        policy: SliderPercentagePolicy,
+        iconColor: Int?,
+        darkSurface: Boolean = VolumeBadgePolicy.isDark(label.context)
+    ) {
+        val color = iconColor ?: if (policy.unifiedColor) ACTIVE_BLUE else SliderPercentageColors.popup(darkSurface).text
         if (label.currentTextColor != color || label.textColors.isStateful) label.setTextColor(color)
     }
 
