@@ -17,8 +17,11 @@ import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.page.Route
 import com.takekazex.hypertweak.ui.search.SearchEntry
 import com.takekazex.hypertweak.ui.search.SearchGroup
+import com.takekazex.hypertweak.ui.search.SearchHistory
 import com.takekazex.hypertweak.ui.search.SearchItem
 import com.takekazex.hypertweak.ui.search.SettingsSearchIndex
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -40,15 +43,46 @@ internal fun rememberSearchItems(): List<SearchItem> {
 
 /**
  * Matching rows grouped by the page that holds them. Each row's summary is the section it sits in
- * (or its own summary when the section only repeats the page). Shared by the classic search page
- * and the OS4 glass search overlay.
+ * (or its own summary when the section only repeats the page). A blank query shows the recently
+ * opened results instead, with a row that clears them. Shared by the classic search page and the
+ * OS4 glass search overlay.
  */
 internal fun LazyListScope.searchResults(
     query: String,
     groups: List<SearchGroup>,
+    history: SearchHistory,
     onOpen: (SearchEntry) -> Unit,
 ) {
-    if (query.isNotBlank() && groups.isEmpty()) {
+    val open = { entry: SearchEntry ->
+        history.record(entry)
+        onOpen(entry)
+    }
+    if (query.isBlank()) {
+        item(key = "history") {
+            val recent = history.recent
+            if (recent.isNotEmpty()) {
+                AppSection(
+                    modifier = Modifier.padding(bottom = 12.dp),
+                    title = stringResource(R.string.search_history),
+                ) {
+                    recent.forEach { item ->
+                        ArrowPreference(
+                            title = item.title,
+                            summary = item.page.takeIf { it.isNotEmpty() && it != item.title },
+                            onClick = { open(item.entry) },
+                        )
+                    }
+                    BasicComponent(
+                        title = stringResource(R.string.search_history_clear),
+                        titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary),
+                        onClick = history::clear,
+                    )
+                }
+            }
+        }
+        return
+    }
+    if (groups.isEmpty()) {
         item(key = "empty") {
             Text(
                 text = stringResource(R.string.search_no_results),
@@ -68,7 +102,7 @@ internal fun LazyListScope.searchResults(
                 ArrowPreference(
                     title = item.title,
                     summary = item.detail(),
-                    onClick = { onOpen(item.entry) },
+                    onClick = { open(item.entry) },
                 )
             }
         }

@@ -23,6 +23,7 @@ import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.ui.chrome.AppLazyPage
 import com.takekazex.hypertweak.ui.search.SearchEntry
 import com.takekazex.hypertweak.ui.search.SettingsSearch
+import com.takekazex.hypertweak.ui.search.rememberSearchHistory
 import top.yukonga.miuix.kmp.basic.InputField
 
 /**
@@ -37,6 +38,7 @@ internal fun SearchPage(onBack: () -> Unit, onOpen: (SearchEntry) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var focused by remember { mutableStateOf(false) }
     val items = rememberSearchItems()
+    val history = rememberSearchHistory(items)
     val groups = remember(items, query) { SettingsSearch.search(items, query) }
 
     LaunchedEffect(Unit) {
@@ -63,7 +65,7 @@ internal fun SearchPage(onBack: () -> Unit, onOpen: (SearchEntry) -> Unit) {
             )
         },
     ) {
-        searchResults(query, groups) { entry ->
+        searchResults(query, groups, history) { entry ->
             keyboard?.hide()
             onOpen(entry)
         }

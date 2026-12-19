@@ -32,6 +32,7 @@ import com.takekazex.hypertweak.ui.effect.AppBlurMode
 import com.takekazex.hypertweak.ui.effect.LocalAppBlurMode
 import com.takekazex.hypertweak.ui.search.SearchEntry
 import com.takekazex.hypertweak.ui.search.SettingsSearch
+import com.takekazex.hypertweak.ui.search.rememberSearchHistory
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 
@@ -47,6 +48,7 @@ internal fun SettingsSearchOverlay(
     onOpen: (SearchEntry) -> Unit,
 ) {
     val items = rememberSearchItems()
+    val history = rememberSearchHistory(items)
     val listState = rememberLazyListState()
     val searchTop = LocalSearchTopInset.current
     val topInsets = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
@@ -99,7 +101,7 @@ internal fun SettingsSearchOverlay(
             contentPadding = contentPadding,
             overscrollEffect = null,
         ) {
-            searchResults(query, groups, onOpen)
+            searchResults(query, groups, history, onOpen)
             item(key = "ime") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime)) }
         }
     }

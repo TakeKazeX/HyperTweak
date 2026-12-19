@@ -328,6 +328,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.Screenshot, -1, R.string.screenshot_section, 0, R.string.screenshot_copy_to_clipboard_title, R.string.screenshot_copy_to_clipboard_summary),
     SearchEntry(Route.Screenshot, -1, R.string.screenshot_section, 0, R.string.screenshot_pictures_directory_title, R.string.screenshot_pictures_directory_summary),
     SearchEntry(Route.Screenshot, -1, R.string.screenshot_section, 0, R.string.screenshot_hide_status_bar_title, R.string.screenshot_hide_status_bar_summary),
+    SearchEntry(Route.Main, -1, 0, R.string.search_history, R.string.search_history_clear, 0),
     SearchEntry(Route.PowerSave, -1, R.string.power_save_override_title, R.string.power_save_override_section_features, R.string.power_save_override_refresh_rate_title, R.string.power_save_override_refresh_rate_summary),
     SearchEntry(Route.PowerSave, -1, R.string.power_save_override_title, R.string.power_save_override_section_features, R.string.power_save_override_haptic_title, R.string.power_save_override_haptic_summary),
     SearchEntry(Route.PowerSave, -1, R.string.power_save_override_title, R.string.power_save_override_section_features, R.string.power_save_override_sounds_title, R.string.power_save_override_sounds_summary),

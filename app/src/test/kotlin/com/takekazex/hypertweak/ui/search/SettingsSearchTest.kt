@@ -37,4 +37,10 @@ class SettingsSearchTest {
         assertEquals(listOf("Screenshot", "System UI"), groups.map { it.label })
     }
 
+    @Test fun historyMovesReopenedRowsToTheFrontAndKeepsTen() {
+        val full = (1..10).map { "k$it" }
+        assertEquals(listOf("k5") + full.filter { it != "k5" }, SearchHistory.push(full, "k5"))
+        assertEquals(listOf("new") + full.take(9), SearchHistory.push(full, "new"))
+    }
+
 }

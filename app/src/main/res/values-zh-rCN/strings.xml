@@ -2260,6 +2260,8 @@
     <string name="search_title">搜索</string>
     <string name="search_hint">搜索设置</string>
     <string name="search_no_results">没有找到相关设置</string>
+    <string name="search_history">搜索历史</string>
+    <string name="search_history_clear">清除搜索历史</string>
     <string name="flip_title">Flip 外屏</string>
     <string name="flip_page_summary">小折叠机型的外屏应用</string>
     <string name="flip_outer_screen_section">外屏</string>

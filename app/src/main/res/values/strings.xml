@@ -2296,6 +2296,8 @@
     <string name="search_title">Search</string>
     <string name="search_hint">Search settings</string>
     <string name="search_no_results">No matching settings</string>
+    <string name="search_history">Recent</string>
+    <string name="search_history_clear">Clear history</string>
     <string name="flip_title">Flip Outer Screen</string>
     <string name="flip_page_summary">Outer screen apps on flip phones</string>
     <string name="flip_outer_screen_section">Outer screen</string>
