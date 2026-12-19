@@ -1,12 +1,12 @@
 package com.takekazex.hypertweak.hook.rules.systemui
 
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.ClassDef
-import org.jf.dexlib2.iface.Method
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -58,7 +58,7 @@ class GestureBarHostContractTest {
         val fade = services.getValue("Lcom/android/server/wm/NavBarFadeAnimationController;")
         val ctor = fade.methods.single { it.name == "<init>" }
         assertTrue(ctor.implementation!!.instructions.any {
-            (it as? org.jf.dexlib2.iface.instruction.WideLiteralInstruction)?.wideLiteral == 133L
+            (it as? com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction)?.wideLiteral == 133L
         })
         assertTrue(ctor.fields().any { it.name == "FADE_OUT_INTERPOLATOR" })
         val init = fade.methods.single { it.name == "<clinit>" }

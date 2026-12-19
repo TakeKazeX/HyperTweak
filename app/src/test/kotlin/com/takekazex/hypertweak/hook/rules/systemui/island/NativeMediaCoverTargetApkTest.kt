@@ -1,10 +1,10 @@
 package com.takekazex.hypertweak.hook.rules.systemui.island
 
 import java.io.File
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -18,7 +18,7 @@ class NativeMediaCoverTargetApkTest {
         }
         val plugin = classes(paths[0]!!)
         val system = classes(paths[1]!!)
-        fun calls(method: org.jf.dexlib2.iface.Method) = method.implementation!!.instructions.mapNotNull {
+        fun calls(method: com.android.tools.smali.dexlib2.iface.Method) = method.implementation!!.instructions.mapNotNull {
             (it as? ReferenceInstruction)?.reference as? MethodReference
         }.toList()
         val holder = plugin.getValue("Lmiui/systemui/dynamicisland/module/IslandIconViewHolder;")

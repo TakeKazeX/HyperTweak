@@ -3,7 +3,7 @@ import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.camera.preferenceGates
 import com.takekazex.hypertweak.hook.rules.camera.preferenceFields
 import com.takekazex.hypertweak.hook.rules.camera.preferenceResources
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 /** Optional integration check against an external, hash-identified host APK; no target code runs. */
 class CameraSemanticApkTest {
 @org.junit.Test fun `current framework publishes providers before application onCreate`() {

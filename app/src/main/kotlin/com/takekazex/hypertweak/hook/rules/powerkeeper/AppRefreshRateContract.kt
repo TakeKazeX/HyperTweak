@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.powerkeeper
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /**
  * PowerKeeper's per-app refresh-rate decision.

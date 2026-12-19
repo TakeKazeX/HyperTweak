@@ -68,11 +68,7 @@ internal val LocalAppOverlayHost = staticCompositionLocalOf { false }
 @Composable
 fun rememberPageBackdrop(): LayerBackdrop? {
     if (LocalAppBlurMode.current == AppBlurMode.Off || !isRuntimeShaderSupported()) return null
-    val surface = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surface)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 }
 
 /**

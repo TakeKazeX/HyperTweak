@@ -11,7 +11,7 @@ import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.PhraseSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal object ImeClipboardRetentionResolver : DexFeature {
     override val id = "phrase.ime_retention"

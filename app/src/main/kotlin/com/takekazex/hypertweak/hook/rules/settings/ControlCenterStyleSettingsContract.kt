@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /**
  * Structural contract for Settings' control-center style gate (`StatusBarUtils.isForceUseControlPanel`).

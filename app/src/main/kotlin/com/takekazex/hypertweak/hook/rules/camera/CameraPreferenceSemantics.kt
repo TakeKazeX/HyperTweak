@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.camera
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 internal fun DexOperandIndex.preferenceGates(key: String): List<MethodReference> = strings(key)
     .flatMap { code(it).guards(key) }.filterIsInstance<DexOperandIndex.Value.Call>()

@@ -4,8 +4,8 @@ import com.takekazex.hypertweak.hook.base.dex.DexControlFlow
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex.Value
 import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec as Codec
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Recover the feature's connected ownership graph, without diagnostic text or obfuscated names. */
 internal object AskScreenGraphContract {

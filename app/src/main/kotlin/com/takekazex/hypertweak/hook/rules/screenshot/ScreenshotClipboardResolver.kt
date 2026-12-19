@@ -1,9 +1,9 @@
 package com.takekazex.hypertweak.hook.rules.screenshot
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.Method
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Descriptors only: no live DEX objects survive resolution or enter the disk cache. */
 internal data class ScreenshotClipboardContract(val gate: String, val copy: String, val callers: List<String>, val commitWriter: String, val saveWriter: String, val notify: String, val success: String) {
@@ -89,7 +89,7 @@ internal class ScreenshotClipboardResolver(private val dex: DexOperandIndex) {
             } == true
         }.map { it.first }.distinct().single()
         val notify = dex.classDefinition(saveWriter.definingClass)!!.fields.single { it.type == success.definingClass }
-        fun field(ref: org.jf.dexlib2.iface.reference.FieldReference) = "${ref.definingClass}->${ref.name}:${ref.type}"
+        fun field(ref: com.android.tools.smali.dexlib2.iface.reference.FieldReference) = "${ref.definingClass}->${ref.name}:${ref.type}"
         return ScreenshotClipboardContract(key(gate), key(copy), callers, key(commitWriter),
             key(saveWriter), field(notify), field(success))
     }

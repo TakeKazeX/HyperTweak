@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.misettings
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /**
  * MiSettings refresh-rate page. A static helper reads `FeatureParser.getIntArray("fpsList")`

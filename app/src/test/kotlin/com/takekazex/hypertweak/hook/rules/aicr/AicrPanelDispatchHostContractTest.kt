@@ -1,10 +1,10 @@
 package com.takekazex.hypertweak.hook.rules.aicr
 
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -94,7 +94,7 @@ class AicrPanelDispatchHostContractTest {
         assertTrue(calls.any { it.name == "cleanTextAndHighlights" })
         assertTrue(calls.any { it.definingClass == "Landroid/widget/TextView;" && it.name == "setText" })
         assertFalse("Baseline changed: re-evaluate whether a repair is still needed",
-            references.filterIsInstance<org.jf.dexlib2.iface.reference.FieldReference>().any { it.name == "highlights" })
+            references.filterIsInstance<com.android.tools.smali.dexlib2.iface.reference.FieldReference>().any { it.name == "highlights" })
         assertFalse(calls.any { it.name == "setSpan" })
     }
 

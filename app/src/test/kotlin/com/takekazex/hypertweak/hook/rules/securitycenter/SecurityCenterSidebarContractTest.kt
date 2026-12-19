@@ -2,12 +2,12 @@ package com.takekazex.hypertweak.hook.rules.securitycenter
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenterSidebarResolver
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.DexFile
-import org.jf.dexlib2.rewriter.*
-import org.jf.dexlib2.writer.io.MemoryDataStore
-import org.jf.dexlib2.writer.pool.DexPool
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.DexFile
+import com.android.tools.smali.dexlib2.rewriter.*
+import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
+import com.android.tools.smali.dexlib2.writer.pool.DexPool
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -49,7 +49,7 @@ class SecurityCenterSidebarContractTest {
             val container = DexFileFactory.loadDexContainer(apk, Opcodes.getDefault())
             val classes = container.dexEntryNames.flatMap { container.getEntry(it)!!.dexFile.classes }.filter { it.type in types }
             ZipOutputStream(file.outputStream()).use { zip ->
-                fun write(name: String, defs: Set<org.jf.dexlib2.iface.ClassDef>, rename: Boolean) {
+                fun write(name: String, defs: Set<com.android.tools.smali.dexlib2.iface.ClassDef>, rename: Boolean) {
                     val dex = object : DexFile {
                         override fun getOpcodes() = Opcodes.getDefault()
                         override fun getClasses() = defs

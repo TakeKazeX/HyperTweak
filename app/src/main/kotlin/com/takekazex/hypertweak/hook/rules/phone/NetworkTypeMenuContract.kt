@@ -3,8 +3,8 @@ package com.takekazex.hypertweak.hook.rules.phone
 import com.takekazex.hypertweak.hook.base.dex.DexControlFlow
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex.Value
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal class NetworkTypeMenuContract private constructor(
     val bindPage: MethodReference,

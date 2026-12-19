@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.screenshot
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal data class ScreenshotDirectoryContract(val predicate: String, val callers: List<String>, val workers: List<String>) {
     fun encode() = mapOf("predicate" to predicate, "callers" to callers.joinToString("\n"), "workers" to workers.joinToString("\n"))

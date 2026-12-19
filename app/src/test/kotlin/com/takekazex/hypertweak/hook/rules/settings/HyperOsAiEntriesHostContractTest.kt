@@ -1,12 +1,12 @@
 package com.takekazex.hypertweak.hook.rules.settings
 
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.ClassDef
-import org.jf.dexlib2.iface.Method
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -36,7 +36,7 @@ class HyperOsAiEntriesHostContractTest {
 
     private fun Method.strings(): List<String> = implementation?.instructions
         ?.filterIsInstance<ReferenceInstruction>()
-        ?.mapNotNull { (it.reference as? org.jf.dexlib2.iface.reference.StringReference)?.string }
+        ?.mapNotNull { (it.reference as? com.android.tools.smali.dexlib2.iface.reference.StringReference)?.string }
         .orEmpty()
 
     private fun Method.calls(): List<MethodReference> = implementation?.instructions

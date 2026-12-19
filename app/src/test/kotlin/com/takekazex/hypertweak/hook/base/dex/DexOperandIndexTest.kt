@@ -2,13 +2,13 @@ package com.takekazex.hypertweak.hook.base.dex
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.camera.preferenceGates
-import org.jf.dexlib2.Opcode
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.instruction.Instruction
-import org.jf.dexlib2.immutable.*
-import org.jf.dexlib2.immutable.instruction.*
-import org.jf.dexlib2.immutable.reference.*
-import org.jf.dexlib2.writer.pool.DexPool
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.immutable.*
+import com.android.tools.smali.dexlib2.immutable.instruction.*
+import com.android.tools.smali.dexlib2.immutable.reference.*
+import com.android.tools.smali.dexlib2.writer.pool.DexPool
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test

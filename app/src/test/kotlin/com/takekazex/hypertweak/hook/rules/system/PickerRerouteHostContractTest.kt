@@ -1,11 +1,11 @@
 package com.takekazex.hypertweak.hook.rules.system
 
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.Method
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -13,7 +13,7 @@ import java.io.File
 
 /** Run with the three PICKER_* inputs to verify the actual vendor execution chain. */
 class PickerRerouteHostContractTest {
-    private fun classes(env: String): List<org.jf.dexlib2.iface.ClassDef> {
+    private fun classes(env: String): List<com.android.tools.smali.dexlib2.iface.ClassDef> {
         val file = System.getenv(env)?.let(::File)
         assumeTrue("Set $env to the verified host artifact", file?.isFile == true)
         val dex = DexFileFactory.loadDexContainer(file!!, Opcodes.getDefault())

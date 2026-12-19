@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Resolve the handle from its sampling behavior, then follow its drawable geometry. */
 internal class SecurityCenterSidebarResolver(private val index: DexOperandIndex) {

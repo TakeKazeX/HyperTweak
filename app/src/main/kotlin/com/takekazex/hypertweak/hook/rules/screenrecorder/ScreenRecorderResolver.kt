@@ -3,8 +3,8 @@ package com.takekazex.hypertweak.hook.rules.screenrecorder
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex.Value
 import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal const val NATIVE_RECORDINGS = "DCIM/ScreenRecorder"
 internal const val NATIVE_SCREENSHOTS = "Pictures/Screenshots"

@@ -2,7 +2,7 @@ package com.takekazex.hypertweak.hook.rules.settings
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex.Value
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /**
  * Network acceleration (LinkTurbo) app list. The page task enumerates launcher activities and

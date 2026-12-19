@@ -123,11 +123,7 @@ internal fun AppContent(
                 LocalRestartScopeHandled provides ::clearRestartedScopes
             ) {
                 MiuixTheme(controller = controller) {
-                    val surfaceColor = MiuixTheme.colorScheme.surface
-                    val backdrop = rememberLayerBackdrop {
-                        drawRect(surfaceColor)
-                        drawContent()
-                    }
+                    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 
                     HyperTweakNavContainer(settings = NavigationSettings(
                         moduleActive = moduleActive,

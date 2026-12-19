@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.systemui.controlcenter
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /**
  * Structural contract for SystemUI's control-center style lock.

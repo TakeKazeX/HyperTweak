@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.analytics
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.Method
 
 internal class AnalyticsTelemetryResolver(private val dex: DexOperandIndex) {
     fun resolve(): Map<String, String> {

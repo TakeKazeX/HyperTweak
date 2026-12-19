@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.system
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test

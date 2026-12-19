@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.backgesture
 
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -15,10 +15,10 @@ class BackGestureHostContractTest {
         val executor = host.getValue("Lcom/android/wm/shell/common/HandlerExecutor;")
         val execute = executor.methods.single { it.name == "execute" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Runnable;") }
         val refs = execute.implementation!!.instructions
-            .filterIsInstance<org.jf.dexlib2.iface.instruction.ReferenceInstruction>().map { it.reference }.toList()
-        assertTrue(refs.filterIsInstance<org.jf.dexlib2.iface.reference.FieldReference>()
+            .filterIsInstance<com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction>().map { it.reference }.toList()
+        assertTrue(refs.filterIsInstance<com.android.tools.smali.dexlib2.iface.reference.FieldReference>()
             .all { it.name == "mHandler" && it.type == "Landroid/os/Handler;" })
-        val calls = refs.filterIsInstance<org.jf.dexlib2.iface.reference.MethodReference>()
+        val calls = refs.filterIsInstance<com.android.tools.smali.dexlib2.iface.reference.MethodReference>()
         assertTrue(calls.any { it.definingClass == "Landroid/os/Looper;" && it.name == "isCurrentThread" })
         assertTrue(calls.any { it.definingClass == "Ljava/lang/Runnable;" && it.name == "run" })
         assertEquals(1, calls.count { it.definingClass == "Landroid/os/Handler;" && it.name == "post" })
@@ -32,9 +32,9 @@ class BackGestureHostContractTest {
         assertEquals("Z", bar.fields.single { it.name == "mTransientShown" }.type)
         fun fieldWrites(method: String) = bar.methods.single { it.name == method }
             .implementation!!.instructions
-            .filterIsInstance<org.jf.dexlib2.iface.instruction.ReferenceInstruction>()
+            .filterIsInstance<com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction>()
             .filter { it.opcode.toString().startsWith("IPUT") }
-            .mapNotNull { (it.reference as? org.jf.dexlib2.iface.reference.FieldReference)?.name }
+            .mapNotNull { (it.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference)?.name }
         assertTrue(fieldWrites("setWindowState").contains("mNavigationBarWindowState"))
         val transientWrites = fieldWrites("showTransient")
         assertTrue(transientWrites.contains("mTransientShown"))
@@ -79,15 +79,15 @@ class BackGestureHostContractTest {
             shell.fields.single { it.name == "mBackNavigationInfo" }.type)
         val threshold = shell.methods.single { it.name == "onThresholdCrossed" && it.parameterTypes.isEmpty() }
         val refs = threshold.implementation!!.instructions
-            .filterIsInstance<org.jf.dexlib2.iface.instruction.ReferenceInstruction>().map { it.reference }.toList()
+            .filterIsInstance<com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction>().map { it.reference }.toList()
         val nullFlag = refs.indexOfFirst {
-            (it as? org.jf.dexlib2.iface.reference.FieldReference)?.name == "mReceivedNullNavigationInfo"
+            (it as? com.android.tools.smali.dexlib2.iface.reference.FieldReference)?.name == "mReceivedNullNavigationInfo"
         }
         val pilfer = refs.indexOfFirst {
-            (it as? org.jf.dexlib2.iface.reference.MethodReference)?.name == "tryPilferPointers"
+            (it as? com.android.tools.smali.dexlib2.iface.reference.MethodReference)?.name == "tryPilferPointers"
         }
         val predictive = refs.indexOfFirst {
-            (it as? org.jf.dexlib2.iface.reference.MethodReference)?.name == "startPredictiveBackAnimationIfNeeded"
+            (it as? com.android.tools.smali.dexlib2.iface.reference.MethodReference)?.name == "startPredictiveBackAnimationIfNeeded"
         }
         assertTrue("Native null fallback must precede predictive dispatch", nullFlag >= 0 && pilfer > nullFlag && predictive > pilfer)
     }
@@ -155,8 +155,8 @@ class BackGestureHostContractTest {
             "I", "Landroid/graphics/Rect;", "[F", "I", "Landroid/view/SurfaceControl;"),
             terminal.parameterTypes.map(CharSequence::toString))
         val wrapper = background.methods.single { it.name == "ensureBackground" && it.parameterTypes.size == 5 }
-        assertTrue(wrapper.implementation!!.instructions.filterIsInstance<org.jf.dexlib2.iface.instruction.ReferenceInstruction>().any {
-            val ref = it.reference as? org.jf.dexlib2.iface.reference.MethodReference
+        assertTrue(wrapper.implementation!!.instructions.filterIsInstance<com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction>().any {
+            val ref = it.reference as? com.android.tools.smali.dexlib2.iface.reference.MethodReference
             ref?.definingClass == background.type && ref.name == "ensureBackground" && ref.parameterTypes.size == 8
         })
         assertEquals("Landroid/view/SurfaceControl;", background.fields.single { it.name == "mBackgroundSurface" }.type)
@@ -177,8 +177,8 @@ class BackGestureHostContractTest {
         val start = callback.methods.single { it.name == "onBackStarted" }
         assertEquals(listOf("Landroid/window/BackMotionEvent;"), start.parameterTypes.map(CharSequence::toString))
         val calls = start.implementation!!.instructions
-            .filterIsInstance<org.jf.dexlib2.iface.instruction.ReferenceInstruction>()
-            .mapNotNull { it.reference as? org.jf.dexlib2.iface.reference.MethodReference }.toList()
+            .filterIsInstance<com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction>()
+            .mapNotNull { it.reference as? com.android.tools.smali.dexlib2.iface.reference.MethodReference }.toList()
         val geometryStart = calls.indexOfFirst { it.definingClass == animation.type && it.name == "startBackAnimation" }
         val progressStart = calls.indexOfFirst { it.definingClass == "Landroid/window/BackProgressAnimator;" && it.name == "onBackStarted" }
         assertTrue("Native geometry must initialize before progress registration", geometryStart >= 0 && progressStart > geometryStart)
@@ -215,8 +215,8 @@ class BackGestureHostContractTest {
             val method = callbacks.methods.single { it.name == name && it.parameterTypes.isEmpty() }
             assertEquals("V", method.returnType)
             val refs = method.implementation!!.instructions
-                .filterIsInstance<org.jf.dexlib2.iface.instruction.ReferenceInstruction>().map { it.reference }.toList()
-            assertTrue(refs.filterIsInstance<org.jf.dexlib2.iface.reference.MethodReference>()
+                .filterIsInstance<com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction>().map { it.reference }.toList()
+            assertTrue(refs.filterIsInstance<com.android.tools.smali.dexlib2.iface.reference.MethodReference>()
                 .any { it.name == "requestTransientBars" && it.definingClass == policy.type })
         }
         for (name in listOf("mNavigationBar", "mLeftGestureHost", "mRightGestureHost", "mSystemGestures", "mLock")) {

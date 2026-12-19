@@ -51,7 +51,7 @@ internal object NeverScreenTimeoutHooker : StaticHooker() {
         prepareDexTargets(TAG, resolve = {
             val index = DexRuntime.operands(apk)
             val contract = NeverScreenTimeoutContract.resolve(index) ?: return@prepareDexTargets null
-            fun method(ref: org.jf.dexlib2.iface.reference.MethodReference) =
+            fun method(ref: com.android.tools.smali.dexlib2.iface.reference.MethodReference) =
                 index.method(ref, classLoader)?.apply { isAccessible = true }
             Targets(
                 filter = method(contract.filter) ?: return@prepareDexTargets null,

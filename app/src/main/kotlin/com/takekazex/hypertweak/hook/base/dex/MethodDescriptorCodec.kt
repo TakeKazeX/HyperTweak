@@ -17,9 +17,9 @@ internal object MethodDescriptorCodec {
         "int" to "I", "long" to "J", "float" to "F", "double" to "D",
     )
 
-    fun descriptor(method: org.jf.dexlib2.iface.reference.MethodReference): String =
+    fun descriptor(method: com.android.tools.smali.dexlib2.iface.reference.MethodReference): String =
         "${method.definingClass}->${method.name}(" + method.parameterTypes.joinToString("") + ")${method.returnType}"
-    fun descriptor(field: org.jf.dexlib2.iface.reference.FieldReference): String =
+    fun descriptor(field: com.android.tools.smali.dexlib2.iface.reference.FieldReference): String =
         "${field.definingClass}->${field.name}:${field.type}"
     fun descriptor(constructor: java.lang.reflect.Constructor<*>): String =
         typeDescriptor(constructor.declaringClass) + "-><init>(" +

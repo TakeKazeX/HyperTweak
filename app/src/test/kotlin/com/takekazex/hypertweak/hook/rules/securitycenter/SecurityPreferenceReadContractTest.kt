@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.immutable.reference.ImmutableMethodReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test

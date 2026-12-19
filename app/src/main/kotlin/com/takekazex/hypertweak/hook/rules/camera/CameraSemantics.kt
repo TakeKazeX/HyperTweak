@@ -4,7 +4,7 @@ import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import java.lang.reflect.Method
 
 /** Only semantic entry points and platform API names belong here, never version/name tables. */
@@ -56,7 +56,7 @@ internal class CameraSemantics(val ctx: CameraResolver.Ctx, private val scope: S
         shape: (MethodReference) -> Boolean,
     ): Method? =
         cachedUnique(key + anchors.joinToString("\u0000"), validate = { method ->
-            (replay ?: shape)(org.jf.dexlib2.immutable.reference.ImmutableMethodReference(
+            (replay ?: shape)(com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference(
                 DexOperandIndex.descriptor(method.declaringClass), method.name,
                 method.parameterTypes.map(DexOperandIndex::descriptor), DexOperandIndex.descriptor(method.returnType),
             ))
@@ -117,7 +117,7 @@ internal class CameraSemantics(val ctx: CameraResolver.Ctx, private val scope: S
      * runs only on a miss, and a hit is validated by reflection alone.
      */
     fun cachedField(key: String, validate: (java.lang.reflect.Field) -> Boolean,
-        reference: () -> org.jf.dexlib2.iface.reference.FieldReference?): java.lang.reflect.Field? {
+        reference: () -> com.android.tools.smali.dexlib2.iface.reference.FieldReference?): java.lang.reflect.Field? {
         val path = ctx.appInfo?.sourceDir ?: return null
         val digest = java.security.MessageDigest.getInstance("SHA-256")
             .digest("$scope:field:$key".toByteArray(Charsets.UTF_8))

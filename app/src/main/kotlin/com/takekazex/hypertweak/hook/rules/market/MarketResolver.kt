@@ -2,8 +2,8 @@ package com.takekazex.hypertweak.hook.rules.market
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Validate named APIs and their full signatures against this APK, then collect direct callers.
  * No version table, historical fallback, or constructor-field edits. Each policy fails independently.

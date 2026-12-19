@@ -4,13 +4,13 @@ import com.takekazex.hypertweak.hook.rules.systemui.island.host.NativeIslandAnch
 import com.takekazex.hypertweak.hook.rules.systemui.island.host.NativeIslandContract
 
 import java.io.File
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.AccessFlags
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.ClassDef
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -44,7 +44,7 @@ class NativeIslandTargetApkTest {
         val window = classes.getValue(root + "window/DynamicIslandWindowView;")
         val inventory = window.methods.single { it.parameterTypes.isEmpty() && it.returnType == "Ljava/util/concurrent/CopyOnWriteArrayList;" }
         val fields = inventory.implementation!!.instructions.mapNotNull {
-            (it as? ReferenceInstruction)?.reference as? org.jf.dexlib2.iface.reference.FieldReference
+            (it as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference
         }.toList()
         assertEquals(1, fields.size)
         assertEquals(window.type, fields.single().definingClass)
@@ -60,7 +60,7 @@ class NativeIslandTargetApkTest {
         val content = classes.getValue(root + "window/content/DynamicIslandContentView;")
         val base = classes.getValue(content.superclass!!)
         val fake = classes.getValue(root + "window/content/DynamicIslandContentFakeView;")
-        fun calls(method: org.jf.dexlib2.iface.Method) = (method.implementation?.instructions ?: emptyList()).mapNotNull {
+        fun calls(method: com.android.tools.smali.dexlib2.iface.Method) = (method.implementation?.instructions ?: emptyList()).mapNotNull {
             (it as? ReferenceInstruction)?.reference as? MethodReference
         }.toList()
         val measurement = content.methods.single { it.name == "calculateBigIslandWidth" }
@@ -108,7 +108,7 @@ class NativeIslandTargetApkTest {
             it.name == writerCall.name && it.parameterTypes == listOf("I")
         }
         val cutoutFields = writer.implementation!!.instructions.mapNotNull {
-            ((it as? ReferenceInstruction)?.reference as? org.jf.dexlib2.iface.reference.FieldReference)
+            ((it as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.FieldReference)
                 ?.takeIf { field -> field.type == "Landroid/widget/FrameLayout;" && field.definingClass == writer.definingClass }
         }.distinctBy { it.toString() }.toList()
         assertEquals("one exact builder cutout field", 1, cutoutFields.size)
@@ -144,7 +144,7 @@ class NativeIslandTargetApkTest {
         val publicFinal = session.methods.filter { it.accessFlags and 0x11 == 0x11 && it.returnType == "Landroid/os/Bundle;" }
         val error = publicFinal.single { it.parameterTypes.map(CharSequence::toString) == listOf("Lcom/xiaomi/xms/auth/AuthError;") }
         val success = publicFinal.single { it.parameterTypes.isEmpty() }
-        fun strings(method: org.jf.dexlib2.iface.Method) = method.implementation!!.instructions.mapNotNull {
+        fun strings(method: com.android.tools.smali.dexlib2.iface.Method) = method.implementation!!.instructions.mapNotNull {
             ((it as? ReferenceInstruction)?.reference as? StringReference)?.string
         }.toSet()
         assertTrue("result_code" in strings(error))
@@ -323,7 +323,7 @@ class NativeIslandTargetApkTest {
         val classes = container.dexEntryNames.flatMap { container.getEntry(it)!!.dexFile.classes }.associateBy { it.type }
         val root = "Lmiui/systemui/dynamicisland/window/content/"
         val fake = classes.getValue(root + "DynamicIslandContentFakeView;")
-        fun calls(method: org.jf.dexlib2.iface.Method) = method.implementation!!.instructions.mapNotNull {
+        fun calls(method: com.android.tools.smali.dexlib2.iface.Method) = method.implementation!!.instructions.mapNotNull {
             (it as? ReferenceInstruction)?.reference as? MethodReference
         }.toList()
         fun method(owner: ClassDef, name: String, vararg parameters: String) = owner.methods.single {
@@ -374,8 +374,8 @@ class NativeIslandTargetApkTest {
         fun instructions(name: String, event: String) = method(name, event).implementation!!.instructions.toList()
         fun refs(name: String, event: String) = instructions(name, event).mapNotNull { (it as? ReferenceInstruction)?.reference }
         fun flagWrites(name: String, event: String) = instructions(name, event).count {
-            it.opcode == org.jf.dexlib2.Opcode.IPUT_BOOLEAN &&
-                ((it as ReferenceInstruction).reference as org.jf.dexlib2.iface.reference.FieldReference).name == "lottiePausedByAnim"
+            it.opcode == com.android.tools.smali.dexlib2.Opcode.IPUT_BOOLEAN &&
+                ((it as ReferenceInstruction).reference as com.android.tools.smali.dexlib2.iface.reference.FieldReference).name == "lottiePausedByAnim"
         }
         // Start pauses pending keys and writes the flag on both branches, including the empty-pending one.
         assertTrue(refs("onAnimTrulyStarted", "Started").any { it is MethodReference && it.name == "pauseForIslandAnim" })

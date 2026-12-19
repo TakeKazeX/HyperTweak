@@ -23,7 +23,7 @@ android {
     // so the hook trampolines come from a toolchain we have verified. r30 is the
     // first release whose platform list covers API 37; older NDKs clamp the
     // payload's minSdk 36 down to their newest platform (35).
-    ndkVersion = "30.0.16138531"
+    ndkVersion = "30.0.16248370"
 
     // Keys the launcher payload's persisted Dart target offsets. It changes with any native source
     // edit (structural finders are code, so spec data alone cannot tell), and not with Kotlin-only
@@ -166,7 +166,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("CMakeLists.txt")
-            version = "4.1.2"
+            version = "4.4.5"
         }
     }
 
@@ -290,10 +290,10 @@ tasks.register("printBaseVersion") {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814")
+    testImplementation("org.json:json:20261213")
     testImplementation("io.github.libxposed:api:102.0.0")
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
 
     // Compose Runtime & UI
     implementation("androidx.compose.ui:ui:1.13.1")
@@ -302,13 +302,13 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 
     // Miuix UI & Preferences
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-material:0.9.5-rc05")
-    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc05")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-material:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc06")
     implementation("androidx.navigationevent:navigationevent-compose:1.2.0")
 
     // libxposed
@@ -319,7 +319,7 @@ dependencies {
     // DexKit
     implementation("org.luckypray:dexkit:2.3.1")
     // Read operands/control flow at semantic camera call sites; DexKit exposes opcodes only.
-    implementation("org.smali:dexlib2:2.5.2")
+    implementation("com.android.tools.smali:smali-dexlib2:3.0.10")
 
     // LSPlt backs the native payload's MADV_DONTNEED page guard. This is the
     // 16 KB page-size standalone rebuild; the AAR is vendored in app/libs so CI
@@ -331,7 +331,7 @@ dependencies {
 val creditedLibraries = mapOf(
     "CREDIT_LIBXPOSED_VERSION" to "io.github.libxposed:api",
     "CREDIT_DEXKIT_VERSION" to "org.luckypray:dexkit",
-    "CREDIT_DEXLIB2_VERSION" to "org.smali:dexlib2",
+    "CREDIT_DEXLIB2_VERSION" to "com.android.tools.smali:smali-dexlib2",
     "CREDIT_MIUIX_VERSION" to "top.yukonga.miuix.kmp:miuix-ui",
 )
 val declaredLibraries = listOf("implementation", "compileOnly")

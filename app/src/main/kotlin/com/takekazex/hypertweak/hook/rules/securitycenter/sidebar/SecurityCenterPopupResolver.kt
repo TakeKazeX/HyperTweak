@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.Method
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Semantic anchors plus connected signatures; resource operands come from the current DEX. */
 internal class SecurityCenterPopupResolver(private val index: DexOperandIndex) {

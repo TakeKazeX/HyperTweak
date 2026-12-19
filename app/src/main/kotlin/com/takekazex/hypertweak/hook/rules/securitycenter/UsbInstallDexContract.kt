@@ -3,7 +3,7 @@ package com.takekazex.hypertweak.hook.rules.securitycenter
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.base.dex.DexControlFlow
 import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
-import org.jf.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 /** A DEX-only contract shared by production discovery and target-APK tests. */
 internal object UsbInstallDexContract {

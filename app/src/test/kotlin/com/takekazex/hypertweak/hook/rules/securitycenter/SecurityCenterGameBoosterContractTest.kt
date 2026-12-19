@@ -5,21 +5,21 @@ import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenter
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.DexFile
-import org.jf.dexlib2.iface.instruction.Instruction
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.instruction.formats.Instruction11n
-import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.StringReference
-import org.jf.dexlib2.immutable.instruction.ImmutableInstruction11n
-import org.jf.dexlib2.immutable.instruction.ImmutableInstruction21c
-import org.jf.dexlib2.immutable.reference.ImmutableMethodReference
-import org.jf.dexlib2.immutable.reference.ImmutableStringReference
-import org.jf.dexlib2.rewriter.*
-import org.jf.dexlib2.writer.pool.DexPool
-import org.jf.dexlib2.writer.io.MemoryDataStore
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.DexFile
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction11n
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11n
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction21c
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+import com.android.tools.smali.dexlib2.rewriter.*
+import com.android.tools.smali.dexlib2.writer.pool.DexPool
+import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -76,7 +76,7 @@ class SecurityCenterGameBoosterContractTest {
                     when {
                         fault == "key" && ref is StringReference && ref.string == "gb_game_gunsight" ->
                             ImmutableInstruction21c(instruction.opcode,
-                                (instruction as org.jf.dexlib2.iface.instruction.OneRegisterInstruction).registerA,
+                                (instruction as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA,
                                 ImmutableStringReference("missing_gunsight_key"))
                         (fault == "edge" || fault == "model") && ref is MethodReference && DexOperandIndex.descriptor(ref) ==
                             (if (fault == "edge") DexOperandIndex.descriptor(membership) else contracts.getValue("model.invalid")) -> {

@@ -2,7 +2,7 @@ package com.takekazex.hypertweak.hook.rules.system
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
-import org.jf.dexlib2.iface.Method as DexMethod
+import com.android.tools.smali.dexlib2.iface.Method as DexMethod
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 

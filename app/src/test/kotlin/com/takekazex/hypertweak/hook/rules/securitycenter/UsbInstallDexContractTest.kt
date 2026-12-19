@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.immutable.reference.ImmutableFieldReference
-import org.jf.dexlib2.immutable.reference.ImmutableMethodReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -19,7 +19,7 @@ class UsbInstallDexContractTest {
         calls: List<DexOperandIndex.CallSite>,
         branches: List<DexOperandIndex.Branch>,
         edges: Map<Int, List<Int>>,
-        writes: List<Pair<org.jf.dexlib2.iface.reference.FieldReference, DexOperandIndex.Value?>> = emptyList(),
+        writes: List<Pair<com.android.tools.smali.dexlib2.iface.reference.FieldReference, DexOperandIndex.Value?>> = emptyList(),
         roots: Set<Int> = setOf(0),
     ) = DexOperandIndex.Code(calls, emptyList(), branches, emptyList(), writes, emptyList(), edges, roots)
 

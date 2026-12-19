@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.sms
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 /** Derive the OTP getter from the text passed to the native copy-action Intent factory. */
 internal class SmsCodeResolver(private val dex: DexOperandIndex) {

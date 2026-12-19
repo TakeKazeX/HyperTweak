@@ -2,11 +2,11 @@ package com.takekazex.hypertweak.hook.rules.systemui.notification
 
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import org.jf.dexlib2.iface.Method
-import org.jf.dexlib2.iface.instruction.OneRegisterInstruction
-import org.jf.dexlib2.iface.instruction.ReferenceInstruction
-import org.jf.dexlib2.iface.instruction.TwoRegisterInstruction
-import org.jf.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 internal object NotificationIconFilterContract {
     data class Target(val owner: String, val method: String, val ambientFlag: String, val silentFlag: String, val callers: List<Pair<String, String>> = emptyList())
@@ -59,7 +59,7 @@ internal object NotificationIconFilterContract {
             val field = (instructions[index] as? ReferenceInstruction)?.reference as? FieldReference
             if (field?.definingClass != MODEL || field.name != property || index == 0) return@mapNotNull null
             val branch = instructions[index - 1]
-            if (branch.opcode != org.jf.dexlib2.Opcode.IF_NEZ) return@mapNotNull null
+            if (branch.opcode != com.android.tools.smali.dexlib2.Opcode.IF_NEZ) return@mapNotNull null
             val register = (branch as? OneRegisterInstruction)?.registerA ?: return@mapNotNull null
             val producer = instructions.take(index - 1).lastOrNull { (it as? OneRegisterInstruction)?.registerA == register ||
                 (it as? TwoRegisterInstruction)?.registerA == register } ?: return@mapNotNull null

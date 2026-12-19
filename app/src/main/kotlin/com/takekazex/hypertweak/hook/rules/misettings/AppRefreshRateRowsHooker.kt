@@ -80,7 +80,7 @@ internal object AppRefreshRateRowsHooker : StaticHooker() {
             val index = DexRuntime.operands(apk)
             val c = AppRefreshRateRowsContract.resolve(index) ?: return@prepareDexTargets null
             val d = MiuixDropDownContract.resolve(index) ?: return@prepareDexTargets null
-            fun field(ref: org.jf.dexlib2.iface.reference.FieldReference) = index.field(ref, classLoader)?.apply { isAccessible = true }
+            fun field(ref: com.android.tools.smali.dexlib2.iface.reference.FieldReference) = index.field(ref, classLoader)?.apply { isAccessible = true }
             val spinner = DexOperandIndex.type(MiuixDropDownContract.SPINNER, classLoader)
             val wrapper = DexOperandIndex.type(d.wrapper.definingClass, classLoader)
             val callback = DexOperandIndex.type(d.checkedCallback, classLoader)

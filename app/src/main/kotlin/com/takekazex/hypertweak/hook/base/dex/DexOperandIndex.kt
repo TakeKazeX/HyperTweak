@@ -1,13 +1,13 @@
 package com.takekazex.hypertweak.hook.base.dex
 
-import org.jf.dexlib2.DexFileFactory
-import org.jf.dexlib2.Opcodes
-import org.jf.dexlib2.iface.Method
-import org.jf.dexlib2.iface.instruction.*
-import org.jf.dexlib2.iface.reference.FieldReference
-import org.jf.dexlib2.iface.reference.MethodReference
-import org.jf.dexlib2.iface.reference.StringReference
-import org.jf.dexlib2.iface.reference.TypeReference
+import com.android.tools.smali.dexlib2.DexFileFactory
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.*
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import java.io.File
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 import java.util.concurrent.ConcurrentHashMap
@@ -37,7 +37,7 @@ internal class DexOperandIndex internal constructor(
                 require(entries.isNotEmpty()) { "APK has no root DEX entries" }
                 entries.flatMap { entry ->
                     zip.getInputStream(entry).buffered().use { input ->
-                        org.jf.dexlib2.dexbacked.DexBackedDexFile.fromInputStream(
+                        com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile.fromInputStream(
                             HOST_OPCODES, input,
                         ).classes.toList()
                     }
