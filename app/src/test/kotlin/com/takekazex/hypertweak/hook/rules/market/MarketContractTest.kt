@@ -18,6 +18,12 @@ class MarketContractTest {
         println("INITIALIZERS=" + contract.values.filter { "-><clinit>" in it })
         fun called(target: MarketTarget) = contract.keys.any { it.startsWith("caller:${target.descriptor}:") }
         for (target in MarketTargets.all) assertEquals(target.descriptor, contract["target:${target.descriptor}"])
+        assertNotNull(contract["homeTabs"])
+        val presentation = setOf(MarketTargets.HOT_WORDS, MarketTargets.SECURITY_CARD,
+            MarketTargets.FEED, MarketTargets.THEME, MarketTargets.WEB_PAGE)
+        for (target in MarketTargets.all.filter { it.descriptor in presentation }) {
+            assertTrue(target.descriptor, called(target))
+        }
         // A store update may stop calling one redundant boundary (13.x no longer calls
         // needShowAdsWithSourceFile; isSourceFileShowAdStyle carries that path). Its hook stays
         // harmless, but every policy must still reach the host through an executing caller.

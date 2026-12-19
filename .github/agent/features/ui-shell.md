@@ -184,7 +184,11 @@ Xiaomi Community settings open independent `Route.Market` / `Route.Community` ch
 with their own scope guidance and application icons on the parent entries.
 `Route.DefaultBrowser` (`DefaultBrowserPage.kt`) groups every default-browser switch, one per
 host, under the current default browser; see "Default-browser redirection" in `apps.md`. GetApps uses nine default-off policies at
-validated request/presentation boundaries; introduction video is independent of detail promotions.
+validated request/presentation boundaries. Group them by page, details and launch/prompts/icons.
+The nine independent bottom-tab choices live under one saveable disclosure in Bottom navigation.
+Keep search entries aligned with the visible sections. Home owns the search carousel, promotional
+subtabs, feed groups, app effects, Software banners and recommendation dialogs. Mine owns its
+promotional entries and the security card. See GetApps in `apps.md`.
 See `docs/apps/MARKET_IMPLEMENTATION_20261101.md` for contracts and cached-page limitations. Copy Direct resolves the
 system default browser and its PackageManager application label for each new cue batch; the
 native application highlight range, title, application icon and web Intent are rewritten

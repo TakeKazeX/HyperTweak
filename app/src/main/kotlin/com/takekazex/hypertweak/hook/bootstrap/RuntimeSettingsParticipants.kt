@@ -326,7 +326,10 @@ internal object RuntimeSettingsParticipants {
             com.takekazex.hypertweak.hook.rules.system.HtmlViewerMilletHooker.refreshFeatureState()
             true
         }
-        registerForProcess(RuntimeSettingsGroups.MARKET) { _ -> true }
+        registerForProcess(RuntimeSettingsGroups.MARKET) { _ ->
+            com.takekazex.hypertweak.hook.rules.market.MarketHooker.refreshViews()
+            true
+        }
         registerForProcess(RuntimeSettingsGroups.COMMUNITY) { _ -> true }
         registerForProcess(RuntimeSettingsGroups.SHARE_PANEL) { _ ->
             SharePanelHooker.refreshSettings()

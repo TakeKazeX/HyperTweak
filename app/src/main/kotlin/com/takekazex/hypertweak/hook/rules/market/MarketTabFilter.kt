@@ -11,6 +11,15 @@ import com.takekazex.hypertweak.settings.contract.MarketSettingsKeys as Keys
  */
 internal object MarketTabFilter {
     private const val HOME = "native_market_home"
+    private val homePromotions = setOf("incentive_membership", "must-have", "xiaomishipin")
+
+    fun removeHomePromotions(tabs: List<*>, subTabs: (Any) -> MutableList<*>?, tagOf: (Any) -> String?) {
+        val home = tabs.filterNotNull().singleOrNull { tagOf(it) == HOME } ?: return
+        val children = subTabs(home) ?: return
+        val hidden = children.indices.filter { children[it]?.let(tagOf) in homePromotions }
+        if (hidden.size == children.size) return
+        for (index in hidden.asReversed()) children.removeAt(index)
+    }
     private const val GAME = "native_market_game"
     private const val RANK = "native_market_rank"
     private const val SOFTWARE = "software_sub5"

@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
+import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.dex.DexFeature
 import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
@@ -14,13 +15,19 @@ import java.lang.reflect.Executable
 
 private object MarketFeature : DexFeature {
     override val id = "market.purification"
-    // Schema 2 adds the shared tab parser; older caches lack its descriptor.
-    override val schema = 2
+    override val schema = 4
 }
 
 object MarketHooker : StaticHooker() {
     override val installPolicy = InstallPolicy.WHEN_ENABLED
     override fun isFeatureEnabled() = enabled.isNotEmpty()
+
+    private val views = generationMainResource(MarketViews()) { it.restore() }
+    private val main = generationMainHandler()
+
+    fun refreshViews() {
+        if (!generationRetired) main.post { views.refresh(enabled) }
+    }
 
     private val enabled by hookSetting(emptySet<String>()) {
         MarketSettingsKeys.keys.filterTo(linkedSetOf()) { Preferences.getBoolean(it, false) }
@@ -58,8 +65,36 @@ object MarketHooker : StaticHooker() {
                 check((callers + method).all { it in deoptimized || deoptimize(it).also { ok -> if (ok) deoptimized.add(it) } }) {
                     "Market caller deoptimization failed: $descriptor"
                 }
+                val presentation = descriptor == MarketTargets.HOT_WORDS || descriptor == MarketTargets.SECURITY_CARD
                 method.hook("market_${target.key}_${method.name}") {
-                    if (target.requestMap) after { param ->
+                    if (descriptor == MarketTargets.FEED) after { param ->
+                        if (target.key in enabled && param.throwable == null && !generationRetired) {
+                            HookFailurePolicy.open("Market", "home feed", Unit) {
+                                (param.result as? List<*>)?.let { list ->
+                                    views.home.rememberFeed(param.thisObject)
+                                    param.result = MarketHome.filter(list) { HostAccess.invoke(it, "getComponentType") as? String }
+                                }
+                            }
+                        }
+                    } else if (descriptor == MarketTargets.WEB_PAGE) after { param ->
+                        if (target.key in enabled && param.throwable == null) {
+                            HookFailurePolicy.open("Market", "software banner", Unit) {
+                                (param.args[0] as? android.webkit.WebView)?.let { views.home.style(it, true) }
+                            }
+                        }
+                    } else if (descriptor == MarketTargets.THEME) before { param ->
+                        if (target.key in enabled && !generationRetired) {
+                            HookFailurePolicy.open("Market", "vertical app theme", Unit) {
+                                if (HostAccess.invoke(param.thisObject, "getComponentType") == "verticalApps") param.result = false
+                            }
+                        }
+                    } else if (presentation) after { param ->
+                        if (param.throwable == null) {
+                            HookFailurePolicy.open("Market", descriptor, Unit) {
+                                (param.thisObject as? android.view.View)?.let { views.apply(it, enabled, rebound = true) }
+                            }
+                        }
+                    } else if (target.requestMap) after { param ->
                         if (target.key in enabled && param.throwable == null) {
                             HookFailurePolicy.open("Market", "suggestion request", Unit) {
                                 MarketTargets.withoutSuggestionAds(param.result)?.let { param.result = it }
@@ -69,9 +104,14 @@ object MarketHooker : StaticHooker() {
                         if (target.key in enabled) param.result = target.value
                     }
                 }
+                if (presentation) main.post { views.register(descriptor, method.declaringClass) }
+                if (descriptor == MarketTargets.FEED || descriptor == MarketTargets.WEB_PAGE) {
+                    main.post { views.home.register(descriptor, method.declaringClass) }
+                }
             }
         }
         installTabFilter(values, deoptimized)
+        refreshViews()
         DebugLog.hookRegistered("Market", "purification boundaries ready process=${hookParam.processName}")
     }
 
@@ -96,15 +136,20 @@ object MarketHooker : StaticHooker() {
                     classLoader.loadClass("com.xiaomi.market.model.TabInfo").getMethod("getTag")
                 }.getOrNull()
             ) { "Market tab tag contract missing" }
+            val subTabs = values["homeTabs"]?.let { MethodDescriptorCodec.method(it, classLoader) }
             method.hook("market_tab_filter") {
                 after { param ->
                     if (param.throwable != null) return@after
                     val keys = MarketTabFilter.enabledKeys(enabled)
-                    if (keys.isEmpty()) return@after
+                    val home = MarketSettingsKeys.KEY_MARKET_HOME in enabled && subTabs != null
+                    if (keys.isEmpty() && !home) return@after
                     if (!MarketTabGuard.allowsFiltering(classLoader)) return@after
                     HookFailurePolicy.open("Market", "tab filter", Unit) {
                         (param.result as? MutableList<*>)?.let { tabs ->
                             MarketTabFilter.applyTo(tabs, keys) { tab -> tagOf.invoke(tab) as? String }
+                            if (home) MarketTabFilter.removeHomePromotions(tabs, { subTabs.invoke(it) as? MutableList<*> }) {
+                                tagOf.invoke(it) as? String
+                            }
                         }
                     }
                 }

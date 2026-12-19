@@ -13,7 +13,7 @@ internal class MarketResolver(private val dex: DexOperandIndex) {
         val targets = MarketTargets.all.map { it.descriptor }.toSet()
         val found = targets.filter { descriptor ->
             val method = dex.definition(descriptor)
-            method?.implementation != null && (dex.code(method).calls.any {
+            method?.implementation != null && matchesPresentation(descriptor, dex.code(method)) && (dex.code(method).calls.any {
                 it.method.definingClass == "Lcom/xiaomi/gamecenter/sdk/robust/PatchProxy;" && it.method.name == "proxy"
             } || (method.name == "getShowOpenScreenAd" && dex.code(method).reads.any {
                 it.definingClass == method.definingClass && it.name == "showOpenScreenAd" && it.type == "Z"
@@ -45,10 +45,76 @@ internal class MarketResolver(private val dex: DexOperandIndex) {
             }
         }
         return buildMap {
+            if (MarketTargets.TAB_ARRAY in found && hasHomeTabs()) {
+                put("homeTabs", "$TAB->getSubTabs()Ljava/util/List;")
+            }
             found.sorted().forEach { descriptor ->
                 put("target:$descriptor", descriptor)
                 callers.getValue(descriptor).sorted().forEachIndexed { index, caller -> put("caller:$descriptor:$index", caller) }
             }
         }
+    }
+
+    private val TAB = "Lcom/xiaomi/market/model/TabInfo;"
+
+    private fun hasHomeTabs(): Boolean {
+        val getter = dex.definition("$TAB->getSubTabs()Ljava/util/List;") ?: return false
+        val parser = dex.definition("$TAB->fromJSON(Lorg/json/JSONObject;Z)$TAB") ?: return false
+        val tag = dex.definition("$TAB->getTag()Ljava/lang/String;") ?: return false
+        return dex.code(getter).reads.any { it.definingClass == TAB && it.name == "subTabs" && it.type == "Ljava/util/List;" } &&
+            dex.code(tag).reads.any { it.definingClass == TAB && it.name == "tag" && it.type == "Ljava/lang/String;" } &&
+            dex.code(parser).hasString("subTabs") && dex.code(parser).hasString("tag")
+    }
+
+    private fun matchesPresentation(descriptor: String, code: DexOperandIndex.Code): Boolean = when (descriptor) {
+        MarketTargets.FEED -> code.calls.any { it.method.name == "getDataBean" } &&
+            code.calls.any { it.method.name == "isMinaApp" } &&
+            code.calls.any { it.method.name == "remove" && it.method.definingClass == "Ljava/util/Iterator;" } &&
+            hasFeedContract()
+        MarketTargets.THEME -> code.reads.any { it.name == "dynamicThemeData" } &&
+            listOf("getBackgroundUrl", "getDynamicBackgroundUrl", "getButtonAnimationUrl", "getButtonPendantUrl").all { name ->
+                code.calls.any { it.method.name == name && it.method.definingClass ==
+                    "Lcom/xiaomi/market/common/component/componentbeans/DynamicThemeData;" }
+            }
+        MarketTargets.WEB_PAGE -> code.reads.any { it.type == "Lcom/xiaomi/market/common/webview/CommonWebViewClient;" } && code.calls.any {
+            MethodDescriptorCodec.descriptor(it.method) ==
+                "Lcom/xiaomi/market/common/webview/MultiImplWebviewClient;->onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V"
+        }
+        MarketTargets.SECURITY_CARD -> code.calls.any {
+            MethodDescriptorCodec.descriptor(it.method) == "Lcom/xiaomi/market/util/ViewExtensionsKt;->showIf(Landroid/view/View;Z)V"
+        } && code.calls.any { it.method.name == "isSupportGeneralGuard" }
+        MarketTargets.HOT_WORDS -> {
+            val search = MarketTargets.SEARCH
+            val args = dex.definition("$search->getArgsForSearchActivity()Landroid/os/Bundle;")
+            val data = code.writes.singleOrNull { (field, _) ->
+                field.definingClass == search && field.name == "mData" && field.type == "Ljava/util/List;"
+            }?.first
+            args != null && data != null && data in dex.code(args).reads && hasLabelList(search) &&
+                code.calls.any { it.method.name == "getDescription" } &&
+                code.calls.any { it.method.name == "setTextList" && it.method.parameterTypes.singleOrNull() == "Ljava/util/List;" }
+        }
+        else -> true
+    }
+
+    private fun hasFeedContract(): Boolean {
+        val feed = "Lcom/xiaomi/market/business_ui/base/NativeFeedFragment;"
+        val setter = dex.definition("$feed->setDataList(Ljava/util/List;)V") ?: return false
+        val source = dex.definition("$feed->getMComponentList()Ljava/util/List;") ?: return false
+        val field = dex.code(source).reads.singleOrNull { it.type == "Ljava/util/List;" } ?: return false
+        val type = dex.definition("Lcom/xiaomi/market/common/component/componentbeans/BaseNativeComponent;->getComponentType()Ljava/lang/String;") ?: return false
+        val code = dex.code(setter)
+        return code.writes.any { it.first == field } && code.calls.any { it.method.name == "tryFilter" } &&
+            code.calls.any { it.method.name == "setDataList" && it.method.definingClass.endsWith("/BaseComponentBinderAdapter;") } &&
+            dex.code(type).calls.any { it.method.name == "getComponentType" && it.method.parameterTypes.singleOrNull() == "Ljava/lang/Class;" }
+    }
+
+    private fun hasLabelList(search: String): Boolean {
+        val owner = dex.classDefinition(search)?.superclass ?: return false
+        val getter = dex.definition("$owner->getTextList()Ljava/util/List;") ?: return false
+        val setter = dex.definition("$owner->setTextList(Ljava/util/List;)$owner") ?: return false
+        val labels = dex.code(getter).reads.singleOrNull { it.definingClass == owner && it.type == "Ljava/util/List;" }
+        return labels != null && labels in dex.code(setter).reads &&
+            dex.code(setter).calls.any { it.method.name == "clear" } &&
+            dex.definition("$owner->start()V") != null && dex.definition("$owner->stop()V") != null
     }
 }

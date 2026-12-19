@@ -2,6 +2,24 @@
 
 Part of the [feature reference](../features.md). Search by feature or class name and read only the matching section.
 
+## GetApps
+
+In the main process, Market schema 4 validates the two search lists and the Mine visibility
+decision. After SearchTextViewSwitcher.setData, stop rotation and clear both labels and the
+click payload. Restore the latest host data on disable or retirement. Let checkShown run
+and preserve its boolean for security checks, then hide only MineAppSecurityView. The MARKET
+dispatcher reapplies both policies to existing windows after installation and settings changes.
+
+PageConfig builds the pager and its indexes from TabInfo.fromJSON(JSONArray). Filter only
+`incentive_membership`, `must-have` and `xiaomishipin` under `native_market_home` before those indexes are built. Keep at least
+one child. Like the bottom tabs, an already built pager needs a store restart.
+
+For HomeFeatureTabFragment, filter horizontalApps and verticalHotWords from the result of
+tryFilter, preserving the source for rebinds on settings changes and retirement. For verticalApps,
+let SpecialEffectHelper clear the dynamic background and button by rejecting the theme.
+Software uses a local WebView. Only software.html with ref_config=software_sub5 gets a removable
+stylesheet for the carousel and scrolling banner. Recheck the device web bundle separately from the APK.
+
 ## Downloads, credentials and Google AIM
 
 Download detail hooks select a semantically evidenced renderer, derive the download-model argument position and bind the original URL field from the host clipboard consumer. Same-prototype helper methods and other URL-like fields do not count as evidence. Credential row actions match the real Boolean-returning native launch call.
