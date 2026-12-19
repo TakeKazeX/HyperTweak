@@ -141,6 +141,7 @@ for k,v in sorted(keys.items(),key=lambda kv:kv[1]):
     if v == 'power_button_long_press_action': default='0'
     if 'util.logging.DebugLog.DEFAULT_LEVEL' in default: default='4'
     if 'presentation.icon.duo.DuoLayout.DEFAULT_ICON_SIZE_DP' in default: default='26'
+    if v == 'icon_duo_margin_start_dp': typ,default='Float','com.takekazex.hypertweak.settings.contract.DuoSpacing.DEFAULT_MARGIN_START_DP'
     lines.append(f'        DebugSetting("{v}", "{typ}", {default}),')
 # Dynamic slot family is bounded by the same host-independent slot contract used by the UI.
 slot_policy=(SRC/'settings/contract/IconSlotPolicy.kt').read_text()
