@@ -1729,7 +1729,7 @@
     <string name="app_volume_percent_color_icon">从应用图标取色</string>
     <string name="app_volume_percent_color_off">不着色</string>
     <string name="headset_anc_title">耳机降噪模式</string>
-    <string name="headset_anc_summary">连接 AirPods 时在静音、勿扰下方显示降噪按钮，点开后可切换降噪、通透、关闭与自适应</string>
+    <string name="headset_anc_summary">连接支持降噪的耳机时在静音、勿扰下方显示降噪按钮，点开后可切换降噪、通透与关闭；AirPods 另有自适应。AirPods 以外的耳机需在小米互联服务中可调降噪</string>
     <string name="headset_anc_summary_aosp">已启用 AOSP 音量面板，此功能不可用</string>
     <string name="tweaks_three_islands_title">三岛调度（实验性）</string>
     <string name="tweaks_three_islands_summary">横竖屏最多显示三个岛，沿用原生任务优先级与手势；空间不足时恢复双岛。修改后即时生效。</string>

@@ -70,6 +70,8 @@ internal class HeadsetAncPanel(
     private var labelText: TextView? = null
     private val entryDrawables = HashMap<HeadsetAncMode, Drawable>()
     private val slots = ArrayList<ModeSlot>(HeadsetAncMode.entries.size)
+    /** Modes whose slots are laid out; all strip geometry follows this list. */
+    private var laidOutModes: List<HeadsetAncMode> = HeadsetAncMode.entries
     private var motion: Any? = null
     private var mainColumn: View? = null
     private var tempColumn: View? = null
@@ -182,6 +184,7 @@ internal class HeadsetAncPanel(
         labelText = null
         entryDrawables.clear()
         slots.clear()
+        laidOutModes = HeadsetAncMode.entries
         motion = null
         mainColumn = null
         tempColumn = null
@@ -306,6 +309,8 @@ internal class HeadsetAncPanel(
         val strip = strip ?: return
         val dialog = dialog ?: return
         ensureLastInDialog(dialog)
+        val modes = feature.anc?.modes ?: HeadsetAncMode.entries
+        if (modes != laidOutModes) layoutModes(strip, modes)
         val available = feature.enabled &&
             feature.anc?.supported == true &&
             !expanded() &&
@@ -319,6 +324,14 @@ internal class HeadsetAncPanel(
         setVisibility(strip, stripVisible)
         labelOverlay?.let { setVisibility(it, stripVisible && currentFocusedMode() != null) }
         renderState(animateThumb = false)
+    }
+
+    /** Shows only [modes]' slots and resizes the strip to them. */
+    private fun layoutModes(strip: FrameLayout, modes: List<HeadsetAncMode>) {
+        laidOutModes = modes
+        slots.forEach { slot -> slot.container.visibility = if (slot.mode in modes) View.VISIBLE else View.GONE }
+        strip.layoutParams = strip.layoutParams.apply { width = stripWidthPx(strip.context) }
+        styledMode = null
     }
 
     fun hide() {
@@ -651,7 +664,7 @@ internal class HeadsetAncPanel(
         val density = strip.resources.displayMetrics.density
         val pad = dp(STRIP_PAD_DP, density).toFloat()
         val slotWidth = dp(SLOT_WIDTH_DP, density).toFloat()
-        val maxX = slotWidth * (HeadsetAncMode.entries.size - 1)
+        val maxX = slotWidth * (laidOutModes.size - 1)
         val targetX = (localX - pad - slotWidth / 2f).coerceIn(0f, maxX)
         thumb.animate().cancel()
         thumb.visibility = View.VISIBLE
@@ -663,8 +676,8 @@ internal class HeadsetAncPanel(
         val density = strip.resources.displayMetrics.density
         val pad = dp(STRIP_PAD_DP, density).toFloat()
         val slotWidth = dp(SLOT_WIDTH_DP, density).toFloat()
-        val index = ((localX - pad) / slotWidth).toInt().coerceIn(0, HeadsetAncMode.entries.lastIndex)
-        return HeadsetAncMode.entries[index]
+        val index = ((localX - pad) / slotWidth).toInt().coerceIn(0, laidOutModes.lastIndex)
+        return laidOutModes[index]
     }
 
     private fun currentFocusedMode(): HeadsetAncMode? = if (dragging) dragMode else feature.anc?.mode
@@ -702,11 +715,12 @@ internal class HeadsetAncPanel(
             slot.container.isSelected = isFocused
         }
         thumbView?.let { thumb ->
-            if (focused == null) {
+            val focusedIndex = focused?.let(laidOutModes::indexOf) ?: -1
+            if (focusedIndex < 0) {
                 thumb.animate().cancel()
                 thumb.visibility = View.INVISIBLE
             } else if (!freeDrag) {
-                val targetX = dp(SLOT_WIDTH_DP, resources.displayMetrics.density) * focused.ordinal.toFloat()
+                val targetX = dp(SLOT_WIDTH_DP, resources.displayMetrics.density) * focusedIndex.toFloat()
                 val wasVisible = thumb.visibility == View.VISIBLE
                 thumb.visibility = View.VISIBLE
                 if (animateThumb && wasVisible && strip?.isVisible == true) {
@@ -931,7 +945,7 @@ internal class HeadsetAncPanel(
 
     private fun stripWidthPx(context: Context): Int {
         val density = context.resources.displayMetrics.density
-        return dp(SLOT_WIDTH_DP * HeadsetAncMode.entries.size + STRIP_PAD_DP * 2f, density)
+        return dp(SLOT_WIDTH_DP * laidOutModes.size + STRIP_PAD_DP * 2f, density)
     }
 
     private fun ringerGap(): Int {

@@ -4,17 +4,22 @@ import android.content.res.Resources
 import com.takekazex.hypertweak.presentation.icon.IconCatalog
 
 /**
- * AirPods `air_anc` modes in display order, verified against MiLink
+ * Noise-control modes in display order.
+ *
+ * [airCode] is the AirPods `air_anc` value, verified against MiLink
  * `ExtensionKt.getAirpodAncStateToAncState` and `AirPodsHeadsetStrategy.setAncStateBlock`.
+ * [miLinkMode] is the `HeadsetInfo.mode` / `IProfile.updateHeadsetMode` value of MiLink's local
+ * headset runtime (`AncBatteryController`: 0 off, 1 ANC, 2 transparency); it has no adaptive mode.
  */
 internal enum class HeadsetAncMode(
     val airCode: String,
+    val miLinkMode: Int?,
     val icon: IconCatalog,
 ) {
-    ON("02", IconCatalog.ANC_ON),
-    TRANSPARENT("03", IconCatalog.ANC_TRANSPARENT),
-    OFF("01", IconCatalog.ANC_OFF),
-    ADAPTIVE("04", IconCatalog.ANC_ADAPTIVE);
+    ON("02", 1, IconCatalog.ANC_ON),
+    TRANSPARENT("03", 2, IconCatalog.ANC_TRANSPARENT),
+    OFF("01", 0, IconCatalog.ANC_OFF),
+    ADAPTIVE("04", null, IconCatalog.ANC_ADAPTIVE);
 
     fun label(resources: Resources?): String {
         val locale = resources?.configuration?.locales?.get(0)
@@ -80,6 +85,11 @@ internal enum class HeadsetAncMode(
             "04" -> ADAPTIVE
             else -> null
         }
+
+        /** `-1` (`AncNotSupport`) and unknown values map to null. */
+        fun fromMiLinkMode(mode: Int): HeadsetAncMode? = entries.firstOrNull { it.miLinkMode == mode }
+
+        val MILINK_MODES: List<HeadsetAncMode> = entries.filter { it.miLinkMode != null }
 
         fun entryLabel(resources: Resources?): String {
             val locale = resources?.configuration?.locales?.get(0)

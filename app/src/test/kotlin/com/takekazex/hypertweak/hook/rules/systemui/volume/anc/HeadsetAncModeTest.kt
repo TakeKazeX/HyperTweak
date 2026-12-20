@@ -19,6 +19,18 @@ class HeadsetAncModeTest {
     }
 
     @Test
+    fun `maps MiLink HeadsetInfo modes and offers no adaptive`() {
+        assertEquals(HeadsetAncMode.OFF, HeadsetAncMode.fromMiLinkMode(0))
+        assertEquals(HeadsetAncMode.ON, HeadsetAncMode.fromMiLinkMode(1))
+        assertEquals(HeadsetAncMode.TRANSPARENT, HeadsetAncMode.fromMiLinkMode(2))
+        assertNull(HeadsetAncMode.fromMiLinkMode(-1))
+        assertEquals(
+            listOf(HeadsetAncMode.ON, HeadsetAncMode.TRANSPARENT, HeadsetAncMode.OFF),
+            HeadsetAncMode.MILINK_MODES,
+        )
+    }
+
+    @Test
     fun `computes commutative extra showX offset alongside AppVolume`() {
         assertEquals(180, HeadsetAncMode.additionalShowXOffset(ancRowWidth = 240, nativeWidth = 60, appStripWidth = 0))
         assertEquals(80, HeadsetAncMode.additionalShowXOffset(ancRowWidth = 240, nativeWidth = 60, appStripWidth = 100))

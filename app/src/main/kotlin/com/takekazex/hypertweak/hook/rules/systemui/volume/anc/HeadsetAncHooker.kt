@@ -72,16 +72,19 @@ class HeadsetAncHooker : DynamicHooker() {
         val config = method("onConfigChanged", i)
         val material = method("onMaterialModeChanged")
         val timeout = method("rescheduleTimeoutH")
+        // Called with true from showVolumePanelH and false from dismissVolumePanel.
+        val visible = method("notifyVisibleChanged", z)
         val fields = listOf(
             "mVolumeView", "mVolumeContainerView", "mRingerModeLayout", "mContext",
             "mVolumeContentView", "mTempColumnContainer", "mSuperVolumeBg", "mHandler",
             "mExpanded", "mNeedShowDialog", "isControlCenterPanel",
         ).all { HostAccess.declaredField(type, it, accessible = true) != null }
         if (initPanel == null || show == null || expand == null || destroy == null || config == null ||
-            material == null || timeout == null || !fields) {
+            material == null || timeout == null || visible == null || !fields) {
             DebugLog.hookSkipped(TAG, "$CONTROLLER contract",
                 "init=${initPanel != null} show=${show != null} expand=${expand != null} destroy=${destroy != null} " +
-                    "config=${config != null} material=${material != null} timeout=${timeout != null} fields=$fields")
+                    "config=${config != null} material=${material != null} timeout=${timeout != null} " +
+                    "visible=${visible != null} fields=$fields")
             return
         }
         val resolvedHost = AppVolumeHost.resolve(classLoader) ?: return
@@ -90,6 +93,13 @@ class HeadsetAncHooker : DynamicHooker() {
 
         initPanel.hook { after { param -> onController(param.thisObject) { it.attach(); it.sync() } } }
         show.hook { before { param -> onController(param.thisObject) { it.onShow() } } }
+        visible.hook {
+            after { param ->
+                HookFailurePolicy.open(TAG, "notifyVisibleChanged", Unit) {
+                    if (param.thisObject in panels) anc?.onDialogVisible(param.args[0] as Boolean)
+                }
+            }
+        }
         hookShowTarget()
         hookTimeout(type)
         expand.hook {

@@ -1741,7 +1741,7 @@
     <string name="app_volume_percent_color_icon">From app icon</string>
     <string name="app_volume_percent_color_off">No tint</string>
     <string name="headset_anc_title">Headset noise control</string>
-    <string name="headset_anc_summary">Adds a noise-control button below Silent and Do not disturb while AirPods are connected. Tap it to switch between ANC, Transparency, Off and Adaptive</string>
+    <string name="headset_anc_summary">Adds a noise-control button below Silent and Do not disturb while a headset with noise control is connected. Tap it to switch between ANC, Transparency and Off, plus Adaptive on AirPods. Headsets other than AirPods need noise control in Xiaomi Interconnectivity</string>
     <string name="headset_anc_summary_aosp">Unavailable while the AOSP volume panel is on</string>
     <string name="tweaks_three_islands_title">Three Islands (Experimental)</string>
     <string name="tweaks_three_islands_summary">Show up to three islands in portrait and landscape, using native task priority and gestures. Falls back to two islands when space is limited. Changes apply immediately.</string>

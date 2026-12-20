@@ -20,10 +20,14 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Method
 
 /**
- * AirPods ANC backend running inside SystemUI via `BluetoothExtension`'s `airpodsRepository`
- * ContentProvider (whose `PermissionChecker` allowlist already includes `com.android.systemui`).
+ * Noise-control state of the active A2DP headset, inside SystemUI.
  *
- * All Bluetooth/ContentProvider IPC executes on [worker]; snapshots are delivered on [main].
+ * - AirPods: `BluetoothExtension`'s `airpodsRepository` ContentProvider, four modes.
+ * - Everything else: MiLink's local headset runtime ([MiLinkHeadsetSession]), the native source of
+ *   MiLink's own headset card (Xiaomi TWS, and headsets other modules present there such as
+ *   OppoPods), three modes. Its session is open only while the volume dialog is visible.
+ *
+ * All Bluetooth/ContentProvider/Binder IPC executes on [worker]; snapshots are delivered on [main].
  */
 internal class HeadsetAncController(
     context: Context,
@@ -31,15 +35,23 @@ internal class HeadsetAncController(
     private val main: Handler,
     private val onStateChanged: () -> Unit,
 ) {
+    private enum class Backend { AIRPODS, MILINK }
+
     private val appContext = context.applicationContext ?: context
+    private val miLink = MiLinkHeadsetSession(appContext, worker) { requestRefresh() }
 
     @Volatile var supported = false
         private set
     @Volatile var mode: HeadsetAncMode? = null
         private set
+    /** Modes the active backend offers, in display order. */
+    @Volatile var modes: List<HeadsetAncMode> = HeadsetAncMode.entries
+        private set
     @Volatile var activeDeviceName: String? = null
         private set
     @Volatile private var activeDevice: BluetoothDevice? = null
+    @Volatile private var backend: Backend? = null
+    @Volatile private var dialogVisible = false
     private var started = false
     private var observerRegistered = false
     private var receiverRegistered = false
@@ -87,6 +99,7 @@ internal class HeadsetAncController(
 
     private fun stop() {
         started = false
+        setDialogVisible(false)
         if (observerRegistered) {
             runCatching { appContext.contentResolver.unregisterContentObserver(observer) }
                 .onFailure { DebugLog.w(TAG, "Cannot unregister airpodsRepository observer", it) }
@@ -99,6 +112,7 @@ internal class HeadsetAncController(
         }
         activeDevice = null
         activeDeviceName = null
+        backend = null
         supported = false
         mode = null
     }
@@ -108,9 +122,30 @@ internal class HeadsetAncController(
         worker.execute { refreshNow() }
     }
 
+    /** From `VolumePanelViewController.notifyVisibleChanged`; bounds the MiLink session. */
+    fun onDialogVisible(visible: Boolean) {
+        if (!started || dialogVisible == visible) return
+        setDialogVisible(visible)
+        if (visible) requestRefresh()
+    }
+
+    // The session monitor orders the flag against a worker refresh that is about to open it.
+    private fun setDialogVisible(visible: Boolean) = synchronized(miLink) {
+        dialogVisible = visible
+        if (!visible) miLink.close()
+    }
+
+    private fun openMiLinkIfVisible() = synchronized(miLink) {
+        if (dialogVisible) miLink.open()
+    }
+
     fun setMode(next: HeadsetAncMode) {
         val device = activeDevice ?: return
-        if (!supported) return
+        if (!supported || next !in modes) return
+        if (backend == Backend.MILINK) {
+            setMiLinkMode(device, next)
+            return
+        }
         // Optimistic update so the capsule responds immediately while IPC completes.
         if (mode != next) {
             mode = next
@@ -134,32 +169,56 @@ internal class HeadsetAncController(
         }
     }
 
+    private fun setMiLinkMode(device: BluetoothDevice, next: HeadsetAncMode) {
+        val target = miLink.headset?.takeIf { it.address.equals(device.address, ignoreCase = true) } ?: return
+        val code = next.miLinkMode ?: return
+        if (mode != next) {
+            mode = next
+            main.post { if (started) onStateChanged() }
+        }
+        miLink.setMode(target, code)
+    }
+
     @SuppressLint("MissingPermission")
     private fun refreshNow() {
         val device = findActiveA2dpDevice()
         if (device == null) {
-            publish(null, null, false, null)
+            miLink.close()
+            publish(null, null, null, false, null)
             return
         }
-        val noiseControl = isNoiseControlSupported(device)
-        if (!noiseControl) {
-            publish(device, safeDeviceName(device), false, null)
+        if (isNoiseControlSupported(device)) {
+            miLink.close()
+            publish(device, safeDeviceName(device), Backend.AIRPODS, true, readAncMode(device))
             return
         }
-        val current = readAncMode(device)
-        publish(device, safeDeviceName(device), true, current)
+        openMiLinkIfVisible()
+        val current = miLink.headset
+            ?.takeIf { it.address.equals(device.address, ignoreCase = true) }
+            ?.let { HeadsetAncMode.fromMiLinkMode(it.mode) }
+        publish(device, safeDeviceName(device), Backend.MILINK, current != null, current)
     }
 
-    private fun publish(device: BluetoothDevice?, name: String?, isSupported: Boolean, current: HeadsetAncMode?) {
+    private fun publish(
+        device: BluetoothDevice?,
+        name: String?,
+        source: Backend?,
+        isSupported: Boolean,
+        current: HeadsetAncMode?,
+    ) {
+        val nextModes = if (source == Backend.MILINK) HeadsetAncMode.MILINK_MODES else HeadsetAncMode.entries
         val changed = activeDevice?.address != device?.address ||
+            backend != source ||
             supported != isSupported ||
             mode != current
         activeDevice = device
         activeDeviceName = name
+        backend = source
+        modes = nextModes
         supported = isSupported
         mode = current
         if (changed) {
-            DebugLog.d(TAG, "state supported=$isSupported mode=$current hasDevice=${device != null}")
+            DebugLog.d(TAG, "state backend=$source supported=$isSupported mode=$current hasDevice=${device != null}")
             main.post { if (started) onStateChanged() }
         }
     }

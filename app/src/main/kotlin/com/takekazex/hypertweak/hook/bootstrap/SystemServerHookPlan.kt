@@ -66,6 +66,9 @@ internal object SystemServerHookPlan {
         hook { com.takekazex.hypertweak.hook.rules.system.VolumeFirstPressHooker }
         // App volume in the volume dialog replaces MiSound's floating multi-app volume entry.
         hook { com.takekazex.hypertweak.hook.rules.system.MiSoundVolumeEntryHooker }
+        // Volume-dialog noise control binds MiLink's HeadsetLocalService, whose permission
+        // SystemUI does not request.
+        hook { com.takekazex.hypertweak.hook.rules.system.HeadsetLocalServiceAccessHooker }
         // Experimental: let the AON air-gesture controller honour left/right + double-press, which
         // the stock ROM always zeroes for AON (it only enables up/down).
         hook { AonGestureFeatureHooker }
