@@ -2,7 +2,6 @@ package com.takekazex.hypertweak.hook.rules.system
 
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
-import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -11,7 +10,7 @@ import com.takekazex.hypertweak.hook.base.dex.DexRuntime
 import android.os.Bundle
 import com.takekazex.hypertweak.util.logging.DebugLog
 import android.view.View
-import android.widget.TextView
+import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.util.concurrent.CompletableFuture
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
@@ -19,7 +18,6 @@ import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.rules.shared.AirPodsScope
 import org.luckypray.dexkit.DexKitBridge
-import com.takekazex.hypertweak.util.platform.ResourceLookup
 
 /** Hooks the concrete AirPods and MiLink paths found in the shipped APKs. */
 object SpatialAudioBlockerHooker : StaticHooker() {
@@ -250,66 +248,7 @@ object SpatialAudioBlockerHooker : StaticHooker() {
         // cards by their unique log markers and HeadSetsDetail constructor/field contract rather
         // than short obfuscated names that shift across MiLink updates.
         hookMiLinkSpatialCards()
-        findRuntimeClass("j", "C6412j", "updateMode: ")?.let { type ->
-            type.declaredConstructors.forEach { ctor -> ctor.hook { after { param ->
-                if (!forceAdaptiveEnabled() || !isAirPodsCall(param.thisObject, emptyArray())) return@after
-                val off = (field(param.thisObject, "h") ?: field(param.thisObject, "f21223h")) as? View
-                val titleId = off?.let { ancTitleId(it, param.thisObject.javaClass.classLoader) } ?: 0
-                val title: TextView? = if (titleId != 0) off?.findViewById(titleId) else null
-                title?.post {
-                    val current = title.text?.toString()
-                    AirPodsScope.ancTitle(current, true, AirPodsScope.AIRPODS_TYPE)
-                        ?.takeIf { it != current }
-                        ?.let { title.text = it }
-                }
-            } } }
-            type.declaredMethods.filter { (it.name == "z" || it.name == "m25135z") && it.parameterTypes.size == 1 &&
-                it.parameterTypes[0] == Int::class.javaPrimitiveType }.forEach { method -> method.hook {
-                before { param ->
-                    // The converted AirPods adaptive state is rendered by the original OFF item.
-                    if (forceAdaptiveEnabled() && isAirPodsCall(param.thisObject, param.args)) {
-                        val mode = (param.args.getOrNull(0) as? Number)?.toInt() ?: return@before
-                        param.args[0] = AirPodsScope.ancMode(mode, true, AirPodsScope.AIRPODS_TYPE)
-                    }
-                }
-                after { param ->
-                    if (forceAdaptiveEnabled() && isAirPodsCall(param.thisObject, param.args)) {
-                        setAncAdaptiveText(param.thisObject)
-                    }
-                }
-            } }
-        }
-        findClass("com.miui.circulate.api.protocol.headset.HeadsetServiceController")?.let { type ->
-            type.declaredMethods.filter { it.name == "getBluetoothDeviceMode" }.forEach { method ->
-                method.hook { after { param ->
-                    if (forceAdaptiveEnabled() && isAirPodsCall(param.thisObject, param.args) && param.result == 4) {
-                        param.result = 2
-                    }
-                } }
-            }
-        }
-        findClass("com.miui.circulateplus.world.headset.HeadSetsDetail")?.let { type ->
-            type.declaredMethods.filter { it.name == "E" && it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType)) }
-                .forEach { method -> method.hook {
-                    before { param ->
-                        if (forceAdaptiveEnabled() && isAirPodsCall(param.thisObject, param.args)) {
-                            val mode = (param.args.getOrNull(0) as? Number)?.toInt() ?: return@before
-                            param.args[0] = AirPodsScope.ancMode(mode, true, AirPodsScope.AIRPODS_TYPE)
-                        }
-                    }
-                } }
-            type.declaredClasses.flatMap { outer -> listOf(outer) + outer.declaredClasses.toList() }
-                .flatMap { it.declaredMethods.toList() }
-                .filter { it.name == "onBluetoothModeChanged" && it.parameterTypes.size == 2 }
-                .forEach { method -> method.hook {
-                    before { param ->
-                        if (forceAdaptiveEnabled() && isAirPodsCall(param.thisObject, param.args)) {
-                            val mode = (param.args.getOrNull(1) as? Number)?.toInt() ?: return@before
-                            param.args[1] = AirPodsScope.ancMode(mode, true, AirPodsScope.AIRPODS_TYPE)
-                        }
-                    }
-                } }
-        }
+        hookMiLinkAdaptiveAncCard()
     }
 
     private fun isAirPodsCall(receiver: Any?, args: Array<out Any?>): Boolean =
@@ -521,6 +460,136 @@ object SpatialAudioBlockerHooker : StaticHooker() {
         }
     }
 
+    private data class MiLinkAdaptiveAncTargets(
+        val ownerType: Class<*>,
+        val cardType: Class<*>?,
+        val predicate: Method?,
+    )
+
+    private object MiLinkAdaptiveAncFeature : com.takekazex.hypertweak.hook.base.dex.DexFeature {
+        override val id = "milink.adaptive_anc.card"
+        override val schema = 1
+    }
+
+    private fun resolveStaticStringBooleanMethod(className: String, methodName: String): Method? =
+        findClass(className)?.declaredMethods?.singleOrNull {
+            it.name == methodName &&
+                Modifier.isStatic(it.modifiers) &&
+                it.returnType == Boolean::class.javaPrimitiveType &&
+                it.parameterTypes.contentEquals(arrayOf(String::class.java))
+        }
+
+    private fun resolveMiLinkAdaptiveAncTargets(ownerType: Class<*>): MiLinkAdaptiveAncTargets? {
+        val info = hookParam.appInfo ?: return null
+        val apk = info.sourceDir ?: return null
+        return DexRuntime.resolve(
+            feature = MiLinkAdaptiveAncFeature,
+            apkPath = apk,
+            cacheDir = DexRuntime.cacheDirectory(info),
+            appInfo = info,
+            cacheEmpty = true,
+            compute = { session ->
+                requireNotNull(session.dexKit { bridge ->
+                    val card = bridge.findClass {
+                        matcher { usingStrings("updateMode: ") }
+                    }.singleOrNull { data ->
+                        findClass(data.name)?.declaredConstructors?.any {
+                            it.parameterTypes.contentEquals(arrayOf(ownerType))
+                        } == true
+                    } ?: return@dexKit emptyMap()
+                    val ctor = card.methods.singleOrNull {
+                        it.isConstructor && it.paramCount == 1 && it.paramTypeNames == listOf(ownerType.name)
+                    } ?: return@dexKit emptyMap()
+                    val predicate = ctor.invokes.filter {
+                        it.paramCount == 1 &&
+                            it.paramTypeNames == listOf("java.lang.String") &&
+                            it.returnTypeName == "boolean"
+                    }.mapNotNull { call ->
+                        resolveStaticStringBooleanMethod(call.className, call.methodName)
+                    }.distinctBy { "${it.declaringClass.name}#${it.name}" }.singleOrNull()
+                        ?: return@dexKit emptyMap()
+                    mapOf(
+                        "card" to card.name,
+                        "predicateClass" to predicate.declaringClass.name,
+                        "predicateMethod" to predicate.name,
+                    )
+                }) { "DexKit session unavailable" }
+            },
+            decode = { values, _ ->
+                val cardName = values["card"]
+                val predClass = values["predicateClass"]
+                val predMethod = values["predicateMethod"]
+                if (cardName == null || predClass == null || predMethod == null) {
+                    return@resolve MiLinkAdaptiveAncTargets(ownerType, null, null)
+                }
+                val cardType = requireNotNull(findClass(cardName)?.takeIf { type ->
+                    type.declaredConstructors.any { it.parameterTypes.contentEquals(arrayOf(ownerType)) }
+                }) { "stale card=$cardName" }
+                val predicate = requireNotNull(resolveStaticStringBooleanMethod(predClass, predMethod)) {
+                    "stale predicate=$predClass#$predMethod"
+                }
+                MiLinkAdaptiveAncTargets(ownerType, cardType, predicate)
+            },
+        )
+    }
+
+    /**
+     * MiLink's ANC card natively replaces the 3rd button (mode 2 = Off) with Adaptive (mode 3,
+     * `headset_adaptive_selector`, `circulate_headset_control_anc_adaptive`) when the static
+     * vidPid predicate inside `<init>(HeadSetsDetail)` returns true. Scoping that predicate
+     * to the AirPods card constructor lets MiLink render and dispatch native mode 3 <-> "04".
+     */
+    private fun hookMiLinkAdaptiveAncCard() {
+        val ownerType = findClass("com.miui.circulateplus.world.headset.HeadSetsDetail") ?: return
+        prepareCachedDexTargets(
+            name = "milink.adaptive_anc.card",
+            resolve = { resolveMiLinkAdaptiveAncTargets(ownerType) },
+        ) { targets ->
+            val cardType = targets.cardType
+            val predicate = targets.predicate
+            if (cardType == null || predicate == null) {
+                DebugLog.hookSkipped(TAG, "milink adaptive ANC card", "contract did not match on this host build")
+                return@prepareCachedDexTargets
+            }
+            val inAirPodsCardCtor = ThreadLocal<Boolean>()
+            generationCleanup { inAirPodsCardCtor.remove() }
+            cardType.declaredConstructors
+                .filter { it.parameterTypes.contentEquals(arrayOf(targets.ownerType)) }
+                .forEach { ctor ->
+                    ctor.hook {
+                        before { param ->
+                            if (forceAdaptiveEnabled() && isAirPodsHeadSetsDetail(param.args.getOrNull(0))) {
+                                inAirPodsCardCtor.set(true)
+                            }
+                        }
+                        after {
+                            inAirPodsCardCtor.remove()
+                        }
+                    }
+                }
+            predicate.hook {
+                before { param ->
+                    if (inAirPodsCardCtor.get() == true && forceAdaptiveEnabled()) {
+                        param.result = true
+                    }
+                }
+            }
+            DebugLog.i(
+                TAG,
+                "milink adaptive ANC card enabled card=${cardType.name} predicate=${predicate.declaringClass.name}#${predicate.name}",
+            )
+        }
+    }
+
+    private fun isAirPodsHeadSetsDetail(detail: Any?): Boolean {
+        if (detail == null) return false
+        return runCatching {
+            val info = HostAccess.requirePublicMethod(detail.javaClass, "getHeadsetDeviceInfo", accessible = false)
+                .invoke(detail)
+            AirPodsScope.isAirPodsInfo(info)
+        }.getOrDefault(false)
+    }
+
     private fun disabledValue(returnType: Class<*>): Any? = when (returnType) {
         Boolean::class.javaPrimitiveType, Boolean::class.java -> false
         Int::class.javaPrimitiveType, Int::class.java -> 0
@@ -529,60 +598,7 @@ object SpatialAudioBlockerHooker : StaticHooker() {
         else -> null
     }
 
-    private fun setAncAdaptiveText(target: Any) {
-        val off = (field(target, "h") ?: field(target, "f21223h")) as? View ?: return
-        val id = ancTitleId(off, target.javaClass.classLoader)
-        val title = (if (id != 0) off.findViewById(id) as? TextView else null)
-            ?: findTextView(off)
-        off.post {
-            val current = title?.text?.toString()
-            AirPodsScope.ancTitle(current, true, AirPodsScope.AIRPODS_TYPE)
-                ?.takeIf { it != current }
-                ?.let { title?.text = it }
-        }
-    }
-
-    private fun findTextView(view: View): TextView? {
-        if (view is TextView) return view
-        val group = view as? android.view.ViewGroup ?: return null
-        for (index in 0 until group.childCount) findTextView(group.getChildAt(index))?.let { return it }
-        return null
-    }
-
-    private fun ancTitleId(view: View, loader: ClassLoader?): Int = runCatching {
-        ResourceLookup.identifier(view.resources, "anc_title", "id", "com.miui.circulate.world").takeIf { it != 0 }
-            ?: Class.forName("com.miui.circulate.world.R\$id", false, loader ?: view.context.classLoader)
-            .cachedDeclaredField("anc_title", accessible = false).getInt(null)
-    }.getOrDefault(0)
-
-    private fun field(target: Any, name: String): Any? = runCatching {
-        HostAccess.requireDeclaredField(target.javaClass, name, accessible = true).get(target)
-    }.getOrNull()
-
-    private fun findRuntimeClass(runtimeName: String, jadxName: String, vararg strings: String): Class<*>? {
-        val prefix = "com.miui.circulateplus.world.headset."
-        return findClass(prefix + runtimeName) ?: resolveClass(prefix + jadxName, *strings)
-    }
-
     private fun findFirstClass(vararg names: String): Class<*>? = names.firstNotNullOfOrNull(::findClass)
-
-    private fun resolveClass(name: String, vararg strings: String): Class<*>? {
-        findClass(name)?.let {
-            DebugLog.d(TAG, "resolved $name directly in ${classLoader.javaClass.name}")
-            return it
-        }
-        val info = hookParam.appInfo ?: return null
-        val base = info.deviceProtectedDataDir ?: info.dataDir ?: return null
-        val apk = info.sourceDir ?: return null
-        val query: (DexKitBridge) -> String? = { bridge ->
-            bridge.findClass { matcher { usingStrings(*strings) } }.singleOrNull()?.name
-        }
-        val resolved = DexRuntime.resolveClasses(java.io.File(base, "cache"), apk, classLoader,
-            mapOf(name to query), logMissingQueries = false)[name]
-        if (resolved == null) DebugLog.w(TAG, "unable to resolve $name using ${strings.toList()}")
-        else DebugLog.d(TAG, "resolved $name as ${resolved.name} using DexKit")
-        return resolved
-    }
 
     private fun findClass(name: String): Class<*>? = runCatching { Class.forName(name, false, classLoader) }.getOrNull()
 }

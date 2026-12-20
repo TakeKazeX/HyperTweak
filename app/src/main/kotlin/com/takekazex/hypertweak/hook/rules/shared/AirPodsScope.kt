@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.Resources
 import android.os.Bundle
 import com.takekazex.hypertweak.util.ignoreFailure
 import java.lang.reflect.Field
@@ -23,11 +24,15 @@ import java.util.concurrent.ConcurrentHashMap
 internal object AirPodsScope {
     const val AIRPODS_TYPE = 5
     const val AIRPODS_HEADPHONES_TYPE = 6
+    const val AIR_ANC_OFF = "01"
+    const val AIR_ANC_ADAPTIVE = "04"
+    /** Settings plugin AncController mode values: 1=ON, 2=OFF, 3=TRANSPARENT. */
+    const val SETTINGS_ANC_OFF = 2
 
     private const val DEVICE_EXTRA = "android.bluetooth.device.extra.DEVICE"
     private const val HEADSET_INFO_NAME = "HeadsetDeviceInfo"
     private const val HEADSET_MANAGER = "com.miui.circulate.api.protocol.headset.HeadsetDeviceManager"
-    private const val SETTINGS_JAVA_ACTIVITY = "plugin.settings.java.JavaActivity"
+    const val SETTINGS_JAVA_ACTIVITY = "plugin.settings.java.JavaActivity"
 
     private val fieldsCache = ConcurrentHashMap<Class<*>, List<Field>>()
     private val methodsCache = ConcurrentHashMap<Class<*>, List<Method>>()
@@ -44,19 +49,51 @@ internal object AirPodsScope {
 
     /** Pure policy used by both runtime hooks and JVM tests. */
     fun ancValue(original: String?, forceAdaptiveAnc: Boolean, type: Int?): String? {
-        return if (forceAdaptiveAnc && isAirPodsType(type) && original == "01") "04" else original
+        return if (forceAdaptiveAnc && isAirPodsType(type) && original == AIR_ANC_OFF) AIR_ANC_ADAPTIVE else original
     }
 
-    /** Pure policy used by both runtime hooks and JVM tests. */
-    fun ancMode(original: Int, forceAdaptiveAnc: Boolean, type: Int?): Int {
-        return if (forceAdaptiveAnc && isAirPodsType(type) && original == 4) 2 else original
+    /** Settings plugin AncController.toCommandCode(mode): map OFF (2) to AirPods adaptive ("04"). */
+    fun settingsCommandCode(
+        mode: Int,
+        original: String?,
+        forceAdaptiveAnc: Boolean,
+        isAirPods: Boolean
+    ): String? {
+        return if (forceAdaptiveAnc && isAirPods && mode == SETTINGS_ANC_OFF) AIR_ANC_ADAPTIVE else original
     }
 
-    /** Pure policy used by both runtime hooks and JVM tests. */
-    fun ancTitle(original: String?, forceAdaptiveAnc: Boolean, type: Int?): String? {
-        return if (forceAdaptiveAnc && isAirPodsType(type) &&
-            original?.contains("关闭") == true
-        ) "自适应" else original
+    /** Settings plugin AncController.toAncCode(code): highlight the 3rd button (2) when AirPods reports "04". */
+    fun settingsAncCode(
+        code: String?,
+        original: Int,
+        forceAdaptiveAnc: Boolean,
+        isAirPods: Boolean
+    ): Int {
+        return if (forceAdaptiveAnc && isAirPods && code == AIR_ANC_ADAPTIVE) SETTINGS_ANC_OFF else original
+    }
+
+    /** Locale-matched label mirroring MiLink's circulate_headset_control_anc_adaptive string. */
+    fun adaptiveAncLabel(resources: Resources?): String {
+        val locale = resources?.configuration?.locales?.get(0) ?: return "自适应"
+        return when (locale.language) {
+            "zh" -> when (locale.country) {
+                "TW", "HK", "MO" -> "自我調適"
+                else -> "自适应"
+            }
+            "ja" -> "アダプティブ"
+            "ko" -> "적응형"
+            "de" -> "Adaptiv"
+            "fr" -> "Adaptatif"
+            "es", "pt" -> "Adaptativo"
+            "th" -> "ปรับเปลี่ยนได้"
+            "ar" -> "تكيف"
+            else -> "Adaptive"
+        }
+    }
+
+    fun isSettingsActivityAirPods(activity: Any?): Boolean {
+        if (activity == null || activity.javaClass.name != SETTINGS_JAVA_ACTIVITY) return false
+        return readProperty(activity, "mIsAirPods") == true
     }
 
     fun headsetType(value: Any?): Int? {
