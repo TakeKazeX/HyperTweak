@@ -98,10 +98,8 @@ internal class MarketResolver(private val dex: DexOperandIndex) {
             code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/business_ui/search/NativeBaseSearchFragment;" && it.method.name == "parseResponseData" } &&
             code.calls.any { it.method.name == "recordRecentFiveSearchKeys" }
         MarketTargets.SEARCH_GUIDE -> code.hasString("responseData") &&
-            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/business_ui/search/NativeBaseSearchFragment;" && it.method.name == "parseResponseData" } &&
-            code.calls.any { it.method.name == "getCurrentPage" } &&
-            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/ai/ClientAISearchGuideRecManager;" && it.method.name == "<init>" } &&
-            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/ai/ClientAICommonRecManager;" && it.method.name == "shuffle" }
+            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/business_ui/base/NativeFeedFragment;" && it.method.name == "parseResponseData" } &&
+            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/business_ui/search/NativeBaseSearchFragment\$parseResponseData\$1;" && it.method.name == "<init>" }
         MarketTargets.SEARCH_WORDS -> code.hasString("topHotwords") &&
             code.calls.any { it.method.name == "parseHotWordsData" } &&
             code.calls.any { it.method.name == "parseTermsWordsData" }

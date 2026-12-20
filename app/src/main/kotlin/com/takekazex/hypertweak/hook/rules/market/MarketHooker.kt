@@ -17,7 +17,7 @@ import java.lang.reflect.Executable
 
 private object MarketFeature : DexFeature {
     override val id = "market.purification"
-    override val schema = 8
+    override val schema = 9
 }
 
 object MarketHooker : StaticHooker() {
@@ -123,7 +123,9 @@ object MarketHooker : StaticHooker() {
                             }
                         }
                     } else if (descriptor == MarketTargets.SEARCH_GUIDE) after { param ->
-                        if (target.key in enabled && param.throwable == null && !generationRetired) {
+                        if (target.key in enabled && param.throwable == null && !generationRetired &&
+                            param.thisObject.javaClass.name == MarketTargets.SEARCH_GUIDE_FRAGMENT
+                        ) {
                             HookFailurePolicy.open("Market", "search guide promotions", Unit) {
                                 (param.result as? List<*>)?.let { param.result = MarketSearch.filterGuide(it) }
                             }
