@@ -16,7 +16,7 @@ Read only the section the task needs. These supplement [AGENTS.md](../../AGENTS.
 | Retirement, host registrations, threads, coroutines | Also the device hot-reload leak check below. |
 | Release readiness | [Formal release](#formal-release). |
 
-Use `./gradlew`, one invocation for all selected tasks. Kotlin-only: `:app:compileDebugKotlin`; add `:app:compileDebugJavaWithJavac` for Java. Filter with `--tests '<pattern>'`. `BUILD_CHANNEL=stable` only for stable builds. Fix failures the change caused; report unrelated ones.
+Use `./gradlew`, one invocation for all selected tasks. Kotlin-only: `:app:compileDebugKotlin`; add `:app:compileDebugJavaWithJavac` for Java. Filter with `--tests '<pattern>'`. `BUILD_CHANNEL=stable` only for stable builds. Run slow commands (`./gradlew`, `jadx`, native harnesses) synchronously with an adequate timeout—never poll background progress with 1s `write_stdin`/`tail` loops, and check imports across touched main/test files before invoking Gradle. Fix failures the change caused; report unrelated ones.
 
 **Hot-reload leak check**: `python3 .github/scripts/hot_reload_check.py --root-adbd rounds <apk>` (3 rounds). Expect no reload errors, crashes or pid changes, and system_server, powerkeeper, xmsf and SystemUI back to their starting loader/DEX counts. Find a holder with `hot_reload_check.py heap <process>`; for SystemUI tell the user not to touch the phone first (the dump pauses SystemUI for seconds and a touch restarts it).
 
@@ -79,7 +79,7 @@ Most rules follow one pattern: compile `<rule>_target_test.cpp` with `dart_image
 ## Reverse engineering
 
 - Root `../reverse`; derived cache `../reverse/cache/<component>-<first-16-SHA-256>/` with `input/`, `jadx/`, `apktool/`, `SHA256SUMS`. Verify the full SHA-256 before first reuse in a task; the directory suffix alone is not verification.
-- JADX for navigation, APKTool/smali for manifests, resources and doubtful decompilation. Run only what the question needs.
+- Prefer DexSQL for DEX class/method/string/caller queries and single-method smali to avoid full-APK decompilation when structural queries suffice. Use JADX (cached under `../reverse/cache/` or scoped to the target package/class, waiting for completion before searching its output) for complex Java control flow, and APKTool/smali for manifests, resources and doubtful decompilation. Run only what the question needs.
 - Dated research is historical; an OTA invalidates affected signatures.
 
 ## Formal release
@@ -94,6 +94,6 @@ Branch CI runs the debug catalog and source guards, unit tests, lint and release
 
 ## Device delivery and commits
 
-- Install the actual built APK with `adb install -r`; never change signing or channel to make it install. Report build, install and runtime evidence separately.
+- Install the actual built APK with `adb install -r`; never change signing or channel to make it install. Use `:app:assembleDebug` during multi-round probes or UI/logic iteration when the device accepts it, and `:app:assembleRelease` for final delivery or whenever hook registration, reflection or R8 keep rules are involved. Report build, install and runtime evidence separately.
 - `.githooks/pre-commit` regenerates `DebugSettingsCatalog.kt` and `SettingsSearchIndex.kt` and runs the source guards (`git config core.hooksPath .githooks` once per clone). Never hand-edit those two files.
 - For an authorized PR merge, reuse local evidence instead of waiting for a duplicate remote build unless branch protection requires it. For linear history, rebase onto the target and use rebase merge; preserve authorship.

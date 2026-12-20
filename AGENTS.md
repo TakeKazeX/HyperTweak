@@ -3,7 +3,8 @@
 HyperTweak hooks closed-source Xiaomi system apps. These apps change with every OTA, and most failures only show up on a real device. The rules below follow from that.
 
 ## Working style
-- Finish the task end to end: the change, the checks that fit it, fixes for anything the change broke, and the docs it makes stale. If the user asked for research only, or to review before you edit, do only that.
+- Finish clear tasks end to end: the change, the checks that fit it, fixes for anything the change broke, and the docs it makes stale. If the user asked for research only or review first—or if a reported symptom or desired UX admits multiple plausible interpretations—stop after pinpointing the divergence and align with the user before editing, building or installing.
+- Isolate heavy read-only exploration (multi-APK tracing, large decompiled trees, bulky log archives) in a research subagent when available so raw search output stays out of the main context; return only target signatures, call paths and concise evidence.
 - Check `git status` first and leave unrelated changes alone.
 - Read only what the task needs. [CLAUDE.md](CLAUDE.md) maps the project, and `.github/agent/` holds the details for each area. Current source and verified host artifacts outrank any written note, including these.
 - In the final report, keep three things apart: what you verified, what you only built or compiled, and what still needs the user to check on the device. Never report behavior you did not observe as working.
@@ -21,12 +22,12 @@ HyperTweak hooks closed-source Xiaomi system apps. These apps change with every 
 - Check narrow screens, large fonts, scrolling, loading/empty states and state retention for any UI you touch.
 
 ## Files and artifacts
-- Extracted APKs/JARs and decompiler output go outside the repo, in the `reverse/` directory next to the main checkout (`../reverse` from the repository root). Identify them by their full SHA-256.
+- Extracted APKs/JARs and decompiler output go outside the repo under `../reverse` (canonically `../reverse/cache/<component>-<first-16-SHA-256>/`), identified by full SHA-256. Query DEX structure, callers and method smali via DexSQL when available before running full-APK `jadx`.
 - `docs/` holds local, git-ignored research. Agent-facing reference material lives in `.github/agent/`. When you add or change a mechanism, update the section of the matching reference file. Keep `CLAUDE.md` an index: it loads into every session, so detail added there costs context on every task.
 
 ## Verification and delivery
 - Pick checks by what changed. The table is in [workflows](.github/agent/workflows.md#choose-validation-by-changed-behavior). Documentation-only changes need no Gradle run. Do not repeat checks that already passed unless the code changed again. Test non-trivial behavior and real boundaries; do not test unreachable internal states or restate tables and constants ([writing tests](.github/agent/workflows.md#writing-tests)).
-- Standing authorization: after implementation changes pass their checks, install the APK on the connected device. Restart or refresh the affected processes or native payload, then read the relevant logs. An explicit no-install, research-only or review-first instruction overrides this.
+- Standing authorization: after implementation changes pass their checks, install the APK on the connected device (`:app:assembleDebug` for iterative probes or non-R8 checks when the device accepts it; `:app:assembleRelease` when R8/keep rules apply or before final delivery). Restart or refresh the affected processes or native payload, then read the relevant logs. An explicit no-install, research-only or review-first instruction overrides this.
 - The user does the device UI testing. Do not take screenshots or automate the device UI. A successful build, a clean install, quiet logs or `HOOK_OK` do not prove visible or audible behavior.
 
 ## Git
