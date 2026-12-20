@@ -38,6 +38,7 @@ import com.takekazex.hypertweak.hook.base.CompatibleMethodResolver
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaPlayerDeviceIconHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaSuperIslandWhitelistHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.DownloadFocusAuthPluginHooker
+import com.takekazex.hypertweak.hook.rules.systemui.volume.anc.HeadsetAncHooker
 import com.takekazex.hypertweak.hook.rules.systemui.volume.app.AppVolumeHooker
 import com.takekazex.hypertweak.util.ignoreFailure
 
@@ -53,6 +54,9 @@ object SystemUIPluginHooker : StaticHooker() {
     }
     private val settingAppVolume by hookSetting(false) {
         Preferences.getBoolean(SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME, false)
+    }
+    private val settingHeadsetAnc by hookSetting(false) {
+        Preferences.getBoolean(SystemUiSettingsKeys.KEY_VOLUME_HEADSET_ANC, false)
     }
     private val settingSliderPercentEnabled by hookSetting(false) {
         com.takekazex.hypertweak.settings.contract.SliderPercentagePolicy.read(
@@ -85,6 +89,7 @@ object SystemUIPluginHooker : StaticHooker() {
         var mediaDeviceIconHooker: MediaPlayerDeviceIconHooker? = null,
         var deviceCenterSingleRowHooker: DeviceCenterSingleRowHooker? = null,
         var appVolumeHooker: AppVolumeHooker? = null,
+        var headsetAncHooker: HeadsetAncHooker? = null,
         var extraDimIconHooker: ControlCenterExtraDimIconHooker? = null,
         val mediaSuperIslandWhitelistHooker: MediaSuperIslandWhitelistHooker,
         /** The plugin's own loader; optional sub-hookers attach with the same one. */
@@ -99,6 +104,7 @@ object SystemUIPluginHooker : StaticHooker() {
         fun attachMediaDeviceIcon(hooker: MediaPlayerDeviceIconHooker?) { mediaDeviceIconHooker = hooker }
         fun attachDeviceCenterSingleRow(hooker: DeviceCenterSingleRowHooker?) { deviceCenterSingleRowHooker = hooker }
         fun attachAppVolume(hooker: AppVolumeHooker?) { appVolumeHooker = hooker }
+        fun attachHeadsetAnc(hooker: HeadsetAncHooker?) { headsetAncHooker = hooker }
         fun attachExtraDimIcon(hooker: ControlCenterExtraDimIconHooker?) { extraDimIconHooker = hooker }
     }
 
@@ -156,7 +162,7 @@ object SystemUIPluginHooker : StaticHooker() {
                 .onFailure { DebugLog.w("SystemUIPlugin", "optional plugin hooks attach failed", it) }
             listOf(session.sliderPercentHooker, session.cornerHooker,
                 session.layoutHooker, session.cardResizeHooker, session.mediaDeviceIconHooker,
-                session.deviceCenterSingleRowHooker, session.appVolumeHooker, session.extraDimIconHooker)
+                session.deviceCenterSingleRowHooker, session.appVolumeHooker, session.headsetAncHooker, session.extraDimIconHooker)
                 .filterNotNull()
                 .forEach { hooker ->
                     runCatching {
@@ -168,6 +174,7 @@ object SystemUIPluginHooker : StaticHooker() {
                             is MediaPlayerDeviceIconHooker -> hooker.refreshSettings()
                             is DeviceCenterSingleRowHooker -> hooker.refreshSettings()
                             is AppVolumeHooker -> hooker.refreshSettings()
+                            is HeadsetAncHooker -> hooker.refreshSettings()
                             is ControlCenterExtraDimIconHooker -> hooker.refreshSettings()
                         }
                     }.onFailure { DebugLog.w("SystemUIPlugin", "optional plugin hook refresh failed", it) }
@@ -183,6 +190,7 @@ object SystemUIPluginHooker : StaticHooker() {
         val deviceIcon = settingMediaCardHideDeviceSwitch
         val deviceRow = settingDeviceCenterSingleRow
         val appVolume = settingAppVolume
+        val headsetAnc = settingHeadsetAnc
         val loader = session.classLoader
         // The panel layout serves both the editor order and the sizes.
         if ((edit || resize) && session.layoutHooker == null) {
@@ -224,6 +232,11 @@ object SystemUIPluginHooker : StaticHooker() {
             runCatching { attach(hooker, loader) }.onSuccess { session.attachAppVolume(hooker) }
                 .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach app volume hook", it) }
         }
+        if (headsetAnc && session.headsetAncHooker == null) {
+            val hooker = HeadsetAncHooker()
+            runCatching { attach(hooker, loader) }.onSuccess { session.attachHeadsetAnc(hooker) }
+                .onFailure { DebugLog.e("SystemUIPlugin", "failed to attach headset ANC hook", it) }
+        }
         if (settingCcExtraDimIconFix && session.extraDimIconHooker == null) {
             val hooker = ControlCenterExtraDimIconHooker()
             runCatching { attach(hooker, loader) }.onSuccess { session.attachExtraDimIcon(hooker) }
@@ -238,7 +251,7 @@ object SystemUIPluginHooker : StaticHooker() {
             session.cardResizeHooker?.saveHotReloadState(), session.flashlightHooker.snapshotController(),
             session.deviceCenterSingleRowHooker?.saveHotReloadState(), session.appVolumeHooker?.let { true },
             session.editButtonHooker.saveHotReloadState(), session.securityFooterHooker.saveHotReloadState(),
-            session.extraDimIconHooker?.saveHotReloadState())
+            session.extraDimIconHooker?.saveHotReloadState(), session.headsetAncHooker?.let { true })
     }
 
     override fun restoreHotReloadState(state: Any?) {
@@ -277,6 +290,11 @@ object SystemUIPluginHooker : StaticHooker() {
                 val hooker = AppVolumeHooker()
                 attach(hooker, session.classLoader)
                 session.attachAppVolume(hooker)
+            }
+            if (entry.getOrNull(14) == true && session.headsetAncHooker == null) {
+                val hooker = HeadsetAncHooker()
+                attach(hooker, session.classLoader)
+                session.attachHeadsetAnc(hooker)
             }
             if ((entry.getOrNull(13) != null || settingCcExtraDimIconFix) && session.extraDimIconHooker == null) {
                 val hooker = ControlCenterExtraDimIconHooker()
@@ -361,6 +379,11 @@ object SystemUIPluginHooker : StaticHooker() {
                             session.appVolumeHooker?.let { appVolume ->
                                 ignoreFailure { appVolume.prepareForHotReload() }
                                 detach(appVolume)
+                            }
+                            session.headsetAncHooker?.let { headsetAnc ->
+                                runCatching { headsetAnc.prepareForHotReload() }
+                                    .onFailure { DebugLog.w("SystemUIPlugin", "headset ANC retirement failed", it) }
+                                detach(headsetAnc)
                             }
                             session.extraDimIconHooker?.let { extraDim ->
                                 runCatching { extraDim.prepareForHotReload() }
@@ -524,6 +547,9 @@ object SystemUIPluginHooker : StaticHooker() {
                 if (settingAppVolume) {
                     session.appVolumeHooker = AppVolumeHooker()
                 }
+                if (settingHeadsetAnc) {
+                    session.headsetAncHooker = HeadsetAncHooker()
+                }
                 if (settingCcExtraDimIconFix) {
                     session.extraDimIconHooker = ControlCenterExtraDimIconHooker()
                 }
@@ -550,6 +576,7 @@ object SystemUIPluginHooker : StaticHooker() {
         val mediaDeviceIconHooker = session.mediaDeviceIconHooker
         val deviceCenterSingleRowHooker = session.deviceCenterSingleRowHooker
         val appVolumeHooker = session.appVolumeHooker
+        val headsetAncHooker = session.headsetAncHooker
         val extraDimIconHooker = session.extraDimIconHooker
         val mediaSuperIslandWhitelistHooker = session.mediaSuperIslandWhitelistHooker
         val sharedSession = state.pluginApkPath.takeIf(String::isNotBlank)?.let(DexRuntime::beginSession)
@@ -618,6 +645,10 @@ object SystemUIPluginHooker : StaticHooker() {
             if (appVolumeHooker != null) {
                 runCatching { attach(appVolumeHooker, state.classLoader) }
                     .onFailure { t -> DebugLog.e("SystemUIPlugin", "failed to attach app volume hook", t) }
+            }
+            if (headsetAncHooker != null) {
+                runCatching { attach(headsetAncHooker, state.classLoader) }
+                    .onFailure { t -> DebugLog.e("SystemUIPlugin", "failed to attach headset ANC hook", t) }
             }
             if (extraDimIconHooker != null) {
                 runCatching { attach(extraDimIconHooker, state.classLoader) }

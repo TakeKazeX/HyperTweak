@@ -492,6 +492,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("systemui_volume_app_volume_auto_expand", "Boolean", false),
         DebugSetting("systemui_volume_app_volume_percent", "Int", com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys.APP_VOLUME_PERCENT_INSIDE),
         DebugSetting("systemui_volume_app_volume_percent_color", "Int", 0),
+        DebugSetting("systemui_volume_headset_anc", "Boolean", false),
         DebugSetting("taplus_default_browser", "Boolean", false),
         DebugSetting("theme_mode", "Int", 0),
         DebugSetting("theme_palette_style", "Int", 0),

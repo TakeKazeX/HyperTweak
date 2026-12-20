@@ -431,6 +431,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SystemUiVolumePanel, -1, R.string.volume_panel_section, R.string.volume_panel_section, R.string.app_volume_auto_expand_title, R.string.app_volume_auto_expand_summary),
     SearchEntry(Route.SystemUiVolumePanel, -1, R.string.volume_panel_section, R.string.volume_panel_section, R.string.app_volume_percent_title, R.string.app_volume_percent_summary),
     SearchEntry(Route.SystemUiVolumePanel, -1, R.string.volume_panel_section, R.string.volume_panel_section, R.string.app_volume_percent_color_title, R.string.app_volume_percent_color_summary),
+    SearchEntry(Route.SystemUiVolumePanel, -1, R.string.volume_panel_section, R.string.volume_panel_section, R.string.headset_anc_title, 0),
     SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_gesture_pill, R.string.tweaks_hide_gesture_bar_title, R.string.tweaks_hide_gesture_bar_summary),
     SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_gesture_pill, R.string.tweaks_raise_layout_title, R.string.tweaks_raise_layout_summary),
     SearchEntry(Route.SystemUiNavigationBar, -1, R.string.tweaks_navigation_bar_title, R.string.navbar_section_gesture_pill, R.string.tweaks_gesture_bar_attach_transition_title, R.string.tweaks_gesture_bar_attach_transition_summary),

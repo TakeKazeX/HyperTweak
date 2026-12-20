@@ -116,6 +116,7 @@ internal object ServiceAppHookPlan {
                 hook { RestartBroadcastHooker }
                 hook { BluetoothPluginHooker }
                 hook { SpatialAudioBlockerHooker }
+                hook { com.takekazex.hypertweak.hook.rules.system.HeadsetAncProviderAllowlistHooker }
             }
             com.takekazex.hypertweak.hook.rules.mishare.MiShareBrowserHooker.PACKAGE -> {
                 hook { com.takekazex.hypertweak.hook.rules.mishare.MiShareBrowserHooker }

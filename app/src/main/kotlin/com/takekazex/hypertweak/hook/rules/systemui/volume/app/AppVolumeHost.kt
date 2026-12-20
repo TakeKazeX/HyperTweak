@@ -86,6 +86,31 @@ internal class AppVolumeHost private constructor(
         return true
     }
 
+    /** OS4 active pill tint without nested blur, for a selection sitting inside an OS4 glass capsule. */
+    fun styleActivePill(view: View): Boolean {
+        val context = view.context
+        if (!advanced(context)) return false
+        blendColor.invoke(null, view, buttonBlend.invoke(null, false, true, true, glass(context)))
+        return true
+    }
+
+    /** Outer OS4 glass capsule using the collapsed volume button material tokens. */
+    fun styleCapsule(blur: View, surface: View, radius: Float) {
+        val context = surface.context
+        if (advanced(context)) {
+            surface.background = null
+            backgroundStyleWithProgress.invoke(
+                null, surface, 1, dialogBlend.invoke(null, true),
+                buttonBlend.invoke(null, false, true, false, glass(context)),
+                0f, closedGlass, openGlass
+            )
+            blurOutline.invoke(null, surface, radius)
+        } else {
+            blur.setBackgroundResource(buttonBlurBackground.invoke(null, true, false) as Int)
+            surface.setBackgroundResource(buttonBackground.invoke(null, false, true, false) as Int)
+        }
+    }
+
     /** RingerButtonHelper.applyCollapsedStyle / updateStateWithDefaultMaterial, collapsed branch. */
     fun styleButton(blur: View, standard: View, on: Boolean) {
         val context = standard.context

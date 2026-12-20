@@ -267,11 +267,15 @@ object SpatialAudioBlockerHooker : StaticHooker() {
         val key = args.getOrNull(keyIndex)?.toString() ?: return
         val original = args.getOrNull(valueIndex)?.toString() ?: return
         val replacement = when {
-            key == "air_anc" -> AirPodsScope.ancValue(
-                original,
-                adaptiveEnabled(),
-                AirPodsScope.AIRPODS_TYPE
-            )
+            key == "air_anc" -> if (HeadsetAncProviderAllowlistHooker.shouldPreserveOff(args)) {
+                original
+            } else {
+                AirPodsScope.ancValue(
+                    original,
+                    adaptiveEnabled(),
+                    AirPodsScope.AIRPODS_TYPE
+                )
+            }
             isSpatialKey(key) -> AirPodsScope.spatialValue(
                 original,
                 disableSpatialEnabled(),
@@ -295,11 +299,15 @@ object SpatialAudioBlockerHooker : StaticHooker() {
     private fun normalizeResult(result: Any?, key: String?, vararg scopeRoots: Any?): Any? = when (result) {
         is Bundle -> result.also { normalizeBundle(it, *scopeRoots) }
         is String -> when {
-            key == "air_anc" -> AirPodsScope.ancValue(
-                result,
-                adaptiveEnabled(),
-                AirPodsScope.AIRPODS_TYPE
-            )
+            key == "air_anc" -> if (HeadsetAncProviderAllowlistHooker.shouldPreserveOff(scopeRoots)) {
+                result
+            } else {
+                AirPodsScope.ancValue(
+                    result,
+                    adaptiveEnabled(),
+                    AirPodsScope.AIRPODS_TYPE
+                )
+            }
             isSpatialKey(key) -> AirPodsScope.spatialValue(
                 result,
                 disableSpatialEnabled(),
@@ -315,11 +323,15 @@ object SpatialAudioBlockerHooker : StaticHooker() {
         val key = bundle.getString("extra_key") ?: return
         val original = bundle.getString("extra_value") ?: return
         val replacement = when {
-            key == "air_anc" -> AirPodsScope.ancValue(
-                original,
-                adaptiveEnabled(),
-                AirPodsScope.AIRPODS_TYPE
-            )
+            key == "air_anc" -> if (HeadsetAncProviderAllowlistHooker.shouldPreserveOff(bundle, scopeRoots)) {
+                original
+            } else {
+                AirPodsScope.ancValue(
+                    original,
+                    adaptiveEnabled(),
+                    AirPodsScope.AIRPODS_TYPE
+                )
+            }
             isSpatialKey(key) -> AirPodsScope.spatialValue(
                 original,
                 disableSpatialEnabled(),

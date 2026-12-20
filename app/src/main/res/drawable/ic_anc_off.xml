@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="28"
+    android:viewportHeight="28">
+    <!-- Exact path data from MiLink drawable/headset_anc_off_off (res/tUC.xml) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M8.488,15.181C7.401,13.912 6.745,12.264 6.745,10.462C6.745,6.453 9.995,3.203 14.005,3.203C18.014,3.203 21.264,6.453 21.264,10.462C21.264,12.264 20.608,13.912 19.521,15.181"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.81481"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeAlpha="0.3"
+        android:fillAlpha="0.3" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14,16.873C16.557,16.873 19,17.345 21.243,18.205C21.599,18.342 21.778,18.41 22.07,18.592C22.828,19.062 23.552,20.116 23.72,20.992C23.785,21.331 23.785,21.62 23.785,22.199C23.785,23.108 23.785,23.564 23.608,23.911C23.452,24.216 23.204,24.465 22.899,24.62C22.551,24.797 22.096,24.797 21.187,24.797H6.817C5.907,24.797 5.453,24.797 5.106,24.62C4.8,24.465 4.551,24.216 4.396,23.911C4.219,23.564 4.219,23.108 4.219,22.199C4.219,21.62 4.219,21.329 4.284,20.99C4.453,20.115 5.176,19.062 5.934,18.592C6.227,18.41 6.405,18.341 6.762,18.204C9.003,17.345 11.445,16.873 14,16.873Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M14.004,5.744C16.609,5.744 18.721,7.857 18.721,10.462C18.721,13.067 16.609,15.179 14.004,15.179C11.399,15.179 9.286,13.067 9.286,10.462C9.286,7.857 11.399,5.744 14.004,5.744Z" />
+</vector>

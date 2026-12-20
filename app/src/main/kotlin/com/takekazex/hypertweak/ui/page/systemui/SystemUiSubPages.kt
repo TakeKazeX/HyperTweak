@@ -332,6 +332,9 @@ fun SystemUiVolumePanelPage(onBack: () -> Unit) {
     var appVolumeAutoExpand by rememberStoredSetting(SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME_AUTO_EXPAND, settingsStore::putBoolean) {
         settingsStore.getBoolean(SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME_AUTO_EXPAND, false)
     }
+    var headsetAnc by rememberStoredSetting(SystemUiSettingsKeys.KEY_VOLUME_HEADSET_ANC, settingsStore::putBoolean) {
+        settingsStore.getBoolean(SystemUiSettingsKeys.KEY_VOLUME_HEADSET_ANC, false)
+    }
     val aospVolumePanel = remember { settingsStore.getBoolean(PlatformSettingsKeys.KEY_AOSP_VOLUME_PANEL, false) }
 
     AppScrollPage(
@@ -389,6 +392,13 @@ fun SystemUiVolumePanelPage(onBack: () -> Unit) {
                     selectedIndex = AppVolumePercentColor.fromStored(appVolumePercentColor).ordinal,
                     onSelectedIndexChange = { appVolumePercentColor = it },
                     enabled = appVolume && !aospVolumePanel && appVolumePercent != SystemUiSettingsKeys.APP_VOLUME_PERCENT_HIDDEN,
+                )
+                SwitchPreference(
+                    checked = headsetAnc && !aospVolumePanel,
+                    onCheckedChange = { headsetAnc = it },
+                    title = stringResource(R.string.headset_anc_title),
+                    summary = stringResource(if (aospVolumePanel) R.string.headset_anc_summary_aosp else R.string.headset_anc_summary),
+                    enabled = !aospVolumePanel,
                 )
             }
         }

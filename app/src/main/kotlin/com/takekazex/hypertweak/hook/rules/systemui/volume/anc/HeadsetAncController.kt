@@ -1,0 +1,225 @@
+package com.takekazex.hypertweak.hook.rules.systemui.volume.anc
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothA2dp
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import com.takekazex.hypertweak.hook.base.GenerationWorker
+import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.util.logging.DebugLog
+import java.lang.reflect.Method
+
+/**
+ * AirPods ANC backend running inside SystemUI via `BluetoothExtension`'s `airpodsRepository`
+ * ContentProvider (whose `PermissionChecker` allowlist already includes `com.android.systemui`).
+ *
+ * All Bluetooth/ContentProvider IPC executes on [worker]; snapshots are delivered on [main].
+ */
+internal class HeadsetAncController(
+    context: Context,
+    private val worker: GenerationWorker,
+    private val main: Handler,
+    private val onStateChanged: () -> Unit,
+) {
+    private val appContext = context.applicationContext ?: context
+
+    @Volatile var supported = false
+        private set
+    @Volatile var mode: HeadsetAncMode? = null
+        private set
+    @Volatile var activeDeviceName: String? = null
+        private set
+    @Volatile private var activeDevice: BluetoothDevice? = null
+    private var started = false
+    private var observerRegistered = false
+    private var receiverRegistered = false
+
+    private val observer = object : ContentObserver(null) {
+        override fun onChange(selfChange: Boolean, uri: Uri?) {
+            if (!started) return
+            val relevant = uri == null ||
+                uri.getQueryParameter("air_anc") != null ||
+                uri.getQueryParameter("type") != null
+            if (relevant) requestRefresh()
+        }
+    }
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (!started) return
+            when (intent?.action) {
+                ACTION_ACTIVE_DEVICE_CHANGED,
+                BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
+                BluetoothAdapter.ACTION_STATE_CHANGED -> requestRefresh()
+            }
+        }
+    }
+
+    fun start(): () -> Unit {
+        if (started) return ::stop
+        started = true
+        runCatching {
+            appContext.contentResolver.registerContentObserver(REPOSITORY_URI, true, observer)
+            observerRegistered = true
+        }.onFailure { DebugLog.w(TAG, "Cannot register airpodsRepository observer", it) }
+        runCatching {
+            val filter = IntentFilter().apply {
+                addAction(ACTION_ACTIVE_DEVICE_CHANGED)
+                addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            }
+            appContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            receiverRegistered = true
+        }.onFailure { DebugLog.w(TAG, "Cannot register A2DP receiver", it) }
+        requestRefresh()
+        return ::stop
+    }
+
+    private fun stop() {
+        started = false
+        if (observerRegistered) {
+            runCatching { appContext.contentResolver.unregisterContentObserver(observer) }
+                .onFailure { DebugLog.w(TAG, "Cannot unregister airpodsRepository observer", it) }
+            observerRegistered = false
+        }
+        if (receiverRegistered) {
+            runCatching { appContext.unregisterReceiver(receiver) }
+                .onFailure { DebugLog.w(TAG, "Cannot unregister A2DP receiver", it) }
+            receiverRegistered = false
+        }
+        activeDevice = null
+        activeDeviceName = null
+        supported = false
+        mode = null
+    }
+
+    fun requestRefresh() {
+        if (!started) return
+        worker.execute { refreshNow() }
+    }
+
+    fun setMode(next: HeadsetAncMode) {
+        val device = activeDevice ?: return
+        if (!supported) return
+        // Optimistic update so the capsule responds immediately while IPC completes.
+        if (mode != next) {
+            mode = next
+            main.post { if (started) onStateChanged() }
+        }
+        worker.execute {
+            val bundle = Bundle().apply {
+                putString(EXTRA_KEY, KEY_AIR_ANC)
+                putString(EXTRA_VALUE, next.airCode)
+                putParcelable(EXTRA_DEVICE, device)
+            }
+            val result = callRepository(METHOD_SEND_COMMAND, bundle)
+            val status = result?.getInt(EXTRA_COMMAND_STATE) ?: 0
+            DebugLog.i(TAG, "setMode mode=${next.name}(${next.airCode}) status=$status")
+            // Re-read authoritative state (e.g. if BluetoothExtension rewrote the command).
+            val actual = readAncMode(device)
+            if (actual != null && actual != mode) {
+                mode = actual
+                main.post { if (started) onStateChanged() }
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun refreshNow() {
+        val device = findActiveA2dpDevice()
+        if (device == null) {
+            publish(null, null, false, null)
+            return
+        }
+        val noiseControl = isNoiseControlSupported(device)
+        if (!noiseControl) {
+            publish(device, safeDeviceName(device), false, null)
+            return
+        }
+        val current = readAncMode(device)
+        publish(device, safeDeviceName(device), true, current)
+    }
+
+    private fun publish(device: BluetoothDevice?, name: String?, isSupported: Boolean, current: HeadsetAncMode?) {
+        val changed = activeDevice?.address != device?.address ||
+            supported != isSupported ||
+            mode != current
+        activeDevice = device
+        activeDeviceName = name
+        supported = isSupported
+        mode = current
+        if (changed) {
+            DebugLog.d(TAG, "state supported=$isSupported mode=$current hasDevice=${device != null}")
+            main.post { if (started) onStateChanged() }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun findActiveA2dpDevice(): BluetoothDevice? {
+        val adapter = runCatching {
+            val manager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+            manager?.adapter
+        }.onFailure { DebugLog.w(TAG, "BluetoothAdapter lookup failed", it) }.getOrNull() ?: return null
+        if (!adapter.isEnabled) return null
+        return runCatching {
+            val method = HostAccess.cached(adapter.javaClass, "headsetAnc.getActiveDevices", Method::class.java) {
+                adapter.javaClass.getMethod("getActiveDevices", Int::class.javaPrimitiveType)
+            }
+            @Suppress("UNCHECKED_CAST")
+            (method?.invoke(adapter, BluetoothProfile.A2DP) as? List<BluetoothDevice>)?.firstOrNull()
+        }.onFailure { DebugLog.w(TAG, "getActiveDevices(A2DP) failed", it) }.getOrNull()
+    }
+
+    private fun isNoiseControlSupported(device: BluetoothDevice): Boolean {
+        val bundle = Bundle().apply {
+            putString(EXTRA_KEY, FEATURE_NOISE_CONTROL)
+            putParcelable(EXTRA_DEVICE, device)
+        }
+        val result = callRepository(METHOD_CHECK_FEATURE_SUPPORT, bundle) ?: return false
+        return result.getBoolean(EXTRA_FEATURE_SUPPORT, false)
+    }
+
+    private fun readAncMode(device: BluetoothDevice): HeadsetAncMode? {
+        val bundle = Bundle().apply {
+            putString(EXTRA_KEY, KEY_AIR_ANC)
+            putParcelable(EXTRA_DEVICE, device)
+        }
+        val result = callRepository(METHOD_GET_STATE, bundle) ?: return null
+        return HeadsetAncMode.fromAirCode(result.getString(EXTRA_VALUE))
+    }
+
+    private fun callRepository(arg: String, extras: Bundle): Bundle? = runCatching {
+        appContext.contentResolver.call(REPOSITORY_URI, METHOD_REPOSITORY, arg, extras)
+    }.onFailure { DebugLog.w(TAG, "airpodsRepository call($arg) failed", it) }.getOrNull()
+
+    @SuppressLint("MissingPermission")
+    private fun safeDeviceName(device: BluetoothDevice): String? =
+        runCatching { device.name }.onFailure { DebugLog.d(TAG, "device.name failed: $it") }.getOrNull()
+
+    private companion object {
+        const val TAG = "HeadsetAnc"
+        const val ACTION_ACTIVE_DEVICE_CHANGED = "android.bluetooth.a2dp.profile.action.ACTIVE_DEVICE_CHANGED"
+        val REPOSITORY_URI: Uri = Uri.parse("content://com.android.bluetooth.ble.app.headsetdata.provider/airpodsRepository")
+        const val METHOD_REPOSITORY = "airpodsRepository"
+        const val METHOD_CHECK_FEATURE_SUPPORT = "check_feature_support"
+        const val METHOD_GET_STATE = "get_state"
+        const val METHOD_SEND_COMMAND = "send_command"
+        const val FEATURE_NOISE_CONTROL = "NoiseControl"
+        const val KEY_AIR_ANC = "air_anc"
+        const val EXTRA_KEY = "extra_key"
+        const val EXTRA_VALUE = "extra_value"
+        const val EXTRA_DEVICE = "android.bluetooth.device.extra.DEVICE"
+        const val EXTRA_FEATURE_SUPPORT = "extra_feature_support"
+        const val EXTRA_COMMAND_STATE = "extra_command_state"
+    }
+}

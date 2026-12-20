@@ -1740,6 +1740,9 @@
     <string name="app_volume_percent_color_inherited">Follow slider settings</string>
     <string name="app_volume_percent_color_icon">From app icon</string>
     <string name="app_volume_percent_color_off">No tint</string>
+    <string name="headset_anc_title">Headset noise control</string>
+    <string name="headset_anc_summary">Adds a noise-control button below Silent and Do not disturb while AirPods are connected. Tap it to switch between ANC, Transparency, Off and Adaptive</string>
+    <string name="headset_anc_summary_aosp">Unavailable while the AOSP volume panel is on</string>
     <string name="tweaks_three_islands_title">Three Islands (Experimental)</string>
     <string name="tweaks_three_islands_summary">Show up to three islands in portrait and landscape, using native task priority and gestures. Falls back to two islands when space is limited. Changes apply immediately.</string>
     <string name="tweaks_landscape_full_islands_title">Full islands in landscape</string>
@@ -2313,7 +2316,7 @@
     <string name="system_ui_section_modules">Interface modules</string>
     <string name="system_ui_lockscreen_menu_summary">AOD, fingerprint, PIN pad, charging details and lockscreen notifications</string>
     <string name="system_ui_control_center_menu_summary">Tile toast duration, slider percentages, device center and quick toggles</string>
-    <string name="system_ui_volume_panel_menu_summary">Per-app volume, auto-expand and percentage display</string>
+    <string name="system_ui_volume_panel_menu_summary">Per-app volume, headset noise control, auto-expand and percentage display</string>
     <string name="system_ui_navigation_bar_menu_summary">Gesture pill visibility, Circle to Search and power button action</string>
     <string name="lockscreen_section_aod">Always-on display</string>
     <string name="lockscreen_section_security">Fingerprint &amp; security</string>

@@ -209,7 +209,8 @@ internal object RuntimeSettingsParticipants {
                 com.takekazex.hypertweak.hook.rules.system.VolumeFirstPressHooker.refreshSettings()
                 com.takekazex.hypertweak.hook.rules.system.MiSoundVolumeEntryHooker.refreshSettings()
             } else if (processName == "com.android.systemui" &&
-                (keys.isEmpty() || SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME in keys)) {
+                (keys.isEmpty() || SystemUiSettingsKeys.KEY_VOLUME_APP_VOLUME in keys ||
+                    SystemUiSettingsKeys.KEY_VOLUME_HEADSET_ANC in keys)) {
                 SystemUIPluginHooker.reloadControlCenterSettings()
             }
             true

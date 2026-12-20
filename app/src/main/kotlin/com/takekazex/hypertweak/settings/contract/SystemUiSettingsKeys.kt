@@ -79,6 +79,7 @@ object SystemUiSettingsKeys {
     const val KEY_VOLUME_APP_VOLUME_PERCENT_COLOR = "systemui_volume_app_volume_percent_color"
     /** App column percentage: [APP_VOLUME_PERCENT_INSIDE], [APP_VOLUME_PERCENT_OUTSIDE] or [APP_VOLUME_PERCENT_HIDDEN]. */
     const val KEY_VOLUME_APP_VOLUME_PERCENT = "systemui_volume_app_volume_percent"
+    const val KEY_VOLUME_HEADSET_ANC = "systemui_volume_headset_anc"
     const val APP_VOLUME_PERCENT_INSIDE = 0
     const val APP_VOLUME_PERCENT_OUTSIDE = 1
     const val APP_VOLUME_PERCENT_HIDDEN = 2

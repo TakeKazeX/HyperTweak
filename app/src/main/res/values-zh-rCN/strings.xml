@@ -1728,6 +1728,9 @@
     <string name="app_volume_percent_color_inherited">跟随滑条设置</string>
     <string name="app_volume_percent_color_icon">从应用图标取色</string>
     <string name="app_volume_percent_color_off">不着色</string>
+    <string name="headset_anc_title">耳机降噪模式</string>
+    <string name="headset_anc_summary">连接 AirPods 时在静音、勿扰下方显示降噪按钮，点开后可切换降噪、通透、关闭与自适应</string>
+    <string name="headset_anc_summary_aosp">已启用 AOSP 音量面板，此功能不可用</string>
     <string name="tweaks_three_islands_title">三岛调度（实验性）</string>
     <string name="tweaks_three_islands_summary">横竖屏最多显示三个岛，沿用原生任务优先级与手势；空间不足时恢复双岛。修改后即时生效。</string>
     <string name="tweaks_landscape_full_islands_title">横屏全宽岛</string>
@@ -2277,7 +2280,7 @@
     <string name="system_ui_section_modules">界面模块</string>
     <string name="system_ui_lockscreen_menu_summary">息屏显示、指纹、锁屏密码、充电详情与锁屏通知</string>
     <string name="system_ui_control_center_menu_summary">磁贴提示时长、滑块百分比、设备中心与快捷开关</string>
-    <string name="system_ui_volume_panel_menu_summary">应用音量、自动展开与百分比显示</string>
+    <string name="system_ui_volume_panel_menu_summary">应用音量、耳机降噪、自动展开与百分比显示</string>
     <string name="system_ui_navigation_bar_menu_summary">手势提示线显示、圆圈搜索与电源键长按</string>
     <string name="lockscreen_section_aod">息屏显示</string>
     <string name="lockscreen_section_security">指纹与安全</string>
