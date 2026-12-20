@@ -249,6 +249,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("lockscreen_charging_detail_two_rows", "Boolean", true),
         DebugSetting("lockscreen_fingerprint_avoid", "Int", com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys.LOCKSCREEN_FINGERPRINT_AVOID_DEFAULT),
         DebugSetting("lockscreen_keep_notifications", "Boolean", false),
+        DebugSetting("market_default_page", "Boolean", false),
         DebugSetting("market_detail", "Boolean", false),
         DebugSetting("market_hide_tab_agent", "Boolean", false),
         DebugSetting("market_hide_tab_assemble", "Boolean", false),

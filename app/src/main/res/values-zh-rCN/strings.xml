@@ -2111,6 +2111,11 @@
     <string name="feature_scope_rejected">未恢复作用域，相关功能仍不可用。</string>
     <string name="market_title">应用商店</string>
     <string name="market_options">页面推荐</string>
+    <string name="market_default_page">默认打开页面</string>
+    <string name="market_default_page_summary">启动应用商店时进入所选页面，修改后需重新打开应用商店。</string>
+    <string name="market_default_page_home">首页</string>
+    <string name="market_default_page_mine">我的</string>
+    <string name="market_default_page_update">应用升级</string>
     <string name="market_details">应用详情</string>
     <string name="market_alerts">开屏、提醒与图标</string>
     <string name="market_splash">跳过开屏广告</string>

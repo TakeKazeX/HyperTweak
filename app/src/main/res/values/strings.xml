@@ -2147,6 +2147,11 @@
     <string name="feature_scope_rejected">Scope was not restored. Related features remain unavailable.</string>
     <string name="market_title">GetApps</string>
     <string name="market_options">Page recommendations</string>
+    <string name="market_default_page">Default launch page</string>
+    <string name="market_default_page_summary">Open the selected page when GetApps starts. Reopen GetApps after changing it.</string>
+    <string name="market_default_page_home">Home</string>
+    <string name="market_default_page_mine">Mine</string>
+    <string name="market_default_page_update">App updates</string>
     <string name="market_details">App details</string>
     <string name="market_alerts">Launch, prompts and icons</string>
     <string name="market_splash">Skip splash ads</string>

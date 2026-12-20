@@ -213,6 +213,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_widgets_section, R.string.settings_android_widget_stack_title, R.string.settings_android_widget_stack_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_xiaoai_section, R.string.settings_xiaoai_gesture_options_title, R.string.settings_xiaoai_gesture_options_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, 0, R.string.settings_opened_folder_restart_title, R.string.settings_opened_folder_restart_summary),
+    SearchEntry(Route.Market, -1, R.string.market_title, R.string.market_options, R.string.market_default_page, R.string.market_default_page_summary),
     SearchEntry(Route.Market, -1, R.string.market_title, R.string.market_navigation, R.string.market_tabs, 0),
     SearchEntry(Route.Phrase, -1, R.string.phrase_title, 0, R.string.phrase_ime_history_title, R.string.phrase_ime_history_summary),
     SearchEntry(Route.Phrase, -1, R.string.phrase_title, 0, R.string.phrase_unlock_title, R.string.phrase_unlock_summary),

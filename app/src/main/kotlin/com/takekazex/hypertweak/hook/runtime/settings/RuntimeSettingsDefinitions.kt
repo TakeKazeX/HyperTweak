@@ -291,7 +291,11 @@ internal object RuntimeSettingsDefinitions {
             ),
         ),
         RuntimeSettingsGroups.SMS to Group(setOf(com.takekazex.hypertweak.settings.contract.SmsSettingsKeys.PACKAGE), strict = setOf(com.takekazex.hypertweak.settings.contract.SmsSettingsKeys.KEY_SMS_AUTO_COPY_CODE)),
-        RuntimeSettingsGroups.MARKET to Group(setOf(com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.PACKAGE), strict = com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.keys),
+        RuntimeSettingsGroups.MARKET to Group(
+            setOf(com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.PACKAGE),
+            keys = com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.keys,
+            strict = com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.booleanKeys,
+        ),
         RuntimeSettingsGroups.COMMUNITY to Group(setOf(com.takekazex.hypertweak.settings.contract.CommunitySettings.PACKAGE), keys = com.takekazex.hypertweak.settings.contract.CommunitySettings.keys, strict = setOf(com.takekazex.hypertweak.settings.contract.CommunitySettingsKeys.KEY_COMMUNITY_BLOCK_DETECTION, com.takekazex.hypertweak.settings.contract.CommunitySettingsKeys.KEY_COMMUNITY_DEVICE_MODIFY)),
         RuntimeSettingsGroups.SHARE_PANEL to Group(
             setOf("com.android.intentresolver"),

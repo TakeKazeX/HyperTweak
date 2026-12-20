@@ -67,6 +67,14 @@ internal class MarketResolver(private val dex: DexOperandIndex) {
     }
 
     private fun matchesPresentation(descriptor: String, code: DexOperandIndex.Code): Boolean = when (descriptor) {
+        MarketTargets.INIT_TAB -> code.reads.any { it.name == "mRequestedTab" && it.type == "I" } &&
+            code.reads.any { it.name == "mSavedInstanceState" && it.type == "Landroid/os/Bundle;" } &&
+            code.calls.any { it.method.name == "onTabSelected" && it.method.parameterTypes == listOf("I", "I") } &&
+            code.calls.any { it.method.name == "tryUpdateActivityLaunchInfo" && it.method.parameterTypes == listOf("I", "I") }
+        MarketTargets.MAIN_ON_CREATE -> code.calls.any {
+            it.method.definingClass == "Lcom/xiaomi/market/model/PageConfig;" && it.method.name == "updateTabs"
+        } && code.calls.any { it.method.name == "checkNormalLaunch" } &&
+            code.calls.any { it.method.name == "trySplash" }
         MarketTargets.FEED -> code.calls.any { it.method.name == "getDataBean" } &&
             code.calls.any { it.method.name == "isMinaApp" } &&
             code.calls.any { it.method.name == "remove" && it.method.definingClass == "Ljava/util/Iterator;" } &&

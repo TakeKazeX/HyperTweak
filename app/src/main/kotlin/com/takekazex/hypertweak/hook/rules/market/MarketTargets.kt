@@ -26,6 +26,8 @@ internal object MarketTargets {
 
     /** Parses every tab array the store reads, including the bottom bar's `PageConfig.initTabs`. */
     const val TAB_ARRAY = "Lcom/xiaomi/market/model/TabInfo;->fromJSON(Lorg/json/JSONArray;)Ljava/util/List;"
+    const val INIT_TAB = "Lcom/xiaomi/market/ui/DoubleTabProxyActivityWrapper;->initTab()V"
+    const val MAIN_ON_CREATE = "Lcom/xiaomi/market/business_ui/main/MarketTabActivity;->onCreate(Landroid/os/Bundle;)V"
 
     private val tabSwitches = listOf(
         Keys.KEY_MARKET_HIDE_TAB_HOME,
@@ -40,6 +42,8 @@ internal object MarketTargets {
     )
 
     val all = buildList {
+        add(MarketTarget(Keys.KEY_MARKET_DEFAULT_PAGE, INIT_TAB, null))
+        add(MarketTarget(Keys.KEY_MARKET_DEFAULT_PAGE, MAIN_ON_CREATE, null))
         add(MarketTarget(Keys.KEY_MARKET_HOME, FEED))
         add(MarketTarget(Keys.KEY_MARKET_HOME, THEME))
         add(MarketTarget(Keys.KEY_MARKET_HOME, WEB_PAGE))

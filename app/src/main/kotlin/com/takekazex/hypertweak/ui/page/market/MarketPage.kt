@@ -12,6 +12,7 @@ import com.takekazex.hypertweak.settings.contract.MarketSettingsKeys as Keys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
+import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference
 import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
 import com.takekazex.hypertweak.ui.page.platform.PurificationAppPage
@@ -36,9 +37,13 @@ internal fun MarketPage(onBack: () -> Unit) {
         val store = LocalAppSettingsStore.current
         val lifecycle = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value
         val debugRevision by com.takekazex.hypertweak.util.diagnostics.DebugSettingsEvents.revision.collectAsStateWithLifecycle()
-        var values by remember { mutableStateOf(Keys.keys.associateWith { store.getBoolean(it, false) }) }
+        var values by remember { mutableStateOf(Keys.booleanKeys.associateWith { store.getBoolean(it, false) }) }
+        var defaultPage by remember { mutableIntStateOf(store.getInt(Keys.KEY_MARKET_DEFAULT_PAGE, Keys.DEFAULT_PAGE_HOME).coerceIn(Keys.DEFAULT_PAGE_HOME, Keys.DEFAULT_PAGE_UPDATE)) }
         LaunchedEffect(lifecycle, debugRevision) {
-            if (lifecycle == Lifecycle.State.RESUMED) values = Keys.keys.associateWith { store.getBoolean(it, false) }
+            if (lifecycle == Lifecycle.State.RESUMED) {
+                values = Keys.booleanKeys.associateWith { store.getBoolean(it, false) }
+                defaultPage = store.getInt(Keys.KEY_MARKET_DEFAULT_PAGE, Keys.DEFAULT_PAGE_HOME).coerceIn(Keys.DEFAULT_PAGE_HOME, Keys.DEFAULT_PAGE_UPDATE)
+            }
         }
         @Composable
         fun option(key: String, title: Int, summary: Int? = null) {
@@ -54,6 +59,20 @@ internal fun MarketPage(onBack: () -> Unit) {
         }
 
         AppSection(title = stringResource(R.string.market_options)) {
+            AppDropdownPreference(
+                items = listOf(
+                    stringResource(R.string.market_default_page_home),
+                    stringResource(R.string.market_default_page_mine),
+                    stringResource(R.string.market_default_page_update),
+                ),
+                selectedIndex = defaultPage,
+                title = stringResource(R.string.market_default_page),
+                summary = stringResource(R.string.market_default_page_summary),
+                onSelectedIndexChange = { selected ->
+                    defaultPage = selected
+                    store.putInt(Keys.KEY_MARKET_DEFAULT_PAGE, selected)
+                },
+            )
             option(Keys.KEY_MARKET_HOME, R.string.market_home, R.string.market_home_summary)
             option(Keys.KEY_MARKET_SEARCH_SUGGEST, R.string.market_search_suggest, R.string.market_search_suggest_summary)
             option(Keys.KEY_MARKET_MINE, R.string.market_mine, R.string.market_mine_summary)

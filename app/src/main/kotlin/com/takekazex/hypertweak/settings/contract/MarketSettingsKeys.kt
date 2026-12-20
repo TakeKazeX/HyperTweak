@@ -2,6 +2,10 @@ package com.takekazex.hypertweak.settings.contract
 
 /** All policies default off; keys are shared by UI, backup and the runtime dispatcher. */
 object MarketSettingsKeys {
+    const val KEY_MARKET_DEFAULT_PAGE = "market_default_page"
+    const val DEFAULT_PAGE_HOME = 0
+    const val DEFAULT_PAGE_MINE = 1
+    const val DEFAULT_PAGE_UPDATE = 2
     const val KEY_MARKET_SPLASH = "market_splash"
     const val KEY_MARKET_DETAIL = "market_detail"
     const val KEY_MARKET_VIDEO = "market_video"
@@ -35,7 +39,7 @@ object MarketSettingsKeys {
         KEY_MARKET_HIDE_TAB_SHORT_PLAY,
         KEY_MARKET_HIDE_TAB_MINE,
     )
-    val keys = setOf(
+    val booleanKeys = setOf(
         KEY_MARKET_SPLASH,
         KEY_MARKET_DETAIL,
         KEY_MARKET_VIDEO,
@@ -46,4 +50,5 @@ object MarketSettingsKeys {
         KEY_MARKET_PUSH_DIALOG,
         KEY_MARKET_MARKETING_ICON,
     ) + tabKeys
+    val keys = booleanKeys + KEY_MARKET_DEFAULT_PAGE
 }
