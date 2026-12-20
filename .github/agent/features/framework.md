@@ -70,4 +70,6 @@ Xiaomi puts the Motion Cues `TYPE_VOLUME_OVERLAY` in both tap-excluded lists and
 
 ## AirPods spatial audio and adaptive ANC
 
-`SpatialAudioBlockerHooker` (`com.xiaomi.bluetooth`) loads known class names first and falls back to DexKit only for names that do not load. The fallback contract `bluetooth.spatial_audio.targets` caches empty results per APK hash; a failing query caches nothing, so it retries next start. Installs through `prepareCachedDexTargets`.
+- `SpatialAudioBlockerHooker` (`com.xiaomi.bluetooth`) loads known class names first and falls back to DexKit only for names that do not load. The fallback contract `bluetooth.spatial_audio.targets` caches empty results per APK hash; a failing query caches nothing, so it retries next start. Installs through `prepareCachedDexTargets`. `AirLocalStorage` methods are static on OS4, so the `airCore`/`storage` callbacks pass `param.thisObjectOrNull`.
+- `SpatialAudioBlockerHooker` (`com.milink.service`) resolves both spatial-audio cards (`milink.spatial_audio.cards`) by unique log markers (`updateMiAudioEffectStatus: `, `updateAudioEffect: `) plus `HeadSetsDetail` constructor/field and single public `void(boolean)` / `void(int)` method shape, and hides non-owner `View` fields structurally.
+- `AirPodsScope.isAirPodsPreferenceScope` accepts the Settings Bluetooth plugin's `plugin.settings.java.JavaActivity` when `mIsAirPods` is `true` (unwrapping `ContextWrapper`), because Settings and its Qigsaw plugin do not ship `HeadsetDeviceInfo`/`HeadsetDeviceManager`.

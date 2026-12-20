@@ -12,6 +12,7 @@ import android.os.Bundle
 import com.takekazex.hypertweak.util.logging.DebugLog
 import android.view.View
 import android.widget.TextView
+import java.lang.reflect.Modifier
 import java.util.concurrent.CompletableFuture
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
@@ -150,7 +151,7 @@ object SpatialAudioBlockerHooker : StaticHooker() {
             before { param -> runCatching {
                 // The transport class is AirPods-oriented, but its device argument is still the
                 // authority: do not rewrite a common/non-AirPods call just because it has a device.
-                if (!isAirPodsTransport(param.thisObject, param.args)) return@runCatching
+                if (!isAirPodsTransport(param.thisObjectOrNull, param.args)) return@runCatching
                 normalizeValue(param.args, 1, 2)
             }.onFailure { DebugLog.e(TAG, "AirCore command conversion failed", it) } }
         } }
@@ -159,13 +160,13 @@ object SpatialAudioBlockerHooker : StaticHooker() {
             ?.filter { it.parameterTypes.any { parameter -> parameter == android.bluetooth.BluetoothDevice::class.java } }
             ?.forEach { method -> method.hook {
                 before { param ->
-                    if (!isAirPodsTransport(param.thisObject, param.args)) return@before
+                    if (!isAirPodsTransport(param.thisObjectOrNull, param.args)) return@before
                     findKeyValueIndexes(param.args)?.let { (keyIndex, valueIndex) ->
                         normalizeValue(param.args, keyIndex, valueIndex)
                     }
                 }
                 after { param ->
-                    if (!isAirPodsTransport(param.thisObject, param.args)) return@after
+                    if (!isAirPodsTransport(param.thisObjectOrNull, param.args)) return@after
                     param.result = normalizeResult(param.result, keyFrom(param.args), *param.args)
                 }
             } }
@@ -245,31 +246,10 @@ object SpatialAudioBlockerHooker : StaticHooker() {
                 }
             } }
         }
-        // The UI is a custom View section, not a PreferenceScreen.
-        findRuntimeClass("w0", "C6439w0", "updateMiAudioEffectStatus: ")?.declaredConstructors?.forEach { ctor ->
-            ctor.hook { after { param ->
-                hideSpatialCard(param.thisObject)
-            } }
-        }
-        findRuntimeClass("w0", "C6439w0", "updateMiAudioEffectStatus: ")?.let { type ->
-            type.declaredMethods.filter { (it.name == "n" && it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType))) ||
-                (it.name == "o" && it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))) }.forEach { method ->
-                method.hook { after { param -> hideSpatialCard(param.thisObject)
-                } }
-            }
-        }
-        // C6440x is the separate one-toggle card labelled "开启空间音频".
-        findRuntimeClass("x", "C6440x", "updateAudioEffect: ")?.declaredConstructors?.forEach { ctor ->
-            ctor.hook { after { param -> hideAudioEffectCard(param.thisObject)
-            } }
-        }
-        findRuntimeClass("x", "C6440x", "updateAudioEffect: ")?.let { type ->
-            type.declaredMethods.filter { (it.name == "m" && it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType))) ||
-                (it.name == "o" && it.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))) }.forEach { method ->
-                method.hook { after { param -> hideAudioEffectCard(param.thisObject)
-                } }
-            }
-        }
+        // The UI is a custom View section, not a PreferenceScreen. Resolve both spatial-audio
+        // cards by their unique log markers and HeadSetsDetail constructor/field contract rather
+        // than short obfuscated names that shift across MiLink updates.
+        hookMiLinkSpatialCards()
         findRuntimeClass("j", "C6412j", "updateMode: ")?.let { type ->
             type.declaredConstructors.forEach { ctor -> ctor.hook { after { param ->
                 if (!forceAdaptiveEnabled() || !isAirPodsCall(param.thisObject, emptyArray())) return@after
@@ -421,24 +401,124 @@ object SpatialAudioBlockerHooker : StaticHooker() {
     private fun isSpatialKey(key: String?): Boolean = key?.contains("spatial", true) == true ||
         key?.contains("head_tracking", true) == true || key?.contains("headtracking", true) == true
 
-    private fun hideField(target: Any, name: String) { (field(target, name) as? View)?.visibility = View.GONE }
+    private data class MiLinkSpatialCards(
+        val ownerType: Class<*>,
+        val miAudioEffect: Class<*>?,
+        val audioEffect: Class<*>?,
+    )
 
-    private fun hideSpatialCard(target: Any) {
-        if (!disableSpatialEnabled() || !isAirPodsCall(target, emptyArray())) return
-        hideField(target, "e")
-        hideField(target, "f")
-        hideField(target, "f21266e")
-        hideField(target, "f21267f")
-        updateOwnerVisibility(target, "setMiAudioEffectVisible")
+    private object MiLinkSpatialCardsFeature : com.takekazex.hypertweak.hook.base.dex.DexFeature {
+        override val id = "milink.spatial_audio.cards"
+        override val schema = 1
     }
 
-    private fun hideAudioEffectCard(target: Any) {
+    private fun isMiLinkCard(type: Class<*>, ownerType: Class<*>): Boolean {
+        val hasOwnerCtor = type.declaredConstructors.any {
+            it.parameterTypes.contentEquals(arrayOf(ownerType))
+        }
+        val hasOwnerField = type.declaredFields.any {
+            !Modifier.isStatic(it.modifiers) && ownerType.isAssignableFrom(it.type)
+        }
+        val hasViewField = type.declaredFields.any {
+            !Modifier.isStatic(it.modifiers) && !ownerType.isAssignableFrom(it.type) &&
+                View::class.java.isAssignableFrom(it.type)
+        }
+        val hasBoolSetter = singlePublicVoidMethod(type, Boolean::class.javaPrimitiveType!!) != null
+        val hasIntUpdater = singlePublicVoidMethod(type, Int::class.javaPrimitiveType!!) != null
+        return hasOwnerCtor && hasOwnerField && hasViewField && hasBoolSetter && hasIntUpdater
+    }
+
+    private fun singlePublicVoidMethod(type: Class<*>, paramType: Class<*>): java.lang.reflect.Method? =
+        type.declaredMethods.singleOrNull {
+            Modifier.isPublic(it.modifiers) && !Modifier.isStatic(it.modifiers) && !it.isSynthetic &&
+                it.returnType == Void.TYPE && it.parameterTypes.contentEquals(arrayOf(paramType))
+        }
+
+    private fun resolveMiLinkSpatialCards(ownerType: Class<*>): MiLinkSpatialCards? {
+        val info = hookParam.appInfo ?: return null
+        val apk = info.sourceDir ?: return null
+        return DexRuntime.resolve(
+            feature = MiLinkSpatialCardsFeature,
+            apkPath = apk,
+            cacheDir = DexRuntime.cacheDirectory(info),
+            appInfo = info,
+            cacheEmpty = true,
+            compute = { session ->
+                val scanned = requireNotNull(session.dexKit { bridge ->
+                    fun find(marker: String): String? = bridge.findClass {
+                        matcher { usingStrings(marker) }
+                    }.singleOrNull()?.name?.takeIf { name ->
+                        findClass(name)?.let { isMiLinkCard(it, ownerType) } == true
+                    }
+                    buildMap<String, String> {
+                        find("updateMiAudioEffectStatus: ")?.let { put("miAudioEffect", it) }
+                        find("updateAudioEffect: ")?.let { put("audioEffect", it) }
+                    }
+                }) { "DexKit session unavailable" }
+                scanned
+            },
+            decode = { values, _ ->
+                fun load(key: String): Class<*>? = values[key]?.let { name ->
+                    requireNotNull(findClass(name)?.takeIf { isMiLinkCard(it, ownerType) }) { "stale $key=$name" }
+                }
+                MiLinkSpatialCards(
+                    ownerType = ownerType,
+                    miAudioEffect = load("miAudioEffect"),
+                    audioEffect = load("audioEffect"),
+                )
+            },
+        )
+    }
+
+    private fun hookMiLinkSpatialCards() {
+        val ownerType = findClass("com.miui.circulateplus.world.headset.HeadSetsDetail") ?: return
+        prepareCachedDexTargets(
+            name = "milink.spatial_audio.cards",
+            resolve = { resolveMiLinkSpatialCards(ownerType) },
+        ) { cards ->
+            if (cards.miAudioEffect == null && cards.audioEffect == null) {
+                DebugLog.hookSkipped(TAG, "milink spatial-audio cards", "neither card matched contract on this host build")
+                return@prepareCachedDexTargets
+            }
+            cards.miAudioEffect?.let { installMiLinkCard(it, cards.ownerType, "setMiAudioEffectVisible") }
+            cards.audioEffect?.let { installMiLinkCard(it, cards.ownerType, "setAudioEffectVisible") }
+        }
+    }
+
+    private fun installMiLinkCard(type: Class<*>, ownerType: Class<*>, ownerSetter: String) {
+        type.declaredConstructors.filter { it.parameterTypes.contentEquals(arrayOf(ownerType)) }
+            .forEach { ctor ->
+                ctor.hook { after { param -> hideMiLinkCard(param.thisObject, ownerType, ownerSetter) } }
+            }
+        listOfNotNull(
+            singlePublicVoidMethod(type, Boolean::class.javaPrimitiveType!!),
+            singlePublicVoidMethod(type, Int::class.javaPrimitiveType!!),
+        ).forEach { method ->
+            method.hook { after { param -> hideMiLinkCard(param.thisObject, ownerType, ownerSetter) } }
+        }
+    }
+
+    private fun hideMiLinkCard(target: Any, ownerType: Class<*>, ownerSetter: String) {
         if (!disableSpatialEnabled() || !isAirPodsCall(target, emptyArray())) return
-        hideField(target, "c")
-        hideField(target, "b")
-        hideField(target, "f21277c")
-        hideField(target, "f21276b")
-        updateOwnerVisibility(target, "setAudioEffectVisible")
+        var owner: Any? = null
+        target.javaClass.declaredFields.forEach { field ->
+            if (Modifier.isStatic(field.modifiers)) return@forEach
+            val value = runCatching {
+                HostAccess.requireDeclaredField(target.javaClass, field.name, accessible = true).get(target)
+            }.getOrNull() ?: return@forEach
+            if (ownerType.isInstance(value)) {
+                owner = value
+            } else if (value is View) {
+                value.visibility = View.GONE
+            }
+        }
+        val detail = owner ?: return
+        HookFailurePolicy.open("SpatialAudioBlocker", "update owner visibility", Unit) {
+            detail.javaClass.methods.firstOrNull {
+                it.name == ownerSetter && it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType))
+            }?.invoke(detail, false)
+            (detail as? View)?.requestLayout()
+        }
     }
 
     private fun disabledValue(returnType: Class<*>): Any? = when (returnType) {
@@ -467,16 +547,6 @@ object SpatialAudioBlockerHooker : StaticHooker() {
         val group = view as? android.view.ViewGroup ?: return null
         for (index in 0 until group.childCount) findTextView(group.getChildAt(index))?.let { return it }
         return null
-    }
-
-    private fun updateOwnerVisibility(target: Any, setter: String) {
-        val owner = field(target, "a") ?: field(target, "f21262a") ?: field(target, "f21275a") ?: return
-        HookFailurePolicy.open("SpatialAudioBlocker", "update owner visibility", Unit) {
-            owner.javaClass.methods.firstOrNull {
-                it.name == setter && it.parameterTypes.contentEquals(arrayOf(Boolean::class.javaPrimitiveType))
-            }?.invoke(owner, false)
-            (owner as? View)?.requestLayout()
-        }
     }
 
     private fun ancTitleId(view: View, loader: ClassLoader?): Int = runCatching {

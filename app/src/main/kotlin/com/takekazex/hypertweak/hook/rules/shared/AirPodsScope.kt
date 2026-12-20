@@ -2,6 +2,7 @@ package com.takekazex.hypertweak.hook.rules.shared
 
 import android.bluetooth.BluetoothDevice
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Bundle
 import com.takekazex.hypertweak.util.ignoreFailure
@@ -26,6 +27,7 @@ internal object AirPodsScope {
     private const val DEVICE_EXTRA = "android.bluetooth.device.extra.DEVICE"
     private const val HEADSET_INFO_NAME = "HeadsetDeviceInfo"
     private const val HEADSET_MANAGER = "com.miui.circulate.api.protocol.headset.HeadsetDeviceManager"
+    private const val SETTINGS_JAVA_ACTIVITY = "plugin.settings.java.JavaActivity"
 
     private val fieldsCache = ConcurrentHashMap<Class<*>, List<Field>>()
     private val methodsCache = ConcurrentHashMap<Class<*>, List<Method>>()
@@ -95,9 +97,61 @@ internal object AirPodsScope {
 
     /** Settings has to prove both sides of the scope: a BluetoothDevice and its AirPods type. */
     fun isAirPodsPreferenceScope(vararg roots: Any?): Boolean {
-        val device = findBluetoothDevice(*roots)
-        if (device == null) return false
-        return isAirPodsScope(null, roots)
+        if (findBluetoothDevice(*roots) == null) return false
+        return isAirPodsScope(null, roots) || isSettingsPluginAirPods(roots)
+    }
+
+    /**
+     * Settings and its Bluetooth Qigsaw plugin do not ship MiLink's HeadsetDeviceManager or
+     * HeadsetDeviceInfo. Their host activity sets mIsAirPods from the launch intent before
+     * inflating MiuiAirpodsFragment preferences.
+     */
+    private fun isSettingsPluginAirPods(roots: Array<out Any?>): Boolean {
+        val visited = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
+        for (root in roots) {
+            findSettingsPluginAirPods(root, 0, visited)?.let { return it }
+        }
+        return false
+    }
+
+    private fun findSettingsPluginAirPods(
+        value: Any?,
+        depth: Int,
+        visited: MutableSet<Any>
+    ): Boolean? {
+        if (value == null || depth > 4 || !visited.add(value)) return null
+        if (value.javaClass.name == SETTINGS_JAVA_ACTIVITY) {
+            return readProperty(value, "mIsAirPods") == true
+        }
+        if (isTerminal(value)) return null
+        if (value is ContextWrapper) {
+            findSettingsPluginAirPods(value.baseContext, depth + 1, visited)?.let { return it }
+            return null
+        }
+        if (value is Context || value is Bundle || value is Intent) return null
+        if (value is Iterable<*>) {
+            value.take(12).forEach {
+                findSettingsPluginAirPods(it, depth + 1, visited)?.let { result -> return result }
+            }
+            return null
+        }
+        if (value is Array<*>) {
+            value.take(12).forEach {
+                findSettingsPluginAirPods(it, depth + 1, visited)?.let { result -> return result }
+            }
+            return null
+        }
+        knownNoArgMethods(value).forEach { method ->
+            findSettingsPluginAirPods(runCatching { method.invoke(value) }.getOrNull(), depth + 1, visited)
+                ?.let { return it }
+        }
+        fieldsFor(value.javaClass).forEach { field ->
+            val child = runCatching { field.get(value) }.getOrNull()
+            if (!shouldSkipGraphValue(child)) {
+                findSettingsPluginAirPods(child, depth + 1, visited)?.let { return it }
+            }
+        }
+        return null
     }
 
     /** AirCore/AirLocalStorage/airpodsRepository are AirPods-only APIs; keep their device gate. */
@@ -231,6 +285,9 @@ internal object AirPodsScope {
             }
             is Context -> {
                 findBluetoothDevice(invokeNoArg(value, "getIntent"), depth + 1, visited)?.let { return it }
+                if (value is ContextWrapper) {
+                    findBluetoothDevice(value.baseContext, depth + 1, visited)?.let { return it }
+                }
                 return null
             }
             is Iterable<*> -> {
