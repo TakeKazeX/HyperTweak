@@ -336,6 +336,33 @@ internal object SlotMaskApplier : IconRenderer() {
         return subId in mobileMasks[surface]?.hidden.orEmpty()
     }
 
+    private var iconVisibleMethod: Method? by generationState { null }
+    private var removeFlagMethod: Method? by generationState { null }
+
+    /**
+     * The stacked type-only label and the Wi-Fi glyph share one network slot. The host flips them
+     * from different inputs about 200 ms apart, so both briefly take width and the row grows and
+     * shrinks. The label instead yields while its container's Wi-Fi glyph is shown and not being
+     * removed. The container evaluates this in the same pass that adds or removes the glyph, and
+     * fades the leaving icon in place while the other takes the slot.
+     */
+    private fun typeYieldsToWifi(view: View): Boolean {
+        if (retiring || currentConfig.keepCellularTypeOnWifi || mobileViewClass?.isInstance(view) != true) return false
+        val container = view.parent as? ViewGroup ?: return false
+        val surface = planSurfaceFor(container) ?: return false
+        val subId = HostAccess.read(view, "subId") as? Int ?: return false
+        if (subId !in mobileMasks[surface]?.typeOnly.orEmpty() || "wifi" in maskSlotsFor(container)) return false
+        val visible = iconVisibleMethod ?: return false
+        val removing = removeFlagMethod ?: return false
+        for (index in 0 until container.childCount) {
+            val child = container.getChildAt(index)
+            if (wifiViewClass?.isInstance(child) == true) {
+                return visible.invoke(child) == true && removing.invoke(child) != true
+            }
+        }
+        return false
+    }
+
     override fun onHook() {
         typeOnly.install()
         MobileSignalHub.subscribe(this, ::applyMobilePlan)
@@ -382,9 +409,12 @@ internal object SlotMaskApplier : IconRenderer() {
                 it.returnType == Boolean::class.javaPrimitiveType
             }?.let { method ->
                 deoptimize(method)
+                iconVisibleMethod = method
+                removeFlagMethod = HostAccess.declaredMethod(type, "getRemoveFlag", accessible = true)
+                    ?.takeIf { it.returnType == Boolean::class.javaPrimitiveType }
                 method.observe { before { param ->
                     val view = param.thisObject as? View ?: return@before
-                    if (mobileRowMasked(view)) param.result = false
+                    if (mobileRowMasked(view) || typeYieldsToWifi(view)) param.result = false
                 } }
             }
         }
