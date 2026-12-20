@@ -17,7 +17,7 @@ import com.takekazex.hypertweak.settings.contract.SliderPercentagePolicy
  */
 internal class AppVolumePercentStyle(private val hostLoader: ClassLoader) {
     private val labels = PercentLabels()
-    private val text = PercentLabelStyle(labels, hostLoader)
+    private val text = PercentLabelStyle(labels)
     private val capsule = VolumeBadgeStyler(TAG)
 
     var policy = SliderPercentagePolicy()

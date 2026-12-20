@@ -31,7 +31,7 @@ class SliderPercentageHooker : DynamicHooker() {
         private set
 
     internal val labels = generationMainResource(PercentLabels()) { it.restoreAll() }
-    internal val style by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { PercentLabelStyle(labels, classLoader) }
+    internal val style by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { PercentLabelStyle(labels) }
 
     private var controlCenter by generationState<ControlCenterPercentage?> { null }
     private var volumePanel by generationState<VolumePanelPercentage?> { null }

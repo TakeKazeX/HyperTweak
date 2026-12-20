@@ -83,7 +83,6 @@ internal class LabelBaseline(view: View, private val geometry: Boolean) {
         const val SIZE_EPSILON = 0.5f
         const val BLEND_UNKNOWN = 0
         const val BLEND_CLEARED = 1
-        const val BLEND_UNIFIED = 2
     }
 }
 
