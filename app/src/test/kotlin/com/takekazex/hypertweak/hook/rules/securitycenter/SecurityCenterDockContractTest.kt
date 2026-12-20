@@ -8,20 +8,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
-import com.android.tools.smali.dexlib2.DexFileFactory
-import com.android.tools.smali.dexlib2.Opcodes
-import com.android.tools.smali.dexlib2.iface.DexFile
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
-import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
-import com.android.tools.smali.dexlib2.rewriter.*
-import com.android.tools.smali.dexlib2.writer.pool.DexPool
-import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.io.path.createTempDirectory
-
 class SecurityCenterDockContractTest {
     @Test fun executingProcessMatchesCurrentManifestInsteadOfAssumingTheMainProcess() {
         val apk = System.getenv("SECURITY_CENTER_APK")?.let(::File)
@@ -64,70 +50,4 @@ class SecurityCenterDockContractTest {
         assertEquals(targets.getValue("m.replaceSlot").substringBefore("->"), targets.getValue("m.appendSlot").substringBefore("->"))
         assertTrue(targets.getValue("f.layoutEditing").endsWith(":Z"))
     }
-    private fun fixture(duplicate: Boolean = false, missing: Boolean = false, missingEditor: Boolean = false, check: (Map<String, String>) -> Unit) {
-        val apk = System.getenv("SECURITY_CENTER_APK")?.let(::File)
-        assumeTrue("Set SECURITY_CENTER_APK for mutation checks", apk?.isFile == true)
-        val contract = SecurityCenterDockResolver(DexOperandIndex.fixture(apk!!.path)).resolve()
-        val members = contract.filterKeys { it.startsWith("m.") || it.startsWith("f.") }.values + contract.getValue("callers").lines()
-        val owners = (members.map { it.substringBefore("->") } + contract.getValue("model") + contract.getValue("divider") + contract.getValue("placeholder") + contract.getValue("editorOwners").lines()).distinct()
-        val types = owners.mapIndexed { index, type -> type to "Lfixture/dock/Owner$index;" }.toMap()
-        val names = members.distinct().mapIndexed { index, ref -> ref to "member$index" }.toMap()
-        fun type(value: String) = types[value] ?: value
-        val rewriter = DexRewriter(object : RewriterModule() {
-            override fun getTypeRewriter(rewriters: Rewriters) = Rewriter<String>(::type)
-            override fun getMethodReferenceRewriter(rewriters: Rewriters) = Rewriter<MethodReference> { ref ->
-                ImmutableMethodReference(type(ref.definingClass), names[DexOperandIndex.descriptor(ref)] ?: ref.name,
-                    ref.parameterTypes.map { type(it.toString()) }, type(ref.returnType))
-            }
-            override fun getFieldReferenceRewriter(rewriters: Rewriters) = Rewriter<FieldReference> { ref ->
-                ImmutableFieldReference(type(ref.definingClass), names["${ref.definingClass}->${ref.name}:${ref.type}"] ?: ref.name, type(ref.type))
-            }
-        })
-        val folder = createTempDirectory("security-dock-contract-").toFile()
-        try {
-            val fixture = File(folder, "fixture.apk")
-            val source = DexFileFactory.loadDexContainer(apk, Opcodes.getDefault())
-            ZipOutputStream(fixture.outputStream()).use { output ->
-                source.dexEntryNames.forEach { name ->
-                    val original = source.getEntry(name)!!.dexFile
-                    // Keep the entire connected owner graph; unrelated APK classes add no mutation coverage.
-                    val graph = object : DexFile {
-                        override fun getOpcodes() = original.opcodes
-                        override fun getClasses() = original.classes.filter { it.type in owners }.toSet()
-                    }
-                    val selected = rewriter.dexFileRewriter.rewrite(graph).classes.filter {
-                        (!missing || it.type != type(contract.getValue("m.fill").substringBefore("->"))) &&
-                            (!missingEditor || it.type != type(contract.getValue("f.pinnable").substringBefore("->")))
-                    }.toMutableSet()
-                    val dex = object : DexFile {
-                        override fun getOpcodes() = original.opcodes
-                        override fun getClasses() = selected
-                    }
-                    val store = MemoryDataStore()
-                    DexPool.writeTo(store, dex)
-                    output.putNextEntry(ZipEntry(name.substringAfterLast('/')))
-                    output.write(store.buffer, 0, store.size)
-                    output.closeEntry()
-                    store.close()
-                }
-                if (duplicate) {
-                    val selected = source.dexEntryNames.flatMap { source.getEntry(it)!!.dexFile.classes }.filter { it.type in owners }.toSet()
-                    val dex = object : DexFile {
-                        override fun getOpcodes() = Opcodes.getDefault()
-                        override fun getClasses() = selected
-                    }
-                    val store = MemoryDataStore()
-                    DexPool.writeTo(store, dex)
-                    output.putNextEntry(ZipEntry("classes999.dex"))
-                    output.write(store.buffer, 0, store.size)
-                    output.closeEntry()
-                    store.close()
-                }
-            }
-            if (duplicate || missing || missingEditor) {
-                assertThrows(RuntimeException::class.java) { SecurityCenterDockResolver(DexOperandIndex.fixture(fixture.path)).resolve() }
-            } else check(SecurityCenterDockResolver(DexOperandIndex.fixture(fixture.path)).resolve())
-        } finally { folder.deleteRecursively() }
-    }
-
 }

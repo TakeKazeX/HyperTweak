@@ -13,18 +13,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
-import com.android.tools.smali.dexlib2.iface.DexFile
-import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
-import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
-import com.android.tools.smali.dexlib2.rewriter.DexRewriter
-import com.android.tools.smali.dexlib2.rewriter.Rewriter
-import com.android.tools.smali.dexlib2.rewriter.RewriterModule
-import com.android.tools.smali.dexlib2.rewriter.Rewriters
-import com.android.tools.smali.dexlib2.writer.pool.DexPool
-import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.io.path.createTempDirectory
 
 /** Proves the immutable host contract, including bytecode behavior that reflection alone cannot check. */
 class ScreenshotFrameHostContractTest {
@@ -69,64 +57,6 @@ class ScreenshotFrameHostContractTest {
             assertEquals(type, field.type)
             assertEquals(0, field.accessFlags and 16)
         }
-    }
-
-    private fun fieldKey(ref: FieldReference) = "${ref.definingClass}->${ref.name}:${ref.type}"
-
-    /** Repackage real DEX after independently changing every resolved obfuscated type/member. */
-    private fun fixture(duplicate: Boolean = false, removeWriter: Boolean = false, removeDirectory: Boolean = false, check: (File) -> Unit) {
-        classes()
-        val apk = File(requireNotNull(System.getenv("SCREENSHOT_APK")))
-        val source = DexFileFactory.loadDexContainer(apk, Opcodes.getDefault())
-        val clipboard = ScreenshotClipboardResolver(DexOperandIndex.fixture(apk.path)).resolve()
-        val directoryContract = ScreenshotDirectoryResolver(DexOperandIndex.fixture(apk.path)).resolve()
-        val types = (contract.methods.values.map { it.definingClass } + contract.fields.values.flatMap { listOf(it.definingClass) } +
-            contract.methods.getValue("taskConstructor").parameterTypes.map(CharSequence::toString) +
-            (clipboard.callers + clipboard.gate + directoryContract.predicate + directoryContract.callers + directoryContract.workers).map { it.substringBefore("->") })
-            .filter { it.startsWith("L") && !it.startsWith("Landroid/") && it != "Lcom/miui/gallery/editor/photo/app/ExportTask;" && !it.contains("/interfaces/") && !it.contains("/core/") }
-            .distinct().mapIndexed { index, type -> type to "Lfixture/adaptive/Type$index;" }.toMap()
-        fun type(value: String): String = if (value.startsWith("[")) "[" + type(value.substring(1)) else types[value] ?: value
-        val methodNames = (contract.methods.values.filter { it.name != "<init>" && it.name != "doInBackground" }
-            .map(DexOperandIndex::descriptor) + clipboard.callers + clipboard.gate + directoryContract.predicate + directoryContract.callers + directoryContract.workers)
-            .distinct().filter { it.substringAfter("->").substringBefore("(") != "doInBackground" }
-            .mapIndexed { index, ref -> ref to "operation$index" }.toMap()
-        val fieldNames = contract.fields.values.mapIndexed { index, ref -> fieldKey(ref) to "slot$index" }.toMap()
-        val rewrite = DexRewriter(object : RewriterModule() {
-            override fun getTypeRewriter(rewriters: Rewriters) = Rewriter<String>(::type)
-            override fun getMethodReferenceRewriter(rewriters: Rewriters) = Rewriter<MethodReference> { ref ->
-                ImmutableMethodReference(type(ref.definingClass), methodNames[DexOperandIndex.descriptor(ref)] ?: ref.name,
-                    ref.parameterTypes.map { type(it.toString()) }, type(ref.returnType))
-            }
-            override fun getFieldReferenceRewriter(rewriters: Rewriters) = Rewriter<FieldReference> { ref ->
-                ImmutableFieldReference(type(ref.definingClass), fieldNames[fieldKey(ref)] ?: ref.name, type(ref.type))
-            }
-        })
-        val directory = createTempDirectory("screenshot-adaptive-").toFile()
-        try {
-            val fixture = File(directory, "fixture.apk")
-            ZipOutputStream(fixture.outputStream()).use { output ->
-                source.dexEntryNames.forEach { name ->
-                    val original = source.getEntry(name)!!.dexFile
-                    val rewritten = rewrite.dexFileRewriter.rewrite(original)
-                    val selected = rewritten.classes.filter { owner ->
-                        (!removeWriter || owner.type != type(contract.methods.getValue("write").definingClass)) &&
-                            (!removeDirectory || owner.type != type(directoryContract.predicate.substringBefore("->")))
-                    }.toMutableSet()
-                    if (duplicate) selected.addAll(original.classes.filter { it.type in types.keys })
-                    val dex = object : DexFile {
-                        override fun getOpcodes() = original.opcodes
-                        override fun getClasses() = selected
-                    }
-                    val store = MemoryDataStore()
-                    DexPool.writeTo(store, dex)
-                    output.putNextEntry(ZipEntry(name.substringAfterLast('/')))
-                    output.write(store.buffer, 0, store.size)
-                    output.closeEntry()
-                    store.close()
-                }
-            }
-            check(fixture)
-        } finally { directory.deleteRecursively() }
     }
 
     @Test fun `clipboard gate is consumed before publication and task flag only controls the later tip`() {

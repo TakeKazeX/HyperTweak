@@ -2,19 +2,10 @@ package com.takekazex.hypertweak.hook.rules.securitycenter
 
 import com.takekazex.hypertweak.hook.base.dex.DexOperandIndex
 import com.takekazex.hypertweak.hook.rules.securitycenter.sidebar.SecurityCenterSidebarResolver
-import com.android.tools.smali.dexlib2.DexFileFactory
-import com.android.tools.smali.dexlib2.Opcodes
-import com.android.tools.smali.dexlib2.iface.DexFile
-import com.android.tools.smali.dexlib2.rewriter.*
-import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore
-import com.android.tools.smali.dexlib2.writer.pool.DexPool
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import kotlin.io.path.createTempDirectory
 
 class SecurityCenterSidebarContractTest {
     private fun apk(): File {
@@ -28,46 +19,5 @@ class SecurityCenterSidebarContractTest {
         assertTrue(result.getValue("touch").startsWith(result.getValue("view") + "->"))
         assertTrue(result.getValue("draw").endsWith("->draw(Landroid/graphics/Canvas;)V"))
         println("SIDEBAR_HANDLE_CONTRACT=$result")
-    }
-
-    private fun mutate(kind: String) {
-        val apk = apk()
-        val index = DexOperandIndex.fixture(apk.path)
-        val result = SecurityCenterSidebarResolver(index).resolve()
-        val types = linkedSetOf(result.getValue("view"), result.getValue("draw").substringBefore("->"))
-        val start = index.strings("startRegionSampling, isSmaplingOnce:").single()
-        types += index.code(start).calls.single { it.method.parameterTypes.map(CharSequence::toString) == listOf("Landroid/graphics/Rect;") }.method.definingClass
-        var parent = index.classDefinition(result.getValue("view"))?.superclass
-        while (parent != null && index.classDefinition(parent) != null && types.add(parent)) parent = index.classDefinition(parent)?.superclass
-        val renamed = types.mapIndexed { i, type -> type to "Lfixture/sidebar/T$i;" }.toMap()
-        val rewrite = DexRewriter(object : RewriterModule() {
-            override fun getTypeRewriter(rewriters: Rewriters) = Rewriter<String> { renamed[it] ?: it }
-        })
-        val folder = createTempDirectory("sidebar-handle-contract-").toFile()
-        try {
-            val file = File(folder, "fixture.apk")
-            val container = DexFileFactory.loadDexContainer(apk, Opcodes.getDefault())
-            val classes = container.dexEntryNames.flatMap { container.getEntry(it)!!.dexFile.classes }.filter { it.type in types }
-            ZipOutputStream(file.outputStream()).use { zip ->
-                fun write(name: String, defs: Set<com.android.tools.smali.dexlib2.iface.ClassDef>, rename: Boolean) {
-                    val dex = object : DexFile {
-                        override fun getOpcodes() = Opcodes.getDefault()
-                        override fun getClasses() = defs
-                    }
-                    val memory = MemoryDataStore()
-                    try {
-                        DexPool.writeTo(memory, if (rename) rewrite.dexFileRewriter.rewrite(dex) else dex)
-                        zip.putNextEntry(ZipEntry(name)); zip.write(memory.buffer, 0, memory.size); zip.closeEntry()
-                    } finally { memory.close() }
-                }
-                write("classes.dex", classes.filter { kind != "missing" || it.type != result.getValue("draw").substringBefore("->") }.toSet(), true)
-                if (kind == "duplicate") write("classes2.dex", classes.toSet(), false)
-            }
-            if (kind == "renamed") {
-                val resolved = SecurityCenterSidebarResolver(DexOperandIndex.fixture(file.path)).resolve()
-                assertTrue(resolved.getValue("view").startsWith("Lfixture/sidebar/"))
-                assertTrue(resolved.getValue("draw").startsWith("Lfixture/sidebar/"))
-            } else assertThrows(RuntimeException::class.java) { SecurityCenterSidebarResolver(DexOperandIndex.fixture(file.path)).resolve() }
-        } finally { folder.deleteRecursively() }
     }
 }
