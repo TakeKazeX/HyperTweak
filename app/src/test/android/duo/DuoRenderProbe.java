@@ -37,6 +37,7 @@ public final class DuoRenderProbe {
         MobileTypeTypographyProbe.run(context, cl);
         MobileSignalHostProbe.run(context, cl);
         Class<?> drawableType = cl.loadClass(P + "DuoDrawable");
+        final float viewport = drawableType.getField("VIEWPORT").getFloat(null);
         Class<?> layerType = cl.loadClass(P + "DuoRenderLayer");
         Object layer = Enum.valueOf((Class) layerType, "COMPOSITE");
         Constructor<?> battery = cl.loadClass(P + "DuoBattery").getConstructor(int.class, boolean.class, boolean.class, Integer.class);
@@ -44,7 +45,7 @@ public final class DuoRenderProbe {
         Constructor<?> content = Arrays.stream(contentType.getConstructors()).filter(c -> c.getParameterCount() == 12).findFirst().get();
         Constructor<?> row = cl.loadClass(P + "DuoSignalRow").getConstructor(int.class, int.class, int.class);
         List<?> rows = Arrays.asList(row.newInstance(1, 0, 4), row.newInstance(2, 1, 2));
-        String[] labels = {"charging / bolt only", "charging / 60 + bolt", "23 / dual SIM", "96 / LTE", "normal / no number", "100 + bolt / dual SIM", "airplane / offline", "23 / single SIM", "85 / bolt + Wi-Fi / dual SIM", "85 + bolt / Wi-Fi / dual SIM"};
+        String[] labels = {"charging / bolt only", "charging / 60 + bolt", "23 / dual SIM", "96 / LTE", "normal / no number", "100 charging / dual SIM", "airplane / offline", "23 / single SIM", "85 / bolt + Wi-Fi / dual SIM", "85 + bolt / Wi-Fi / dual SIM"};
         int[] percentages = {60, 60, 23, 96, 80, 100, 75, 23, 85, 85};
         int cellW = 180, cellH = 176;
         Bitmap sheet = Bitmap.createBitmap(cellW * 4, cellH * ((labels.length + 3) / 4), Bitmap.Config.ARGB_8888);
@@ -55,7 +56,7 @@ public final class DuoRenderProbe {
         int passed = 0, layerCases = 0, labelCases = 0, typographyCases = 0;
         Object trackLayer = Enum.valueOf((Class) layerType, "POWER_TRACK");
         for (int i = 0; i < labels.length; i++) {
-            Drawable icon = (Drawable) drawableType.getConstructor(Context.class, layerType).newInstance(context, layer);
+            Drawable icon = (Drawable) drawableType.getConstructor(layerType).newInstance(layer);
             boolean charge = i == 0 || i == 1 || i == 5 || i == 8 || i == 9;
             boolean number = i != 0 && i != 4 && i != 8;
             boolean dual = i == 2 || i == 5 || i == 8 || i == 9;
@@ -73,7 +74,7 @@ public final class DuoRenderProbe {
             Bitmap split = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
             Canvas splitCanvas = new Canvas(split);
             for (Object renderLayer : new Object[]{trackLayer, layer}) {
-                Drawable part = (Drawable) drawableType.getConstructor(Context.class, layerType).newInstance(context, renderLayer);
+                Drawable part = (Drawable) drawableType.getConstructor(layerType).newInstance(renderLayer);
                 drawableType.getMethod("setContent", contentType).invoke(part, state);
                 drawableType.getMethod("setShowTopPercent", boolean.class).invoke(part, number);
                 drawableType.getMethod("setDualSignalDots", boolean.class).invoke(part, dual);
@@ -96,7 +97,7 @@ public final class DuoRenderProbe {
             }
             if (number) {
                 Class<?> headerType = cl.loadClass(P + "DuoTopRenderer");
-                Object header = headerType.getConstructor(Context.class).newInstance(context);
+                Object header = headerType.getConstructor().newInstance();
                 Class<?> sizesType = cl.loadClass(P + "DuoSizes");
                 Object sizes = drawableType.getMethod("getSizes").invoke(icon);
                 Object headerLayout = headerType.getMethod("measure", int.class, boolean.class, boolean.class, sizesType)
@@ -114,21 +115,22 @@ public final class DuoRenderProbe {
                 float left = numberBounds.left;
                 float top = numberBounds.top;
                 int minX = 128, minY = 128, maxX = -1, maxY = -1;
-                int x0 = Math.max(0, (int) Math.floor(left * 4f));
-                int x1 = Math.min(128, (int) Math.ceil(numberBounds.right * 4f));
-                int y0 = Math.max(0, (int) Math.floor(top * 4f));
-                int y1 = Math.min(128, (int) Math.ceil((top + height * .86f) * 4f));
+                float px = 128f / viewport;
+                int x0 = Math.max(0, (int) Math.floor(left * px));
+                int x1 = Math.min(128, (int) Math.ceil(numberBounds.right * px));
+                int y0 = Math.max(0, (int) Math.floor(top * px) - 1);
+                int y1 = Math.min(128, (int) Math.ceil((top + height) * px) + 1);
                 for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
                     if (Color.alpha(bitmap.getPixel(x, y)) > 128) {
                         minX = Math.min(minX, x); maxX = Math.max(maxX, x);
                         minY = Math.min(minY, y); maxY = Math.max(maxY, y);
                     }
                 }
-                int minimumInkHeight = (int) Math.floor(height * .86f * 4f) - 1;
+                int minimumInkHeight = (int) Math.floor(height * px) - 1;
                 if (i == 2 && numberWidth / height < 1.2f) throw new AssertionError("Digits are unnaturally narrow");
                 if (maxY - minY + 1 < minimumInkHeight) throw new AssertionError("Number ink is too small: " + labels[i] + " bounds=" + minX + "," + minY + ".." + maxX + "," + maxY + " crop=" + x0 + "," + y0 + ".." + x1 + "," + y1);
-                float expectedX = numberBounds.centerX() * 4f;
-                float expectedY = (16f + (centerY - 16f) * .86f) * 4f;
+                float expectedX = numberBounds.centerX() * px;
+                float expectedY = centerY * px;
                 if (Math.abs((minX + maxX) / 2f + .5f - expectedX) > 2f ||
                     Math.abs((minY + maxY) / 2f + .5f - expectedY) > 2f) throw new AssertionError("Header ink is off-center: " + labels[i]);
                 typographyCases++;
@@ -140,7 +142,7 @@ public final class DuoRenderProbe {
                 Picture dots = (Picture) drawableType.getMethod("signalDotsPicture").invoke(icon);
                 RectF previous = null;
                 Bitmap recorded = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-                Canvas recordedCanvas = new Canvas(recorded); recordedCanvas.scale(4f, 4f); recordedCanvas.drawPicture(dots);
+                Canvas recordedCanvas = new Canvas(recorded); recordedCanvas.scale(128f / viewport, 128f / viewport); recordedCanvas.drawPicture(dots);
                 for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
                     RectF crop = new RectF(), bounds = new RectF();
                     boolean has = (Boolean) drawableType.getMethod("signalDotsBounds", RectF.class, RectF.class, int.class).invoke(icon, crop, bounds, rowIndex);
@@ -162,7 +164,7 @@ public final class DuoRenderProbe {
         Object powerLayer = Enum.valueOf((Class) layerType, "POWER_TRACK");
         int[] previousPixels = null;
         for (boolean showNumber : new boolean[]{false, true}) {
-            Drawable ring = (Drawable) drawableType.getConstructor(Context.class, layerType).newInstance(context, powerLayer);
+            Drawable ring = (Drawable) drawableType.getConstructor(layerType).newInstance(powerLayer);
             Object state = DuoRenderProbe.content(content,battery.newInstance(77, true, false, null), null, null, 4,
                 false, false, false, Collections.singletonList(4), rows, Integer.valueOf(1));
             drawableType.getMethod("setContent", contentType).invoke(ring, state);
@@ -205,7 +207,7 @@ public final class DuoRenderProbe {
         if (viewIcon.getBounds().height() != 32) throw new AssertionError("Source size override leaked after restore");
         // Drive the actual power renderer forward and backward without attached UI.
         Class<?> motionType = cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.duo.DuoPowerMotion");
-        Object motion = motionType.getConstructor(Context.class).newInstance(context);
+        Object motion = motionType.getConstructor().newInstance();
         android.view.View home = (android.view.View) viewType.getConstructor(Context.class).newInstance(context);
         android.view.View copy = (android.view.View) viewType.getConstructor(Context.class).newInstance(context);
         android.view.View expanded = (android.view.View) viewType.getConstructor(Context.class).newInstance(context);
@@ -215,7 +217,7 @@ public final class DuoRenderProbe {
         viewType.getMethod("submit", contentType, boolean.class, Picture.class, float.class).invoke(expanded, viewState, false, null,
             DuoNetworkProbe.split(DuoNetworkProbe.artwork(cl, "Signal-HyperOS3-Stacked.svg")));
         viewType.getMethod("setBatteryOnly", boolean.class, Drawable.class).invoke(expanded, true,
-            new android.graphics.drawable.ColorDrawable(Color.WHITE));
+            null);
         viewType.getMethod("setPercent", boolean.class, boolean.class, android.view.View.class,
             android.widget.TextView.class, android.widget.TextView.class, String.class, boolean.class)
             .invoke(expanded, true, true, null, null, null, "77", true);
@@ -259,11 +261,12 @@ public final class DuoRenderProbe {
                 (index == 0 ? home : expanded).draw(endpoint);
                 int[] expectedPixels = new int[192 * 192]; expected.getPixels(expectedPixels, 0, 192, 0, 0, 192, 192);
                 int bad = 0, maxDelta = 0;
+                android.graphics.Rect diff = new android.graphics.Rect();
                 for (int pixel = 0; pixel < pixels.length; pixel++) {
-                    if (pixels[pixel] != expectedPixels[pixel]) bad++;
+                    if (pixels[pixel] != expectedPixels[pixel]) { bad++; diff.union(pixel % 192, pixel / 192, pixel % 192 + 1, pixel / 192 + 1); }
                     maxDelta = Math.max(maxDelta, Math.abs(Color.alpha(pixels[pixel]) - Color.alpha(expectedPixels[pixel])));
                 }
-                if (bad > 8 || maxDelta > 3) throw new AssertionError("Power endpoint differs: " + index + " pixels=" + bad + " alpha=" + maxDelta);
+                if (bad > 8 || maxDelta > 3) throw new AssertionError("Power endpoint differs: " + index + " pixels=" + bad + " alpha=" + maxDelta + " in " + diff);
                 for (android.view.View v : new android.view.View[]{home, copy, expanded})
                     if ((Boolean) viewType.getMethod("getPowerInMotion").invoke(v)) throw new AssertionError("Power mask leaked on clear");
             }
@@ -279,7 +282,7 @@ public final class DuoRenderProbe {
         RectF sourceNumber = new RectF(), destinationPercent = new RectF();
         drawableType.getMethod("topNumberViewportBounds", RectF.class).invoke(homeIcon, sourceNumber);
         viewType.getMethod("belowPercentBounds", RectF.class).invoke(expanded, destinationPercent);
-        if (sourceNumber.centerX() >= 16f) throw new AssertionError("Number origin includes charging bolt");
+        if (sourceNumber.centerX() >= viewport / 2f) throw new AssertionError("Number origin includes charging bolt");
         java.lang.reflect.Field textXField = motionType.getDeclaredField("textX"), textYField = motionType.getDeclaredField("textY"),
             headerField = motionType.getDeclaredField("header");
         for (java.lang.reflect.Field field : new java.lang.reflect.Field[]{textXField,textYField,headerField}) field.setAccessible(true);
@@ -298,10 +301,13 @@ public final class DuoRenderProbe {
                     new RectF(x,cy-size/2,x+size,cy+size/2),new RectF(64,96,144,176),fraction);
                 RectF actualSource = (RectF) headerField.get(motion);
                 if (!sourceNumber.equals(actualSource)) throw new AssertionError("Moving ring changed the source number layout");
-                float expectedX = (16+sourceNumber.centerX()*2)*(1-fraction)+(64+destinationPercent.centerX())*fraction+stretchX;
-                float expectedY = (16+sourceNumber.centerY()*2)*(1-fraction)+(96+destinationPercent.centerY())*fraction+stretchY;
+                float sourcePx = 64f / viewport;
+                float expectedX = (16+sourceNumber.centerX()*sourcePx)*(1-fraction)+(64+destinationPercent.centerX())*fraction+stretchX;
+                float remaining = 1 - fraction;
+                float travel = 1 - remaining * remaining * remaining;
+                float expectedY = cy + (sourceNumber.centerY()-viewport/2f)*sourcePx*(1-travel)+(destinationPercent.centerY()-40)*travel;
                 if (Math.abs(textXField.getFloat(motion)-expectedX)>.002f || Math.abs(textYField.getFloat(motion)-expectedY)>.002f)
-                    throw new AssertionError("Number missed its direct below-percent path at " + fraction);
+                    throw new AssertionError("Number missed its below-percent path at " + fraction);
                 Bitmap frame = Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
                 motionType.getMethod("drawFrame",Canvas.class).invoke(motion,new Canvas(frame));
                 int[] pixels = new int[192*192]; frame.getPixels(pixels,0,192,0,0,192,192);
@@ -313,14 +319,17 @@ public final class DuoRenderProbe {
         drawableType.getMethod("setSizes", sizesType).invoke(expandedIcon, oldExpandedSizes);
         copy.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
         System.out.println("PASS charging_percent_travel_cases=" + percentTravelCases);
-        // The charging bolt is opaque and centered over the expanded ring's top opening, independently of percent.
+        // The charging bolt is opaque and centered inside the expanded ring, independently of percent.
         RectF boltBounds = new RectF();
         if (!(Boolean) drawableType.getMethod("chargingBoltViewportBounds", RectF.class).invoke(expandedIcon, boltBounds))
             throw new AssertionError("Missing expanded charging bolt");
-        if (Math.abs(boltBounds.centerX() - 16f) > .001f || Math.abs(boltBounds.centerY() - 3.444f) > .001f)
+        // The symbol frame is centred, so the ink may sit a fraction of a point off.
+        if (Math.abs(boltBounds.centerX() - viewport / 2f) > .5f || Math.abs(boltBounds.centerY() - viewport / 2f) > .5f)
             throw new AssertionError("Expanded bolt is off-center: " + boltBounds);
         // A number-less source must retain a complete bolt, and each held/reversed fraction is deterministic.
         drawableType.getMethod("setShowTopPercent", boolean.class).invoke(homeIcon, false);
+        RectF startBolt = new RectF();
+        drawableType.getMethod("chargingBoltViewportBounds", RectF.class).invoke(homeIcon, startBolt);
         for (int direction : new int[]{android.view.View.LAYOUT_DIRECTION_LTR, android.view.View.LAYOUT_DIRECTION_RTL}) {
             copy.setLayoutDirection(direction);
             copy.layout(0, 0, 64, 64);
@@ -341,17 +350,55 @@ public final class DuoRenderProbe {
                     throw new AssertionError("Bolt reversal changed at " + fraction + " rtl=" + direction);
                 boltFrames[index] = pixels;
                 int white = 0;
-                float bx = 48 + 56*fraction, by = 22.888f + (104.61f-22.888f)*fraction;
+                float bx = 48 + 56*fraction, by = (16 + startBolt.centerY()*64f/viewport)*(1-fraction) + (96 + boltBounds.centerY()*80f/viewport)*fraction;
                 for (int y = Math.max(0,(int)by-10); y < Math.min(192,(int)by+11); y++)
                     for (int x = Math.max(0,(int)bx-9); x < Math.min(192,(int)bx+10); x++) {
                         int pixel = pixels[y*192+x];
                         if (Color.alpha(pixel)>230 && Color.red(pixel)>240 && Color.blue(pixel)>240) white++;
                     }
-                if (white < 15) throw new AssertionError("Charging bolt disappeared at " + fraction + " direction=" + direction + " white=" + white);
+                if (white < 15) {
+                    try (FileOutputStream out = new FileOutputStream(args[1] + ".bolt-failure.png")) { frame.compress(Bitmap.CompressFormat.PNG, 100, out); }
+                    throw new AssertionError("Charging bolt disappeared at " + fraction + " direction=" + direction + " white=" + white + " expected=" + bx + "," + by);
+                }
             }
         }
         motionType.getMethod("clear").invoke(motion);
         try (FileOutputStream out = new FileOutputStream(args[1] + ".motion.png")) { motionSheet.compress(Bitmap.CompressFormat.PNG, 100, out); }
+        Bitmap power = Bitmap.createBitmap(4 * 160, 3 * 160, Bitmap.Config.ARGB_8888);
+        Canvas grid = new Canvas(power);
+        grid.drawColor(Color.rgb(18, 18, 20));
+        for (int col = 0; col < 4; col++) {
+            int level = col < 2 ? 72 : 100;
+            boolean plugged = col % 2 == 1;
+            Object state = content(content, battery.newInstance(level, plugged, false, null), 4, null, 4,
+                false, false, false, Collections.singletonList(4), rows, Integer.valueOf(1));
+            for (int mode = 0; mode < 3; mode++) {
+                boolean cc = mode == 2;
+                android.view.View sample = (android.view.View) viewType.getConstructor(Context.class).newInstance(context);
+                Drawable glyph = (Drawable) viewType.getMethod("getIcon").invoke(sample);
+                drawableType.getMethod("setShowTopPercent", boolean.class).invoke(glyph, mode == 1);
+                viewType.getMethod("setBatteryOnly", boolean.class, Drawable.class).invoke(sample, cc, null);
+                viewType.getMethod("submit", contentType, boolean.class, Picture.class, float.class)
+                    .invoke(sample, state, false, null, .5f);
+                if (cc) viewType.getMethod("setPercent", boolean.class, boolean.class, android.view.View.class,
+                    android.widget.TextView.class, android.widget.TextView.class, String.class, boolean.class)
+                    .invoke(sample, true, true, null, null, null, Integer.toString(level), true);
+                boolean hasBolt = (Boolean) drawableType.getMethod("chargingBoltViewportBounds", RectF.class).invoke(glyph, boltBounds);
+                if (hasBolt != (plugged && (mode != 1 || level < 100)))
+                    throw new AssertionError("Power mode " + mode + " at " + level + " plugged=" + plugged);
+                viewType.getMethod("setSourceIconSidePx", Integer.class).invoke(sample, 128);
+                int spec = android.view.View.MeasureSpec.makeMeasureSpec(128, android.view.View.MeasureSpec.EXACTLY);
+                sample.measure(spec, spec);
+                sample.layout(0, 0, 128, 128);
+                grid.save();
+                grid.translate(col * 160 + 16, mode * 160 + 16);
+                sample.draw(grid);
+                grid.restore();
+            }
+        }
+        try (FileOutputStream out = new FileOutputStream(args[1] + ".power.png")) {
+            power.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
         Class<?> dotsRendererType = cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.duo.DuoDotHandoverRenderer");
         Object dotsRenderer = dotsRendererType.getConstructor().newInstance();
         Class<?> morphDataType = cl.loadClass(P + "DuoDotMorph");
@@ -359,7 +406,7 @@ public final class DuoRenderProbe {
         java.lang.reflect.Method drawDots = dotsRendererType.getMethod("drawMorph", Canvas.class, morphDataType,
             RectF.class, RectF.class, RectF.class, float.class);
         java.lang.reflect.Method fallbackDots = dotsRendererType.getMethod("drawFallback", Canvas.class, Picture.class, RectF.class, RectF.class);
-        Drawable dotsIcon = (Drawable) drawableType.getConstructor(Context.class, layerType).newInstance(context, layer);
+        Drawable dotsIcon = (Drawable) drawableType.getConstructor(layerType).newInstance(layer);
         drawableType.getMethod("setContent", contentType).invoke(dotsIcon, viewState);
         drawableType.getMethod("setDualSignalDots", boolean.class).invoke(dotsIcon, true);
         dotsIcon.setBounds(0, 0, 128, 128);

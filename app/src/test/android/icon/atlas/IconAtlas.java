@@ -178,7 +178,7 @@ public final class IconAtlas {
                                 + (j == 0 ? " · 单卡" : " · 双卡"),
                         bars(i, j == 1),
                         172);
-        section(604, "02    Duo 组合图标", "Wi-Fi 使用自绘备用图形");
+        section(604, "02    Duo 组合图标", "Wi-Fi 使用 Duo 专用图形");
         String[] names = {
             "Wi-Fi · 单卡",
             "Wi-Fi · 双卡",
@@ -198,8 +198,7 @@ public final class IconAtlas {
         for (int i = 0; i < 14; i++) {
             boolean dual = i == 1 || i == 7 || i == 8 || i == 13, air = i == 10;
             DuoDrawable d =
-                    new DuoDrawable(
-                            ctx, i == 11 ? DuoRenderLayer.POWER_TRACK : DuoRenderLayer.COMPOSITE);
+                    new DuoDrawable(i == 11 ? DuoRenderLayer.POWER_TRACK : DuoRenderLayer.COMPOSITE);
             d.setContent(
                     new DuoContent(
                             new DuoBattery(i == 4 ? 13 : 76, i == 2 || i == 3, i == 5, null),
@@ -218,11 +217,12 @@ public final class IconAtlas {
             d.setShowTopPercent(i != 2 && i != 0);
             d.setDualCenterDots(i == 8);
             d.setSmall5GaEnabled(true);
-            if (i >= 6 && i < 10) d.setCellularSignalPicture(bars(0, dual));
+            if (i >= 6 && i < 10) d.setCellularSignalPicture(SignalGlyphs.Companion.getDuoDefault()
+                    .picture(d.getContent().getCellularSignalLevels(), 0));
             if (i == 12 || i == 13) {
                 Bitmap actual = raster(d);
                 d.setCellularSignalPicture(
-                        SignalGlyphs.Companion.getDefault()
+                        SignalGlyphs.Companion.getDuoDefault()
                                 .picture(d.getContent().getCellularSignalLevels(), 0));
                 if (!actual.sameAs(raster(d)))
                     throw new AssertionError("Duo default differs from generated " + names[i]);
@@ -233,19 +233,11 @@ public final class IconAtlas {
         cell("下方百分比");
         DuoIconView v = new DuoIconView(ctx);
         v.setSourceIconSidePx(240);
-        android.widget.TextView val = new android.widget.TextView(ctx);
-        val.setText("76");
-        val.setTextColor(white);
-        val.setTextSize(0, 84);
-        android.widget.TextView mark = new android.widget.TextView(ctx);
-        mark.setText("%");
-        mark.setTextColor(white);
-        mark.setTextSize(0, 56);
-        v.setPercent(true, true, null, val, mark, null, false);
+        v.setPercent(true, true, null, null, null, "76", true);
         c.translate(-120, -201.6f);
         v.drawBelowPercent(c);
         end();
-        DuoDrawable dots = new DuoDrawable(ctx, DuoRenderLayer.COMPOSITE);
+        DuoDrawable dots = new DuoDrawable(DuoRenderLayer.COMPOSITE);
         dots.setContent(
                 new DuoContent(
                         new DuoBattery(76, false, false, null),

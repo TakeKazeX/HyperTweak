@@ -37,7 +37,7 @@ internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes 
     val description = stringResource(R.string.icon_duo_preview)
     val context = LocalContext.current
     val artwork = remember(artworkStyle) {
-        SignalGlyphs(artworkStyle)
+        SignalGlyphs.duo(artworkStyle)
     }
     val icons = remember(context, small5GaEnabled, artwork, sizes, mirrorAirplane, topPercent, dualDots, cellularDots, weight, typography) {
         listOf(
@@ -48,7 +48,7 @@ internal fun DuoSignalPreview(small5GaEnabled: Boolean = false, sizes: DuoSizes 
             DuoContent(DuoBattery(45, false, true), null, "5GA", 4, false, false),
             DuoContent(DuoBattery(75, false, false), null, null, 0, false, false, airplaneMode = true)
         ).map { state ->
-            DuoDrawable(context).apply {
+            DuoDrawable().apply {
                 showTopPercent = topPercent
                 dualSignalDots = dualDots
                 dualCenterDots = cellularDots

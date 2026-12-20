@@ -1,6 +1,5 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon.duo
 
-import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Matrix
@@ -11,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.graphics.ColorUtils
 import com.takekazex.hypertweak.presentation.icon.duo.DuoDrawable
+import com.takekazex.hypertweak.presentation.icon.duo.DuoGlyphs
 import com.takekazex.hypertweak.presentation.icon.duo.DuoRenderLayer
 import com.takekazex.hypertweak.presentation.icon.duo.DuoTopGeometry
 import com.takekazex.hypertweak.util.logging.DebugLog
@@ -18,10 +18,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** One moving power arc; HOME and the expanded battery are distinct drawing endpoints. */
-internal class DuoPowerMotion(context: Context) {
-    private val ring = DuoDrawable(context, DuoRenderLayer.POWER_TRACK).apply { hideTopIndicators = true }
-    private val sourceHeader = DuoDrawable(context, DuoRenderLayer.POWER_TRACK)
-    private val battery = DuoDrawable(context).apply { batteryOnly = true; chargingBoltOnTop = true; hidePowerTrack = true }
+internal class DuoPowerMotion {
+    private val ring = DuoDrawable(DuoRenderLayer.POWER_TRACK).apply { hideTopIndicators = true }
+    private val sourceHeader = DuoDrawable(DuoRenderLayer.POWER_TRACK)
+    private val battery = DuoDrawable().apply { batteryOnly = true; hidePowerTrack = true }
     private val sourceRect = RectF()
     private val proxyRect = RectF()
     private val targetRect = RectF()
@@ -67,18 +67,33 @@ internal class DuoPowerMotion(context: Context) {
                 canvas.translate(left, top)
                 canvas.scale(side / DuoDrawable.VIEWPORT, side / DuoDrawable.VIEWPORT)
                 ring.draw(canvas)
-                if (progress > .75f) battery.draw(canvas)
+                if (!charging && progress > .75f) battery.draw(canvas)
             } finally { canvas.restoreToCount(save) }
-            if (charging) {
-                val save = canvas.save()
-                try {
-                    canvas.translate(boltX, boltY)
-                    val scale = boltHeight / DuoTopGeometry.BOLT_HEIGHT
-                    canvas.scale(scale, scale)
-                    ring.drawChargingBolt(canvas)
-                } finally { canvas.restoreToCount(save) }
-            }
             val handoff = DuoPanelGeometry.handoff(progress)
+            if (charging) {
+                // The status-bar bolt and the larger control-centre bolt share one path. The small one fades out
+                // late so the overlapping pair never reads dimmer than a single bolt.
+                val small = ((1f - handoff * handoff * handoff * handoff) * 255f).roundToInt()
+                if (small > 0) {
+                    val save = canvas.save()
+                    try {
+                        canvas.translate(boltX, boltY)
+                        val scale = boltHeight / DuoTopGeometry.BOLT_HEIGHT
+                        canvas.scale(scale, scale)
+                        ring.drawChargingBolt(canvas, small)
+                    } finally { canvas.restoreToCount(save) }
+                }
+                if (handoff > 0f) {
+                    val save = canvas.save()
+                    try {
+                        val ink = DuoGlyphs.expandedBoltInk
+                        val scale = boltHeight / ink.height()
+                        canvas.translate(boltX - ink.centerX() * scale, boltY - ink.centerY() * scale)
+                        canvas.scale(scale, scale)
+                        battery.drawExpandedBolt(canvas) // battery.alpha already carries the handoff
+                    } finally { canvas.restoreToCount(save) }
+                }
+            }
             if (hasHeader) drawTextPart(canvas, header, textHeight / header.height(),
                 ((1f - handoff) * 255f).roundToInt()) { sourceHeader.drawTopIndicators(it, drawBolt = false) }
             if (hasPercent) drawTextPart(canvas, percent, textHeight / percent.height(),
@@ -122,7 +137,7 @@ internal class DuoPowerMotion(context: Context) {
         if (!fraction.isFinite() || !host.isAttachedToWindow || !home.isAttachedToWindow ||
             !expanded.isAttachedToWindow || !expanded.icon.batteryOnly ||
             home.drawnIconSidePx() <= 0 || expanded.drawnIconSidePx() <= 0 ||
-            home.icon.content == null || expanded.icon.innerBatteryDrawable == null) {
+            home.icon.content == null || expanded.icon.content == null) {
             clear(); return false
         }
         if (root !== host || source !== home || proxy !== copy || target !== expanded) {
@@ -174,7 +189,6 @@ internal class DuoPowerMotion(context: Context) {
         battery.content = expanded.icon.content
         battery.sizes = expanded.icon.sizes
         battery.foreground = expanded.icon.foreground
-        battery.innerBatteryDrawable = expanded.icon.innerBatteryDrawable
         battery.bounds = ring.bounds
         hasHeader = home.icon.topIndicatorsEnabled && sourceHeader.topNumberViewportBounds(header)
         hasPercent = expanded.belowPercentBounds(percent)
@@ -194,10 +208,14 @@ internal class DuoPowerMotion(context: Context) {
         charging = home.icon.topIndicatorsEnabled && home.icon.chargingBoltViewportBounds(sourceBolt) &&
             expanded.icon.chargingBoltViewportBounds(targetBolt)
         battery.alpha = (DuoPanelGeometry.handoff(progress) * 255f).roundToInt()
-        ring.topGapEndHalfDegrees = if (charging) DuoTopGeometry.header(false, true, 0f,
-            expanded.icon.sizes.percent, expanded.icon.sizes.ring)?.halfGapDegrees else null
         if (charging) {
             // Re-evaluate only from the current fraction and proxy pose: holds and reversal have no clock lag.
+            // Let the number clear the bolt before it grows into the centre of the ring.
+            if (hasHeader && hasPercent) {
+                val remaining = 1f - progress
+                val lead = remaining - remaining * remaining * remaining
+                textY += ((endY - targetRect.centerY()) - (startY - sourceRect.centerY())) * lead
+            }
             val targetViewportScale = targetSide / DuoDrawable.VIEWPORT
             val correctionX = proxyEnd - DuoPanelGeometry.mix(sourceEnd, targetEnd, progress)
             val correctionY = proxyRect.centerY() - DuoPanelGeometry.mix(sourceRect.centerY(), targetRect.centerY(), progress)

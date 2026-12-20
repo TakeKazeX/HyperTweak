@@ -53,6 +53,7 @@ def main():
         run(adb + ['pull', remote + '/duo-render.png.network.png.stacked.png', output / 'duo-stacked-endpoint.png'])
         run(adb + ['pull', remote + '/duo-render.png.network.png.others.png', output / 'duo-other-status-icons.png'])
         run(adb + ['pull', remote + '/duo-render.png.network.png.left.png', output / 'duo-left-icons.png'])
+        run(adb + ['pull', remote + '/duo-render.png.power.png', output / 'duo-power.png'])
         digest = hashlib.sha256(args.module_apk.read_bytes()).hexdigest()
         (output / 'result.txt').write_text('DEBUG_APK_SHA256=' + digest + '\n' + result + '\n')
         print(result)

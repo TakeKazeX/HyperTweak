@@ -8,7 +8,7 @@ import java.io.FileOutputStream;
 import java.lang.reflect.Constructor;
 import java.util.Arrays;
 
-/** Same network content at every battery value, using the actual Android font and Canvas. */
+/** Same network content at every battery value, using the MiSans Rounded digit runs and Canvas. */
 public final class DuoHeaderAlignmentProbe {
     static void run(Context context, ClassLoader cl, String output) throws Exception {
         String p = "com.takekazex.hypertweak.presentation.icon.duo.";
@@ -20,28 +20,12 @@ public final class DuoHeaderAlignmentProbe {
         Constructor<?> content = Arrays.stream(contentType.getConstructors()).filter(c -> c.getParameterCount() == 12).findFirst().get();
         Constructor<?> row = cl.loadClass(p + "DuoSignalRow").getConstructor(int.class, int.class, int.class);
         Class<?> rendererType = cl.loadClass(p + "DuoTopRenderer");
-        Object renderer = rendererType.getConstructor(Context.class).newInstance(context);
-        java.lang.reflect.Field textPaintField = rendererType.getDeclaredField("textPaint");
-        textPaintField.setAccessible(true);
-        Paint numberPaint = (Paint) textPaintField.get(renderer);
-        float[] digitAdvances = new float[10];
-        int[] digitInkWidths = new int[10];
-        android.graphics.Rect digitInk = new android.graphics.Rect();
-        for (int digit = 0; digit < 10; digit++) {
-            String text = Integer.toString(digit);
-            digitAdvances[digit] = numberPaint.measureText(text);
-            numberPaint.getTextBounds(text, 0, 1, digitInk);
-            digitInkWidths[digit] = digitInk.width();
-        }
-        System.out.println("FONT digit_advances=" + Arrays.toString(digitAdvances) +
-            " digit_ink_widths=" + Arrays.toString(digitInkWidths) + " features=" + numberPaint.getFontFeatureSettings());
-        for (float advance : digitAdvances) if (Math.abs(advance - digitAdvances[0]) > .01f)
-            throw new AssertionError("Battery digits are not tabular");
+        Object renderer = rendererType.getConstructor().newInstance();
         Object layer = Enum.valueOf((Class) layerType, "COMPOSITE");
-        Drawable icon = (Drawable) drawableType.getConstructor(Context.class, layerType).newInstance(context, layer);
+        Drawable icon = (Drawable) drawableType.getConstructor(layerType).newInstance(layer);
         Object sizes = drawableType.getMethod("getSizes").invoke(icon);
         Float firstAngle = null, lastAngle = null;
-        Float[] twoDigitAngles = new Float[2];
+        Float baseline = null;
         for (int percent = 0; percent <= 100; percent++) for (boolean charging : new boolean[]{false, true}) {
             Object layout = rendererType.getMethod("measure", int.class, boolean.class, boolean.class, sizesType)
                 .invoke(renderer, percent, true, charging, sizes);
@@ -49,21 +33,25 @@ public final class DuoHeaderAlignmentProbe {
             float a = (Float) geometry.getClass().getMethod("getHalfGapDegrees").invoke(geometry);
             float y = (Float) geometry.getClass().getMethod("getCenterY").invoke(geometry);
             float height = (Float) geometry.getClass().getMethod("getHeight").invoke(geometry);
-            float capY = 16f - 14.6f * (float) Math.cos(Math.toRadians(a));
-            if (Math.abs(y - Math.max(capY - .6f, -2.2f + height / 2f)) > .001f)
-                throw new AssertionError("Number lost cap alignment: " + percent + " charging=" + charging);
-            if (y + height / 2f > 9.351f) throw new AssertionError("Header crowds network glyph: " + percent + " charging=" + charging);
-            if (percent >= 10 && percent <= 99) {
-                int slot = charging ? 1 : 0;
-                if (twoDigitAngles[slot] != null && Math.abs(a - twoDigitAngles[slot]) > .001f)
-                    throw new AssertionError("Same digit count changed the opening: " + percent);
-                twoDigitAngles[slot] = a;
-            }
+            if (baseline != null && Math.abs(y - baseline) > .001f)
+                throw new AssertionError("Number jumped at " + percent + " charging=" + charging);
+            baseline = y;
+            boolean bolt = (Boolean) geometry.getClass().getMethod("getBolt").invoke(geometry);
+            if (bolt != (charging && percent < 100))
+                throw new AssertionError("Unexpected inline bolt at " + percent);
+            if (!String.valueOf(Math.max(1, percent)).equals(layout.getClass().getMethod("getText").invoke(layout)))
+                throw new AssertionError("Wrong charge label at " + percent);
+            // 13 pt is the top of the smaller dual-line Wi-Fi symbol frame.
+            if (y + height / 2f > 13f) throw new AssertionError("Header crowds network glyph: " + percent + " charging=" + charging);
+            Object withoutNumber = rendererType.getMethod("measure", int.class, boolean.class, boolean.class, sizesType)
+                .invoke(renderer, percent, false, charging, sizes);
+            if ((withoutNumber != null) != charging)
+                throw new AssertionError("Wrong bolt-only state at " + percent);
             if (firstAngle == null) firstAngle = a;
             lastAngle = a;
         }
         if (Math.abs(firstAngle - lastAngle) < 1f) throw new AssertionError("Opening must follow actual width");
-        int[] values = {0, 7, 23, 60, 85, 96, 99, 100};
+        int[] values = {0, 7, 23, 72, 85, 96, 99, 100};
         Bitmap sheet = Bitmap.createBitmap(144 * values.length, 176 * 2, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(sheet); canvas.drawColor(Color.rgb(18, 18, 20));
         Paint label = new Paint(Paint.ANTI_ALIAS_FLAG); label.setColor(Color.WHITE);

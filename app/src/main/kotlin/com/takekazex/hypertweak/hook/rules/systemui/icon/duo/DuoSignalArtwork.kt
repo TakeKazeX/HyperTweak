@@ -38,7 +38,7 @@ internal class DuoSignalArtwork {
         val style = settingSignalArtwork
         cellularSignalAssets?.takeIf { it.style == style }?.let { return it }
         return runCatching {
-            SignalGlyphs(style)
+            SignalGlyphs.duo(style)
                 .also { cellularSignalAssets = it; rowMorphs.clear(); rowMorphWeight = null }
         }.onFailure { DebugLog.w(TAG, "cellular signal artwork unavailable style=$style", it) }
             .getOrNull()

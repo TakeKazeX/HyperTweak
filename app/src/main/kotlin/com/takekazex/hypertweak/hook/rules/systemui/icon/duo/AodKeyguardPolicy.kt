@@ -55,9 +55,6 @@ internal class KeyguardRowDecision private constructor(
     /** The native battery row must keep its own visibility in this phase. */
     val keepsNativeRow: Boolean
 ) {
-    val hidesNativeRow: Boolean get() = !keepsNativeRow
-    val duoSupersedesAod: Boolean get() = owner == KeyguardRowOwner.DUO
-
     companion object {
         fun of(phase: AodHostPhase, owner: KeyguardRowOwner) = KeyguardRowDecision(
             phase = phase,
@@ -159,14 +156,6 @@ internal object AodKeyguardPolicy {
         toLockScreen -> AodHostPhase.LIT
         else -> AodHostPhase.TRANSITIONING
     }
-
-    /**
-     * The keyguard re-attachment callback rewrote `mToLockScreen` from
-     * `isKeyguardShowing() && !fullAodEnable`. Without a dozing read this is weak evidence: it may
-     * report a lit lock screen, never a settled AOD, because the field stays false after an exit.
-     */
-    fun phaseAfterKeyguardCallback(toLockScreen: Boolean): AodHostPhase =
-        if (toLockScreen) AodHostPhase.LIT else AodHostPhase.TRANSITIONING
 
     /**
      * A render frame after a transition. Only the dozing flag can settle the row; without it the

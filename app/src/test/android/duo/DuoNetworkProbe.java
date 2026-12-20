@@ -49,7 +49,7 @@ public final class DuoNetworkProbe {
             root.addView(source);root.addView(target);root.layout(0,0,160,140);source.layout(0,0,128,64);
             target.measure(View.MeasureSpec.makeMeasureSpec(60,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(32,View.MeasureSpec.EXACTLY));
             target.layout(40,90,100,122);
-            Object motion=motionType.getConstructor(Context.class,boolean.class).newInstance(context,false);
+            Object motion=motionType.getConstructor(boolean.class).newInstance(false);
             Object content=state(cl,wifi,wifi?null:labels[item]);
             int[][] forward=new int[5][];
             for(int index:new int[]{0,1,2,3,4,3,2,1,0}) {
@@ -97,7 +97,7 @@ public final class DuoNetworkProbe {
     static void checkCenterDots(Context context,ClassLoader cl)throws Exception{
         Class<?> drawType=cl.loadClass(P+"DuoDrawable"),layerType=cl.loadClass(P+"DuoRenderLayer");
         Object layer=Enum.valueOf((Class)layerType,"COMPOSITE");
-        Drawable icon=(Drawable)drawType.getConstructor(Context.class,layerType).newInstance(context,layer);
+        Drawable icon=(Drawable)drawType.getConstructor(layerType).newInstance(layer);
         drawType.getMethod("setContent",cl.loadClass(P+"DuoContent")).invoke(icon,state(cl,false,"5G"));
         icon.setBounds(0,0,128,128);
         int[] original=null;
@@ -112,7 +112,7 @@ public final class DuoNetworkProbe {
                 java.util.List<?> rows=(java.util.List<?>)drawType.getMethod("signalDotRows").invoke(icon);
                 if(rows.size()!=2)throw new AssertionError("Center dots lost second SIM");
                 Picture picture=(Picture)drawType.getMethod("signalDotsPicture").invoke(icon);
-                Bitmap expected=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(expected);c.scale(4,4);c.drawPicture(picture);
+                Bitmap expected=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(expected);float vp=drawType.getField("VIEWPORT").getFloat(null);c.scale(128f/vp,128f/vp);c.drawPicture(picture);
                 for(int row=0;row<2;row++){
                     RectF crop=new RectF(),bounds=new RectF();
                     drawType.getMethod("signalDotsBounds",RectF.class,RectF.class,int.class).invoke(icon,crop,bounds,row);

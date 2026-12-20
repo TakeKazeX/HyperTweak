@@ -92,6 +92,16 @@ object SignalBarArtwork {
         ))
     )
 
+    // Fit the combined status bar's 10.33 pt ink into the shared signal viewport.
+    fun duoSingle(): SignalArtwork {
+        val scale = (HYPEROS.single.inkBottom - HYPEROS.single.inkTop) / 10.33f
+        val bottom = HYPEROS.single.inkBottom
+        val row = Row(bottom, List(4) { bottom - (6f + it * 4.33f / 3f) * scale })
+        val duo = Family(HYPEROS.left, HYPEROS.left, null, Corner.CIRCULAR,
+            Layout(2.67f * scale, listOf(row)), HYPEROS.stacked)
+        return artwork(duo, false, 1.67f * scale - REFERENCE_BAR_GAP)
+    }
+
     private val IOS = Family(
         left = 2.333f,
         right = 2.335f,

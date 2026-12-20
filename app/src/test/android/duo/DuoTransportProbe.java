@@ -47,7 +47,7 @@ public final class DuoTransportProbe {
         Bitmap sheet=Bitmap.createBitmap(640,24*128,Bitmap.Config.ARGB_8888);Canvas sheetCanvas=new Canvas(sheet);sheetCanvas.drawColor(Color.BLACK);int cases=0,scenario=0;
         for(boolean dots:new boolean[]{false,true})for(int rows:new int[]{1,2})for(boolean dual:new boolean[]{false,true})
         for(int active=1;active<=rows;active++)for(float weight:new float[]{0f,1f}){
-            Object cell=drawable.getConstructor(Context.class,layerType).newInstance(context,composite),wifi=drawable.getConstructor(Context.class,layerType).newInstance(context,composite);
+            Object cell=drawable.getConstructor(layerType).newInstance(composite),wifi=drawable.getConstructor(layerType).newInstance(composite);
             Object cellState=state(cl,false,rows,active),wifiState=state(cl,true,rows,active);
             drawable.getMethod("setContent",contentType).invoke(cell,cellState);drawable.getMethod("setContent",contentType).invoke(wifi,wifiState);
             drawable.getMethod("setDualCenterDots",boolean.class).invoke(cell,dots);

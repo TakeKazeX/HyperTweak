@@ -170,12 +170,12 @@ public final class AirplaneEndpointProbe {
         Object left = leftType.getConstructor(function0).newInstance(callback);
         Class<?> endpointAlpha = loader.loadClass(ICON + "EndpointAlpha");
         Method move = leftType.getMethod("update", ViewGroup.class, View.class, View.class, float.class,
-            Float.class, boolean.class, Picture.class, Picture.class, endpointAlpha, boolean.class);
+            Float.class, boolean.class, Picture.class, Picture.class, endpointAlpha, boolean.class, android.graphics.RectF.class);
         NativeImage source = new NativeImage(context); root.addView(source); source.layout(0, 0, 32, 32);
         source.setImageBitmap(white(32));
-        move.invoke(left, root, source, target, .5f, null, false, null, glyph, endpoint, false);
+        move.invoke(left, root, source, target, .5f, null, false, null, glyph, endpoint, false, null);
         Class<?> duoType = loader.loadClass(ICON + "duo.DuoPanelMotion");
-        Object duo = duoType.getConstructor(Context.class, boolean.class).newInstance(context, true);
+        Object duo = duoType.getConstructor(boolean.class).newInstance(true);
         Class<?> batteryType = loader.loadClass("com.takekazex.hypertweak.presentation.icon.duo.DuoBattery");
         Object battery = batteryType.getConstructor(int.class, boolean.class, boolean.class, Integer.class)
             .newInstance(50, false, false, null);
@@ -193,7 +193,7 @@ public final class AirplaneEndpointProbe {
         duoMove.invoke(duo, root, source, target, content, Color.WHITE, .5f, false, sizes, null, endpoint);
         check(get(left, "target") == null && (Float) get(duo, "savedAlpha") == 1f,
             "Duo preempts/restores the old production motion before capturing endpoint alpha");
-        check(!(Boolean) move.invoke(left, root, source, target, .5f, null, false, null, glyph, endpoint, false),
+        check(!(Boolean) move.invoke(left, root, source, target, .5f, null, false, null, glyph, endpoint, false, null),
             "a fallback production motion cannot acquire a Duo-owned glyph");
         var layer = (android.graphics.drawable.Drawable) get(duo, "layer");
         Bitmap bitmap = Bitmap.createBitmap(320, 128, Bitmap.Config.ARGB_8888);
@@ -207,7 +207,7 @@ public final class AirplaneEndpointProbe {
         duoMove.invoke(duo, root, source, target, content, Color.WHITE, 1f, false, sizes, null, endpoint);
         check((Float) endpoint.getClass().getMethod("getValue").invoke(endpoint) == 1f, "arrival reveals the label");
         duoType.getMethod("clear").invoke(duo);
-        move.invoke(left, root, source, target, .5f, null, false, null, glyph, endpoint, false);
+        move.invoke(left, root, source, target, .5f, null, false, null, glyph, endpoint, false, null);
         check(get(left, "target") == target, "fallback reacquires only after Duo releases");
         leftType.getMethod("clear").invoke(left);
         System.out.println("PASS concurrent motion: preemption/alpha restore, exclusive writer, first-frame retention, arrival/release");

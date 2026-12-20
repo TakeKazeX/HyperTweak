@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
  * [DuoPanelMotion] gives the same glyph; opacity is binary, as the ring either draws it or not.
  */
 internal class DuoAirplaneEndpoint(private val binding: DuoBinding) : GlyphEndpoint {
-    private val glyph = DuoDrawable(binding.battery.context).apply { networkOnly = true }
+    private val glyph = DuoDrawable().apply { networkOnly = true }
     private var recorded: Picture? = null
     private var recordedKey: List<Any?>? = null
 
@@ -29,9 +29,9 @@ internal class DuoAirplaneEndpoint(private val binding: DuoBinding) : GlyphEndpo
         val top = ((view.height - side.toInt()) / 2).toFloat()
         val left = if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) view.paddingLeft.toFloat()
             else view.width - view.paddingRight - side
-        val box = side * .58f * view.icon.sizes.airplane
+        val box = side * DuoDrawable.AIRPLANE_SCALE * view.icon.sizes.airplane
         val cx = left + side / 2f
-        val cy = top + side * DuoDrawable.LABEL_CENTER_Y / DuoDrawable.VIEWPORT
+        val cy = top + side * view.icon.airplaneCenterY / DuoDrawable.VIEWPORT
         val rendered = content.copy(wifiLevel = null)
         val key = listOf(view.width, view.height, cx, cy, box, rendered, view.icon.foreground, view.icon.mirrorAirplane)
         recorded?.takeIf { recordedKey == key }?.let { return it }

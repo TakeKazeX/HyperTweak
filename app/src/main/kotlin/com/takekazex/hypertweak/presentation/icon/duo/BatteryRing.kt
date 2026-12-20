@@ -20,16 +20,15 @@ internal class BatteryRing {
     }
 
     fun draw(canvas: Canvas, battery: DuoBattery, top: DuoTopGeometry.Header?, foreground: Int, opacity: Int,
-             topGapProgress: Float, topGapEndHalfDegrees: Float?) {
-        val gap = if (top == null || topGapProgress >= 1f && topGapEndHalfDegrees == null) null else {
+             topGapProgress: Float) {
+        val gap = if (top == null || topGapProgress >= 1f) null else {
             val p = topGapProgress.coerceIn(0f, 1f)
-            top.halfGapDegrees * (1f - p) + (topGapEndHalfDegrees ?: 0f) * p
+            top.halfGapDegrees * (1f - p)
         }
         paint.color = foreground
         paint.alpha = (Color.alpha(foreground) * opacity / 255f * TRACK_RESERVE).toInt()
         drawTrackArcs(canvas, 1f, gap)
-        val percent = battery.percent.coerceIn(0, 100)
-        if (percent == 0) return
+        val percent = battery.percent.coerceIn(1, 100)
         paint.color = when (battery.tone) {
             BatteryTone.PERFORMANCE -> battery.performanceColor ?: foreground
             BatteryTone.NORMAL -> foreground
@@ -47,10 +46,11 @@ internal class BatteryRing {
             return
         }
         val halfSweep = 270f - halfGap - TRACK_START
-        val sweep = halfSweep * 2f * fraction
+        val sweep = TRACK_SWEEP * fraction
         canvas.drawArc(track, TRACK_START, minOf(sweep, halfSweep), false, paint)
         if (sweep > halfSweep) {
-            canvas.drawArc(track, 270f + halfGap, sweep - halfSweep, false, paint)
+            val remaining = sweep - halfSweep - 2f * halfGap
+            if (remaining > 0f) canvas.drawArc(track, 270f + halfGap, remaining, false, paint)
         }
     }
 }

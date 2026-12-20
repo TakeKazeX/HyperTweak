@@ -113,13 +113,15 @@ public final class KeyguardAirplaneProbe {
         Object provider = Proxy.newProxyInstance(loader, new Class<?>[]{function1}, (p, m, v) -> activeEndpoint[0]);
         Object reason = Proxy.newProxyInstance(loader, new Class<?>[]{function1}, (p, m, v) -> "probe");
         Class<?> duoPort = loader.loadClass(icon + "IconHostServices$Duo");
-        Object port = duoPort.getConstructor(function1, function1, function1).newInstance(release, provider, reason);
+        Object freeze = duoPort.getMethod("getFreezeForHandoff").invoke(duoPort.getConstructor().newInstance());
+        Object port = duoPort.getConstructor(function1, function1, function1, loader.loadClass("kotlin.jvm.functions.Function0"))
+            .newInstance(release, provider, reason, freeze);
         Class<?> portsType = loader.loadClass(icon + "IconHostPorts");
         Object ports = portsType.getField("INSTANCE").get(null);
         Object services = portsType.getMethod("getServices").invoke(ports);
         Object binding = services.getClass().getMethod("getBinding").invoke(services);
         Class<?> bindingType = binding.getClass();
-        String[] getters = {"getLeft", "getPositions", "getCarrier", "getDuo", "getHeader", "getKeyguard", "getRepublish", "getMobileReady", "getStackedTypeOnlyLost"};
+        String[] getters = {"getLeft", "getPositions", "getCarrier", "getDuo", "getHeader", "getKeyguard", "getRepublish", "getMobileReady", "getStackedTypeOnlyLost", "getStackedTypeLabel"};
         Object[] members = new Object[getters.length];
         for (int i = 0; i < members.length; i++) members[i] = bindingType.getMethod(getters[i]).invoke(binding);
         members[3] = port;
@@ -159,6 +161,9 @@ public final class KeyguardAirplaneProbe {
         layer.draw(canvas);
         outward.setCurrentFraction(.15f);
         bitmap.eraseColor(Color.TRANSPARENT); layer.draw(canvas);
+        // Detached Canvas has no window commit. Exercise the second visible frame.
+        bitmap.eraseColor(Color.TRANSPARENT); layer.draw(canvas);
+        outward.setCurrentFraction(.15f);
         int[] before = pixels(bitmap);
         android.graphics.RectF from = (android.graphics.RectF) get(travel, "from");
         android.graphics.RectF to = (android.graphics.RectF) get(travel, "to");

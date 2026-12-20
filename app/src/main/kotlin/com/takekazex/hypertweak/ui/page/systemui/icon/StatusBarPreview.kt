@@ -199,9 +199,9 @@ private fun PreviewGlyph(
 @Composable
 private fun DuoPreviewGlyph(duoSizeDp: Float, marginStartDp: Float, sizes: DuoSizes, content: DuoContent, config: IconConfig) {
     val context = LocalContext.current
-    val drawable = remember(context) { DuoDrawable(context) }
+    val drawable = remember(context) { DuoDrawable() }
     val style = SignalArtworkStyle.fromStored(config.stacked.stackedSignalStyle)
-    val glyphs = remember(style) { SignalGlyphs(style) }
+    val glyphs = remember(style) { SignalGlyphs.duo(style) }
     drawable.cellularSignalPicture = remember(glyphs, content, config.stacked.stackedWeight) {
         if (content.hasCellularSignal) glyphs.picture(content.cellularSignalLevels, config.stacked.stackedWeight) else null
     }

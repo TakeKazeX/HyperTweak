@@ -376,9 +376,9 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
             val percentMark = read(battery, "mBatteryPercentMarkView") as? TextView
             val showLeadingPercent = DuoPolicy.leadingPercent(binding.surface, expandedStyle,
                 settingCcBatteryPercentLeft)
-            val batteryGlyph = if (batteryOnly) originalBatteryDrawable(binding) else null
-            if (batteryOnly && batteryGlyph == null) {
-                if (aod != null) aodController.hideForAod(binding) else restore(binding)
+            val batteryGlyph = if (aod?.centerBattery == true) originalBatteryDrawable(binding) else null
+            if (aod?.centerBattery == true && batteryGlyph == null) {
+                aodController.hideForAod(binding)
                 return
             }
             if (aod != null) {
@@ -390,9 +390,9 @@ internal fun DuoRenderer.reconcile(binding: DuoBinding) {
                     enabled = showLeadingPercent || batteryOnly,
                     below = batteryOnly,
                     container = percentContainer,
-                    value = percentView,
+                    value = if (batteryOnly) null else percentView,
                     mark = percentMark,
-                    fallbackText = percent?.toString(),
+                    fallbackText = if (batteryOnly) content.battery.percent.coerceIn(1, 100).toString() else percent?.toString(),
                     hideMark = true
                 )
             }

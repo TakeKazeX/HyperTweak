@@ -92,8 +92,12 @@ public final class MobileTypeSlotProbe {
         type.getMethod("setNetworkFontVariationSettings",String.class).invoke(icon.drawable,axes);
         Bitmap regular=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);
         icon.drawable.setBounds(0,0,128,128);icon.drawable.draw(new Canvas(regular));
+        // Without custom typography the label is the MiSans Rounded run, independent of the host font.
+        type.getMethod("setNetworkTypeface",Typeface.class).invoke(icon.drawable,Typeface.create(Typeface.MONOSPACE,900,true));
+        Bitmap otherHost=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);icon.drawable.draw(new Canvas(otherHost));
+        if(!otherHost.sameAs(regular))throw new AssertionError("Duo default label followed the host font");
+        type.getMethod("setNetworkTypeface",Typeface.class).invoke(icon.drawable,face);
         Field label=type.getDeclaredField("networkLabelPaint");label.setAccessible(true);Paint paint=(Paint)label.get(icon.drawable);
-        if(weight(paint.getTypeface())!=weight(face))throw new AssertionError("Duo inherited header/stroke weight for network label");
         Class<?> typography=cl.loadClass("com.takekazex.hypertweak.settings.contract.MobileTypeTypography");
         Object heavy=typography.getConstructor(boolean.class,float.class,int.class).newInstance(true,100f,900);
         Object[] values={contentType.getMethod("getBattery").invoke(state),null,"5G",4,false,false,false,
@@ -110,7 +114,7 @@ public final class MobileTypeSlotProbe {
     static class DrawableAccess {
         final android.graphics.drawable.Drawable drawable;
         DrawableAccess(Class<?> type,Class<?> layer,Context context)throws Exception {
-            drawable=(android.graphics.drawable.Drawable)type.getConstructor(Context.class,layer).newInstance(context,Enum.valueOf((Class)layer,"COMPOSITE"));
+            drawable=(android.graphics.drawable.Drawable)type.getConstructor(layer).newInstance(Enum.valueOf((Class)layer,"COMPOSITE"));
         }
     }
     static void checkConfigurationFont(Context host,Class<?> metrics)throws Exception {
@@ -143,7 +147,7 @@ public final class MobileTypeSlotProbe {
         source.layout(8,8,136,72);target.layout(224,104,224+bitmap.getWidth(),104+bitmap.getHeight());
         Bitmap endpoint=draw(root);
         Class<?> motionType=cl.loadClass(DuoNetworkProbe.H+"DuoPanelMotion"),content=cl.loadClass(DuoNetworkProbe.P+"DuoContent"),sizes=cl.loadClass(DuoNetworkProbe.P+"DuoSizes"),wifi=cl.loadClass(DuoNetworkProbe.P+"NativeWifiDrawable");
-        Object motion=motionType.getConstructor(Context.class,boolean.class).newInstance(context,false);
+        Object motion=motionType.getConstructor(boolean.class).newInstance(false);
         Method update=motionType.getMethod("update",ViewGroup.class,View.class,View.class,content,int.class,float.class,boolean.class,sizes,wifi,cl.loadClass("com.takekazex.hypertweak.hook.rules.systemui.icon.GlyphEndpoint"));
         Object state=DuoNetworkProbe.state(cl,false,"5G"),scale=sizes.getConstructor().newInstance();
         Map<Float,Bitmap> forward=new HashMap<>();int frames=0;

@@ -25,7 +25,7 @@ public final class DuoStackedEndpointProbe {
         Bitmap sheet=Bitmap.createBitmap(960,8*224,Bitmap.Config.ARGB_8888);Canvas sheetCanvas=new Canvas(sheet);sheetCanvas.drawColor(Color.BLACK);int scenario=0,frames=0;
         for(int mode=0;mode<4;mode++)for(int count:new int[]{1,2})for(int active=1;active<=count;active++)
         for(String style:new String[]{"HyperOS3","iOS27"})for(float weight:new float[]{0f,1f})for(boolean reverse:new boolean[]{false,true}){
-            Object state=DuoTransportProbe.state(cl,mode<2,count,active);Object icon=drawable.getConstructor(Context.class,layer).newInstance(context,composite);
+            Object state=DuoTransportProbe.state(cl,mode<2,count,active);Object icon=drawable.getConstructor(layer).newInstance(composite);
             drawable.getMethod("setContent",contentType).invoke(icon,state);drawable.getMethod("setBounds",int.class,int.class,int.class,int.class).invoke(icon,0,0,128,128);
             drawable.getMethod("setDualCenterDots",boolean.class).invoke(icon,mode==2);drawable.getMethod("setDualSignalDots",boolean.class).invoke(icon,mode==1);drawable.getMethod("setForeground",int.class).invoke(icon,Color.GREEN);
             List<Integer> sourceLevels=count==1?Arrays.asList(4):Arrays.asList(4,2);

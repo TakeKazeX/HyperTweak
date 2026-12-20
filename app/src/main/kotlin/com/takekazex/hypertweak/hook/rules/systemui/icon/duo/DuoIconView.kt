@@ -2,6 +2,7 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon.duo
 
 import com.takekazex.hypertweak.presentation.icon.duo.DuoContent
 import com.takekazex.hypertweak.presentation.icon.duo.DuoDrawable
+import com.takekazex.hypertweak.presentation.icon.duo.DuoGlyphs
 import com.takekazex.hypertweak.presentation.icon.duo.DuoLayout
 import com.takekazex.hypertweak.presentation.icon.duo.DuoRenderLayer
 
@@ -57,7 +58,7 @@ internal class DuoIconView(context: Context) : View(context) {
         false
     }
 
-    val icon = DuoDrawable(context).also {
+    val icon = DuoDrawable().also {
         it.callback = this
         it.mirrorAirplane = settingIconMirrorAirplane
     }
@@ -97,10 +98,13 @@ internal class DuoIconView(context: Context) : View(context) {
     var transportBars: com.takekazex.hypertweak.presentation.icon.duo.DuoSignalBars? = null
     private var retainedWifi: Drawable? = null
     private val contentLayers = LinkedHashMap<DuoRepresentation, DuoDrawable>()
-    private val ring = DuoDrawable(context, DuoRenderLayer.POWER_TRACK)
+    private val ring = DuoDrawable(DuoRenderLayer.POWER_TRACK)
     private val percentPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val percentMarkPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val percentInk = Rect()
+    private val duoPercent = DuoGlyphs.Run(DuoGlyphs.SEMIBOLD, 13f)
+    private val duoPercentPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val percentFrame = RectF()
     private var percentText = ""
     private var percentMark = ""
     private var percentLetterSpacing = 0f
@@ -302,8 +306,7 @@ internal class DuoIconView(context: Context) : View(context) {
             percentText = nextText
             percentLetterSpacing = nextLetterSpacing
         } else if (below && drawValue) {
-            percentPaint.textSize = 12f * resources.displayMetrics.density *
-                resources.configuration.fontScale
+            percentPaint.textSize = 12f * resources.displayMetrics.density * resources.configuration.fontScale
             percentPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             percentPaint.color = icon.foreground
             percentText = nextText
@@ -371,7 +374,6 @@ internal class DuoIconView(context: Context) : View(context) {
         val nextDrawable = drawable.takeIf { enabled }
         val changed = icon.batteryOnly != enabled || icon.innerBatteryDrawable !== nextDrawable
         icon.batteryOnly = enabled
-        icon.chargingBoltOnTop = enabled
         icon.innerBatteryDrawable = nextDrawable
         if (changed) invalidate()
     }
@@ -386,7 +388,7 @@ internal class DuoIconView(context: Context) : View(context) {
         icon.cellularSignalPicture = cellularSignal
         icon.cellularSignalSplit = cellularSignalSplit
         val key = DuoRepresentation.of(content)
-        contentLayers.getOrPut(key) { DuoDrawable(context) }.apply {
+        contentLayers.getOrPut(key) { DuoDrawable() }.apply {
             this.content = content
             cellularSignalPicture = cellularSignal
             this.cellularSignalSplit = cellularSignalSplit
@@ -479,7 +481,6 @@ internal class DuoIconView(context: Context) : View(context) {
         runCatching {
             // The ring is stable; only network representations crossfade.
             ring.batteryOnly = icon.batteryOnly
-            ring.chargingBoltOnTop = icon.chargingBoltOnTop
             ring.topIndicatorsEnabled = icon.topIndicatorsEnabled
             ring.showTopPercent = icon.showTopPercent
             ring.sizes = icon.sizes
@@ -501,7 +502,6 @@ internal class DuoIconView(context: Context) : View(context) {
                     dualSignalDots = icon.dualSignalDots
                     dualCenterDots = icon.dualCenterDots
                     batteryOnly = icon.batteryOnly
-                    chargingBoltOnTop = icon.chargingBoltOnTop
                     innerBatteryDrawable = icon.innerBatteryDrawable
                     bounds = icon.bounds
                     foreground = icon.foreground
@@ -557,12 +557,35 @@ internal class DuoIconView(context: Context) : View(context) {
         }
     }
 
-    /** Uses the same native text paint and fitting as the settled expanded percentage. */
+    /**
+     * Control-centre number in the Duo style: a 13 pt semibold rounded run whose line top sits 33 pt into
+     * the 47 pt item, inside the ring's lower opening, as on iPhone Duo.
+     */
+    private fun usesDuoPercent(): Boolean {
+        if (!percentBelow || !icon.topIndicatorsEnabled || percentText.isEmpty()) return false
+        duoPercent.set(percentText)
+        return true
+    }
+
+    private fun duoPercentInk(iconSide: Int, out: RectF) {
+        val unit = iconSide / DuoDrawable.VIEWPORT
+        val scale = unit * icon.sizes.percent
+        val cy = (DUO_PERCENT_BASELINE + duoPercent.baselineCenterY) * unit
+        val ink = duoPercent.bounds
+        out.set(iconSide / 2f + ink.left * scale, cy + ink.top * scale,
+            iconSide / 2f + ink.right * scale, cy + ink.bottom * scale)
+    }
+
+    /** Uses the same text paint and fitting as the settled expanded percentage. */
     fun belowPercentBounds(out: RectF): Boolean {
         val side = drawnIconSidePx()
+        if (usesDuoPercent()) {
+            duoPercentInk(side, out)
+            return true
+        }
         val metrics = belowPercentMetrics(side) ?: return false
         // Match actual ink rather than font ascent/descent: using line height makes the
-        // moving header grow too large before it hands over to the expanded native number.
+        // moving header grow too large before it hands over to the expanded number.
         val startX = -metrics.width / 2f
         percentPaint.getTextBounds(percentText, 0, percentText.length, percentInk)
         val tracking = percentLetterSpacing * percentPaint.textSize * (percentText.length - 1).coerceAtLeast(0)
@@ -602,6 +625,13 @@ internal class DuoIconView(context: Context) : View(context) {
     }
 
     private fun drawPercentBelow(canvas: Canvas, iconLeft: Int, iconSide: Int, iconTop: Int) {
+        if (usesDuoPercent()) {
+            duoPercentInk(iconSide, percentFrame)
+            val scale = iconSide / DuoDrawable.VIEWPORT * icon.sizes.percent
+            DuoGlyphs.draw(canvas, duoPercentPaint, duoPercent.ink, iconLeft + percentFrame.centerX(),
+                iconTop + percentFrame.centerY(), scale, percentPaint.color, 255)
+            return
+        }
         val metrics = belowPercentMetrics(iconSide) ?: return
         val save = canvas.save()
         try {
@@ -623,6 +653,8 @@ internal class DuoIconView(context: Context) : View(context) {
         const val PERCENT_BELOW_MAX_WIDTH_FRACTION = 0.72f
         const val PERCENT_BELOW_MAX_HEIGHT_FRACTION = 0.42f
         const val PERCENT_BELOW_CENTER_Y = 0.84f
+        /** iPhone Duo baseline: the 33 pt line top plus a 13 pt rounded ascent. */
+        const val DUO_PERCENT_BASELINE = 33f + 12.378f
         const val SETTINGS_TRANSITION_MS = 320L
     }
 }

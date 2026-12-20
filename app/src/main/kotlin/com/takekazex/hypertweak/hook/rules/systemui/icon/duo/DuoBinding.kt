@@ -41,9 +41,9 @@ internal class DuoBinding(val battery: View, val parent: ViewGroup, val icons: V
     var privacyView: View? = null
     val privacyRect = RectF()
     var privacyInset = 0
-    val powerMotion = DuoPowerMotion(battery.context)
-    val panelMotion = DuoPanelMotion(battery.context)
-    val airplaneMotion = DuoPanelMotion(battery.context, airplaneOnly = true)
+    val powerMotion = DuoPowerMotion()
+    val panelMotion = DuoPanelMotion()
+    val airplaneMotion = DuoPanelMotion(airplaneOnly = true)
     /**
      * The lockscreen airplane (carrier glyph or this ring) re-resolves its owner when this lit
      * lockscreen ring starts or stops drawing the airplane; the left reconcile it asks for is posted.

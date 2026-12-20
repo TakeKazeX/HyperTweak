@@ -4,7 +4,6 @@ import android.graphics.Picture
 import com.takekazex.hypertweak.hook.rules.systemui.icon.GlyphEndpoint
 import com.takekazex.hypertweak.hook.rules.systemui.icon.AirplaneGlyphTargets
 import com.takekazex.hypertweak.hook.rules.systemui.icon.GlyphMotionLease
-import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Matrix
@@ -36,7 +35,7 @@ private val settingIconMirrorAirplane by hookSetting(false) {
 internal fun prepareDuoPanelMotionSettings() { settingIconMirrorAirplane }
 
 /** An owned overlay, with no added children in host StatusIconDisplayable containers. */
-internal class DuoPanelMotion(context: Context, private val airplaneOnly: Boolean = false) {
+internal class DuoPanelMotion(private val airplaneOnly: Boolean = false) {
     private var host: ViewGroup? = null
     private var target: View? = null
     /** A glyph endpoint drawn inside [target]; it replaces the view capture and the view alpha. */
@@ -66,7 +65,7 @@ internal class DuoPanelMotion(context: Context, private val airplaneOnly: Boolea
     private var sourceMirror = false
     private var sourceTypeface: android.graphics.Typeface? = null
     private var sourceVariation: String? = null
-    private val glyph = DuoDrawable(context).apply {
+    private val glyph = DuoDrawable().apply {
         networkOnly = true
         mirrorAirplane = settingIconMirrorAirplane
     }
@@ -123,7 +122,7 @@ internal class DuoPanelMotion(context: Context, private val airplaneOnly: Boolea
         }
         // Missing/temporarily unbound native artwork uses the same local fallback as Duo.
         // A hidden native view's layout or drawable bounds cannot cancel the gesture.
-        val usesNativeWifi = !airplaneOnly && content.wifiLevel != null && nativeWifi?.isReady() == true
+        val usesNativeWifi = !airplaneOnly && content.wifiLevel != null && content.noInternet && nativeWifi?.isReady() == true
         val artwork = nativeWifi.takeIf { usesNativeWifi }
         val rendered = if (sourceValid && inputContent == content) checkNotNull(sourceContent)
             else if (airplaneOnly && content.wifiLevel != null) content.copy(wifiLevel = null) else content
@@ -144,19 +143,20 @@ internal class DuoPanelMotion(context: Context, private val airplaneOnly: Boolea
         if (abs(readTargetAlpha() - appliedAlpha) > .001f) savedAlpha = readTargetAlpha()
         val p = progress.coerceIn(0f, 1f)
         val sourceView = source as? DuoIconView
-        val wifiScale = sourceView?.icon?.compactWifiScale ?: 1f
-        val wifiOffsetY = sourceView?.icon?.compactWifiOffsetY ?: 0f
+        val wifiScale = sourceView?.icon?.wifiSymbolScale ?: 1f
+        val wifiCenterY = sourceView?.icon?.wifiCenterY ?: DuoDrawable.CENTER
         val sourceSide = (sourceView?.drawnIconSidePx() ?: min(source.width, source.height)).toFloat()
         val sourceTop = ((source.height - sourceSide.toInt()) / 2).toFloat()
         val sourceLeft = if (source.layoutDirection == View.LAYOUT_DIRECTION_RTL) source.paddingLeft.toFloat()
             else source.width - source.paddingRight - sourceSide
-        val factor = if (airplaneOnly) .58f * sizes.airplane else if (content.wifiLevel != null)
-            DuoDrawable.COMPACT_RING_SCALE * wifiScale * sizes.wifi * (if (usesNativeWifi) DuoDrawable.NATIVE_WIFI_SIZE / DuoDrawable.VIEWPORT else 1f)
+        val factor = if (airplaneOnly) DuoDrawable.AIRPLANE_SCALE * sizes.airplane else if (content.wifiLevel != null)
+            wifiScale * sizes.wifi * (if (usesNativeWifi) DuoDrawable.NATIVE_WIFI_SIZE / DuoDrawable.VIEWPORT else 1f)
             else sizes.type
         val boxSide = sourceSide * factor
         val cx = sourceLeft + sourceSide / 2f
-        val cy = sourceTop + sourceSide * (if (airplaneOnly || content.wifiLevel == null) DuoDrawable.LABEL_CENTER_Y
-            else DuoDrawable.COMPACT_RING_CENTER_Y + wifiOffsetY * DuoDrawable.COMPACT_RING_SCALE) / DuoDrawable.VIEWPORT
+        val cy = sourceTop + sourceSide * (if (airplaneOnly) sourceView?.icon?.airplaneCenterY ?: DuoDrawable.LABEL_CENTER_Y
+            else if (content.wifiLevel == null) DuoDrawable.LABEL_CENTER_Y
+            else wifiCenterY) / DuoDrawable.VIEWPORT
         glyph.mirrorAirplane = settingIconMirrorAirplane
         glyph.content = rendered
         glyph.foreground = color
@@ -276,10 +276,5 @@ internal object DuoPanelGeometry {
     /** The same endpoint hand-off fraction used by the Duo Wi-Fi overlay. */
     fun handoff(progress: Float): Float = ((progress - .75f) / .25f).coerceIn(0f, 1f)
 
-    fun overlayFraction(progress: Float): Float = 1f - handoff(progress)
-
-    fun overlayAlpha(progress: Float): Int {
-        return (overlayFraction(progress) * 255f).toInt().coerceIn(0, 255)
-    }
     fun mix(start: Float, end: Float, progress: Float) = start + (end - start) * progress.coerceIn(0f, 1f)
 }

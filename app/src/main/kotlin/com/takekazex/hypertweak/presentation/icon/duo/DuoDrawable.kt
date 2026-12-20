@@ -1,6 +1,5 @@
 package com.takekazex.hypertweak.presentation.icon.duo
 
-import android.content.Context
 import android.graphics.Picture
 import android.graphics.Canvas
 import android.graphics.Color
@@ -17,7 +16,6 @@ import android.graphics.drawable.Drawable
 import androidx.core.graphics.withSave
 import com.takekazex.hypertweak.presentation.icon.NetworkLabel
 import com.takekazex.hypertweak.presentation.icon.SignalGlyphs
-import com.takekazex.hypertweak.presentation.icon.AirplaneGlyph
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -28,30 +26,28 @@ import kotlin.math.roundToInt
  * smaller side, so the host's non-square battery slot cannot stretch the artwork.
  *
  * The compact cellular form uses a stacked or single signal in the ring and places its type in the
- * open bottom arc. Expanded Duo keeps the battery ring and original host battery glyph; native
+ * open bottom arc. Expanded Duo keeps the battery ring and central battery or bolt; native
  * network icons return to their expanded positions.
  *
  * Host foreground tint drives every layer; battery semantics stay on the charged part of the ring.
  */
 enum class DuoRenderLayer { COMPOSITE, POWER_TRACK }
 
-class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRenderLayer.COMPOSITE) : Drawable() {
-    private val airplaneDrawable = if (layer == DuoRenderLayer.POWER_TRACK) null else AirplaneGlyph.loadGlyph(context)
+class DuoDrawable(private val layer: DuoRenderLayer = DuoRenderLayer.COMPOSITE) : Drawable() {
     var showTopPercent = false
         set(value) { if (field != value) { field = value; invalidateSelf() } }
     var topIndicatorsEnabled = true
-        set(value) { if (field != value) { field = value; invalidateSelf() } }
+        set(value) { if (field != value) { field = value; sceneCache = null; invalidateSelf() } }
     /** Power handover keeps its arc but draws the moving header independently. */
     var hideTopIndicators = false
     var topGapProgress = 0f
-    var topGapEndHalfDegrees: Float? = null
     /** Setting: two SIMs show eight centre dots instead of stacked bars. */
     var dualCenterDots = false
-        set(value) { if (field != value) { field = value; invalidateSelf() } }
+        set(value) { if (field != value) { field = value; sceneCache = null; invalidateSelf() } }
     /** Centre dots in effect: a single SIM always keeps its bars. */
-    val cellularDots: Boolean get() = dualCenterDots && (content?.cellularSignalLevels?.size ?: 0) > 1
+    val cellularDots: Boolean get() = content != null && scene.centerDots
     var dualSignalDots = false
-        set(value) { if (field != value) { field = value; invalidateSelf() } }
+        set(value) { if (field != value) { field = value; sceneCache = null; invalidateSelf() } }
     var hiddenDotRows: Set<Int> = emptySet()
     var mirrorAirplane = false
         set(value) { if (field != value) { field = value; invalidateSelf() } }
@@ -59,7 +55,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
-    private val headerRenderer = DuoTopRenderer(context)
+    private val headerRenderer = DuoTopRenderer()
     private val networkSuffixPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val ring = BatteryRing()
     private val signalBounds = RectF()
@@ -83,18 +79,22 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     var hidePowerTrack = false
     var hiddenSignalRows: Set<Int> = emptySet()
     var networkOnly = false
+        set(value) { if (field != value) { field = value; sceneCache = null; invalidateSelf() } }
+    var smallNetworkWifi = false
+    private var sceneCache: DuoScene? = null
+    private val scene get() = sceneCache ?: DuoScene.resolve(checkNotNull(content), batteryOnly, networkOnly,
+        topIndicatorsEnabled, dualCenterDots, dualSignalDots).also { sceneCache = it }
+    private val labelRun = DuoGlyphs.Run(DuoGlyphs.SEMIBOLD, 13f)
     var hideAirplane = false
     var hideNetwork = false
-    /** Expanded SystemUI keeps a top bolt; independent AOD artwork retains its battery policy. */
-    var chargingBoltOnTop = false
     var batteryOnly = false
-        set(value) { if (field != value) { field = value; invalidateSelf() } }
+        set(value) { if (field != value) { field = value; sceneCache = null; invalidateSelf() } }
     var hideSignalDots = false
         set(value) { if (field != value) { field = value; invalidateSelf() } }
     var small5GaEnabled = false
         set(value) { if (field != value) { field = value; invalidateSelf() } }
     var content: DuoContent? = null
-        set(value) { if (field != value) { field = value; invalidateSelf() } }
+        set(value) { if (field != value) { field = value; sceneCache = null; invalidateSelf() } }
     var cellularSignalPicture: Picture? = null
         set(value) { if (field !== value) { field = value; invalidateSelf() } }
     /** Height fraction between the two rows of [cellularSignalPicture]'s artwork family. */
@@ -107,83 +107,52 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         val state = content ?: return
         if (bounds.isEmpty) return
         val side = min(bounds.width(), bounds.height()).toFloat()
-        if (side <= 0f) return
-        val cellular = !networkOnly && !batteryOnly && state.wifiLevel == null &&
-            state.hasCellularSignal
-        val compactRing = !networkOnly
-        val top = if (!networkOnly && (!batteryOnly || chargingBoltOnTop && state.battery.charging) &&
-            !hidePowerTrack && topIndicatorsEnabled)
-            headerRenderer.measure(state.battery.percent, showTopPercent && !batteryOnly, state.battery.charging, sizes)
-        else null
-        val save = canvas.save()
-        try {
-            canvas.translate(
-                bounds.left + (bounds.width() - side) / 2f,
-                bounds.top + (bounds.height() - side) / 2f
-            )
-            canvas.scale(side / VIEWPORT, side / VIEWPORT)
-
-            canvas.withSave {
-                if (compactRing) {
-                    translate(CENTER, COMPACT_RING_CENTER_Y)
-                    scale(COMPACT_RING_SCALE, COMPACT_RING_SCALE)
-                    translate(-CENTER, -CENTER)
-                }
-                if (!networkOnly && !hidePowerTrack) {
-                    drawPowerTrack(this, state, top?.geometry)
-                    if (top != null && !hideTopIndicators) headerRenderer.draw(this, top, foreground, opacity)
-                }
-                if (layer == DuoRenderLayer.POWER_TRACK) return@withSave
-                if (batteryOnly) {
-                    drawInnerBattery(this)
-                } else if (state.airplaneMode && state.wifiLevel == null) {
-                    if (networkOnly && !hideAirplane && !hideNetwork) drawAirplane(this)
-                } else {
-                    val wifi = state.wifiLevelToDraw
-                    if (wifi != null && !hideNetwork) {
-                        drawWifi(this, wifi)
-                    } else if (cellular && !cellularDots) {
-                        drawCellularSignal(this, state)
-                    } else if (networkOnly && !hideNetwork && state.wifiLevel == null) {
-                        drawNetworkLabel(this, state, CENTER)
-                    }
-                }
+        val layout = scene
+        canvas.withSave {
+            translate(bounds.left + (bounds.width() - side) / 2f, bounds.top + (bounds.height() - side) / 2f)
+            scale(side / VIEWPORT, side / VIEWPORT)
+            if (!networkOnly && !hidePowerTrack) {
+                val top = if (layout.header) headerRenderer.measure(state.battery.percent, showTopPercent,
+                    state.battery.charging, sizes) else null
+                drawPowerTrack(this, state, top?.geometry)
+                if (top != null && !hideTopIndicators) headerRenderer.draw(this, top, foreground, opacity)
             }
-
-            if (layer == DuoRenderLayer.POWER_TRACK) return
-            if (cellular && cellularDots && !hideNetwork) drawSignalDots(canvas)
-            if (state.airplaneMode && !batteryOnly && !networkOnly) {
-                if (!hideAirplane) canvas.withSave {
-                    translate(0f, LABEL_CENTER_Y - CENTER)
-                    scale(.58f, .58f, CENTER, CENTER)
-                    drawAirplane(this)
+            if (layer == DuoRenderLayer.POWER_TRACK) return@withSave
+            when (layout.center) {
+                DuoScene.Center.BOLT, DuoScene.Center.BATTERY -> DuoGlyphs.draw(this, paint,
+                    if (layout.center == DuoScene.Center.BOLT) DuoGlyphs.expandedBolt else DuoGlyphs.battery,
+                    CENTER, CENTER, sizes.battery, foreground, opacity)
+                DuoScene.Center.HOST -> withSave {
+                    scale(sizes.battery, sizes.battery, CENTER, CENTER)
+                    drawInnerBatteryUnscaled(this)
                 }
-            } else if (cellular && !hideNetwork && state.networkLabel != null) {
-                drawNetworkLabel(canvas, state, LABEL_CENTER_Y)
-            } else if (!batteryOnly && !networkOnly && state.wifiLevel != null) {
-                if (!hideSignalDots) drawSignalDots(canvas)
+                DuoScene.Center.WIFI -> if (!hideNetwork) drawWifi(this, checkNotNull(state.wifiLevelToDraw))
+                DuoScene.Center.BARS -> drawCellularSignal(this, state)
+                DuoScene.Center.DOTS -> if (!hideNetwork) drawSignalDots(this)
+                DuoScene.Center.LABEL -> if (!hideNetwork) drawNetworkLabel(this, state, CENTER)
+                DuoScene.Center.AIRPLANE -> if (!hideAirplane && !hideNetwork) drawAirplane(this, CENTER)
+                DuoScene.Center.EMPTY -> Unit
             }
-        } finally {
-            canvas.restoreToCount(save)
+            when (layout.footer) {
+                DuoScene.Footer.DOTS -> if (!hideSignalDots) drawSignalDots(this)
+                DuoScene.Footer.TYPE -> if (!hideNetwork) drawNetworkLabel(this, state, LABEL_CENTER_Y)
+                DuoScene.Footer.AIRPLANE -> if (!hideAirplane) drawAirplane(this, layout.airplaneY)
+                DuoScene.Footer.NUMBER, DuoScene.Footer.NONE -> Unit // The view owns the moving number.
+            }
         }
     }
 
     /** Reserve ring first, then the charged portion of the same arc on top. */
     private fun drawPowerTrack(canvas: Canvas, state: DuoContent, top: DuoTopGeometry.Header?) = canvas.withSave {
         scale(sizes.ring, sizes.ring, CENTER, CENTER)
-        ring.draw(this, state.battery, top, foreground, opacity, topGapProgress, topGapEndHalfDegrees)
+        ring.draw(this, state.battery, top, foreground, opacity, topGapProgress)
     }
 
     /** Header-only drawing in the authored viewport, for the finger-driven percentage path. */
     fun drawTopIndicators(canvas: Canvas, drawNumber: Boolean = true, drawBolt: Boolean = true) {
         val state = content ?: return
         val top = headerRenderer.measure(state.battery.percent, showTopPercent, state.battery.charging, sizes) ?: return
-        canvas.withSave {
-            translate(CENTER, COMPACT_RING_CENTER_Y)
-            scale(COMPACT_RING_SCALE, COMPACT_RING_SCALE)
-            translate(-CENTER, -CENTER)
-            headerRenderer.draw(this, top, foreground, opacity, drawNumber, drawBolt)
-        }
+        headerRenderer.draw(canvas, top, foreground, opacity, drawNumber, drawBolt)
     }
 
     /** Number-only ink slot: the independently animated bolt must not shift its travel origin. */
@@ -193,11 +162,10 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         val layout = headerRenderer.measure(state.battery.percent, showTopPercent, state.battery.charging, sizes)
             ?: return false
         val top = layout.geometry
-        val cy = COMPACT_RING_CENTER_Y + (top.centerY - CENTER) * COMPACT_RING_SCALE
-        val glyphScale = layout.glyphScale * top.scale * COMPACT_RING_SCALE
-        val left = CENTER - top.width * COMPACT_RING_SCALE / 2f + layout.inkLeft * glyphScale
-        val width = layout.inkWidth * glyphScale
-        val halfHeight = top.height * COMPACT_RING_SCALE / 2f
+        val cy = top.centerY
+        val left = CENTER - top.width / 2f
+        val width = top.numberWidth * top.scale
+        val halfHeight = top.height / 2f
         out.set(left, cy - halfHeight, left + width, cy + halfHeight)
         return true
     }
@@ -205,63 +173,48 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     /** Bolt positions share the header's ink geometry, including the optional number's width. */
     fun chargingBoltViewportBounds(out: RectF): Boolean {
         val state = content ?: return false
-        if (!state.battery.charging) return false
-        val top = headerRenderer.measure(state.battery.percent, showTopPercent && !batteryOnly, true, sizes)!!.geometry
-        val scale = top.scale * COMPACT_RING_SCALE
+        if (!topIndicatorsEnabled || !state.battery.charging) return false
+        if (batteryOnly) {
+            val ink = DuoGlyphs.expandedBoltInk
+            val scale = sizes.battery
+            out.set(CENTER + ink.left * scale, CENTER + ink.top * scale,
+                CENTER + ink.right * scale, CENTER + ink.bottom * scale)
+            return true
+        }
+        if (!DuoTopGeometry.showsBolt(state.battery.percent, showTopPercent, true)) return false
+        val top = headerRenderer.measure(state.battery.percent, showTopPercent, true, sizes)!!.geometry
+        val scale = top.scale
         val cx = CENTER + (top.rawWidth / 2f - DuoTopGeometry.BOLT_WIDTH / 2f) * scale
-        val cy = COMPACT_RING_CENTER_Y + (top.centerY - CENTER) * COMPACT_RING_SCALE
+        val cy = top.centerY
         out.set(cx - DuoTopGeometry.BOLT_WIDTH * scale / 2f, cy - DuoTopGeometry.BOLT_HEIGHT * scale / 2f,
             cx + DuoTopGeometry.BOLT_WIDTH * scale / 2f, cy + DuoTopGeometry.BOLT_HEIGHT * scale / 2f)
         return true
     }
 
-    fun drawChargingBolt(canvas: Canvas) = headerRenderer.drawBolt(canvas, foreground, opacity)
+    fun drawChargingBolt(canvas: Canvas, alpha: Int = 255) =
+        headerRenderer.drawBolt(canvas, foreground, opacity * alpha / 255)
 
-    fun signalDotRows(): List<DuoSignalRow> {
-        val state = content
-        if (cellularDots && state != null && state.wifiLevel == null && !state.airplaneMode) {
-            return state.cellularSignalRows.take(2).ifEmpty {
-                state.cellularSignalLevels.take(2).mapIndexed { i, level -> DuoSignalRow(-1 - i, i, level) }
-            }
-        }
-        return DuoPolicy.dotRows(state, dualSignalDots)
-    }
-    private val centerDots get() = cellularDots && content?.wifiLevel == null
-    private fun centralDotScale() = COMPACT_RING_SCALE * sizes.cellular
+    /** The control-centre bolt, drawn at its symbol-frame origin. */
+    fun drawExpandedBolt(canvas: Canvas) =
+        DuoGlyphs.draw(canvas, paint, DuoGlyphs.expandedBolt, 0f, 0f, 1f, foreground, opacity)
 
-
-    private fun dotX(index: Int, rows: Int): Float = if (centerDots)
-        CENTER + (index - 1.5f) * DUAL_DOT_COLUMN_PITCH * centralDotScale()
-        else if (rows == 1) SIGNAL_DOT_X[index] else CENTER + (index - 1.5f) * DUAL_DOT_COLUMN_PITCH
-    private fun dotY(index: Int, row: Int, rows: Int): Float = if (centerDots)
-        COMPACT_RING_CENTER_Y + (CELL_SIGNAL_CENTER_Y - CENTER) * COMPACT_RING_SCALE +
-            (row - (rows - 1) / 2f) * DUAL_DOT_ROW_PITCH * centralDotScale()
-        else if (rows == 1) SIGNAL_DOT_Y[index] else DUAL_DOT_TOP + row * DUAL_DOT_ROW_PITCH
-    private fun dotRadius(rows: Int): Float = (if (centerDots) DUAL_DOT_RADIUS * centralDotScale()
-        else if (rows == 1) SIGNAL_DOT_RADIUS else DUAL_DOT_RADIUS) *
-        sizes.dots.coerceAtMost(if (rows == 1 && !centerDots) 1.5f else 1.2f)
-
-    /**
-     * Wi-Fi strength climbs from the centre mark outward: level 0 keeps the reserve outline,
-     * 1 lights the centre mark, 2 adds the inner arc, and 3 or more adds the outer arc.
-     */
-    val compactWifiScale get() = if (signalDotRows().size > 1) .94f else 1f
-    val compactWifiOffsetY get() = if (signalDotRows().size > 1) -.9f else 0f
+    fun signalDotRows(): List<DuoSignalRow> = if (content == null) emptyList() else scene.rows
+    private val centerDots get() = scene.centerDots
+    val airplaneCenterY get() = scene.airplaneY
+    val wifiCenterY get() = scene.wifiY
+    val usesSmallWifi get() = if (networkOnly) smallNetworkWifi else scene.smallWifi
+    /** Dual-line layouts use the 15 pt Wi-Fi symbol instead of 16 pt. */
+    val wifiSymbolScale get() = if (scene.smallWifi) 15f / 16f else 1f
 
     private fun drawWifi(canvas: Canvas, rawLevel: Int) = canvas.withSave {
-        // Two SIM rows occupy more of the lower opening. Give both native and fallback Wi-Fi
-        // the same smaller footprint, leaving the user's relative size control intact.
-        if (!networkOnly) {
-            translate(0f, compactWifiOffsetY)
-            scale(compactWifiScale, compactWifiScale, CENTER, CENTER)
-        }
+        if (!networkOnly) translate(0f, wifiCenterY - CENTER)
         scale(sizes.wifi, sizes.wifi, CENTER, CENTER)
         drawWifiUnscaled(this, rawLevel)
     }
 
     private fun drawWifiUnscaled(canvas: Canvas, rawLevel: Int) {
         val native = nativeWifi as? NativeWifiDrawable
-        if (native?.isReady() == true) {
+        if (content?.noInternet == true && native?.isReady() == true) {
             val half = NATIVE_WIFI_SIZE / 2f
             native.setBounds((CENTER - half).toInt(), (CENTER - half).toInt(),
                 (CENTER + half).toInt(), (CENTER + half).toInt())
@@ -270,22 +223,13 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
             native.draw(canvas)
             return
         }
-        WifiGlyph.draw(canvas, paint, rawLevel, foreground, opacity)
+        WifiGlyph.draw(canvas, paint, rawLevel, foreground, opacity, usesSmallWifi)
     }
 
-    /** Draw the host vector with its native aspect ratio; mirror around the ring centre. */
-    private fun drawAirplane(canvas: Canvas) = canvas.withSave {
-        val glyph = airplaneDrawable ?: return@withSave
-        scale(if (mirrorAirplane) -sizes.airplane else sizes.airplane, sizes.airplane, CENTER, CENTER)
-        val width = glyph.intrinsicWidth.coerceAtLeast(1).toFloat()
-        val height = glyph.intrinsicHeight.coerceAtLeast(1).toFloat()
-        val factor = 21f / maxOf(width, height)
-        translate(CENTER - width * factor / 2f, CENTER - height * factor / 2f)
-        scale(factor, factor)
-        glyph.setBounds(0, 0, width.toInt(), height.toInt())
-        glyph.setTint(foreground)
-        glyph.alpha = opacity
-        glyph.draw(this)
+    /** The static icon and handover both mirror this same right-facing contour. */
+    private fun drawAirplane(canvas: Canvas, y: Float) = canvas.withSave {
+        if (mirrorAirplane) scale(-1f, 1f, CENTER, y)
+        DuoGlyphs.draw(this, paint, DuoGlyphs.airplane, CENTER, y, sizes.airplane, foreground, opacity)
     }
 
     /**
@@ -309,14 +253,24 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     private fun drawNetworkLabelUnscaled(canvas: Canvas, state: DuoContent, centerY: Float) {
         val label = state.networkLabel.orEmpty()
         if (label.isEmpty()) return
+        if (!state.typography.enabled && !(small5GaEnabled && label.endsWith("A"))) {
+            labelRun.set(label)
+            val scale = min(12f / 13f, LABEL_MAX_WIDTH / labelRun.bounds.width())
+            DuoGlyphs.draw(canvas, paint, labelRun.ink, CENTER, centerY, scale, foreground, opacity)
+            return
+        }
         val paint = networkLabelPaint
         paint.color = foreground
         paint.alpha = Color.alpha(foreground) * opacity / 255
         paint.textSize = LABEL_TEXT_SIZE
-        // The header/strokes use a heavy paint; network text has its own system baseline.
-        paint.typeface = networkTypeface ?: Typeface.DEFAULT
-        paint.fontVariationSettings = networkFontVariationSettings
-        state.typography.copy(sizePercent = 100f).applyTo(paint)
+        if (state.typography.enabled) {
+            paint.typeface = networkTypeface ?: Typeface.DEFAULT
+            paint.fontVariationSettings = networkFontVariationSettings
+            state.typography.copy(sizePercent = 100f).applyTo(paint)
+        } else {
+            paint.fontVariationSettings = null
+            paint.typeface = labelTypeface
+        }
         val fontHeight = paint.fontMetrics.let { it.descent - it.ascent }
         if (fontHeight > LABEL_MAX_HEIGHT) paint.textSize *= LABEL_MAX_HEIGHT / fontHeight
         paint.textAlign = Paint.Align.LEFT
@@ -361,7 +315,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
             morphKey = key
             dotMorphs = rows.mapIndexed { rowIndex, signal ->
                 DuoDotMorph((0 until SIGNAL_DOT_COUNT).map { index ->
-                    DuoMorphDot(dotX(index, rows.size), dotY(index, rowIndex, rows.size), dotRadius(rows.size),
+                    DuoMorphDot(scene.dotX(index, sizes), scene.dotY(index, rowIndex, sizes), scene.radius(sizes),
                         if (index < signal.level) 1f else SIGNAL_DOT_RESERVE)
                 }, bars, signal.level)
             }
@@ -372,10 +326,10 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
     fun signalDotsBounds(pictureCrop: RectF, localBounds: RectF, row: Int = 0): Boolean {
         val rows = signalDotRows().size
         if (bounds.isEmpty || row !in 0 until rows) return false
-        val radius = dotRadius(rows)
-        val ys = (0 until SIGNAL_DOT_COUNT).map { dotY(it, row, rows) }
-        pictureCrop.set(dotX(0, rows) - radius, ys.min() - radius,
-            dotX(SIGNAL_DOT_COUNT - 1, rows) + radius, ys.max() + radius)
+        val radius = scene.radius(sizes)
+        val ys = (0 until SIGNAL_DOT_COUNT).map { scene.dotY(it, row, sizes) }
+        pictureCrop.set(scene.dotX(0, sizes) - radius, ys.min() - radius,
+            scene.dotX(SIGNAL_DOT_COUNT - 1, sizes) + radius, ys.max() + radius)
         val side = min(bounds.width(), bounds.height()).toFloat()
         val scale = side / VIEWPORT
         localBounds.set(pictureCrop.left * scale, pictureCrop.top * scale,
@@ -400,10 +354,10 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         val signalWidth = signalSize * signalAspect(commands)
         val signalTop = CELL_SIGNAL_CENTER_Y - signalSize / 2f
         localBounds.set(
-            left + (CENTER - signalWidth / 2f * COMPACT_RING_SCALE) * scale,
-            y + (COMPACT_RING_CENTER_Y + (signalTop + signalSize * top - CENTER) * COMPACT_RING_SCALE) * scale,
-            left + (CENTER + signalWidth / 2f * COMPACT_RING_SCALE) * scale,
-            y + (COMPACT_RING_CENTER_Y + (signalTop + signalSize * bottom - CENTER) * COMPACT_RING_SCALE) * scale)
+            left + (CENTER - signalWidth / 2f) * scale,
+            y + (signalTop + signalSize * top) * scale,
+            left + (CENTER + signalWidth / 2f) * scale,
+            y + (signalTop + signalSize * bottom) * scale)
         return true
     }
 
@@ -417,7 +371,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
 
     private fun drawCellularSignalUnscaled(canvas: Canvas, state: DuoContent) {
         val picture = cellularSignalPicture ?: defaultSignal?.takeIf { it.first == state.cellularSignalLevels }?.second
-            ?: SignalGlyphs.default.picture(state.cellularSignalLevels.take(2)).also {
+            ?: SignalGlyphs.duoDefault.picture(state.cellularSignalLevels.take(2)).also {
                 defaultSignal = state.cellularSignalLevels to it
             }
         val split = if (cellularSignalPicture == null) DEFAULT_SIGNAL_SPLIT else cellularSignalSplit
@@ -446,11 +400,6 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
                 }
             }
         } finally { canvas.restoreToCount(count) }
-    }
-
-    private fun drawInnerBattery(canvas: Canvas) = canvas.withSave {
-        scale(sizes.battery, sizes.battery, CENTER, CENTER)
-        drawInnerBatteryUnscaled(this)
     }
 
     private fun drawInnerBatteryUnscaled(canvas: Canvas) {
@@ -489,7 +438,7 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
         rows.forEachIndexed { rowIndex, row ->
             if (rowIndex !in hidden) for (index in 0 until SIGNAL_DOT_COUNT) {
                 brush.alpha = (active * if (index < row.level) 1f else SIGNAL_DOT_RESERVE).toInt()
-                canvas.drawCircle(dotX(index, rows.size), dotY(index, rowIndex, rows.size), dotRadius(rows.size), brush)
+                canvas.drawCircle(scene.dotX(index, sizes), scene.dotY(index, rowIndex, sizes), scene.radius(sizes), brush)
             }
         }
     }
@@ -506,45 +455,35 @@ class DuoDrawable(context: Context, private val layer: DuoRenderLayer = DuoRende
 
     internal companion object {
         /** Authored square; [draw] scales it onto the bounds by the smaller side. */
-        const val VIEWPORT = 32f
-        const val CENTER = 16f
-
-        /** Ring: outer diameter 31.2u. Rounded caps leave an apparent ~110-degree bottom gap. */
-        const val TRACK_RADIUS = 14.6f
-        const val TRACK_STROKE = 2.45f
-        const val DUAL_DOT_COLUMN_PITCH = 3.6f
-        const val DUAL_DOT_ROW_PITCH = 3.1f
-        const val DUAL_DOT_TOP = 22.7f
-        const val DUAL_DOT_RADIUS = 1.1f
-        const val TRACK_START = 149f
-        const val TRACK_SWEEP = 242f
+        const val VIEWPORT = DuoScene.SIDE
+        const val CENTER = DuoScene.MID
+        const val TRACK_RADIUS = 18.84f
+        const val TRACK_STROKE = 3.33f
+        const val TRACK_START = 150f
+        const val TRACK_SWEEP = 240f
         const val TRACK_RESERVE = 0.20f
 
         // Keep the cellular label in the compact glyph's lower opening. The metric-derived baseline
         // keeps it optically aligned even when MIUI swaps the concrete typeface implementation.
-        const val LABEL_TEXT_SIZE = 10.5f
-        const val LABEL_MAX_WIDTH = 17.0f
-        const val LABEL_MAX_HEIGHT = 10.2f
+        const val LABEL_TEXT_SIZE = 12f
+        const val LABEL_MAX_WIDTH = 25f
+        const val LABEL_MAX_HEIGHT = 15f
         /** The type sits in the lower opening; the signal remains centred in the ring. */
-        const val NATIVE_WIFI_SIZE = 16f
-        const val LABEL_CENTER_Y = 25.0f
+        const val NATIVE_WIFI_SIZE = 20f
+        const val LABEL_CENTER_Y = DuoScene.TYPE_Y
 
-        // Leave real headroom for the bolt above the arc, with the full path inside the viewport.
-        const val COMPACT_RING_SCALE = 0.86f
-        const val COMPACT_RING_CENTER_Y = 16f
-        const val CELL_SIGNAL_SIZE = 18f
+        const val AIRPLANE_SCALE = 12f / 47f
+        private val labelTypeface by lazy { Typeface.create(Typeface.DEFAULT, 650, false) }
+        const val CELL_SIGNAL_SIZE = 10.33f * 20f / 12.05333f
         /** HyperOS's row split; the fallback before an artwork reports its own. */
         val DEFAULT_SIGNAL_SPLIT get() = SignalGlyphs.default.split
-        const val CELL_SIGNAL_CENTER_Y = 15.0f
+        const val CELL_SIGNAL_CENTER_Y = CENTER - 1.335f
 
-        const val BATTERY_GLYPH_MAX_WIDTH = 20.0f
-        const val BATTERY_GLYPH_MAX_HEIGHT = 12.0f
+        const val BATTERY_GLYPH_MAX_WIDTH = 25.26f
+        const val BATTERY_GLYPH_MAX_HEIGHT = 15.16f
         const val FALLBACK_BATTERY_RATIO = 1.8f
 
         const val SIGNAL_DOT_COUNT = 4
-        const val SIGNAL_DOT_RADIUS = 1.35f
         const val SIGNAL_DOT_RESERVE = 0.28f
-        val SIGNAL_DOT_X: FloatArray get() = DuoDotGeometry.x
-        val SIGNAL_DOT_Y: FloatArray get() = DuoDotGeometry.y
     }
 }
