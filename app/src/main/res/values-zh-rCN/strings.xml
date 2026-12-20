@@ -2119,10 +2119,10 @@
     <string name="market_detail_summary">隐藏详情页推荐、横幅和下载来源推广。</string>
     <string name="market_video">隐藏应用介绍视频</string>
     <string name="market_video_summary">单独隐藏应用详情页顶部的介绍视频。</string>
-    <string name="market_search_suggest">减少搜索联想广告</string>
-    <string name="market_search_suggest_summary">输入关键词时，请求商店返回无广告的联想词。</string>
+    <string name="market_search_suggest">净化搜索联想</string>
+    <string name="market_search_suggest_summary">移除搜索框推荐词、搜索页广告、推荐应用、新功能卡片、搜索热词和热搜内容。</string>
     <string name="market_home">隐藏首页推广</string>
-    <string name="market_home_summary">隐藏必备、影视 VIP 和看好片标签，移除搜索框推荐词、横向推荐、热搜、应用特效、软件页横幅和推荐弹窗。</string>
+    <string name="market_home_summary">隐藏必备、影视 VIP 和看好片标签，移除横向推荐、热搜、应用特效、软件页横幅和推荐弹窗。</string>
     <string name="market_update">隐藏更新和下载页推荐</string>
     <string name="market_update_summary">移除推荐应用，保留已安装应用更新和下载任务。</string>
     <string name="market_mine">精简“我的”</string>

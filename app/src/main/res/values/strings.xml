@@ -2155,10 +2155,10 @@
     <string name="market_detail_summary">Hide recommendations, banners and download-source ads.</string>
     <string name="market_video">Hide app introduction videos</string>
     <string name="market_video_summary">Hide the video at the top of app details independently of other promotions.</string>
-    <string name="market_search_suggest">Reduce ads in autocomplete</string>
-    <string name="market_search_suggest_summary">Ask the store for ad-free suggestions as you type.</string>
+    <string name="market_search_suggest">Clean up search suggestions</string>
+    <string name="market_search_suggest_summary">Remove search-box suggested words, search-page ads, recommended apps, new-feature cards and hot search words.</string>
     <string name="market_home">Hide Home promotions</string>
-    <string name="market_home_summary">Hide Must-Have, VIP and Watch dramas tabs, suggested searches, horizontal recommendations, trending searches, app effects, Software banners and pop-ups.</string>
+    <string name="market_home_summary">Hide Must-Have, VIP and Watch dramas tabs, horizontal recommendations, trending searches, app effects, Software banners and pop-ups.</string>
     <string name="market_update">Hide update and download recommendations</string>
     <string name="market_update_summary">Remove recommended apps while keeping installed-app updates and download tasks.</string>
     <string name="market_mine">Simplify Mine</string>

@@ -32,7 +32,7 @@ internal class MarketViews {
                 cards[view] = view.visibility
                 view.visibility = View.GONE
             } else if (rebound) cards.remove(view)
-        } else if (search?.isInstance(view) == true && Keys.KEY_MARKET_HOME in enabled && view is TextSwitcher) {
+        } else if (search?.isInstance(view) == true && Keys.KEY_MARKET_SEARCH_SUGGEST in enabled && view is TextSwitcher) {
             val data = HostAccess.requireDeclaredField(view.javaClass, "mData", accessible = true)
             val items = data.get(view) as? List<*> ?: return
             val labels = HostAccess.invoke(view, "getTextList") as? MutableList<*> ?: return
@@ -54,7 +54,7 @@ internal class MarketViews {
     }
 
     fun refresh(enabled: Set<String>) {
-        if (Keys.KEY_MARKET_HOME !in enabled) restoreWords()
+        if (Keys.KEY_MARKET_SEARCH_SUGGEST !in enabled) restoreWords()
         if (Keys.KEY_MARKET_MINE !in enabled) restoreCards()
         val hideHome = home.installed && Keys.KEY_MARKET_HOME in enabled
         val refreshHome = hideHome && !homeEnabled

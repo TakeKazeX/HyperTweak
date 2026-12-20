@@ -17,6 +17,9 @@ internal object MarketTargets {
     const val WEB_PAGE = "Lcom/xiaomi/market/common/webview/CommonWebViewClient;->onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V"
     const val SEARCH = "Lcom/xiaomi/market/widget/SearchTextViewSwitcher;"
     const val HOT_WORDS = "$SEARCH->setData(Ljava/util/List;)$SEARCH"
+    const val SEARCH_RESULT = "Lcom/xiaomi/market/business_ui/search/NativeSearchResultFragment;->parseResponseData(Lorg/json/JSONObject;Z)Ljava/util/List;"
+    const val SEARCH_GUIDE = "Lcom/xiaomi/market/business_ui/search/NativeSearchGuideFragment;->parseResponseData(Lorg/json/JSONObject;Z)Ljava/util/List;"
+    const val SEARCH_WORDS = "Lcom/xiaomi/market/business_ui/search/NativeSearchResultFragment;->parseWordsData(Lorg/json/JSONObject;)Lcom/xiaomi/market/common/component/hotwords/HotWordsData;"
     const val SECURITY_CARD = "Lcom/xiaomi/market/business_ui/main/mine/app_security/MineAppSecurityView;->checkShown()Z"
     private const val DETAIL = "Lcom/xiaomi/market/common/network/retrofit/response/bean/AppDetailV3;->"
     private const val MAIN = "Lcom/xiaomi/market/business_ui/main/MarketTabActivity;->"
@@ -40,7 +43,7 @@ internal object MarketTargets {
         add(MarketTarget(Keys.KEY_MARKET_HOME, FEED))
         add(MarketTarget(Keys.KEY_MARKET_HOME, THEME))
         add(MarketTarget(Keys.KEY_MARKET_HOME, WEB_PAGE))
-        add(MarketTarget(Keys.KEY_MARKET_HOME, HOT_WORDS))
+        add(MarketTarget(Keys.KEY_MARKET_SEARCH_SUGGEST, HOT_WORDS))
         add(MarketTarget(Keys.KEY_MARKET_MINE, SECURITY_CARD))
         add(MarketTarget(Keys.KEY_MARKET_SPLASH, "Lcom/xiaomi/market/ui/splash/SplashManager;->canShowSplash(Landroid/app/Activity;)Z"))
         // Preserve the host's completion callbacks rather than returning early from the request method.
@@ -54,6 +57,9 @@ internal object MarketTargets {
         }
         add(MarketTarget(Keys.KEY_MARKET_VIDEO, DETAIL + "showTopVideo()Z"))
         add(MarketTarget(Keys.KEY_MARKET_SEARCH_SUGGEST, "Lcom/xiaomi/market/business_ui/search/NativeSearchSugFragment;->getRequestParams()Ljava/util/Map;", requestMap = true))
+        add(MarketTarget(Keys.KEY_MARKET_SEARCH_SUGGEST, SEARCH_RESULT))
+        add(MarketTarget(Keys.KEY_MARKET_SEARCH_SUGGEST, SEARCH_GUIDE))
+        add(MarketTarget(Keys.KEY_MARKET_SEARCH_SUGGEST, SEARCH_WORDS))
         listOf("tryShowRecommend", "tryShowRecallReCommend").forEach {
             add(MarketTarget(Keys.KEY_MARKET_HOME, MAIN + "$it()V", null))
         }

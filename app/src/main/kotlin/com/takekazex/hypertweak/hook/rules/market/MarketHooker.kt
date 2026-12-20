@@ -15,7 +15,7 @@ import java.lang.reflect.Executable
 
 private object MarketFeature : DexFeature {
     override val id = "market.purification"
-    override val schema = 4
+    override val schema = 8
 }
 
 object MarketHooker : StaticHooker() {
@@ -76,6 +76,20 @@ object MarketHooker : StaticHooker() {
                                 }
                             }
                         }
+                    } else if (descriptor == MarketTargets.SEARCH_RESULT) after { param ->
+                        if (target.key in enabled && param.throwable == null && !generationRetired) {
+                            HookFailurePolicy.open("Market", "search result promotions", Unit) {
+                                (param.result as? List<*>)?.let { param.result = MarketSearch.filter(it) }
+                            }
+                        }
+                    } else if (descriptor == MarketTargets.SEARCH_GUIDE) after { param ->
+                        if (target.key in enabled && param.throwable == null && !generationRetired) {
+                            HookFailurePolicy.open("Market", "search guide promotions", Unit) {
+                                (param.result as? List<*>)?.let { param.result = MarketSearch.filterGuide(it) }
+                            }
+                        }
+                    } else if (descriptor == MarketTargets.SEARCH_WORDS) after { param ->
+                        if (target.key in enabled && param.throwable == null && !generationRetired) param.result = null
                     } else if (descriptor == MarketTargets.WEB_PAGE) after { param ->
                         if (target.key in enabled && param.throwable == null) {
                             HookFailurePolicy.open("Market", "software banner", Unit) {

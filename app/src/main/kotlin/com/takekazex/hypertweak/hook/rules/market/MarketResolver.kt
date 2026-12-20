@@ -83,6 +83,20 @@ internal class MarketResolver(private val dex: DexOperandIndex) {
         MarketTargets.SECURITY_CARD -> code.calls.any {
             MethodDescriptorCodec.descriptor(it.method) == "Lcom/xiaomi/market/util/ViewExtensionsKt;->showIf(Landroid/view/View;Z)V"
         } && code.calls.any { it.method.name == "isSupportGeneralGuard" }
+        MarketTargets.SEARCH_RESULT -> code.hasString("responseData") &&
+            code.calls.any { it.method.name == "getCurrentPage" } &&
+            code.calls.any { it.method.name == "parseWordsData" } &&
+            code.calls.any { it.method.name == "handleShowTopScrollTxt" } &&
+            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/business_ui/search/NativeBaseSearchFragment;" && it.method.name == "parseResponseData" } &&
+            code.calls.any { it.method.name == "recordRecentFiveSearchKeys" }
+        MarketTargets.SEARCH_GUIDE -> code.hasString("responseData") &&
+            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/business_ui/search/NativeBaseSearchFragment;" && it.method.name == "parseResponseData" } &&
+            code.calls.any { it.method.name == "getCurrentPage" } &&
+            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/ai/ClientAISearchGuideRecManager;" && it.method.name == "<init>" } &&
+            code.calls.any { it.method.definingClass == "Lcom/xiaomi/market/ai/ClientAICommonRecManager;" && it.method.name == "shuffle" }
+        MarketTargets.SEARCH_WORDS -> code.hasString("topHotwords") &&
+            code.calls.any { it.method.name == "parseHotWordsData" } &&
+            code.calls.any { it.method.name == "parseTermsWordsData" }
         MarketTargets.HOT_WORDS -> {
             val search = MarketTargets.SEARCH
             val args = dex.definition("$search->getArgsForSearchActivity()Landroid/os/Bundle;")
