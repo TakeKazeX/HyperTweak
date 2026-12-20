@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.cachedDeclaredField
 import com.takekazex.hypertweak.hook.base.HostAccess
@@ -11,7 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -158,15 +158,7 @@ object NotificationMiniWindowHooker : StaticHooker() {
         enabled = settingNotificationMiniWindow
         hideHeadsUpBar = settingHideHeadsUpBar
         main.post {
-            if (!retired) boundary("refresh existing rows") {
-                val views = ArrayList<View>()
-                fun collect(view: View) {
-                    views += view
-                    if (view is ViewGroup) for (index in 0 until view.childCount) collect(view.getChildAt(index))
-                }
-                WindowInspector.getGlobalWindowViews().forEach(::collect)
-                recoverExistingViews(views)
-            }
+            if (!retired) boundary("refresh existing rows") { recoverExistingViews(HostViews.all()) }
         }
     }
 

@@ -49,7 +49,6 @@ internal object SystemUiIconPorts {
             secondRowStatusIconsEnabled = { ControlCenterHeaderHooker.secondRowStatusIconsEnabled(it) }
         ),
         republish = { IconManagerHooker.republishMergedLists() },
-        mobileReady = { MobilePipelineAdapter.mobilePipelineConnected },
         stackedTypeOnlyLost = { StackedRenderer.refreshSettings() },
         stackedTypeLabel = { row, subId -> StackedRenderer.typeLabelSource(row, subId) }
     ))

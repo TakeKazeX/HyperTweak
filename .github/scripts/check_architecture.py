@@ -133,6 +133,16 @@ def dispatcher_violations(source):
     return [code.count("\n", 0, match.start()) + 1 for match in GLOBAL_DISPATCHER.finditer(code)]
 
 
+# Feature code finds living host views through hook/base/HostViews, so the window walk stays in one
+# place and never needs reflection into WindowManagerGlobal.
+WINDOW_SCAN = re.compile(r'\bWindowInspector\b|"android\.view\.WindowManagerGlobal"')
+
+
+def window_scan_violations(source):
+    code = NON_CODE.sub(lambda match: match[0] if match[0][0] in "\"'" else " " * len(match[0]), source)
+    return [code.count("\n", 0, match.start()) + 1 for match in WINDOW_SCAN.finditer(code)]
+
+
 def executor_violations(source):
     code = strip_non_code(source)
     return [code.count("\n", 0, match.start()) + 1 for match in EXECUTOR_FACTORY.finditer(code)]
@@ -193,7 +203,7 @@ def first_match_violation(relative, source):
 # checker. Hook callbacks already fall back through the dispatcher, and hot paths use
 # HookFailurePolicy.open (rate-limited logging). The remaining hook-code uses are cleanup,
 # hot-reload and restore paths; the total may only fall.
-DISCARDED_RUN_CATCHING_LIMIT = 95
+DISCARDED_RUN_CATCHING_LIMIT = 88
 RUN_CATCHING = re.compile(r'(?<![\w.])runCatching\s*\{')
 IGNORE_FAILURE = re.compile(r'(?<![\w.])ignoreFailure\s*[{(]')
 STATEMENT_PREFIX = re.compile(r'(?:.*[{;]|.*->|.*\belse|try|finally|(?:\}\s*else\s+)?(?:if|while|for)\s*\(.*\))')
@@ -325,6 +335,9 @@ def main():
                 failures.extend(f"{path.relative_to(ROOT)}:{line}: Executors factory in hook code; "
                                 "use HookExecutors or generationWorker"
                                 for line in executor_violations(source))
+                if hook_parts[0] == "rules":
+                    failures.extend(f"{path.relative_to(ROOT)}:{line}: window scan in feature code; use HostViews"
+                                    for line in window_scan_violations(source))
                 failures.extend(f"{path.relative_to(ROOT)}:{line}: bundled-library class name reaches reflection "
                                 "directly; R8 rewrites it, so pass it through HostClass"
                                 for line in host_name_violations(source))

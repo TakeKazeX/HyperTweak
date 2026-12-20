@@ -66,7 +66,6 @@ internal object HostFileLock {
         if (!inProcess.tryLock(minOf(contendedAfterMs, waitMs), TimeUnit.MILLISECONDS)) {
             contend()
             if (!inProcess.tryLock((waitMs - waitedMs()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)) {
-                DexPhases.add("lock", System.nanoTime() - started)
                 DebugLog.w(TAG, "lock " + target.name + " still held in process after " + waitedMs() + "ms; continuing unlocked")
                 return block()
             }
@@ -77,10 +76,7 @@ internal object HostFileLock {
                 RandomAccessFile(target, "rw").channel
             }.onFailure { DebugLog.d(TAG, "lock unavailable " + target.name + ": " + it.message) }
                 .getOrNull()
-            if (channel == null) {
-                DexPhases.add("lock", System.nanoTime() - started)
-                return block()
-            }
+            if (channel == null) return block()
             try {
                 var lock: FileLock?
                 while (true) {
@@ -89,14 +85,12 @@ internal object HostFileLock {
                     }
                     if (lock != null) break
                     if (waitedMs() >= waitMs) {
-                        DexPhases.add("lock", System.nanoTime() - started)
                         DebugLog.w(TAG, "lock " + target.name + " still held after " + waitedMs() + "ms; continuing unlocked")
                         return block()
                     }
                     if (waitedMs() >= contendedAfterMs) contend()
                     Thread.sleep(POLL_MS)
                 }
-                DexPhases.add("lock", System.nanoTime() - started)
                 if (waitedMs() >= POLL_MS) DebugLog.d(TAG, "lock " + target.name + " acquired after " + waitedMs() + "ms")
                 try { return block() } finally { release(target) { lock.release() } }
             } finally {

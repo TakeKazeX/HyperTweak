@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.presentation.icon.IconCatalog
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
@@ -329,15 +330,9 @@ object ControlCenterPrivacyHooker : StaticHooker() {
         val app = context.applicationContext ?: context
         val component = read(app, "mSysUIComponent")
             ?: read(app, "mInitializer")?.let { invoke(it, "getSysUIComponent") }
-        val views = ArrayList<View>()
-        fun visit(view: View) {
-            views += view
-            if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
-        }
-        android.view.inspector.WindowInspector.getGlobalWindowViews().forEach(::visit)
         val header = component?.let { HostAccess.provider(it, "controlCenterHeaderControllerProvider") }
-        (header?.let { read(it, "privacyContainer") } as? View)?.let(::visit)
-        recoverExistingViews(views, component)
+        val container = header?.let { read(it, "privacyContainer") } as? View
+        recoverExistingViews(HostViews.all() + container?.let(HostViews::tree).orEmpty(), component)
     }
 
     /**

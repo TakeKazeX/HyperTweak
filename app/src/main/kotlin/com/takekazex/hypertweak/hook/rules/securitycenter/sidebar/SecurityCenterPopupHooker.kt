@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -140,10 +141,7 @@ object SecurityCenterPopupHooker : DynamicHooker() {
         if (!settings.dolby) return
         // Includes a bubble created by the previous APK, which has no saved module state.
         // Retain the host's timed removal/accounting: only its already visible presentation is hidden.
-        val global = Class.forName("android.view.WindowManagerGlobal")
-        val instance = HostAccess.requireDeclaredMethod(global, "getInstance", accessible = false).invoke(null)
-        val roots = HostAccess.requireDeclaredField(global, "mViews", accessible = true).get(instance) as? List<*> ?: return
-        for (root in roots.toList().filterIsInstance<View>()) {
+        for (root in HostViews.roots()) {
             if (root.context.packageName != SecurityCenterDockHost.PACKAGE ||
                 (root.layoutParams as? WindowManager.LayoutParams)?.type != HOST_BUBBLE_WINDOW_TYPE) continue
             val resources = root.resources

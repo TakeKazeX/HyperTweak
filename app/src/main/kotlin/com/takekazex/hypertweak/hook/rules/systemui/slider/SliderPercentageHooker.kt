@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.systemui.slider
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import android.widget.SeekBar
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
@@ -57,7 +57,7 @@ class SliderPercentageHooker : DynamicHooker() {
         val changed = next != policy
         policy = next
         if (changed) {
-            recoverExisting(windowViews())
+            recoverExisting(HostViews.all())
             controlCenter?.refresh()
             volumePanel?.refresh()
         }
@@ -91,14 +91,6 @@ class SliderPercentageHooker : DynamicHooker() {
                 else controlCenter?.recover(owner)
             }.onFailure { DebugLog.w(TAG, "Cannot recover slider percentage host", it) }
         }
-    }
-
-    private fun windowViews(): List<View> = buildList {
-        fun collect(view: View) {
-            add(view)
-            if (view is ViewGroup) for (index in 0 until view.childCount) collect(view.getChildAt(index))
-        }
-        WindowInspector.getGlobalWindowViews().forEach(::collect)
     }
 
     private companion object { const val TAG = "SliderPercentage" }

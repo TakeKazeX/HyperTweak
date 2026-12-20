@@ -39,7 +39,7 @@ class UpdateRecoveryManager(context: Context) {
         val recentPackageUpdate = hasRecentPackageUpdate(nowWallClock)
 
         if ((packageTimestampChanged || recentPackageUpdate) && installer.installedMatches(arm)) {
-            ignoreFailure { java.io.File(arm.apkPath).delete() }
+            java.io.File(arm.apkPath).delete()
             ignoreFailure { java.io.File("${arm.apkPath}.json").delete() }
             store.clearArm()
             val notice = CompletionNotice(arm.targetVersionName, arm.targetVersionCode)

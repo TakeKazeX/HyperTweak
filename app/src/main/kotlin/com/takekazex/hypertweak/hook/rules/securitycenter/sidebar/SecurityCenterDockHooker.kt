@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -100,9 +101,6 @@ object SecurityCenterDockHooker : DynamicHooker() {
     private val layouts = generationMainResource(WeakHashMap<View, Boolean>()) { it.clear() }
     private val editorHolders = generationMainResource(WeakHashMap<Any, Boolean>()) { it.clear() }
     private var targets: Targets? by generationState { null }
-    private var appliedSettings: SecurityCenterDockSettings? by generationState { null }
-    private var pendingSettings: SecurityCenterDockSettings? by generationState { null }
-    private var failedSettings: SecurityCenterDockSettings? by generationState { null }
     private val refreshGeneration = java.util.concurrent.atomic.AtomicLong()
     private class LoadFrame(val settings: SecurityCenterDockSettings) {
         val budget = DockPredictionBudget(settings.budget)
@@ -328,34 +326,12 @@ object SecurityCenterDockHooker : DynamicHooker() {
         settingSecurityCenterDockUnlimitedPredictions,
         settingSecurityCenterDockPredictLimit.coerceIn(0, 15))
 
-    /**
-     * Outcome of a settings application.
-     *
-     * A plain Boolean could not distinguish "nothing to do yet, retry later" from "targets are not
-     * resolved, this hooker cannot help". The shared dispatcher therefore spent its whole retry
-     * budget and reported a reload failure on every boot even though the rebuild was already
-     * queued (observed 2026-10-24 03:13:22.518).
-     */
-    /**
-     * [PENDING] is the only state worth polling. [UNAVAILABLE] means the targets are not installed
-     * yet; their installation applies the current settings itself. [FAILED] was already reported
-     * and is retried by the next settings change rather than by rebuilding the dock in a loop.
-     */
-    enum class Refresh { APPLIED, PENDING, UNAVAILABLE, FAILED }
-
-    /** Rebuild even on default/first install: a preceding generation may have no saved feature state. */
-    @Synchronized fun refreshSettings(): Refresh {
-        if (retired) return Refresh.APPLIED
+    /** Rebuilds the living dock off the UI thread; installation applies the settings itself. */
+    @Synchronized fun refreshSettings() {
+        if (retired) return
         Preferences.invalidateRuntimeReadCache()
-        val next = readSettings()
-        if (next != settings) { appliedSettings = null; pendingSettings = null; failedSettings = null }
-        settings = next
-        val t = targets ?: return Refresh.UNAVAILABLE
-        val snapshot = settings
-        if (appliedSettings == snapshot) return Refresh.APPLIED
-        if (pendingSettings == snapshot) return Refresh.PENDING
-        if (failedSettings == snapshot) return Refresh.FAILED
-        pendingSettings = snapshot
+        settings = readSettings()
+        val t = targets ?: return
         val generation = refreshGeneration.incrementAndGet()
         // Serialize native rebuilds off the UI thread.
         refreshWorker.execute {
@@ -374,18 +350,14 @@ object SecurityCenterDockHooker : DynamicHooker() {
                             val model = t.read("holderModel", holder) ?: return@forEach
                             t.call("holderUpdate", holder, model)
                         }
-                        appliedSettings = snapshot
                     }.onFailure {
-                        synchronized(this) { if (generation == refreshGeneration.get()) { pendingSettings = null; failedSettings = snapshot } }
                         DebugLog.w(TAG, "living dock repaint failed", it)
                     }
                 }) { "dock UI queue rejected refresh" }
             }.onFailure {
-                synchronized(this) { if (generation == refreshGeneration.get()) { pendingSettings = null; failedSettings = snapshot } }
                 DebugLog.w(TAG, "dock rebuild failed", it)
             }
         }
-        return Refresh.PENDING
     }
 
     private val refreshWorker = java.util.concurrent.ThreadPoolExecutor(
@@ -396,11 +368,8 @@ object SecurityCenterDockHooker : DynamicHooker() {
 
     private fun recoverLayouts(t: Targets) {
         // Includes service windows born before this feature/module generation was installed.
-        val global = Class.forName("android.view.WindowManagerGlobal")
-        val instance = HostAccess.requireDeclaredMethod(global, "getInstance", accessible = false).invoke(null)
-        val roots = HostAccess.requireDeclaredField(global, "mViews", accessible = true).get(instance) as? List<*> ?: return
         val type = t.methods.getValue("bind").declaringClass
-        fun visit(view: View) {
+        HostViews.all().forEach { view ->
             if (type.isInstance(view)) synchronized(layouts) { layouts[view] = true }
             val params = view.layoutParams
             val holderField = t.fields.getValue("childHolder")
@@ -410,9 +379,7 @@ object SecurityCenterDockHooker : DynamicHooker() {
                     synchronized(editorHolders) { editorHolders[holder] = true }
                 }
             }
-            if (view is ViewGroup) repeat(view.childCount) { visit(view.getChildAt(it)) }
         }
-        roots.toList().filterIsInstance<View>().forEach(::visit)
     }
 
     override fun saveHotReloadState(): Any = arrayOf(
@@ -429,7 +396,7 @@ object SecurityCenterDockHooker : DynamicHooker() {
             }
         }
     }
-    override fun recoverHotReloadHosts() { appliedSettings = null; refreshSettings() }
+    override fun recoverHotReloadHosts() { refreshSettings() }
     override fun onPrepareHotReload() {
         retired = true
         refreshWorker.shutdownNow()

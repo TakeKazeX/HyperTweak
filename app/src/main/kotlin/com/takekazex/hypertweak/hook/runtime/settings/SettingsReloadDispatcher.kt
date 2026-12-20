@@ -1,6 +1,6 @@
 package com.takekazex.hypertweak.hook.runtime.settings
 
-/** Main-thread confined; scheduler injection keeps lifecycle and retry behavior testable. */
+/** Main-thread confined. A participant that returns false is retried a few times. */
 internal class SettingsReloadDispatcher(
     private val post: (Runnable, Long) -> Unit,
     private val remove: (Runnable) -> Unit,
@@ -10,7 +10,7 @@ internal class SettingsReloadDispatcher(
     /** Removes switch-gated features turned off, after participants restored living hosts. */
     private val afterParticipants: () -> Unit = {},
 ) {
-    private class Entry(val apply: (Set<String>) -> Boolean, val retryLimit: Int) { var retries = 0 }
+    private class Entry(val apply: (Set<String>) -> Boolean) { var retries = 0 }
     private val entries = linkedMapOf<String, Entry>()
     // null is a full-domain refresh; keyed changes must never narrow a pending full refresh.
     private val pending = linkedMapOf<String, Set<String>?>()
@@ -18,14 +18,8 @@ internal class SettingsReloadDispatcher(
     private val task = Runnable { drain() }
 
     fun register(id: String, apply: (Set<String>) -> Boolean) {
-        registerWithRetryBudget(id, 4, apply)
-    }
-
-    /** Slow asynchronous owners report success only after publication, within a finite budget. */
-    fun registerWithRetryBudget(id: String, retryLimit: Int, apply: (Set<String>) -> Boolean) {
-        require(retryLimit in 0..120)
         check(id !in entries) { "duplicate settings reload participant: $id" }
-        entries[id] = Entry(apply, retryLimit)
+        entries[id] = Entry(apply)
     }
 
     fun request(ids: Set<String>) = request(ids, emptySet())
@@ -50,7 +44,7 @@ internal class SettingsReloadDispatcher(
             val entry = entries.getValue(id)
             try {
                 if (!entry.apply(keys.orEmpty())) {
-                    if (entry.retries++ < entry.retryLimit) {
+                    if (entry.retries++ < RETRY_LIMIT) {
                         pending[id] = if (keys == null || id in pending && pending[id] == null) null
                             else pending[id].orEmpty() + keys
                     } else failure(id, null)
@@ -62,4 +56,6 @@ internal class SettingsReloadDispatcher(
     }
     fun cancel() { active = false; remove(task); pending.clear() }
     fun resume() { active = true; request(entries.keys) }
+
+    private companion object { const val RETRY_LIMIT = 4 }
 }

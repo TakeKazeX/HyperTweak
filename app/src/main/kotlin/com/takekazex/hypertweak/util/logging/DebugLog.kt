@@ -5,7 +5,6 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import com.takekazex.hypertweak.BuildConfig
-import com.takekazex.hypertweak.util.ignoreFailure
 import io.github.libxposed.api.XposedInterface
 import java.io.File
 import java.text.SimpleDateFormat
@@ -103,7 +102,7 @@ object DebugLog {
      */
     fun ensureSession() {
         if (xposed == null) runCatching { backend.rotateSession(sessionToken()) }
-            .onFailure { ignoreFailure { Log.e(TAG, "log session rotation failed", it) } }
+            .onFailure { Log.e(TAG, "log session rotation failed", it) }
         emitSessionHeader()
     }
 
@@ -152,7 +151,7 @@ object DebugLog {
     fun prepareForHotReload() {
         controlListeners.clear()
         runCatching { removePropertyObserver() }.onFailure {
-            ignoreFailure { Log.w(TAG, "log-tag observer cleanup failed", it) }
+            Log.w(TAG, "log-tag observer cleanup failed", it)
         }
         repeatLimiter.drain(SystemClock.elapsedRealtime(), force = true).forEach(::enqueue)
         synchronized(this) {
@@ -213,7 +212,7 @@ object DebugLog {
         val record = LogRecord(
             formatter.get()!!.format(Date()), levelName(effective), pidString, scope,
             LogCodec.event(message, throwable != null), message.take(8000),
-            throwable?.let { Log.getStackTraceString(it).trimEnd().take(16000) }.orEmpty(),
+            throwable?.stackTraceToString()?.trimEnd()?.take(16000).orEmpty(),
             processTag, if (xposed == null) "app" else "LSPosed"
         )
         repeatLimiter.drain(SystemClock.elapsedRealtime()).forEach(::enqueue)
@@ -267,7 +266,7 @@ object DebugLog {
             }, if (immediate) 0L else FLUSH_DELAY_MS, TimeUnit.MILLISECONDS)
         }.getOrElse {
             // The logger's own failures must never re-enter DebugLog.
-            ignoreFailure { Log.e(TAG, "log worker unavailable", it) }
+            Log.e(TAG, "log worker unavailable", it)
             null
         }
     }
@@ -302,18 +301,18 @@ object DebugLog {
         for ((record, throwable, logger) in pending) {
             val priority = when (record.level) { "E", "F" -> Log.ERROR; "W" -> Log.WARN; "I" -> Log.INFO; else -> Log.DEBUG }
             val text = "${record.scope}: ${record.message}"
-            ignoreFailure { Log.println(priority, TAG, text + if (record.stack.isBlank()) "" else "\n${record.stack}") }
+            Log.println(priority, TAG, text + if (record.stack.isBlank()) "" else "\n${record.stack}")
             if (logger != null) {
                 runCatching {
                     if (throwable == null) logger.log(priority, TAG, text)
                     else logger.log(priority, TAG, text, throwable)
-                }.onFailure { ignoreFailure { Log.e(TAG, "LSPosed log forwarding failed", it) } }
+                }.onFailure { Log.e(TAG, "LSPosed log forwarding failed", it) }
             } else localLines += LogCodec.encode(record)
         }
         // Hook-side remote preferences are a configuration channel, not a writable log store.
         // LSPosed owns those records; the app reads them through LsposedLogReader.
         if (localLines.isNotEmpty()) runCatching { backend.append(processTag, localLines) }
-            .onFailure { ignoreFailure { Log.e(TAG, "app log persistence failed", it) } }
+            .onFailure { Log.e(TAG, "app log persistence failed", it) }
     }
 
     private fun levelName(priority: Int): String = when (priority) {

@@ -23,7 +23,7 @@ internal class DexOperandIndex internal constructor(
     private val containers: List<File>,
     private val stringLookup: ((String) -> List<String>?)? = null,
 ) {
-    private val definitions by lazy { DexPhases.measure("dexlib2") {
+    private val definitions by lazy {
         val started = System.nanoTime()
         val result = containers.flatMap { apk ->
         if (apk.extension.lowercase() in setOf("apk", "zip", "jar")) {
@@ -57,7 +57,7 @@ internal class DexOperandIndex internal constructor(
             " in " + (System.nanoTime() - started) / 1_000_000L + "ms thread=" + Thread.currentThread().name +
             " source=" + containers.first().name + callerHint() }
         result
-    } }
+    }
     /** Off the worker, the module frames that asked for the index (R8 names: retrace with the build's mapping). */
     private fun callerHint(): String {
         if (Thread.currentThread().name == "HT-DexPrepare") return ""
@@ -78,13 +78,13 @@ internal class DexOperandIndex internal constructor(
     }
     private val targetedStrings = ConcurrentHashMap<String, List<Method>>()
     private val codeCache = ConcurrentHashMap<String, Code>()
-    private val stringIndex by lazy { DexPhases.measure("strings") {
+    private val stringIndex by lazy {
         buildMap<String, MutableList<Method>> {
             methods.forEach { method -> literals(method).forEach { literal ->
                 getOrPut(literal) { ArrayList() }.add(method)
             } }
         }
-    } }
+    }
 
     sealed interface Value {
         data class Call(val method: MethodReference, val arguments: List<Value?> = emptyList()) : Value

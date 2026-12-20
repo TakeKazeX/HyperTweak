@@ -144,7 +144,6 @@ internal class MobileSignalSource(
     }
 
     /** Source attachment, valid even when there are currently no SIM rows to render. */
-    val mobilePipelineConnected: Boolean get() = adapterFlowsReady
 
     fun recoverAdapter(adapter: Any) {
         if (!enabled) return

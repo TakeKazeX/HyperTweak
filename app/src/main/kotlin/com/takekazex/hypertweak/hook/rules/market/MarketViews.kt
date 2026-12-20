@@ -1,8 +1,8 @@
 package com.takekazex.hypertweak.hook.rules.market
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import android.widget.TextSwitcher
 import android.widget.TextView
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -68,9 +68,7 @@ internal class MarketViews {
                 for (i in 0 until view.childCount) visit(view.getChildAt(i))
             }
         }
-        HookFailurePolicy.open("Market", "living windows", Unit) {
-            WindowInspector.getGlobalWindowViews().forEach(::visit)
-        }
+        HostViews.roots().forEach(::visit)
         if (refreshHome) home.rebind()
     }
 

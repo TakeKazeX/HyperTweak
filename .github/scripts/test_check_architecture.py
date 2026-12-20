@@ -1,7 +1,8 @@
 import unittest
 from check_architecture import (native_failures, native_violations,
                                 discarded_run_catching, dispatcher_violations, executor_violations, first_match_violation, hook_unit,
-                                hook_violations, host_name_violations, renderer_violations, violations)
+                                hook_violations, host_name_violations, renderer_violations, violations,
+                                window_scan_violations)
 
 
 class ArchitectureGuardTest(unittest.TestCase):
@@ -155,6 +156,11 @@ class HotReloadGuardTest(unittest.TestCase):
         source = 'val a = 1\nprivate val w = Executors.newSingleThreadExecutor()\n// Executors.newFixedThreadPool(2)\n'
         self.assertEqual([2], executor_violations(source))
         self.assertEqual([], executor_violations("val w = HookExecutors.serial(\"x\")\n"))
+
+    def test_feature_window_scans_are_rejected(self):
+        source = ('WindowInspector.getGlobalWindowViews()\n// WindowInspector\n'
+                  'Class.forName("android.view.WindowManagerGlobal")\n"com.android.server.wm.WindowManagerGlobalLock"\n')
+        self.assertEqual([1, 3], window_scan_violations(source))
 
     def test_global_kotlinx_dispatchers_are_rejected_but_main_is_allowed(self):
         source = 'scope(Dispatchers.IO)\n/* Dispatchers.Default */\nwithContext(Dispatchers.Main)\nDispatchers . Default\n'

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.notification
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.NotificationHeaderModel
@@ -77,19 +78,7 @@ object NotificationHeaderHooker : StaticHooker() {
         val app = hookParam.appContext ?: HostContext.appContextOrNull ?: return
         val component = HostAccess.read(app, "mSysUIComponent")
             ?: HostAccess.read(app, "mInitializer")?.let { HostAccess.invoke(it, "getSysUIComponent") }
-        HostAccess.onMain {
-            val views = mutableListOf<View>()
-            fun collect(view: View) {
-                views += view
-                if (view is ViewGroup) {
-                    for (index in 0 until view.childCount) collect(view.getChildAt(index))
-                }
-            }
-            guarded("window views recovery") {
-                android.view.inspector.WindowInspector.getGlobalWindowViews().forEach(::collect)
-            }
-            recoverExistingHosts(component, views)
-        }
+        HostAccess.onMain { recoverExistingHosts(component, HostViews.all()) }
     }
 
     private const val TAG = "NotificationHeader"

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.gesturebar
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.cachedDeclaredMethod
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
@@ -531,22 +532,7 @@ object HideBottomBarHooker : StaticHooker() {
 
     /** Adopts the handles that exist right now, for a toggle that arrives before any draw. */
     private fun discoverHandleViews() {
-        runCatching {
-            android.view.inspector.WindowInspector.getGlobalWindowViews().forEach { root ->
-                collectHandleViews(root, 0)
-            }
-        }.onFailure { DebugLog.w(TAG, "failed to discover gesture bar hosts", it) }
-    }
-
-    private fun collectHandleViews(view: View, depth: Int) {
-        // Window trees are shallow; the bound keeps a pathological hierarchy from stalling main.
-        if (depth > MAX_VIEW_DEPTH) return
-        if (isHandleOrDecoration(view)) handleViews.add(view)
-        if (view is android.view.ViewGroup) {
-            for (index in 0 until view.childCount) {
-                collectHandleViews(view.getChildAt(index) ?: continue, depth + 1)
-            }
-        }
+        HostViews.all().filter(::isHandleOrDecoration).forEach(handleViews::add)
     }
 
     // ── Deadline timer ───────────────────────────────────────────────────────────
@@ -949,7 +935,6 @@ object HideBottomBarHooker : StaticHooker() {
     private const val MIN_TOUCH_ZONE_DP = 32f
 
     /** Depth bound for the one-off handle discovery; SystemUI window trees are far shallower. */
-    private const val MAX_VIEW_DEPTH = 40
 
     /**
      * How long a launcher-Home answer stays usable before the draw gate asks again. The answer

@@ -11,7 +11,6 @@ import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.inspector.WindowInspector
 import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import com.takekazex.hypertweak.hook.Preferences
@@ -174,9 +173,6 @@ internal object CarrierRenderer : IconRenderer() {
     internal var subscriptionListener: SubscriptionManager.OnSubscriptionsChangedListener? by generationState { null }
     internal var simNames: Map<Int, String> by generationState { emptyMap() }
     internal val knownLayouts = generationMainResource(WeakHashMap<ViewGroup, Boolean>()) { it.clear() }
-    internal var recoveryTask: Runnable? by generationState { null }
-    internal var recoveryAttempt by generationState { 0 }
-    internal var lastRecoveryEvidence: CarrierRecoveryEvidence? by generationState { null }
 
 
     internal var carrierLayoutId by generationState { 0 }
@@ -250,7 +246,6 @@ internal object CarrierRenderer : IconRenderer() {
             rowRenderer.clear()
             knownLayouts.clear()
             hostContext = null
-            lastRecoveryEvidence = null
             rowIndex.clear()
         }
         installed.set(false)

@@ -60,7 +60,6 @@ object MobilePipelineAdapter : StaticHooker() {
         if (enabled) source.scheduleExistingAdapterDiscovery()
     }
 
-    internal val mobilePipelineConnected get() = source.mobilePipelineConnected
     internal fun recoverAdapter(adapter: Any) = source.recoverAdapter(adapter)
     override fun saveHotReloadState(): Any? = source.snapshot()
     override fun restoreHotReloadState(state: Any?) = source.restore(state)

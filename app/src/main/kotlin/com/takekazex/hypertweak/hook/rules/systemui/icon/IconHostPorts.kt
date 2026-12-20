@@ -58,7 +58,7 @@ internal class IconHostServices {
         val carrier: CarrierLayout = CarrierLayout(),
         val duo: Duo = Duo(), val header: Header = Header(),
         val keyguard: Keyguard = Keyguard(),
-        val republish: () -> Unit = {}, val mobileReady: () -> Boolean = { false },
+        val republish: () -> Unit = {},
         /** The type-only row became unusable; the stacked takeover must re-evaluate. */
         val stackedTypeOnlyLost: () -> Unit = {},
         /** A per-row type label of the stacked holder under this row root, for that SIM. */
@@ -82,7 +82,6 @@ internal object IconHostPorts {
     val duo get() = services.binding.duo
     val header get() = services.binding.header
     fun republish() = services.binding.republish()
-    fun mobileReady() = services.binding.mobileReady()
     fun stackedTypeOnlyLost() = services.binding.stackedTypeOnlyLost()
     fun stackedTypeLabel(row: ViewGroup, subId: Int) = services.binding.stackedTypeLabel(row, subId)
 }

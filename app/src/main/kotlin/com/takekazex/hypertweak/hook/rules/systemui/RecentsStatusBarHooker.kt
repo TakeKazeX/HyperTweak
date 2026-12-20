@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.animation.ObjectAnimator
 import android.os.Handler
@@ -204,9 +205,6 @@ object RecentsStatusBarHooker : DynamicHooker() {
 
     /** All access is on the SystemUI main looper. */
     private class StatusBars(private val windowType: Class<*>, private val viewType: Class<*>) {
-        private val global = Class.forName("android.view.WindowManagerGlobal")
-        private val getGlobal = HostAccess.requireDeclaredMethod(global, "getInstance", accessible = true)
-        private val getViews = HostAccess.requireDeclaredMethod(global, "getWindowViews", accessible = true)
         private val animators = WeakHashMap<View, ObjectAnimator>()
         private var hidden = false
         private val followCurve = PathInterpolator(0.6f, 0f, 0.8f, 1f)
@@ -230,17 +228,7 @@ object RecentsStatusBarHooker : DynamicHooker() {
             }
         }
 
-        private fun views(): List<View> {
-            val roots = getViews.invoke(getGlobal.invoke(null)) as? List<*>
-                ?: error("WindowManagerGlobal did not return a window list")
-            val found = ArrayList<View>(2)
-            roots.filterIsInstance<View>().filter(windowType::isInstance).forEach { collect(it, found) }
-            return found
-        }
-
-        private fun collect(view: View, out: MutableList<View>) {
-            if (viewType.isInstance(view)) { out += view; return }
-            if (view is ViewGroup) for (i in 0 until view.childCount) collect(view.getChildAt(i), out)
-        }
+        private fun views(): List<View> = HostViews.roots().filter(windowType::isInstance)
+            .flatMap(HostViews::tree).filter(viewType::isInstance)
     }
 }

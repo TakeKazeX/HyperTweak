@@ -1,9 +1,9 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import android.widget.LinearLayout
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -136,16 +136,9 @@ object AppLockPinScrambleHooker : StaticHooker() {
         val resolved = contract ?: return
         if (retiring) return
         HookFailurePolicy.open(TAG, "recover living pads", Unit) {
-            val found = ArrayList<View>()
-            WindowInspector.getGlobalWindowViews().forEach { collect(it, resolved.view, found) }
-            found.forEach { pads[it] = true }
+            HostViews.find(resolved.view).forEach { pads[it] = true }
             pads.keys.toList().forEach { apply(resolved, it, shuffle = enabled) }
         }
-    }
-
-    private fun collect(view: View, target: Class<*>, out: MutableList<View>) {
-        if (target.isInstance(view)) { out += view; return }
-        if (view is ViewGroup) for (index in 0 until view.childCount) collect(view.getChildAt(index), target, out)
     }
 
     /** Accepted-snapshot refresh: shuffle living pads on enable, restore keypad order on disable. */

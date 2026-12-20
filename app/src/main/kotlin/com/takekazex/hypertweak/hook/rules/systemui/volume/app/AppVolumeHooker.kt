@@ -1,10 +1,10 @@
 package com.takekazex.hypertweak.hook.rules.systemui.volume.app
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import android.widget.SeekBar
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
@@ -147,7 +147,7 @@ class AppVolumeHooker : DynamicHooker() {
     /** Accepted-snapshot refresh; the switch and auto-expand apply to living dialogs in place. */
     fun refreshSettings() = HostAccess.onMain {
         readSettings()
-        if (!enabled) teardown() else recover(windowViews())
+        if (!enabled) teardown() else recover(HostViews.all())
         panels.values.forEach { it.onSettingsChanged() }
         DebugLog.i(TAG, "settings applied enabled=$enabled autoExpand=$autoExpand percentColor=$percentColor panels=${panels.size}")
     }
@@ -219,7 +219,7 @@ class AppVolumeHooker : DynamicHooker() {
         audioRegistration = null
         audio = null
         // A dialog first seen by an older generation may still carry its views.
-        windowViews().filterIsInstance<ViewGroup>().forEach(AppVolumePanel::removeStale)
+        HostViews.all().filterIsInstance<ViewGroup>().forEach(AppVolumePanel::removeStale)
     }
 
     /** A living dialog from before this generation: each native slider's listener holds its controller. */
@@ -238,14 +238,6 @@ class AppVolumeHooker : DynamicHooker() {
                 if (controller !in panels) panel(controller)?.let { it.attach(); it.sync() }
             }.onFailure { DebugLog.w(TAG, "Cannot recover volume dialog", it) }
         }
-    }
-
-    private fun windowViews(): List<View> = buildList {
-        fun collect(view: View) {
-            add(view)
-            if (view is ViewGroup) for (index in 0 until view.childCount) collect(view.getChildAt(index))
-        }
-        runCatching { WindowInspector.getGlobalWindowViews() }.getOrDefault(emptyList()).forEach(::collect)
     }
 
     private companion object {

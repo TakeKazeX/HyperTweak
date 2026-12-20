@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.freeform
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import android.view.View
@@ -83,9 +84,6 @@ object MotionCuesFreeformHooker : DynamicHooker() {
     /** All access is on the SystemUI main looper. */
     private class OverlayWindows(overlay: Field) : View.OnAttachStateChangeListener {
         private val viewType = overlay.type
-        private val global = Class.forName("android.view.WindowManagerGlobal")
-        private val getGlobal = HostAccess.requireDeclaredMethod(global, "getInstance", accessible = true)
-        private val getViews = HostAccess.requireDeclaredMethod(global, "getWindowViews", accessible = true)
         private val insets = WindowTouchableInsets()
         private var active = false
         private val callback = insets.listener(TAG) { info ->
@@ -96,9 +94,7 @@ object MotionCuesFreeformHooker : DynamicHooker() {
         fun refresh(apply: Boolean) {
             active = apply
             if (apply) {
-                val roots = getViews.invoke(getGlobal.invoke(null)) as? List<*>
-                    ?: error("WindowManagerGlobal did not return a window list")
-                roots.filterIsInstance<View>().forEach(::adopt)
+                HostViews.roots().forEach(::adopt)
             } else {
                 val results = observers.keys.toList().map { view ->
                     guarded("restore overlay insets") { release(view, restore = true) }

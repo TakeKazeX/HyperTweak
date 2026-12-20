@@ -18,9 +18,10 @@ import android.view.View;
 import android.view.WindowManager;
 import android.window.TransitionInfo;
 
+import com.takekazex.hypertweak.hook.base.HostViews;
+
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -184,16 +185,10 @@ final class RecentsBarFollowController {
         }
         try {
             // Read SystemUI roots on their owner Looper. No hooks on global View/MotionEvent.
-            Class<?> globalClass = Class.forName("android.view.WindowManagerGlobal");
-            Object global = globalClass.getDeclaredMethod("getInstance").invoke(null);
-            Object roots = field(global, "mViews");
-            if (!(roots instanceof List<?>)) return;
             ArrayList<Bar> bars = new ArrayList<>();
             Rect display = null;
             boolean statusFound = false;
-            for (Object entry : new ArrayList<>((List<?>) roots)) {
-                if (!(entry instanceof View)) continue;
-                View view = (View) entry;
+            for (View view : HostViews.INSTANCE.roots()) {
                 if (!(view.getLayoutParams() instanceof WindowManager.LayoutParams)
                         || view.getDisplay() == null || view.getDisplay().getDisplayId() != 0
                         || view.getDisplay().getRotation() != android.view.Surface.ROTATION_0 || !view.isAttachedToWindow()

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.aicr
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.HostClass
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 
@@ -152,11 +153,8 @@ object AicrDefaultBrowserHooker : StaticHooker() {
         val context = currentContext() ?: return@onMain
         val browser = resolveDefaultBrowserPackage(context) ?: return@onMain
         val label = applicationLabel(context, browser) ?: return@onMain
-        val type = Class.forName("android.view.WindowManagerGlobal")
-        val global = HostAccess.requireDeclaredMethod(type, "getInstance", accessible = false).invoke(null)
-        val roots = HostAccess.requireDeclaredField(type, "mViews", accessible = true).get(global) as? List<*> ?: return@onMain
         var applied = 0
-        roots.toList().filterIsInstance<View>().forEach { root ->
+        HostViews.roots().forEach { root ->
             val params = root.layoutParams as? WindowManager.LayoutParams ?: return@forEach
             if (params.title?.toString() == "com.xiaomi.aicr.bubble.collapsed") applied += renderer.recover(root, browser, label)
         }

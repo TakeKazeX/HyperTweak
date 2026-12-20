@@ -272,15 +272,8 @@ internal object RuntimeSettingsParticipants {
             if (processName == SecurityCenterDockHost.PROCESS) SecurityCenterSidebarHooker.refreshSettings() else true
         }
         registerForProcess(RuntimeSettingsGroups.SECURITY_DOCK) { _ ->
-            if (processName != SecurityCenterDockHost.PROCESS) true
-            else when (SecurityCenterDockHooker.refreshSettings()) {
-                // Keep tracking the asynchronous owner until its main-thread repaint settles.
-                SecurityCenterDockHooker.Refresh.PENDING -> false
-                // Installation applies the settings itself; a failure is already reported.
-                SecurityCenterDockHooker.Refresh.APPLIED,
-                SecurityCenterDockHooker.Refresh.UNAVAILABLE,
-                SecurityCenterDockHooker.Refresh.FAILED -> true
-            }
+            if (processName == SecurityCenterDockHost.PROCESS) SecurityCenterDockHooker.refreshSettings()
+            true
         }
         registerForProcess(RuntimeSettingsGroups.SECURITY_DOCK_SHORTCUTS) { _ ->
             if (processName == SecurityCenterDockHost.PROCESS) SecurityCenterDockShortcutsHooker.refreshSettings() else true
@@ -439,9 +432,7 @@ internal object RuntimeSettingsParticipants {
         // The selected-keyboard set can change after a keyboard process starts; the IME
         // participant must already be present for the dynamic target to receive its snapshot.
         registry.install(always = setOf(RuntimeSettingsGroups.IME)) { id, apply ->
-            if (id == RuntimeSettingsGroups.SECURITY_SIDEBAR || id == RuntimeSettingsGroups.SECURITY_DOCK || id == RuntimeSettingsGroups.DARK_MODE)
-                dispatcher.registerWithRetryBudget(id, 120, apply)
-            else dispatcher.register(id, apply)
+            dispatcher.register(id, apply)
         }
     }
 }

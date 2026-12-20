@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.slider
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
@@ -319,15 +320,7 @@ class ControlCenterCornerHooker(
      */
     fun refreshSettings() = HostAccess.onMain {
         cornerEnabled = settingCcCornerEnabled
-        val views = mutableListOf<View>()
-        fun collect(view: View) {
-            views += view
-            if (view is android.view.ViewGroup) {
-                for (index in 0 until view.childCount) collect(view.getChildAt(index))
-            }
-        }
-        android.view.inspector.WindowInspector.getGlobalWindowViews().forEach(::collect)
-        discoverExisting(views)
+        discoverExisting(HostViews.all())
         applyExisting()
     }
 

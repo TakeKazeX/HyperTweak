@@ -67,7 +67,8 @@ object DarkModeScheduleHooker : StaticHooker() {
         Preferences.invalidateRuntimeReadCache()
         enabled = isFeatureEnabled()
         refreshFeatureState()
-        return !enabled || (isHooked && access?.let(::recoverPending) == true)
+        // Installation publishes a pending switch itself.
+        return !enabled || access?.let(::recoverPending) ?: true
     }
 
     override fun onHook() {

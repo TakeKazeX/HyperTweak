@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.securitycenter.sidebar
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.InstallPolicy
 import android.os.Handler
 import android.os.Looper
@@ -134,19 +135,13 @@ object SecurityCenterSidebarHooker : DynamicHooker() {
     fun refreshSettings(): Boolean {
         Preferences.invalidateRuntimeReadCache()
         if (retired) return true
-        if (viewType == null) return mode == 0
+        // Installation recovers the living handles itself.
+        if (viewType == null) return true
         return runCatching {
             HostAccess.onMain {
                 if (retired) return@onMain
                 // Recover live handles even when upgrading from an APK without this feature.
-                val global = Class.forName("android.view.WindowManagerGlobal")
-                val instance = HostAccess.requireDeclaredMethod(global, "getInstance", accessible = true).invoke(null)
-                val roots = HostAccess.requireDeclaredField(global, "mViews", accessible = true).get(instance) as? List<*>
-                fun visit(view: View) {
-                    if (viewType?.isInstance(view) == true) track(view)
-                    if (view is ViewGroup) for (i in 0 until view.childCount) visit(view.getChildAt(i))
-                }
-                roots?.toList()?.filterIsInstance<View>()?.forEach(::visit)
+                viewType?.let(HostViews::find)?.forEach(::track)
                 hosts.keys.toList().forEach { view -> if (view.isAttachedToWindow) bind(view) }
             }
             true

@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.HostSelect
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.orSkip
@@ -16,7 +17,6 @@ import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.logging.DebugLog
-import android.view.inspector.WindowInspector
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconHostPorts
 
 /**
@@ -319,30 +319,8 @@ object HideLockscreenStatusBarHooker : StaticHooker() {
      */
     private fun existingKeyguardStatusBars(): List<View> {
         val target = keyguardStatusBarClass ?: return knownViews.toList()
-        val roots: List<View> = systemUiViewRoots()
-        val found = ArrayList<View>(2)
-        roots.distinct().forEach { root ->
-            HookFailurePolicy.open("HideLockscreenStatusBar", "walk keyguard status bars", Unit) {
-                if (target.isInstance(root)) found += root
-                walk(root as? ViewGroup ?: return@open, target, found)
-            }
-        }
-        return (found + knownViews).filter { target.isInstance(it) }
+        return (HostViews.find(target) + knownViews.filter(target::isInstance)).distinct()
     }
-
-    private fun walk(group: ViewGroup, target: Class<*>, out: MutableList<View>) {
-        for (index in 0 until group.childCount) {
-            val child = group.getChildAt(index)
-            if (target.isInstance(child)) out += child
-            if (child is ViewGroup) walk(child, target, out)
-        }
-    }
-
-    /** Snapshot every window as Views; mViews contains Views, not ViewRootImpl objects. */
-    private fun systemUiViewRoots(): List<View> = runCatching {
-        WindowInspector.getGlobalWindowViews().toList()
-    }.onFailure { DebugLog.w("HideLockscreenStatusBar", "window discovery failed", it) }
-        .getOrDefault(emptyList())
 
     /** Kept as package-readiness entry point; host Views are discovered independently. */
     fun onApplicationContextReady(context: Context) {

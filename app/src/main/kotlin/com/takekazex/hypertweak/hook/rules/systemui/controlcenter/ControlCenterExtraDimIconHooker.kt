@@ -1,12 +1,12 @@
 package com.takekazex.hypertweak.hook.rules.systemui.controlcenter
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import android.content.Context
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.DynamicHooker
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
@@ -461,27 +461,13 @@ class ControlCenterExtraDimIconHooker : DynamicHooker() {
         }
     }
 
-    private fun collectWindowViews(): List<View> {
-        val views = mutableListOf<View>()
-        fun collect(view: View) {
-            views += view
-            if (view is ViewGroup) {
-                for (index in 0 until view.childCount) collect(view.getChildAt(index))
-            }
-        }
-        HookFailurePolicy.open(TAG, "window inspector", emptyList<View>()) {
-            WindowInspector.getGlobalWindowViews()
-        }.forEach(::collect)
-        return views
-    }
-
     /** Accepted-snapshot refresh on the main thread. */
     fun refreshSettings() {
         if (retiring || contract == null) return
         val enabled = isEnabled()
         mainHandler.post {
             if (retiring) return@post
-            discoverLivingViews(collectWindowViews())
+            discoverLivingViews(HostViews.all())
             refreshTrackedViews()
             DebugLog.i(TAG, "settings applied enabled=$enabled tiles=${tileViews.size} cards=${cardStates.size}")
         }
@@ -523,7 +509,7 @@ class ControlCenterExtraDimIconHooker : DynamicHooker() {
         if (contract == null) return
         HookFailurePolicy.open(TAG, "retire restore", Unit) {
             HostAccess.onMain {
-                discoverLivingViews(collectWindowViews())
+                discoverLivingViews(HostViews.all())
                 refreshTrackedViews(allowWhileRetiring = true)
             }
         }

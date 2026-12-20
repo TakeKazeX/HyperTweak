@@ -399,29 +399,12 @@ internal object DexRuntime {
         val apk = File(apkPath)
         if (!apk.isFile) return null
         val replay = cacheOnly || replaying.get() == true
-        return DexPhases.frame { phases ->
-            resolveTimed(feature, apk, apkPath, cacheDir, replay, cacheEmpty, appInfo, compute, decode, phases)
-        }
-    }
-
-    private fun <T : Any> resolveTimed(
-        feature: DexFeature,
-        apk: File,
-        apkPath: String,
-        cacheDir: File?,
-        cacheOnly: Boolean,
-        cacheEmpty: Boolean,
-        appInfo: ApplicationInfo?,
-        compute: (DexSession) -> Map<String, String>,
-        decode: (Map<String, String>, Boolean) -> T?,
-        phases: () -> String,
-    ): T? {
         val started = System.nanoTime()
         // A cache-only replay on the main thread must not hash a cold 50-350 MB APK. A miss falls
         // through to the caller's background preparation, which hashes off the main thread.
         val mainThread = isMainThread()
-        val onMain = cacheOnly && mainThread
-        val identity = DexPhases.measure("identity") { identityFor(appInfo, apkPath, hashAllowed = !onMain) } ?: run {
+        val onMain = replay && mainThread
+        val identity = identityFor(appInfo, apkPath, hashAllowed = !onMain) ?: run {
             if (onMain) DebugLog.d(TAG) { "feature=" + feature.id + " identity cold on main thread; deferring" }
             return null
         }
@@ -429,21 +412,19 @@ internal object DexRuntime {
         var backend = DexBackendId.DEXKIT
         return resolutions.resolve(
             key = feature.id + ":" + feature.schema + ":" + apkPath + ":" + identity.resolutionKey(),
-            cacheOnly = cacheOnly,
-            read = { DexPhases.measure("read") { store.read(apk, identity) } },
+            cacheOnly = replay,
+            read = { store.read(apk, identity) },
             scan = {
                 checkScanThread(feature)
                 runCatching {
-                    DexPhases.measure("scan") {
-                        withSession(apkPath) { session -> backend = session.backend; compute(session) }
-                    }
+                    withSession(apkPath) { session -> backend = session.backend; compute(session) }
                 }.onFailure { DebugLog.w(TAG, "feature=" + feature.id + " resolution failed", it) }.getOrNull()
             },
             decode = { values, cached ->
-                DexPhases.measure("decode") { decode(values, cached) }?.also {
+                decode(values, cached)?.also {
                     DebugLog.i(TAG, "feature=" + feature.id + " " + (if (cached) "cache hit" else "scanned") +
                         " in " + elapsed(started) + "ms values=" + values.size +
-                        " thread=" + Thread.currentThread().name + " phases=" + phases())
+                        " thread=" + Thread.currentThread().name)
                 }
             },
             write = { values ->

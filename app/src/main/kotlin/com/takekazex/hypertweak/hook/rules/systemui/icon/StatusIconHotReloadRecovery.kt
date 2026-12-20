@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.hook.base.HostViews
 import com.takekazex.hypertweak.hook.base.HostAccess
 import android.content.Context
 import android.os.Handler
@@ -7,7 +8,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import com.takekazex.hypertweak.hook.base.BaseHooker
 import com.takekazex.hypertweak.hook.base.HostScope
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
@@ -50,7 +50,7 @@ internal object StatusIconHotReloadRecovery {
                 val scope = HostScope(
                     app,
                     if (RegionSamplingHooker in hooks) component(app) else null,
-                    if (NotificationMaxNumberHooker in hooks) windowViews() else emptyList()
+                    if (NotificationMaxNumberHooker in hooks) HostViews.all() else emptyList()
                 )
                 for (phase in listOf(HostRecoveryPhase.SOURCES, HostRecoveryPhase.ICONS)) {
                     scope.phase = phase
@@ -72,7 +72,7 @@ internal object StatusIconHotReloadRecovery {
         runCatching {
             val app = context.applicationContext ?: context
             val component = component(app)
-            val scope = HostScope(app, component, windowViews())
+            val scope = HostScope(app, component, HostViews.all())
             fun dispatch(phase: HostRecoveryPhase) {
                 scope.phase = phase
                 hooks.forEach { it.recoverHostSurfaces(scope, iconsOnly) }
@@ -83,9 +83,7 @@ internal object StatusIconHotReloadRecovery {
             if (scope.headers.isEmpty()) {
                 scope.headers = discoverHeaderRoots(component, scope.views)
             }
-            val headerViews = ArrayList<View>()
-            scope.headers.forEach { collectViews(it, headerViews) }
-            scope.views = (scope.views + headerViews).distinct()
+            scope.views = (scope.views + scope.headers.flatMap(HostViews::tree)).distinct()
             dispatch(HostRecoveryPhase.HEADER_DECORATIONS)
             scope.controller = component?.let { provider(it, "statusBarIconControllerImplProvider") }
             scope.managers = scope.controller?.let { (read(it, "mIconGroups") as? List<*>).orEmpty().filterNotNull().toList() }.orEmpty()
@@ -115,7 +113,7 @@ internal object StatusIconHotReloadRecovery {
                 val controller = scope.controller ?: error("Missing existing SystemUI icon controller")
                 check(scope.managers.isNotEmpty()) { "No existing icon managers" }
                 rebuildIconGroups(controller, scope.managers) { dispatch(HostRecoveryPhase.SLOT_ORDER) }
-                scope.views = windowViews()
+                scope.views = HostViews.all()
             }
             val expansion = IconTunerFlows.readExpansionSnapshot(component)
             scope.progress = expansion.progress
@@ -141,15 +139,6 @@ internal object StatusIconHotReloadRecovery {
 
     private fun component(app: Context): Any? = read(app, "mSysUIComponent")
         ?: read(app, "mInitializer")?.let { invoke(it, "getSysUIComponent") }
-
-    private fun windowViews(): List<View> = ArrayList<View>().also { views ->
-        WindowInspector.getGlobalWindowViews().forEach { collectViews(it, views) }
-    }
-
-    private fun collectViews(view: View, views: MutableList<View>) {
-        views += view
-        if (view is ViewGroup) for (index in 0 until view.childCount) collectViews(view.getChildAt(index), views)
-    }
 
     private fun rebuildIconGroups(controller: Any, managers: List<Any>, applyOrder: () -> Unit) {
         val remove = controller.javaClass.methods.singleOrNull {

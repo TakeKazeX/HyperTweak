@@ -138,16 +138,8 @@ internal fun SearchScrollEffect(
 
     LaunchedEffect(matchedTarget?.requestId) {
         val target = matchedTarget ?: return@LaunchedEffect
-        val targetTitle = runCatching { resources.getString(target.titleRes) }.getOrNull().orEmpty()
-        val targetSection = if (target.sectionRes != 0) {
-            runCatching { resources.getString(target.sectionRes) }.getOrNull()
-        } else {
-            null
-        }
-        if (targetTitle.isEmpty()) {
-            SearchLanding.consumeTarget(target.requestId)
-            return@LaunchedEffect
-        }
+        val targetTitle = resources.getString(target.titleRes)
+        val targetSection = if (target.sectionRes != 0) resources.getString(target.sectionRes) else null
 
         // Wait until first layout finishes and the target row attaches (or time out for collapsed rows).
         var rowCoords: LayoutCoordinates? = null
@@ -234,16 +226,8 @@ internal fun SearchLazyHighlightEffect(
 
     LaunchedEffect(matchedTarget?.requestId) {
         val target = matchedTarget ?: return@LaunchedEffect
-        val targetTitle = runCatching { resources.getString(target.titleRes) }.getOrNull().orEmpty()
-        val targetSection = if (target.sectionRes != 0) {
-            runCatching { resources.getString(target.sectionRes) }.getOrNull()
-        } else {
-            null
-        }
-        if (targetTitle.isEmpty()) {
-            SearchLanding.consumeTarget(target.requestId)
-            return@LaunchedEffect
-        }
+        val targetTitle = resources.getString(target.titleRes)
+        val targetSection = if (target.sectionRes != 0) resources.getString(target.sectionRes) else null
         var rowCoords: LayoutCoordinates? = null
         val deadline = System.nanoTime() + ROW_WAIT_TIMEOUT_NS
         while (rowCoords == null && System.nanoTime() < deadline) {

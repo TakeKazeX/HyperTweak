@@ -1,6 +1,5 @@
 package com.takekazex.hypertweak.hook.base
 
-import com.takekazex.hypertweak.util.ignoreFailure
 
 /** Readiness only; the owning BaseHooker continues to own every installed handle. */
 internal class HookInstallation(private val failure: (Throwable) -> Unit) {
@@ -17,7 +16,7 @@ internal class HookInstallation(private val failure: (Throwable) -> Unit) {
             isInstalled = true
         } catch (error: Throwable) {
             lastFailure = error
-            ignoreFailure { failure(error) }
+            failure(error)
         }
     }
 
