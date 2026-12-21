@@ -25,7 +25,9 @@ import java.lang.reflect.Method
  * - AirPods: `BluetoothExtension`'s `airpodsRepository` ContentProvider, four modes.
  * - Everything else: MiLink's local headset runtime ([MiLinkHeadsetSession]), the native source of
  *   MiLink's own headset card (Xiaomi TWS, and headsets other modules present there such as
- *   OppoPods), three modes. Its session is open only while the volume dialog is visible.
+ *   OppoPods), three modes. Its session stays open while the volume dialog is visible, plus a
+ *   bounded one-shot pre-probe when an uncached A2DP headset becomes active so the button is
+ *   ready before the first volume press.
  *
  * All Bluetooth/ContentProvider/Binder IPC executes on [worker]; snapshots are delivered on [main].
  */
@@ -51,7 +53,11 @@ internal class HeadsetAncController(
         private set
     @Volatile private var activeDevice: BluetoothDevice? = null
     @Volatile private var backend: Backend? = null
-    @Volatile private var dialogVisible = false
+    // Guarded by miLink.
+    private var dialogVisible = false
+    private var probedAddress: String? = null
+    private var probingAddress: String? = null
+    private val probeTimeout = Runnable { stopProbeAndCloseIfHidden() }
     private var started = false
     private var observerRegistered = false
     private var receiverRegistered = false
@@ -99,7 +105,12 @@ internal class HeadsetAncController(
 
     private fun stop() {
         started = false
-        setDialogVisible(false)
+        synchronized(miLink) {
+            dialogVisible = false
+            probedAddress = null
+            cancelProbeLocked()
+            miLink.close()
+        }
         if (observerRegistered) {
             runCatching { appContext.contentResolver.unregisterContentObserver(observer) }
                 .onFailure { DebugLog.w(TAG, "Cannot unregister airpodsRepository observer", it) }
@@ -129,14 +140,61 @@ internal class HeadsetAncController(
         if (visible) requestRefresh()
     }
 
-    // The session monitor orders the flag against a worker refresh that is about to open it.
+    // The session monitor orders dialog visibility and pre-probe state against worker refreshes.
     private fun setDialogVisible(visible: Boolean) = synchronized(miLink) {
         dialogVisible = visible
+        cancelProbeLocked()
         if (!visible) miLink.close()
     }
 
-    private fun openMiLinkIfVisible() = synchronized(miLink) {
-        if (dialogVisible) miLink.open()
+    private fun updateMiLinkSession(address: String, hasValidMode: Boolean) = synchronized(miLink) {
+        if (!started) return@synchronized
+        if (probedAddress != null && !probedAddress.equals(address, ignoreCase = true)) {
+            probedAddress = null
+            cancelProbeLocked()
+        }
+        if (dialogVisible) {
+            cancelProbeLocked()
+            miLink.open()
+            return@synchronized
+        }
+        if (hasValidMode) {
+            if (probingAddress != null) {
+                DebugLog.d(TAG, "MiLink pre-probe resolved")
+                cancelProbeLocked()
+                miLink.close()
+            }
+            return@synchronized
+        }
+        if (probingAddress.equals(address, ignoreCase = true) ||
+            probedAddress.equals(address, ignoreCase = true)
+        ) {
+            return@synchronized
+        }
+        probingAddress = address
+        probedAddress = address
+        main.removeCallbacks(probeTimeout)
+        main.postDelayed(probeTimeout, PROBE_TIMEOUT_MS)
+        DebugLog.d(TAG, "MiLink pre-probe started")
+        miLink.open()
+    }
+
+    private fun clearProbeAndClose() = synchronized(miLink) {
+        probedAddress = null
+        cancelProbeLocked()
+        miLink.close()
+    }
+
+    private fun stopProbeAndCloseIfHidden() = synchronized(miLink) {
+        if (probingAddress == null) return@synchronized
+        DebugLog.d(TAG, "MiLink pre-probe timed out")
+        cancelProbeLocked()
+        if (!dialogVisible) miLink.close()
+    }
+
+    private fun cancelProbeLocked() {
+        probingAddress = null
+        main.removeCallbacks(probeTimeout)
     }
 
     fun setMode(next: HeadsetAncMode) {
@@ -183,19 +241,19 @@ internal class HeadsetAncController(
     private fun refreshNow() {
         val device = findActiveA2dpDevice()
         if (device == null) {
-            miLink.close()
+            clearProbeAndClose()
             publish(null, null, null, false, null)
             return
         }
         if (isNoiseControlSupported(device)) {
-            miLink.close()
+            clearProbeAndClose()
             publish(device, safeDeviceName(device), Backend.AIRPODS, true, readAncMode(device))
             return
         }
-        openMiLinkIfVisible()
         val current = miLink.headset
             ?.takeIf { it.address.equals(device.address, ignoreCase = true) }
             ?.let { HeadsetAncMode.fromMiLinkMode(it.mode) }
+        updateMiLinkSession(device.address, hasValidMode = current != null)
         publish(device, safeDeviceName(device), Backend.MILINK, current != null, current)
     }
 
@@ -280,5 +338,6 @@ internal class HeadsetAncController(
         const val EXTRA_DEVICE = "android.bluetooth.device.extra.DEVICE"
         const val EXTRA_FEATURE_SUPPORT = "extra_feature_support"
         const val EXTRA_COMMAND_STATE = "extra_command_state"
+        const val PROBE_TIMEOUT_MS = 5000L
     }
 }

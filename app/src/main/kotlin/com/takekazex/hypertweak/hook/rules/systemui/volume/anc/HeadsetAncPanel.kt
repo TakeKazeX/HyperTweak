@@ -167,6 +167,7 @@ internal class HeadsetAncPanel(
 
     fun detach() {
         cancelEntryHold()
+        row?.animate()?.cancel()
         strip?.animate()?.cancel()
         thumbView?.animate()?.cancel()
         (row?.parent as? ViewGroup)?.removeView(row)
@@ -211,6 +212,7 @@ internal class HeadsetAncPanel(
         dragMode = null
         entryDragActive = false
         alignBadgeForShow = false
+        settleRow()
         settleStrip()
         feature.anc?.requestRefresh()
         sync()
@@ -219,7 +221,7 @@ internal class HeadsetAncPanel(
     fun onAncChanged() {
         if (dialog == null) return
         styledMode = null
-        sync()
+        sync(animateRowReveal = true)
     }
 
     fun onSettingsChanged() {
@@ -304,7 +306,7 @@ internal class HeadsetAncPanel(
         sync()
     }
 
-    fun sync() {
+    fun sync(animateRowReveal: Boolean = false) {
         val row = row ?: return
         val strip = strip ?: return
         val dialog = dialog ?: return
@@ -317,8 +319,15 @@ internal class HeadsetAncPanel(
             needShowDialog() &&
             !inControlCenter() &&
             footerVisible()
-        if (!available) cancelFold()
-        setVisibility(row, available)
+        if (!available) {
+            cancelFold()
+            settleRow()
+            setVisibility(row, false)
+        } else if (animateRowReveal && row.visibility != View.VISIBLE) {
+            revealRow(row)
+        } else {
+            setVisibility(row, true)
+        }
         val stripVisible = available && (open || closing)
         if (stripVisible) alignBadgeForShow = true
         setVisibility(strip, stripVisible)
@@ -345,6 +354,7 @@ internal class HeadsetAncPanel(
         entryDragActive = false
         strip?.let { setVisibility(it, false) }
         labelOverlay?.let { setVisibility(it, false) }
+        settleRow()
         row?.let { setVisibility(it, false) }
     }
 
@@ -789,6 +799,29 @@ internal class HeadsetAncPanel(
         strip.alpha = 1f
     }
 
+    private fun revealRow(row: View) {
+        row.animate().cancel()
+        row.alpha = 0f
+        row.scaleX = REVEAL_START_SCALE
+        row.scaleY = REVEAL_START_SCALE
+        row.visibility = View.VISIBLE
+        row.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(REVEAL_DURATION_MS)
+            .setInterpolator(EASE)
+            .start()
+    }
+
+    private fun settleRow() {
+        val row = row ?: return
+        row.animate().cancel()
+        row.alpha = 1f
+        row.scaleX = 1f
+        row.scaleY = 1f
+    }
+
     private fun follow(row: View) {
         val ringer = ringerLayout() ?: return
         val entry = entry ?: return
@@ -1021,6 +1054,8 @@ internal class HeadsetAncPanel(
         private const val ENTRY_LAG_AFTER_APP_NANOS = 40_000_000L
         private const val STAGGER_SAMPLES = 16
         private const val THUMB_SNAP_MS = 180L
+        private const val REVEAL_DURATION_MS = 180L
+        private const val REVEAL_START_SCALE = 0.85f
         private const val EXPAND_DURATION_MS = 260L
         private const val FOLD_DURATION_MS = 200L
         private val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
