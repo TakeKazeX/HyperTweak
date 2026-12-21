@@ -56,7 +56,7 @@
     <string name="security_center_battery_health_algorithm">Battery health algorithm</string>
     <string name="security_center_battery_health_algorithm_summary">Choose how the battery health percentage is calculated on the Battery Protection page</string>
     <string name="security_center_battery_health_official">Official default</string>
-    <string name="security_center_battery_health_official_summary">System-smoothed value; locked at 100% for 100 cycles with rate-limited drops</string>
+    <string name="security_center_battery_health_official_summary" formatted="false">System-smoothed value; locked at 100% for 100 cycles with rate-limited drops</string>
     <string name="security_center_battery_health_raw_soh">Raw SOH</string>
     <string name="security_center_battery_health_raw_soh_summary">Fuel-gauge value without system smoothing, offset, or floor clamping</string>
     <string name="security_center_battery_health_charge_full">Full-charge ratio</string>

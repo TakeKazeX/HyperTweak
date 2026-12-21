@@ -10,3 +10,4 @@ git add app/src/main/kotlin/com/takekazex/hypertweak/settings/contract/debug/Deb
     app/src/main/kotlin/com/takekazex/hypertweak/ui/search/SettingsSearchIndex.kt
 python3 .github/scripts/check_architecture.py >/dev/null
 python3 .github/scripts/check_hook_callbacks.py >/dev/null
+python3 .github/scripts/check_native_settings_wire.py >/dev/null

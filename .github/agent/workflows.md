@@ -9,8 +9,8 @@ Read only the section the task needs. These supplement [AGENTS.md](../../AGENTS.
 | Research or review | Source-backed findings; no build. |
 | Documentation or comments | Read the diff and links; no Gradle. |
 | Ordinary Kotlin/Java logic | Compile, plus focused existing JVM tests. |
-| UI or resources | Compile/resource build; `:app:lintDebug` for Compose-sensitive changes. |
-| Hook registration, reflection, process routing, lifecycle | Relevant JVM tests and `:app:assembleRelease`; inspect retained DEX strings or keep rules when R8 can change behavior. |
+| UI or resources | Compile/resource build and `:app:lintDebug` (catches `StringFormatInvalid` and Compose issues that `lintVitalRelease` misses). |
+| Hook registration, reflection, process routing, lifecycle | `:app:assembleRelease` (now depends on `:app:testDebugUnitTest` and `:app:lintDebug` to match CI); inspect retained DEX strings or keep rules when R8 can change behavior. |
 | Dependencies, build config, R8 rules | `:app:testDebugUnitTest :app:lintDebug :app:assembleRelease`. |
 | Architecture, hook infrastructure | Also `python3 .github/scripts/check_architecture.py`, `check_hook_callbacks.py`, and `python3 -m unittest discover -s .github/scripts -p 'test_check_*.py'`. |
 | Retirement, host registrations, threads, coroutines | Also the device hot-reload leak check below. |

@@ -229,6 +229,12 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-Werror")
 }
 
+// Mirror CI's Gradle gate so local release builds cannot skip lintDebug or unit tests.
+// assembleRelease alone only triggers lintVitalRelease, which misses errors like StringFormatInvalid.
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    dependsOn("testDebugUnitTest", "lintDebug")
+}
+
 androidComponents {
     onVariants { variant ->
         if (variant.buildType == "release") {
