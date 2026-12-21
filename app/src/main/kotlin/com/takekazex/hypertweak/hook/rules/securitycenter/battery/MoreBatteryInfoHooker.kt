@@ -115,6 +115,11 @@ object MoreBatteryInfoHooker : StaticHooker() {
         "/sys/class/power_supply/battery/cycle_count",
         "/sys/class/power_supply/bms/cycle_count"
     )
+    private val SOH_FALLBACK_PATHS = listOf(
+        "/sys/class/power_supply/battery/soh",
+        "/sys/class/power_supply/mtk-gauge/soh",
+        "/sys/class/power_supply/bms/soh"
+    )
     private const val FG_MASTER = "/sys/class/xm_power/fg_master"
     private const val FG_SLAVE = "/sys/class/xm_power/fg_slave"
     private const val BATTERY_NUM_PATH = "/sys/class/xm_power/fuelgauge/strategy_fg/battery_num"
@@ -399,7 +404,7 @@ object MoreBatteryInfoHooker : StaticHooker() {
         val context = batteryContext ?: return null
         return runCatching {
             Settings.Secure.getInt(context.contentResolver, OFFICIAL_UI_SOH_SETTING, -1)
-        }.getOrNull()?.takeIf { it in 0..100 }
+        }.getOrNull()?.takeIf { it in 1..100 }
     }
 
     private fun formatHealthPercent(percent: Int): String =
@@ -409,8 +414,8 @@ object MoreBatteryInfoHooker : StaticHooker() {
 
     private fun readHealthInputs(algorithm: Int): BatteryHealthPercentCalculator.Inputs {
         val dual = readFirstLine(BATTERY_NUM_PATH)?.trim() == "1"
-        val fg1Soh = readSysfsInt("$FG_MASTER/soh")
-        val fg2Soh = if (dual) readSysfsInt("$FG_SLAVE/soh") else null
+        val fg1Soh = readSysfsInt("$FG_MASTER/soh")?.takeIf { it in 1..100 }
+        val fg2Soh = if (dual) readSysfsInt("$FG_SLAVE/soh")?.takeIf { it in 1..100 } else null
         val fg1Design = readSysfsDouble("$FG_MASTER/design_capacity")
         val fg2Design = if (dual) readSysfsDouble("$FG_SLAVE/design_capacity") else null
         val fg1ChargerFull = readSysfsDouble("$FG_MASTER/charger_full")
@@ -421,6 +426,7 @@ object MoreBatteryInfoHooker : StaticHooker() {
             ?: readMethods.designCapacity?.let(::invokeNumeric)
         val batterySoh = if (algorithm == PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_RAW_SOH && fg1Soh == null) {
             resolveMiChargeSoh()
+                ?: SOH_FALLBACK_PATHS.asSequence().mapNotNull(::readSysfsInt).firstOrNull { it in 1..100 }
         } else {
             null
         }
@@ -454,7 +460,7 @@ object MoreBatteryInfoHooker : StaticHooker() {
             ?: return@runCatching null
         HostAccess.requirePublicMethod(miChargeClass, "getBatterySoh", accessible = false).invoke(instance)
             ?.toString()?.trim()?.toIntOrNull()
-    }.getOrNull()?.takeIf { it in 0..100 }
+    }.getOrNull()?.takeIf { it in 1..100 }
 
     private fun ensureDynamicPreferences(context: Context) {
         val category = batteryInfoCategory ?: return
