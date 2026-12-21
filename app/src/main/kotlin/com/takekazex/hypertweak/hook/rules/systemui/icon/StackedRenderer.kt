@@ -74,6 +74,7 @@ internal object StackedRenderer : IconRenderer() {
     private val settingSize by hookSetting(StackedSpacing.DEFAULT_SIZE_PERCENT) { Preferences.iconConfig().stacked.sizePercent }
     private val settingMarginStart by hookSetting(StackedSpacing.DEFAULT_MARGIN_DP) { Preferences.iconConfig().stacked.marginStart }
     private val settingMarginEnd by hookSetting(StackedSpacing.DEFAULT_MARGIN_DP) { Preferences.iconConfig().stacked.marginEnd }
+    private val settingVerticalOffset by hookSetting(StackedSpacing.DEFAULT_VERTICAL_OFFSET_DP) { Preferences.iconConfig().stacked.verticalOffset }
     private val settingRowTypeLabels by hookSetting(null as StackedTypeLabels.Style?) {
         val config = Preferences.iconConfig()
         if (!config.stackedRowTypeLabels) return@hookSetting null
@@ -538,7 +539,7 @@ internal object StackedRenderer : IconRenderer() {
 
     private fun updateHolderLayout() {
         holderLayout.update(enabled && renderStacked, StackedSpacing.margin(settingMarginStart),
-            StackedSpacing.margin(settingMarginEnd))
+            StackedSpacing.margin(settingMarginEnd), StackedSpacing.verticalOffset(settingVerticalOffset))
     }
 
     private fun typeGapFraction(): Float = dpFraction(settingTypeGap)

@@ -342,6 +342,7 @@ fun IconTunerPage(
                     sizePercent = pref(IconSettingsKeys.KEY_ICON_STACKED_SIZE, StackedSpacing.DEFAULT_SIZE_PERCENT),
                     marginStart = pref(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START, StackedSpacing.DEFAULT_MARGIN_DP),
                     marginEnd = pref(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END, StackedSpacing.DEFAULT_MARGIN_DP),
+                    verticalOffset = pref(IconSettingsKeys.KEY_ICON_STACKED_VERTICAL_OFFSET, StackedSpacing.DEFAULT_VERTICAL_OFFSET_DP),
                     weight = pref(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT, 0f),
                     mobileRowStyle = pref(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE, 0),
                     onChange = onChange

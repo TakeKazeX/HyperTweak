@@ -62,6 +62,7 @@ internal fun SignalStyleSection(
     sizePercent: Int,
     marginStart: Float,
     marginEnd: Float,
+    verticalOffset: Float,
     weight: Float,
     mobileRowStyle: Int,
     onChange: (String, Any) -> Unit
@@ -120,7 +121,8 @@ internal fun SignalStyleSection(
             val customized = StackedSpacing.size(sizePercent) != StackedSpacing.DEFAULT_SIZE_PERCENT ||
                 StackedSpacing.barGap(barGap) != StackedSpacing.DEFAULT_BAR_GAP_DP ||
                 StackedSpacing.margin(marginStart) != StackedSpacing.DEFAULT_MARGIN_DP ||
-                StackedSpacing.margin(marginEnd) != StackedSpacing.DEFAULT_MARGIN_DP
+                StackedSpacing.margin(marginEnd) != StackedSpacing.DEFAULT_MARGIN_DP ||
+                StackedSpacing.verticalOffset(verticalOffset) != StackedSpacing.DEFAULT_VERTICAL_OFFSET_DP
             LayoutFold(stringResource(R.string.icon_stacked_layout_summary), customized) {
                 SliderRow(
                     stringResource(R.string.icon_stacked_size),
@@ -145,6 +147,15 @@ internal fun SignalStyleSection(
                     endKey = IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END,
                     onChange = onChange
                 )
+                SliderRow(
+                    stringResource(R.string.icon_stacked_vertical_offset),
+                    StackedSpacing.verticalOffset(verticalOffset),
+                    StackedSpacing.VERTICAL_OFFSET_RANGE_DP.start,
+                    StackedSpacing.VERTICAL_OFFSET_RANGE_DP.endInclusive,
+                    normalize = ::dpStep,
+                    valueLabel = ::signedDp,
+                    keyPoints = listOf(StackedSpacing.DEFAULT_VERTICAL_OFFSET_DP)
+                ) { onChange(IconSettingsKeys.KEY_ICON_STACKED_VERTICAL_OFFSET, it) }
             }
         }
     }

@@ -19,6 +19,10 @@ object StackedSpacing {
     const val DEFAULT_MARGIN_DP = 0f
     val MARGIN_RANGE_DP = 0f..8f
 
+    /** Vertical translation of the stacked holder in dp; negative moves up, positive moves down. */
+    const val DEFAULT_VERTICAL_OFFSET_DP = 0f
+    val VERTICAL_OFFSET_RANGE_DP = -4f..4f
+
     /** Layout margins of the standalone type label; negative pulls it towards its neighbours. */
     const val DEFAULT_TYPE_MARGIN_DP = 0f
     val TYPE_MARGIN_RANGE_DP = -4f..8f
@@ -27,6 +31,9 @@ object StackedSpacing {
 
     fun margin(value: Float): Float =
         value.takeIf(Float::isFinite)?.coerceIn(MARGIN_RANGE_DP) ?: DEFAULT_MARGIN_DP
+
+    fun verticalOffset(value: Float): Float =
+        value.takeIf(Float::isFinite)?.coerceIn(VERTICAL_OFFSET_RANGE_DP) ?: DEFAULT_VERTICAL_OFFSET_DP
 
     fun typeMargin(value: Float): Float =
         value.takeIf(Float::isFinite)?.coerceIn(TYPE_MARGIN_RANGE_DP) ?: DEFAULT_TYPE_MARGIN_DP

@@ -26,12 +26,13 @@ import kotlin.math.roundToInt
  * `StatusIconContainer` centres by measured height.
  */
 internal class StackedHolderLayout(owner: BaseHooker, private val slot: String) : IconRenderComponent(owner) {
-    private class Saved(val start: Int, val end: Int, val scaleType: ImageView.ScaleType)
+    private class Saved(val start: Int, val end: Int, val scaleType: ImageView.ScaleType, val translationY: Float)
 
     private val holders = WeakHashMap<ImageView, Saved>()
     private var active = false
     private var startDp = 0f
     private var endDp = 0f
+    private var verticalOffsetDp = 0f
     private var setMeasured: Method? = null
     private val offset = Matrix()
 
@@ -55,13 +56,15 @@ internal class StackedHolderLayout(owner: BaseHooker, private val slot: String) 
         }
     }
 
-    /** Applies new margins to every holder seen so far; the next measure re-fits each one. */
-    fun update(active: Boolean, startDp: Float, endDp: Float) {
-        val changed = this.active != active || this.startDp != startDp || this.endDp != endDp
+    /** Applies new margins and vertical offset to every holder seen so far; the next measure re-fits each one. */
+    fun update(active: Boolean, startDp: Float, endDp: Float, verticalOffsetDp: Float = 0f) {
+        val changed = this.active != active || this.startDp != startDp || this.endDp != endDp ||
+            this.verticalOffsetDp != verticalOffsetDp
         this.active = active; this.startDp = startDp; this.endDp = endDp
+        this.verticalOffsetDp = verticalOffsetDp
         if (!changed) return
         holders.keys.toList().forEach { view ->
-            if (!active) restore(view)
+            if (!active) restore(view) else applyVerticalOffset(view)
             view.requestLayout()
         }
     }
@@ -78,7 +81,8 @@ internal class StackedHolderLayout(owner: BaseHooker, private val slot: String) 
     private fun prepare(view: ImageView) {
         // Without setMeasuredDimension the holder could not widen to fit the offset drawable.
         if (!active || setMeasured == null) { restore(view); return }
-        if (view !in holders) holders[view] = Saved(view.paddingStart, view.paddingEnd, view.scaleType)
+        if (view !in holders) holders[view] = Saved(view.paddingStart, view.paddingEnd, view.scaleType, view.translationY)
+        applyVerticalOffset(view)
         if (view.paddingStart != 0 || view.paddingEnd != 0) {
             view.setPaddingRelative(0, view.paddingTop, 0, view.paddingBottom)
         }
@@ -102,11 +106,18 @@ internal class StackedHolderLayout(owner: BaseHooker, private val slot: String) 
         if (view.imageMatrix != offset) view.imageMatrix = offset
     }
 
+    private fun applyVerticalOffset(view: ImageView) {
+        val saved = holders[view] ?: return
+        val target = saved.translationY + (verticalOffsetDp * view.resources.displayMetrics.density).roundToInt()
+        if (view.translationY != target) view.translationY = target
+    }
+
     private fun restore(view: ImageView) {
         val saved = holders.remove(view) ?: return
         view.setPaddingRelative(saved.start, view.paddingTop, saved.end, view.paddingBottom)
         view.imageMatrix = null
         view.scaleType = saved.scaleType
+        if (view.translationY != saved.translationY) view.translationY = saved.translationY
     }
 
     private fun guarded(action: () -> Unit) {

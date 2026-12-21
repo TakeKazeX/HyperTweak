@@ -196,6 +196,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("icon_stacked_size_percent", "Int", 100),
         DebugSetting("icon_stacked_type_gap_dp", "Float", 2f),
         DebugSetting("icon_stacked_type_label_style", "Int", 0),
+        DebugSetting("icon_stacked_vertical_offset_dp", "Float", 0f),
         DebugSetting("icon_tuner_cellular_type_custom", "Boolean", false),
         DebugSetting("icon_tuner_cellular_type_custom_val", "String", ""),
         DebugSetting("icon_tuner_cellular_type_keep_on_wifi", "Boolean", false),

@@ -54,6 +54,7 @@ internal data class DebugSetting(val key: String, val type: String, val default:
         key == "icon_stacked_type_gap_dp" -> com.takekazex.hypertweak.settings.contract.StackedSpacing.TYPE_GAP_RANGE_DP
         key == "icon_duo_margin_start_dp" -> com.takekazex.hypertweak.settings.contract.DuoSpacing.MARGIN_START_RANGE_DP
         key.startsWith("icon_stacked_margin_") -> com.takekazex.hypertweak.settings.contract.StackedSpacing.MARGIN_RANGE_DP
+        key == "icon_stacked_vertical_offset_dp" -> com.takekazex.hypertweak.settings.contract.StackedSpacing.VERTICAL_OFFSET_RANGE_DP
         key.startsWith("icon_cellular_type_margin_") -> com.takekazex.hypertweak.settings.contract.StackedSpacing.TYPE_MARGIN_RANGE_DP
         key.startsWith("icon_tuner_wifi_padding_") -> 0f..24f
         else -> null

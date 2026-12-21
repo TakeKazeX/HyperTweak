@@ -180,7 +180,11 @@ private fun PreviewGlyph(
         }
         val labels = if (config.stackedRowTypeLabels && model.showNetworkType && !config.cellular.hideCellularType)
             listOf("5G", "4G").take(levels.size) else null
-        SignalPreviewGlyph(glyphs, levels, MiuixTheme.colorScheme.onSurface, heightDp = height,
+        SignalPreviewGlyph(glyphs, levels, MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.graphicsLayer {
+                translationY = StackedSpacing.verticalOffset(stacked.verticalOffset).dp.toPx()
+            },
+            heightDp = height,
             weight = stacked.stackedWeight, labels = labels, typography = model.typography, gap = stacked.typeGap / height)
         return
     }

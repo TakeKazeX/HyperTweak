@@ -125,6 +125,7 @@ data class StackedIconConfig internal constructor(val values: Map<String, Any>) 
     val sizePercent: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_SIZE) as Int
     val marginStart: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START) as Float
     val marginEnd: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END) as Float
+    val verticalOffset: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_VERTICAL_OFFSET) as Float
 }
 
 @ConsistentCopyVisibility
@@ -433,6 +434,7 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_STACKED_SIZE, 100) // StackedSpacing.DEFAULT_SIZE_PERCENT
         put(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START, 0f) // StackedSpacing.DEFAULT_MARGIN_DP
         put(IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END, 0f)
+        put(IconSettingsKeys.KEY_ICON_STACKED_VERTICAL_OFFSET, 0f) // StackedSpacing.DEFAULT_VERTICAL_OFFSET_DP
         put(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT, 0f)
         put(IconSettingsKeys.KEY_ICON_DUO_TOP_PERCENT, false)
         put(IconSettingsKeys.KEY_ICON_DUO_CELLULAR_DOTS, false)
@@ -519,6 +521,7 @@ object IconConfigDecoder {
                     key == IconSettingsKeys.KEY_ICON_STACKED_SIZE -> StackedSpacing.size(value as Int)
                     key == IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START ||
                         key == IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END -> StackedSpacing.margin(value as Float)
+                    key == IconSettingsKeys.KEY_ICON_STACKED_VERTICAL_OFFSET -> StackedSpacing.verticalOffset(value as Float)
                     key == IconSettingsKeys.KEY_ICON_TYPE_MARGIN_START ||
                         key == IconSettingsKeys.KEY_ICON_TYPE_MARGIN_END -> StackedSpacing.typeMargin(value as Float)
                     key == IconSettingsKeys.KEY_ICON_DUO_MARGIN_START -> DuoSpacing.marginStart(value as Float)
@@ -616,6 +619,7 @@ object IconConfigDecoder {
         IconSettingsKeys.KEY_ICON_STACKED_SIZE,
         IconSettingsKeys.KEY_ICON_STACKED_MARGIN_START,
         IconSettingsKeys.KEY_ICON_STACKED_MARGIN_END,
+        IconSettingsKeys.KEY_ICON_STACKED_VERTICAL_OFFSET,
         IconSettingsKeys.KEY_ICON_STACKED_WEIGHT,
     )
     private val duoKeys: Set<String> = setOf(

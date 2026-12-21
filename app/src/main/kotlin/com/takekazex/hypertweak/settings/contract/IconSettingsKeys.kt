@@ -75,6 +75,7 @@ object IconSettingsKeys {
     const val KEY_ICON_STACKED_SIZE = "icon_stacked_size_percent"
     const val KEY_ICON_STACKED_MARGIN_START = "icon_stacked_margin_start_dp"
     const val KEY_ICON_STACKED_MARGIN_END = "icon_stacked_margin_end_dp"
+    const val KEY_ICON_STACKED_VERTICAL_OFFSET = "icon_stacked_vertical_offset_dp"
     const val KEY_ICON_TYPE_MARGIN_START = "icon_cellular_type_margin_start_dp"
     const val KEY_ICON_TYPE_MARGIN_END = "icon_cellular_type_margin_end_dp"
     const val KEY_ICON_STACKED_ENABLED = "icon_stacked_enabled"
