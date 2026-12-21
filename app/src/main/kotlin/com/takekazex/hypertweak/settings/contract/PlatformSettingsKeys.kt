@@ -158,6 +158,11 @@ object PlatformSettingsKeys {
     const val KEY_SECURITY_CENTER_RESTORE_POWER_RANKING = "securitycenter_restore_power_ranking"
     const val KEY_SECURITY_CENTER_SHOW_BERSERK_MODE = "securitycenter_show_berserk_mode"
     const val KEY_SECURITY_CENTER_MORE_BATTERY_INFO = "securitycenter_more_battery_info"
+    const val KEY_SECURITY_CENTER_BATTERY_HEALTH_ALGORITHM = "securitycenter_battery_health_algorithm"
+    const val SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL = 0
+    const val SECURITY_CENTER_BATTERY_HEALTH_RAW_SOH = 1
+    const val SECURITY_CENTER_BATTERY_HEALTH_CHARGE_FULL = 2
+    const val SECURITY_CENTER_BATTERY_HEALTH_FCC = 3
     const val KEY_SECURITY_CENTER_PRIVACY_CALL_ENTRY = "securitycenter_privacy_call_entry"
     const val KEY_SECURITY_CENTER_ANTI_PEEPING_MODE = "securitycenter_anti_peeping_mode"
     const val SECURITY_CENTER_ANTI_PEEPING_SYSTEM_DEFAULT = 0

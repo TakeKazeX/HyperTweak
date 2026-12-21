@@ -248,7 +248,8 @@ internal object RuntimeSettingsParticipants {
                 }
             }
             if (processName == "com.miui.securitycenter" &&
-                com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO in keys) {
+                (com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO in keys ||
+                    com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys.KEY_SECURITY_CENTER_BATTERY_HEALTH_ALGORITHM in keys)) {
                 actions.hookers().filterIsInstance<com.takekazex.hypertweak.hook.rules.securitycenter.battery.MoreBatteryInfoHooker>()
                     .forEach { it.refreshExistingPage() }
             }

@@ -314,7 +314,7 @@ internal object RuntimeSettingsDefinitions {
                 // Default-browser redirection hosts.
                 "com.miui.mishare.connectivity", "com.miui.contentextension", "com.miui.voiceassist",
                 "com.android.settings", "com.android.quicksearchbox",
-            ), keys = setOf(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_MODEL, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_DEVICE) + watermarkKeys, strict = powerSaveKeys + defaultBrowserKeys + quickSearchKeys + setOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_BERSERK_MODE, PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_DETAILED_POWER_DATA, PlatformSettingsKeys.KEY_SECURITY_CENTER_RESTORE_POWER_RANKING, PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO)),
+            ), keys = setOf(PlatformSettingsKeys.KEY_AICR_COPY_DIRECT_DEFAULT_BROWSER, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_MODEL, PlatformSettingsKeys.KEY_PA_MODEL_SPOOF_DEVICE, PlatformSettingsKeys.KEY_SECURITY_CENTER_BATTERY_HEALTH_ALGORITHM) + watermarkKeys, strict = powerSaveKeys + defaultBrowserKeys + quickSearchKeys + setOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_BERSERK_MODE, PlatformSettingsKeys.KEY_SECURITY_CENTER_SHOW_DETAILED_POWER_DATA, PlatformSettingsKeys.KEY_SECURITY_CENTER_RESTORE_POWER_RANKING, PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO)),
         RuntimeSettingsGroups.APP_DETAILS to Group(setOf("com.miui.securitycenter"), strict = setOf(
             AppSettingsKeys.KEY_APP_DETAILS_ICON_LAUNCH, AppSettingsKeys.KEY_APP_DETAILS_HIDE_REPORT,
             AppSettingsKeys.KEY_APP_DETAILS_ALLOW_DISABLE, AppSettingsKeys.KEY_APP_DETAILS_MORE_INFO,

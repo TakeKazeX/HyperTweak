@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.AppSettingsKeys
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -237,6 +239,15 @@ fun SecurityBatteryPage(
     var moreBatteryInfo by rememberStoredSetting(PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO, settingsStore::putBoolean) {
         settingsStore.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO, false)
     }
+    var batteryHealthAlgorithm by rememberStoredSetting(PlatformSettingsKeys.KEY_SECURITY_CENTER_BATTERY_HEALTH_ALGORITHM, settingsStore::putInt) {
+        settingsStore.getInt(
+            PlatformSettingsKeys.KEY_SECURITY_CENTER_BATTERY_HEALTH_ALGORITHM,
+            PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL,
+        ).coerceIn(
+            PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL,
+            PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_FCC,
+        )
+    }
 
     AppScrollPage(
         title = stringResource(R.string.security_center_battery_section),
@@ -285,6 +296,42 @@ fun SecurityBatteryPage(
                 onCheckedChange = { moreBatteryInfo = it },
                 title = stringResource(R.string.security_center_more_battery_info),
                 summary = stringResource(R.string.security_center_more_battery_info_summary),
+            )
+            val healthOptions = listOf(
+                Triple(
+                    PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL,
+                    stringResource(R.string.security_center_battery_health_official),
+                    stringResource(R.string.security_center_battery_health_official_summary),
+                ),
+                Triple(
+                    PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_RAW_SOH,
+                    stringResource(R.string.security_center_battery_health_raw_soh),
+                    stringResource(R.string.security_center_battery_health_raw_soh_summary),
+                ),
+                Triple(
+                    PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_CHARGE_FULL,
+                    stringResource(R.string.security_center_battery_health_charge_full),
+                    stringResource(R.string.security_center_battery_health_charge_full_summary),
+                ),
+                Triple(
+                    PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_FCC,
+                    stringResource(R.string.security_center_battery_health_fcc),
+                    stringResource(R.string.security_center_battery_health_fcc_summary),
+                ),
+            )
+            OverlayDropdownPreference(
+                entry = DropdownEntry(
+                    items = healthOptions.map { (value, label, description) ->
+                        DropdownItem(
+                            text = label,
+                            summary = description,
+                            selected = batteryHealthAlgorithm == value,
+                            onClick = { batteryHealthAlgorithm = value },
+                        )
+                    },
+                ),
+                title = stringResource(R.string.security_center_battery_health_algorithm),
+                summary = stringResource(R.string.security_center_battery_health_algorithm_summary),
             )
         }
     }

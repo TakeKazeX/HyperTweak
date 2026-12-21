@@ -53,6 +53,16 @@
     <string name="security_center_show_berserk_mode_summary">显示狂暴模式的名称与入口；已打开的页面需重新进入</string>
     <string name="security_center_more_battery_info">电池保护显示更多电池信息</string>
     <string name="security_center_more_battery_info_summary">在电池保护中显示电池容量信息</string>
+    <string name="security_center_battery_health_algorithm">电池健康度算法</string>
+    <string name="security_center_battery_health_algorithm_summary">调整电池保护页显示的健康度百分比计算口径</string>
+    <string name="security_center_battery_health_official">官方默认</string>
+    <string name="security_center_battery_health_official_summary">系统平滑值，前 100 次循环锁 100% 且限速下降</string>
+    <string name="security_center_battery_health_raw_soh">原始 SOH</string>
+    <string name="security_center_battery_health_raw_soh_summary">燃油表原始值，去掉系统平滑、补偿与下限保护</string>
+    <string name="security_center_battery_health_charge_full">满充容量比</string>
+    <string name="security_center_battery_health_charge_full_summary">charge_full ÷ 设计容量，通常接近 Qmax</string>
+    <string name="security_center_battery_health_fcc">FCC 容量比</string>
+    <string name="security_center_battery_health_fcc_summary">charger_full ÷ 设计容量，贴近当前可用容量；受温度与锁容影响，缺失时回退满充容量比</string>
     <string name="security_bubble_notification_unlock">移除气泡通知应用限制</string>
     <string name="security_bubble_notification_unlock_summary">让更多应用显示气泡通知；应用管理列表需重新打开</string>
     <string name="security_center_page_title">安全中心</string>

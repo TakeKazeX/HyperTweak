@@ -53,6 +53,16 @@
     <string name="security_center_show_berserk_mode_summary">Show the Berserk mode label and entry; reopen an already open page</string>
     <string name="security_center_more_battery_info">Show more battery information</string>
     <string name="security_center_more_battery_info_summary">Show battery capacity information in battery protection</string>
+    <string name="security_center_battery_health_algorithm">Battery health algorithm</string>
+    <string name="security_center_battery_health_algorithm_summary">Choose how the battery health percentage is calculated on the Battery Protection page</string>
+    <string name="security_center_battery_health_official">Official default</string>
+    <string name="security_center_battery_health_official_summary">System-smoothed value; locked at 100% for 100 cycles with rate-limited drops</string>
+    <string name="security_center_battery_health_raw_soh">Raw SOH</string>
+    <string name="security_center_battery_health_raw_soh_summary">Fuel-gauge value without system smoothing, offset, or floor clamping</string>
+    <string name="security_center_battery_health_charge_full">Full-charge ratio</string>
+    <string name="security_center_battery_health_charge_full_summary">charge_full ÷ design capacity; usually tracks Qmax</string>
+    <string name="security_center_battery_health_fcc">FCC ratio</string>
+    <string name="security_center_battery_health_fcc_summary">charger_full ÷ design capacity; closer to usable capacity (varies with temp &amp; anti-aging, falls back if missing)</string>
     <string name="security_bubble_notification_unlock">Remove Bubble Notification App Limit</string>
     <string name="security_bubble_notification_unlock_summary">Let more apps show bubble notifications; reopen the app management list</string>
     <string name="security_center_page_title">Security Center</string>

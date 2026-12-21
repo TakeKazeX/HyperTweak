@@ -5,11 +5,34 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.ui.search.searchHighlight
@@ -30,8 +53,10 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentColors
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.DropdownArrowEndAction
 import top.yukonga.miuix.kmp.basic.DropdownColors
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -39,15 +64,27 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButtonDefaults
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDropdownPopup
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRowDefaults
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorRow
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorValue
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils
 
 /** True only inside the navigation/action slots of an OS4 glass top bar. */
 internal val LocalGlassTopBarSlot = staticCompositionLocalOf { false }
@@ -226,7 +263,11 @@ fun AppDropdownPreference(
     }
 }
 
-/** Entry form (grouped items) has no glass counterpart upstream and stays classic. */
+/**
+ * Entry form: uses OS4 [GlassDropdownPopup] + [GlassPopupItem] (which supports per-item `summary`)
+ * when items have no custom icon composable or submenu; entries with custom icon lambdas or
+ * submenus keep classic [OverlayDropdownPreference].
+ */
 @Composable
 fun AppDropdownPreference(
     entry: DropdownEntry,
@@ -239,6 +280,22 @@ fun AppDropdownPreference(
     collapseOnSelection: Boolean = true,
     onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
+    if (LocalAppUiStyle.current == AppUiStyle.Os4 &&
+        entry.items.all { it.icon == null && it.children.isNullOrEmpty() }
+    ) {
+        GlassEntryDropdownPreference(
+            entry = entry,
+            title = title,
+            modifier = modifier.searchHighlight(title),
+            summary = summary,
+            startAction = startAction,
+            enabled = enabled,
+            showValue = showValue,
+            collapseOnSelection = collapseOnSelection,
+            onExpandedChange = onExpandedChange,
+        )
+        return
+    }
     OverlayDropdownPreference(
         entry = entry,
         title = title,
@@ -250,6 +307,200 @@ fun AppDropdownPreference(
         collapseOnSelection = collapseOnSelection,
         onExpandedChange = onExpandedChange,
     )
+}
+
+@Composable
+private fun GlassEntryDropdownPreference(
+    entry: DropdownEntry,
+    title: String,
+    modifier: Modifier,
+    summary: String?,
+    startAction: @Composable (() -> Unit)?,
+    enabled: Boolean,
+    showValue: Boolean,
+    collapseOnSelection: Boolean,
+    onExpandedChange: ((Boolean) -> Unit)?,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isExpanded = remember { mutableStateOf(false) }
+    val showPopup = remember { mutableStateOf(false) }
+    val anchorBounds = remember { mutableStateOf<Rect?>(null) }
+    val anchor = rememberGlassPopupAnchor()
+    val haptic = LocalHapticFeedback.current
+    val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+    val backdrop = LocalPageBackdrop.current
+    val actualEnabled = enabled && entry.enabled && entry.items.isNotEmpty()
+    val selectedText = entry.items.firstOrNull { it.selected }?.text
+    val actionColor = if (actualEnabled) {
+        MiuixTheme.colorScheme.onSurfaceVariantActions
+    } else {
+        MiuixTheme.colorScheme.disabledOnSecondaryVariant
+    }
+
+    LaunchedEffect(isExpanded.value) {
+        currentOnExpandedChange?.invoke(isExpanded.value)
+        if (!isExpanded.value && showPopup.value) {
+            delay(350)
+            showPopup.value = false
+        }
+    }
+
+    BasicComponent(
+        modifier = modifier.glassPopupAnchorRow(anchor),
+        interactionSource = interactionSource,
+        insideMargin = BasicComponentDefaults.InsideMargin,
+        title = title,
+        summary = summary,
+        startAction = startAction,
+        endActions = {
+            if (showValue && selectedText != null) {
+                Text(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .weight(1f, fill = false)
+                        .onGloballyPositioned { anchorBounds.value = it.boundsInRoot() }
+                        .glassPopupAnchorValue(anchor),
+                    text = selectedText,
+                    fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    color = actionColor,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                )
+            }
+            DropdownArrowEndAction(
+                actionColor = actionColor,
+                modifier = if (!showValue || selectedText == null) {
+                    Modifier.onGloballyPositioned { anchorBounds.value = it.boundsInRoot() }
+                } else {
+                    Modifier
+                },
+            )
+        },
+        onClick = {
+            if (actualEnabled) {
+                val next = !isExpanded.value
+                isExpanded.value = next
+                if (next) {
+                    showPopup.value = true
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                }
+            }
+        },
+        enabled = actualEnabled,
+        role = Role.DropdownList,
+    )
+
+    MiuixPopupUtils.PopupLayout(
+        visible = showPopup,
+        enterTransition = EnterTransition.None,
+        exitTransition = ExitTransition.None,
+        enableWindowDim = false,
+        enableBackHandler = false,
+        renderInRootScaffold = true,
+    ) {
+        val bounds = anchorBounds.value ?: return@PopupLayout
+        Box(modifier = Modifier.fillMaxSize()) {
+            GlassDropdownPopup(
+                show = isExpanded.value,
+                onDismissRequest = { isExpanded.value = false },
+                anchorBounds = bounds,
+                backdrop = backdrop,
+                anchor = anchor,
+                sizing = GlassPopupSizing(),
+                visuals = GlassPopupDefaults.visuals(),
+            ) {
+                entry.items.forEach { item ->
+                    GlassSummaryPopupItem(
+                        text = item.text,
+                        summary = item.summary,
+                        selected = item.selected,
+                        enabled = entry.enabled && item.enabled,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            item.onClick?.invoke()
+                            if (collapseOnSelection) isExpanded.value = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassSummaryPopupItem(
+    text: String,
+    summary: String?,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val colors = DropdownDefaults.dropdownColors()
+    val titleColor = when {
+        !enabled -> MiuixTheme.colorScheme.disabledOnSecondaryVariant
+        selected -> colors.selectedContentColor
+        else -> colors.contentColor
+    }
+    val summaryColor = when {
+        !enabled -> MiuixTheme.colorScheme.disabledOnSecondaryVariant
+        selected -> colors.selectedSummaryColor
+        else -> colors.summaryColor
+    }
+    val checkColor = if (selected) colors.selectedIndicatorColor else Color.Transparent
+    val pressedColor = GlassPopupDefaults.itemPressedColor()
+    val shape = remember { RoundedCornerShape(GlassPopupDefaults.ItemPressRadius) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GlassPopupDefaults.ItemPressInset)
+            .clip(shape)
+            .background(if (pressed) pressedColor else Color.Transparent)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick,
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = GlassPopupDefaults.ItemMinHeight)
+                .padding(
+                    horizontal = GlassPopupDefaults.ItemPaddingHorizontal - GlassPopupDefaults.ItemPressInset,
+                    vertical = GlassPopupDefaults.ItemPaddingVertical,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = text,
+                    fontSize = MiuixTheme.textStyles.body1.fontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = titleColor,
+                )
+                if (!summary.isNullOrEmpty()) {
+                    Text(
+                        text = summary,
+                        modifier = Modifier.padding(top = 2.dp),
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = summaryColor,
+                    )
+                }
+            }
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok, weight = SymbolWeights.Max),
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = GlassPopupDefaults.ItemIconGap)
+                    .size(GlassPopupDefaults.ItemTickSize),
+                tint = checkColor,
+            )
+        }
+    }
 }
 
 /** Miuix `TabRowWithContour` internals: fixed track inset (not a parameter) and default spacing. */

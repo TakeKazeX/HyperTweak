@@ -13,7 +13,9 @@ import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Message
+import android.provider.Settings
 import android.text.format.DateFormat
+import androidx.core.text.BidiFormatter
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.CompatibleMethodResolver
@@ -25,6 +27,7 @@ import com.takekazex.hypertweak.hook.base.callMethodOrNull
 import java.io.File
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,15 +46,27 @@ object MoreBatteryInfoHooker : StaticHooker() {
     private val settingSecurityCenterMoreBatteryInfo by hookSetting(false) {
         Preferences.getBoolean(PlatformSettingsKeys.KEY_SECURITY_CENTER_MORE_BATTERY_INFO, false)
     }
+    private val settingBatteryHealthAlgorithm by hookSetting(PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL) {
+        Preferences.getInt(
+            PlatformSettingsKeys.KEY_SECURITY_CENTER_BATTERY_HEALTH_ALGORITHM,
+            PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL,
+        ).coerceIn(
+            PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL,
+            PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_FCC,
+        )
+    }
 
     private const val TAG = "MoreBatteryInfo"
     private const val PACKAGE = "com.miui.securitycenter"
     private const val CHARGE_PROTECT_FRAGMENT =
         "com.miui.powercenter.nightcharge.ChargeProtectFragment"
     private const val MSG_REFRESH_BATTERY_INFO = 1
+    private const val MSG_REFRESH_BATTERY_HEALTH = 2
 
     private const val BATTERY_INFO_CATEGORY = "preference_key_category_battery_info"
     private const val HEALTH_KEY = "reference_battery_health"
+    private const val HEALTH_LOW_TIP_KEY = "reference_battery_health_low_tip"
+    private const val OFFICIAL_UI_SOH_SETTING = "pc_sec_user0_ui_soh"
     private const val CURRENT_TEMP_KEY = "reference_current_temp"
     private const val TODAY_CHARGE_KEY = "reference_toady_charge_time"
     private const val CYCLE_COUNT_KEY = "reference_cycle_count"
@@ -100,8 +115,17 @@ object MoreBatteryInfoHooker : StaticHooker() {
         "/sys/class/power_supply/battery/cycle_count",
         "/sys/class/power_supply/bms/cycle_count"
     )
+    private const val FG_MASTER = "/sys/class/xm_power/fg_master"
+    private const val FG_SLAVE = "/sys/class/xm_power/fg_slave"
+    private const val BATTERY_NUM_PATH = "/sys/class/xm_power/fuelgauge/strategy_fg/battery_num"
 
     private var batteryInfoCategory: Any? by generationState { null }
+    private var healthPreference: Any? by generationState { null }
+    private var healthTipPreference: Any? by generationState { null }
+    private var nativeHealthText: CharSequence? by generationState { null }
+    private var nativeHealthTipVisible: Boolean? by generationState { null }
+    private var healthOverridden: Boolean by generationState { false }
+    private var lastLoggedHealthSummary: String? by generationState { null }
     private var currentTemperaturePreference: Any? by generationState { null }
     private var cycleCountPreference: Any? by generationState { null }
     private var productionDatePreference: Any? by generationState { null }
@@ -111,11 +135,17 @@ object MoreBatteryInfoHooker : StaticHooker() {
     private var batteryContext: Context? by generationState { null }
 
     override fun onPrepareHotReload() {
+        restoreNativeHealthRow()
         clearCapturedPreferences()
     }
 
     fun refreshExistingPage() = HostAccess.onMain {
-        if (!settingSecurityCenterMoreBatteryInfo) clearCapturedPreferences()
+        if (settingBatteryHealthAlgorithm == PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL) {
+            restoreNativeHealthRow()
+        } else {
+            refreshHealthRow()
+        }
+        if (!isFeatureEnabled()) clearCapturedPreferences()
         if (hookParam.isMainProcess) com.takekazex.hypertweak.hook.rules.securitycenter.SecurityCenterPageRefresh.refreshBattery()
     }
 
@@ -125,11 +155,12 @@ object MoreBatteryInfoHooker : StaticHooker() {
     override val installPolicy: InstallPolicy = InstallPolicy.WHEN_ENABLED
 
     override fun isFeatureEnabled(): Boolean =
-        settingSecurityCenterMoreBatteryInfo
+        settingSecurityCenterMoreBatteryInfo ||
+            settingBatteryHealthAlgorithm != PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL
 
     override fun onHook() {
         if (hookParam.packageName != PACKAGE) return
-        if (!settingSecurityCenterMoreBatteryInfo) {
+        if (!isFeatureEnabled()) {
             DebugLog.hookSkippedDebug(TAG, "more battery-protection information", "disabled")
             return
         }
@@ -140,6 +171,7 @@ object MoreBatteryInfoHooker : StaticHooker() {
         hookPreferenceRemoval()
         hookChargeProtectFragment()
         hookChargeProtectHandler()
+        hookChargeProtectHealthUpdate()
     }
 
     private var readMethods by generationState { BatteryReadMethods() }
@@ -167,6 +199,7 @@ object MoreBatteryInfoHooker : StaticHooker() {
             removePreference.hook("more_battery_info_keep_rows") {
                 before { param ->
                     HookFailurePolicy.open(TAG, "removePreference.before", Unit) {
+                        if (!settingSecurityCenterMoreBatteryInfo) return@open
                         val preference = param.args.getOrNull(0) ?: return@open
                         val key = preference.callMethodOrNull("getKey") as? String ?: return@open
                         if (key in KEEP_KEYS) param.result = false
@@ -221,12 +254,46 @@ object MoreBatteryInfoHooker : StaticHooker() {
                 after { param ->
                     HookFailurePolicy.open(TAG, "handleMessage.after", Unit) {
                         val message = param.args.getOrNull(0) as? Message ?: return@open
-                        if (message.what == MSG_REFRESH_BATTERY_INFO) refreshBatteryRows()
+                        when (message.what) {
+                            MSG_REFRESH_BATTERY_INFO -> refreshBatteryRows()
+                            MSG_REFRESH_BATTERY_HEALTH -> {
+                                captureNativeHealthState()
+                                refreshHealthRow()
+                            }
+                        }
                     }
                 }
             }
         }.onFailure {
             DebugLog.hookFailed(TAG, handleMessage.toGenericString(), it)
+        }
+    }
+
+    private fun hookChargeProtectHealthUpdate() {
+        val fragmentClass = CHARGE_PROTECT_FRAGMENT.toClassOrNull() ?: return
+        val updateHealth = fragmentClass.declaredMethods.singleOrNull { method ->
+            !Modifier.isStatic(method.modifiers) &&
+                !method.isSynthetic &&
+                method.parameterCount == 0 &&
+                method.returnType == Boolean::class.javaPrimitiveType
+        } ?: run {
+            DebugLog.hookSkipped(TAG, "$CHARGE_PROTECT_FRAGMENT health update", "no unique ()Z method")
+            return
+        }
+
+        runCatching {
+            updateHealth.isAccessible = true
+            updateHealth.hook("more_battery_info_health_update") {
+                after { param ->
+                    HookFailurePolicy.open(TAG, "updateHealth.after", Unit) {
+                        if (param.result != true) return@open
+                        captureNativeHealthState()
+                        refreshHealthRow()
+                    }
+                }
+            }
+        }.onFailure {
+            DebugLog.hookFailed(TAG, updateHealth.toGenericString(), it)
         }
     }
 
@@ -237,6 +304,12 @@ object MoreBatteryInfoHooker : StaticHooker() {
         }
         batteryContext = fragment.callMethodOrNull("getContext") as? Context
         batteryInfoCategory = findPreference(fragment, BATTERY_INFO_CATEGORY)
+        healthPreference = findPreference(fragment, HEALTH_KEY)
+        healthTipPreference = findPreference(fragment, HEALTH_LOW_TIP_KEY)
+        healthOverridden = false
+        nativeHealthText = null
+        nativeHealthTipVisible = null
+        captureNativeHealthState()
         currentTemperaturePreference = findPreference(fragment, CURRENT_TEMP_KEY)
         cycleCountPreference = findPreference(fragment, CYCLE_COUNT_KEY)
         productionDatePreference = findPreference(fragment, PRODUCTION_DATE_KEY)
@@ -250,33 +323,138 @@ object MoreBatteryInfoHooker : StaticHooker() {
 
     private fun refreshBatteryRows() {
         val context = batteryContext ?: return
-        ensureDynamicPreferences(context)
+        if (settingSecurityCenterMoreBatteryInfo) {
+            ensureDynamicPreferences(context)
 
-        updateDatePreference(
-            productionDatePreference,
-            resolveBatteryDateText(context, readMethods.manufacturingDate, BATTERY_PROPERTY_MANUFACTURING_DATE, PRODUCTION_DATE_PATHS)
+            updateDatePreference(
+                productionDatePreference,
+                resolveBatteryDateText(context, readMethods.manufacturingDate, BATTERY_PROPERTY_MANUFACTURING_DATE, PRODUCTION_DATE_PATHS)
+            )
+            updateDatePreference(
+                firstUseDatePreference,
+                resolveBatteryDateText(context, readMethods.firstUsageDate, BATTERY_PROPERTY_FIRST_USAGE_DATE, FIRST_USE_DATE_PATHS)
+            )
+            updateValuePreference(
+                currentTemperaturePreference,
+                resolveBatteryTemperatureText(context) ?: EMPTY_VALUE
+            )
+            updateValuePreference(
+                cycleCountPreference,
+                resolveCycleCountText() ?: EMPTY_VALUE
+            )
+            setPreferenceText(
+                designCapacityPreference,
+                resolveCapacityText(readMethods.designCapacity, DESIGN_CAPACITY_PATHS)
+            )
+            setPreferenceText(
+                fullCapacityPreference,
+                resolveCapacityText(readMethods.fullCapacity, FULL_CAPACITY_PATHS)
+            )
+        }
+        refreshHealthRow()
+    }
+
+    private fun captureNativeHealthState() {
+        val text = healthPreference?.callMethodOrNull("getText") as? CharSequence
+        if (!text.isNullOrBlank()) nativeHealthText = text
+        val visible = healthTipPreference?.callMethodOrNull("isVisible") as? Boolean
+        if (visible != null) nativeHealthTipVisible = visible
+    }
+
+    private fun refreshHealthRow() {
+        val pref = healthPreference ?: return
+        val algorithm = settingBatteryHealthAlgorithm
+        if (algorithm == PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_OFFICIAL) {
+            restoreNativeHealthRow()
+            return
+        }
+        val percent = BatteryHealthPercentCalculator.calculate(algorithm, readHealthInputs(algorithm)) ?: run {
+            restoreNativeHealthRow()
+            return
+        }
+        if (!healthOverridden) captureNativeHealthState()
+        pref.callMethodOrNull("setText", formatHealthPercent(percent))
+        healthTipPreference?.callMethodOrNull("setVisible", percent < 80)
+        healthOverridden = true
+        val summary = "algorithm=$algorithm percent=$percent%"
+        if (summary != lastLoggedHealthSummary) {
+            lastLoggedHealthSummary = summary
+            DebugLog.i(TAG, "applied battery health $summary")
+        }
+    }
+
+    private fun restoreNativeHealthRow() {
+        if (!healthOverridden) return
+        val pref = healthPreference
+        val officialValue = readOfficialUiSoh()
+        val text = nativeHealthText ?: officialValue?.let(::formatHealthPercent)
+        if (pref != null && text != null) pref.callMethodOrNull("setText", text)
+        val tipVisible = nativeHealthTipVisible ?: officialValue?.let { it < 80 }
+        if (tipVisible != null) healthTipPreference?.callMethodOrNull("setVisible", tipVisible)
+        healthOverridden = false
+        lastLoggedHealthSummary = null
+    }
+
+    private fun readOfficialUiSoh(): Int? {
+        val context = batteryContext ?: return null
+        return runCatching {
+            Settings.Secure.getInt(context.contentResolver, OFFICIAL_UI_SOH_SETTING, -1)
+        }.getOrNull()?.takeIf { it in 0..100 }
+    }
+
+    private fun formatHealthPercent(percent: Int): String =
+        BidiFormatter.getInstance().unicodeWrap(
+            NumberFormat.getPercentInstance().format(percent / 100.0)
         )
-        updateDatePreference(
-            firstUseDatePreference,
-            resolveBatteryDateText(context, readMethods.firstUsageDate, BATTERY_PROPERTY_FIRST_USAGE_DATE, FIRST_USE_DATE_PATHS)
-        )
-        updateValuePreference(
-            currentTemperaturePreference,
-            resolveBatteryTemperatureText(context) ?: EMPTY_VALUE
-        )
-        updateValuePreference(
-            cycleCountPreference,
-            resolveCycleCountText() ?: EMPTY_VALUE
-        )
-        setPreferenceText(
-            designCapacityPreference,
-            resolveCapacityText(readMethods.designCapacity, DESIGN_CAPACITY_PATHS)
-        )
-        setPreferenceText(
-            fullCapacityPreference,
-            resolveCapacityText(readMethods.fullCapacity, FULL_CAPACITY_PATHS)
+
+    private fun readHealthInputs(algorithm: Int): BatteryHealthPercentCalculator.Inputs {
+        val dual = readFirstLine(BATTERY_NUM_PATH)?.trim() == "1"
+        val fg1Soh = readSysfsInt("$FG_MASTER/soh")
+        val fg2Soh = if (dual) readSysfsInt("$FG_SLAVE/soh") else null
+        val fg1Design = readSysfsDouble("$FG_MASTER/design_capacity")
+        val fg2Design = if (dual) readSysfsDouble("$FG_SLAVE/design_capacity") else null
+        val fg1ChargerFull = readSysfsDouble("$FG_MASTER/charger_full")
+        val fg2ChargerFull = if (dual) readSysfsDouble("$FG_SLAVE/charger_full") else null
+        val chargeFull = FULL_CAPACITY_PATHS.asSequence().mapNotNull(::readSysfsDouble).firstOrNull()
+            ?: readMethods.fullCapacity?.let(::invokeNumeric)
+        val chargeFullDesign = DESIGN_CAPACITY_PATHS.asSequence().mapNotNull(::readSysfsDouble).firstOrNull()
+            ?: readMethods.designCapacity?.let(::invokeNumeric)
+        val batterySoh = if (algorithm == PlatformSettingsKeys.SECURITY_CENTER_BATTERY_HEALTH_RAW_SOH && fg1Soh == null) {
+            resolveMiChargeSoh()
+        } else {
+            null
+        }
+        return BatteryHealthPercentCalculator.Inputs(
+            dual = dual,
+            fg1Soh = fg1Soh,
+            fg2Soh = fg2Soh,
+            batterySoh = batterySoh,
+            fg1Design = fg1Design,
+            fg2Design = fg2Design,
+            fg1ChargerFull = fg1ChargerFull,
+            fg2ChargerFull = fg2ChargerFull,
+            chargeFull = chargeFull,
+            chargeFullDesign = chargeFullDesign,
         )
     }
+
+    private fun invokeNumeric(method: Method): Double? = when (val value = invokeStatic(method)) {
+        is Number -> value.toDouble()
+        is String -> value.trim().toDoubleOrNull()
+        else -> null
+    }
+
+    private fun readSysfsInt(path: String): Int? = readFirstLine(path)?.trim()?.toIntOrNull()
+
+    private fun readSysfsDouble(path: String): Double? = readFirstLine(path)?.trim()?.toDoubleOrNull()
+
+    private fun resolveMiChargeSoh(): Int? = runCatching {
+        val miChargeClass = "miui.util.IMiCharge".toClassOrNull() ?: return@runCatching null
+        val instance = HostAccess.requirePublicMethod(miChargeClass, "getInstance", accessible = false).invoke(null)
+            ?: return@runCatching null
+        HostAccess.requirePublicMethod(miChargeClass, "getBatterySoh", accessible = false).invoke(instance)
+            ?.toString()?.trim()?.toIntOrNull()
+    }.getOrNull()?.takeIf { it in 0..100 }
 
     private fun ensureDynamicPreferences(context: Context) {
         val category = batteryInfoCategory ?: return
@@ -481,6 +659,12 @@ object MoreBatteryInfoHooker : StaticHooker() {
 
     private fun clearCapturedPreferences() {
         batteryInfoCategory = null
+        healthPreference = null
+        healthTipPreference = null
+        nativeHealthText = null
+        nativeHealthTipVisible = null
+        healthOverridden = false
+        lastLoggedHealthSummary = null
         currentTemperaturePreference = null
         cycleCountPreference = null
         productionDatePreference = null
