@@ -44,6 +44,13 @@ internal class MiLinkHeadsetSession(
     private var connection: ServiceConnection? = null
     private var service: IBinder? = null
     private var profile: IBinder? = null
+    private var refreshedAddress: String? = null
+    private val pendingReplies = HashMap<Long, PendingReply>()
+
+    private sealed interface PendingReply {
+        data class PropertyRefresh(val address: String) : PendingReply
+        data class Mode(val previous: Headset?, val optimistic: Headset) : PendingReply
+    }
 
     private val listener = object : Binder() {
         init { attachInterface(null, HOST_LISTENER) }
@@ -65,10 +72,14 @@ internal class MiLinkHeadsetSession(
     private val controller = object : Binder() {
         init { attachInterface(null, CLIENT_CONTROLLER) }
 
-        // Replies to query requests; this client issues none.
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
             if (code !in TX_REPLY..TX_REPLY_SUPPORT_ANC) return super.onTransact(code, data, reply, flags)
             data.enforceInterface(CLIENT_CONTROLLER)
+            if (code == TX_REPLY) {
+                HookFailurePolicy.open(TAG, "IHeadsetClientController.onReply", Unit) {
+                    onReply(data.readLong(), data.readString(), data.readInt())
+                }
+            }
             return true
         }
     }
@@ -116,6 +127,8 @@ internal class MiLinkHeadsetSession(
         }
         service = null
         profile = null
+        refreshedAddress = null
+        pendingReplies.clear()
         runCatching { appContext.unbindService(conn) }.onFailure { DebugLog.w(TAG, "Cannot unbind $SERVICE", it) }
         DebugLog.d(TAG, "MiLink session closed")
     }
@@ -123,12 +136,15 @@ internal class MiLinkHeadsetSession(
     /** Sends [mode] for [target]; the authoritative state returns through the host listener. */
     fun setMode(target: Headset, mode: Int) {
         val previous = headset
-        update(target.copy(mode = mode))
+        val optimistic = target.copy(mode = mode)
+        val requestId = requestIds.incrementAndGet()
+        synchronized(this) { pendingReplies[requestId] = PendingReply.Mode(previous, optimistic) }
+        update(optimistic)
         worker.execute {
-            val profile = synchronized(this) { profile }
-            val result = if (profile == null) null else runCatching {
-                call(profile, PROFILE, TX_UPDATE_MODE, write = {
-                    writeLong(requestIds.incrementAndGet())
+            val activeProfile = synchronized(this) { profile }
+            val result = if (activeProfile == null) null else runCatching {
+                call(activeProfile, PROFILE, TX_UPDATE_MODE, write = {
+                    writeLong(requestId)
                     writeString(CALLER)
                     writeString(LOCAL_HOST)
                     writeString(target.address)
@@ -136,8 +152,57 @@ internal class MiLinkHeadsetSession(
                     writeInt(mode)
                 }, read = Parcel::readInt)
             }.onFailure { DebugLog.w(TAG, "IProfile.updateHeadsetMode failed", it) }.getOrNull()
-            DebugLog.i(TAG, "MiLink updateHeadsetMode mode=$mode result=$result")
-            if (result != 0 && headset == target.copy(mode = mode)) update(previous)
+            DebugLog.i(TAG, "MiLink updateHeadsetMode id=$requestId mode=$mode accepted=$result")
+            if (result != 0) {
+                synchronized(this) { pendingReplies.remove(requestId) }
+                if (headset == optimistic) update(previous)
+            }
+        }
+    }
+
+    private fun requestPropertyRefresh(target: Headset) {
+        val requestId = synchronized(this) {
+            if (profile == null || refreshedAddress.equals(target.address, ignoreCase = true)) return
+            refreshedAddress = target.address
+            requestIds.incrementAndGet().also { id ->
+                pendingReplies[id] = PendingReply.PropertyRefresh(target.address)
+            }
+        }
+        worker.execute {
+            val activeProfile = synchronized(this) { profile }
+            val result = if (activeProfile == null) null else runCatching {
+                call(activeProfile, PROFILE, TX_GET_PROPERTY, write = {
+                    writeLong(requestId)
+                    writeString(CALLER)
+                    writeString(LOCAL_HOST)
+                    writeString(target.address)
+                    writeString(target.deviceId)
+                }, read = Parcel::readInt)
+            }.onFailure { DebugLog.w(TAG, "IProfile.getHeadsetProperty failed", it) }.getOrNull()
+            DebugLog.i(TAG, "MiLink getHeadsetProperty id=$requestId accepted=$result")
+            if (result != 0) {
+                synchronized(this) {
+                    pendingReplies.remove(requestId)
+                    if (profile === activeProfile && refreshedAddress.equals(target.address, ignoreCase = true)) {
+                        refreshedAddress = null
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onReply(requestId: Long, caller: String?, code: Int) {
+        if (caller != CALLER) return
+        val pending = synchronized(this) { pendingReplies.remove(requestId) } ?: return
+        when (pending) {
+            is PendingReply.PropertyRefresh ->
+                DebugLog.i(TAG, "MiLink getHeadsetProperty reply id=$requestId code=$code")
+            is PendingReply.Mode -> {
+                DebugLog.i(TAG, "MiLink updateHeadsetMode reply id=$requestId mode=${pending.optimistic.mode} code=$code")
+                if (isMiLinkReplyFailure(code) && headset == pending.optimistic) {
+                    update(pending.previous)
+                }
+            }
         }
     }
 
@@ -163,6 +228,8 @@ internal class MiLinkHeadsetSession(
             }
             service = binder
             profile = registered.second
+            refreshedAddress = null
+            pendingReplies.clear()
             runCatching { send(binder, LOCAL_SERVICE, TX_START_DISCOVERY) { writeString(CALLER) } }
                 .onFailure { DebugLog.w(TAG, "MiLink startDiscovery failed", it) }
         }
@@ -174,6 +241,8 @@ internal class MiLinkHeadsetSession(
             if (connection !== conn) return
             service = null
             profile = null
+            refreshedAddress = null
+            pendingReplies.clear()
         }
         DebugLog.d(TAG, "MiLink HeadsetLocalService disconnected")
         update(null)
@@ -185,6 +254,7 @@ internal class MiLinkHeadsetSession(
         if (data.readInt() == 0) return
         if (data.readString() != LOCAL_HOST) return
         if (type == ACTIVE_HEADSET_LOST || data.readInt() == 0) {
+            synchronized(this) { refreshedAddress = null }
             update(null)
             return
         }
@@ -192,7 +262,9 @@ internal class MiLinkHeadsetSession(
         data.readString() // name
         val deviceId = data.readString() ?: return
         repeat(data.readInt()) { data.readInt() } // powers
-        update(Headset(address, deviceId, data.readInt()))
+        val next = Headset(address, deviceId, data.readInt())
+        update(next)
+        if (type == ACTIVE_HEADSET_CHANGE) requestPropertyRefresh(next)
     }
 
     private fun update(next: Headset?) {
@@ -230,15 +302,22 @@ internal class MiLinkHeadsetSession(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "HeadsetAnc"
         const val PACKAGE = "com.milink.service"
         const val SERVICE = "com.miui.headset.runtime.HeadsetLocalService"
         const val CALLER = "hypertweak.volumeAnc"
         /** `RemoteHostDeviceDiscoveryKt.getLocalHostDevice` host id. */
         const val LOCAL_HOST = "local_device_id"
+        /** `HeadsetUpdateType.ActiveHeadsetChange`. */
+        const val ACTIVE_HEADSET_CHANGE = 2
         /** `HeadsetUpdateType.ActiveHeadsetLost`. */
         const val ACTIVE_HEADSET_LOST = 3
+        /** First MiLink error code (`Failed`); 0/1/2 are left unrolled for OppoPods' mode return values. */
+        const val MILINK_ERROR_CODE_MIN = 201
+
+        /** True only for MiLink failure codes (negative or >= 201); 100 is success. */
+        internal fun isMiLinkReplyFailure(code: Int): Boolean = code < 0 || code >= MILINK_ERROR_CODE_MIN
 
         const val LOCAL_SERVICE = "com.miui.headset.api.IHeadsetLocalService"
         const val TX_GET_PROFILE = 2
@@ -248,6 +327,7 @@ internal class MiLinkHeadsetSession(
         const val TX_STOP_DISCOVERY = 105
 
         const val PROFILE = "com.miui.headset.api.IProfile"
+        const val TX_GET_PROPERTY = 104
         const val TX_UPDATE_MODE = 105
 
         const val HOST_LISTENER = "com.miui.headset.api.IHeadsetHostListener"

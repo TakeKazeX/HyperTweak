@@ -1,7 +1,9 @@
 package com.takekazex.hypertweak.hook.rules.systemui.volume.anc
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HeadsetAncModeTest {
@@ -36,5 +38,17 @@ class HeadsetAncModeTest {
         assertEquals(80, HeadsetAncMode.additionalShowXOffset(ancRowWidth = 240, nativeWidth = 60, appStripWidth = 100))
         assertEquals(0, HeadsetAncMode.additionalShowXOffset(ancRowWidth = 240, nativeWidth = 60, appStripWidth = 220))
         assertEquals(0, HeadsetAncMode.additionalShowXOffset(ancRowWidth = 50, nativeWidth = 60, appStripWidth = 0))
+    }
+
+    @Test
+    fun `treats only MiLink error codes as async reply failures`() {
+        assertFalse(MiLinkHeadsetSession.isMiLinkReplyFailure(100))
+        // OppoPods returns mode values (0/1/2) instead of 100.
+        assertFalse(MiLinkHeadsetSession.isMiLinkReplyFailure(0))
+        assertFalse(MiLinkHeadsetSession.isMiLinkReplyFailure(1))
+        assertFalse(MiLinkHeadsetSession.isMiLinkReplyFailure(2))
+        assertTrue(MiLinkHeadsetSession.isMiLinkReplyFailure(-1))
+        assertTrue(MiLinkHeadsetSession.isMiLinkReplyFailure(201))
+        assertTrue(MiLinkHeadsetSession.isMiLinkReplyFailure(209))
     }
 }
