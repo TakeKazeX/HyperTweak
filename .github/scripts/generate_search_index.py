@@ -41,6 +41,8 @@ PAGE_TABS = {
         'AirplaneSection': 3, 'StatusBarMiscSection': 3, 'NotificationSection': 3,
     },
 }
+# Pages whose title is chosen at run time.
+PAGE_TITLES = {'OpenWithEditor': 'open_with_editor_title'}
 # Pages that are documents or live readouts rather than settings.
 EXCLUDED_ROUTES = {'Search', 'Update', 'Credits', 'HtmlViewer', 'DeviceInfo', 'BatteryInfo', 'DebugLogs'}
 
@@ -220,7 +222,7 @@ def main():
         bare = name.rsplit('.', 1)[-1]
         if bare in MAIN_TABS: pages[('Main', MAIN_TABS[bare][0])] = MAIN_TABS[bare][1]
         elif bare in nav and nav[bare] not in EXCLUDED_ROUTES:
-            title = page_title(funcs, name)
+            title = page_title(funcs, name) or PAGE_TITLES.get(nav[bare])
             if title: pages[(nav[bare], -1)] = title
     route_by_title = {title: key for key, title in pages.items() if key[0] != 'Main'}
 
@@ -285,6 +287,10 @@ def main():
         lines.append(f'    SearchEntry(Route.{route}, {tab}, {ref(page)}, {ref(section)}, {ref(title)}, {ref(summary)}{tail}),')
     lines.append(')')
     text = '\n'.join(lines) + '\n'
+    from generate_function_bindings import generate_bindings
+    def section_of(text, pos, lo):
+        return next((string_arg(text, a, b, 'title') for name, a, b in enclosing_calls(text, pos, lo) if name == SECTION_CALLEE), None)
+    generate_bindings(funcs, targets, pages, entries, match_close, string_arg, section_of, '--check' in sys.argv)
     if '--check' in sys.argv:
         if not OUT.exists() or OUT.read_text() != text:
             sys.exit(f'{OUT.relative_to(ROOT)} is stale; run {pathlib.Path(__file__).relative_to(ROOT)}')

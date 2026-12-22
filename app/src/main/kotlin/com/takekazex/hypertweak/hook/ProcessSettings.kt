@@ -42,8 +42,9 @@ internal class ProcessSettings(
         return nativeRuleStatePublisher ?: NativeRuleStatePublisher().also { nativeRuleStatePublisher = it }
     }
     private val runtimeSettingsReceiver by lazy {
-        RuntimeSettingsReceiver(object : (Set<String>, Set<String>) -> Unit {
-            override fun invoke(groups: Set<String>, keys: Set<String>) = requestReload(groups, keys)
+        RuntimeSettingsReceiver(processName, object : (Set<String>, Set<String>, ((Set<String>) -> Unit)?) -> Unit {
+            override fun invoke(groups: Set<String>, keys: Set<String>, settled: ((Set<String>) -> Unit)?) =
+                requestReload(groups, keys, settled)
         }, upstreamPackageChanged = if (isSystemServer || processName == "com.android.systemui") {
             { context ->
                 if (!state.generationRetired) {
@@ -98,10 +99,10 @@ internal class ProcessSettings(
             enabled.filter { it.hasHostRecoveries }.takeIf { it.isNotEmpty() }?.let(systemUiSettings::recoverLateEnabled)
         }
     }
-    fun requestReload(groups: Set<String>, keys: Set<String> = emptySet()) {
-        if (groups.isEmpty()) return
+    fun requestReload(groups: Set<String>, keys: Set<String> = emptySet(), settled: ((Set<String>) -> Unit)? = null) {
+        if (groups.isEmpty() && settled == null) return
         settingsHandler.post {
-            if (!state.generationRetired) settingsReload.request(groups.intersect(state.runtimeGroups), keys)
+            if (!state.generationRetired) settingsReload.request(groups.intersect(state.runtimeGroups), keys, settled)
         }
     }
     fun cancelReload() {

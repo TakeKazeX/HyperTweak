@@ -13,7 +13,9 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 
 /** Process-owned settings transport, independent of native-rule publication and feature hooks. */
 internal class RuntimeSettingsReceiver(
-    private val changed: (Set<String>, Set<String>) -> Unit,
+    private val process: String,
+    /** Groups, keys and, when the module asked for a receipt, what to call with the failed groups. */
+    private val changed: (Set<String>, Set<String>, ((Set<String>) -> Unit)?) -> Unit,
     private val upstreamPackageChanged: ((Context) -> Unit)? = null,
     /** True when this process already holds the committed baseline; no request is then needed. */
     private val baselineCurrent: () -> Boolean = { false },
@@ -54,10 +56,17 @@ internal class RuntimeSettingsReceiver(
             // The participant needs the keys too: a shared domain can own several hooks and must
             // route each committed change to the hooker that applies it.
             val keys = RuntimeSettingsStore.changedKeys(snapshot)
-            if (!RuntimeSettingsStore.accept(snapshot)) return
+            val receipt: ((Set<String>) -> Unit)? = if (RuntimeSettingsProtocol.wantsReceipt(intent)) {
+                { failed -> if (!retired) sendReceipt(context, snapshot.revision, failed) }
+            } else null
+            if (!RuntimeSettingsStore.accept(snapshot)) {
+                // The daemon listener's resync can deliver the same revision first.
+                if (groups.isEmpty()) changed(emptySet(), emptySet(), receipt)
+                return
+            }
             DebugLog.i("RuntimeSettings", "snapshot received revision=${snapshot.revision} " +
                 "groups=$groups keys=${keys.size} values=${snapshot.values.size}")
-            changed(groups, keys)
+            changed(groups, keys, receipt)
         }
     }
     fun attach(host: Context) {
@@ -128,6 +137,10 @@ internal class RuntimeSettingsReceiver(
         runCatching { SettingsTransport.send(context,
             Intent(RuntimeSettingsProtocol.REQUEST).setPackage(SettingsTransport.MODULE)) }
             .onFailure { DebugLog.w("RuntimeSettings", "snapshot resync request failed", it) }
+    }
+    private fun sendReceipt(context: Context, revision: Long, failed: Set<String>) {
+        runCatching { SettingsTransport.send(context, RuntimeSettingsProtocol.encodeReceipt(revision, process, failed)) }
+            .onFailure { DebugLog.w("RuntimeSettings", "settings receipt failed", it) }
     }
     private fun detach() {
         if (packageReceiverRegistered) {

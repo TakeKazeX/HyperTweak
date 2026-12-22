@@ -157,6 +157,8 @@ internal object RuntimeSettingsGroups {
         if (matched.isEmpty()) return direct
         return (direct + matched.map { it.first }).sortedBy { index.order[it] }.toCollection(LinkedHashSet())
     }
+    /** Packages that receive any of [keys] live. */
+    fun targetsOf(keys: Set<String>): Set<String> = keys.flatMap(::owners).flatMapTo(HashSet()) { groups.getValue(it).targets }
     fun owns(key: String): Boolean = owners(key).isNotEmpty()
     fun owns(target: String, key: String): Boolean = owners(key).any { target in groups.getValue(it).targets }
     fun affected(key: String?): Set<String> = if (key == null || key == "prefs_epoch") groups.keys

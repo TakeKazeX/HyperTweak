@@ -10,6 +10,7 @@ val baseVersion = providers.gradleProperty("hypertweak.version").get()
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp") version "2.3.13"
 }
 
 android {
@@ -237,6 +238,17 @@ tasks.matching { it.name == "assembleRelease" }.configureEach {
 
 androidComponents {
     onVariants { variant ->
+        val generated = layout.buildDirectory.dir("generated/ksp/${variant.name}")
+        val kspTask = "ksp${variant.name.replaceFirstChar { it.uppercase() }}Kotlin"
+        tasks.matching { it.name == kspTask }.configureEach {
+            doLast("verifyAppFunctions") {
+                val root = generated.get().asFile
+                check(root.resolve("resources/assets/hypertweak_settings.xml").isFile &&
+                    root.resolve("kotlin/com/takekazex/hypertweak/app/functions/SettingsFunctionService.kt").isFile) {
+                    "KSP did not generate the HyperTweak AppFunctions service and metadata"
+                }
+            }
+        }
         if (variant.buildType == "release") {
             // Compress DEX in directly distributed release APKs. ART may extract it
             // on install/load; native libraries stay stored and page-aligned above.
@@ -295,6 +307,8 @@ tasks.register("printBaseVersion") {
 }
 
 dependencies {
+    implementation("androidx.appfunctions:appfunctions:1.0.0")
+    ksp("androidx.appfunctions:appfunctions-compiler:1.0.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20261213")
     testImplementation("io.github.libxposed:api:102.0.0")

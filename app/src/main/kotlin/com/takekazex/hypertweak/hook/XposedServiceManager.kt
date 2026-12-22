@@ -121,6 +121,10 @@ internal object XposedServiceManager : XposedServiceHelper.OnServiceListener, Mo
         staleNames.value = _staleTargetsFlow.value.map { it.processName }
     }
 
+    /** Hooked process names; true when the process runs this module version. */
+    fun runningProcesses(): Map<String, Boolean> = currentService?.runningTargets.orEmpty()
+        .associate { it.processName to (it.state == HookedTarget.State.UP_TO_DATE) }
+
     @Synchronized
     override fun hotReloadStaleTargets(onFinished: (HotReloadReport) -> Unit) {
         if (_hotReloadingFlow.value) return

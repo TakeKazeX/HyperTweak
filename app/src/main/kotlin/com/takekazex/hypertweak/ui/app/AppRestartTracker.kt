@@ -9,7 +9,7 @@ import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.util.restart.RestartScopeSelection
 import com.takekazex.hypertweak.util.scope.ScopeManager
 
-private val TWEAK_RESTART_SCOPES = mapOf(
+internal val TWEAK_RESTART_SCOPES = mapOf(
     PlatformSettingsKeys.KEY_DOWNLOAD_ALWAYS_SHOW_FULL_LINK to RestartScopeSelection(
         additionalPackages = setOf(RestartScopeSelection.PACKAGE_DOWNLOADS_UI)
     ),

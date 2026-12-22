@@ -49,4 +49,29 @@ class SettingsReloadDispatcherTest {
         tasks.keys.toList().also { tasks.clear() }.forEach(Runnable::run)
         assertEquals(listOf("enable", "a", "b", "disable"), order)
     }
+
+    @Test fun settledReportsOnceAfterRetriesWithTheGroupsThatFailed() {
+        val loop = Loop()
+        var attempts = 0
+        val reports = arrayListOf<Set<String>>()
+        loop.reload.register("late") { ++attempts >= 3 }
+        loop.reload.register("broken") { error("boom") }
+        loop.reload.request(setOf("late", "broken"), setOf("key")) { reports += it }
+        loop.tick(); loop.tick()
+        assertTrue(reports.isEmpty())
+        loop.tick()
+        assertEquals(listOf(setOf("broken")), reports)
+        loop.reload.request(setOf("late"), setOf("key")) { reports += it }
+        loop.tick()
+        assertEquals(emptySet<String>(), reports.last())
+        assertEquals(2, reports.size)
+    }
+
+    @Test fun nothingToApplySettlesImmediately() {
+        val loop = Loop()
+        var report: Set<String>? = null
+        loop.reload.request(emptySet(), emptySet()) { report = it }
+        assertEquals(emptySet<String>(), report)
+        assertTrue(loop.tasks.isEmpty())
+    }
 }

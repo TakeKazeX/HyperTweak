@@ -13,6 +13,7 @@ internal object SettingsTransport {
     const val MODULE = "com.takekazex.hypertweak"
     const val SYSTEM_UI = "com.android.systemui"
     private const val SYSTEM_REQUEST_PERMISSION = "android.permission.INTERACT_ACROSS_USERS"
+    private val MODULE_BOUND = setOf(RuntimeSettingsProtocol.REQUEST, RuntimeSettingsProtocol.APPLIED)
     private val options by lazy { Class.forName("android.app.BroadcastOptions") }
     private val make by lazy { options.getMethod("makeBasic") }
     private val identity by lazy { options.getMethod("setShareIdentityEnabled", Boolean::class.javaPrimitiveType) }
@@ -27,7 +28,7 @@ internal object SettingsTransport {
         // Persistent privileged apps (including SystemUI) are checked as system
         // senders even with an app UID. Use a permission-protected endpoint for
         // hosts already holding this platform permission; grant no new permissions.
-        val target = if (intent.action == RuntimeSettingsProtocol.REQUEST && intent.`package` == MODULE &&
+        val target = if (intent.action in MODULE_BOUND && intent.`package` == MODULE &&
             context.checkSelfPermission(SYSTEM_REQUEST_PERMISSION) == PackageManager.PERMISSION_GRANTED) {
             Intent(intent).setComponent(ComponentName(MODULE,
                 "$MODULE.hook.SystemRuntimeSettingsSyncReceiver"))

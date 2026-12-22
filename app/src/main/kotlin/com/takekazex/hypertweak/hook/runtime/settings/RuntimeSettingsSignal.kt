@@ -92,7 +92,7 @@ internal object RuntimeSettingsSignal {
                     as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty())
             val destinations = targetPackage?.let { setOf(it).intersect(RuntimeSettingsGroups.targets) } ?: RuntimeSettingsGroups.targets
             val failed = destinations.count { destination ->
-                runCatching { SettingsTransport.send(target, RuntimeSettingsProtocol.encode(snapshot, destination)) }
+                runCatching { SettingsTransport.send(target, RuntimeSettingsProtocol.encode(snapshot, destination, RuntimeSettingsReceipts.wanted)) }
                     .onSuccess { DebugLog.i("RuntimeSettings", "snapshot sent target=$destination revision=${snapshot.revision}") }
                     .onFailure { DebugLog.w("RuntimeSettings", "snapshot send failed target=$destination", it) }
                     .isFailure

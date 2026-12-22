@@ -11,7 +11,6 @@ import kotlin.math.roundToInt
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry
 import com.takekazex.hypertweak.presentation.controlcenter.ControlCenterGeometry.Span
-import com.takekazex.hypertweak.settings.contract.AppSettingsStore
 import com.takekazex.hypertweak.settings.contract.ControlCenterSizes
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
@@ -50,7 +49,11 @@ fun ControlCenterCornerPage(onBack: () -> Unit) {
     val settingsStore = LocalAppSettingsStore.current
     var enabled by rememberStoredSetting(SystemUiSettingsKeys.KEY_CC_CORNER_ENABLED, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CC_CORNER_ENABLED, false) }
 
-    val layout = remember { readCornerLayout(settingsStore) }
+    val layout = remember {
+        readCornerLayout(settingsStore.getBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, false)) {
+            settingsStore.getString(it, "")
+        }
+    }
     val limits = remember(layout) { CornerKind.entries.associateWith { layout.limitDp(it) } }
 
     // Committed values keyed by kind; the slider states below carry the in-drag value.
@@ -240,17 +243,17 @@ internal data class CornerLayout(
     private fun capsule(span: Span) = ControlCenterGeometry.capsuleRadiusDp(span)
 }
 
-private fun readCornerLayout(store: AppSettingsStore): CornerLayout {
+internal fun readCornerLayout(resize: Boolean, read: (String) -> String): CornerLayout {
     val g = ControlCenterGeometry
-    if (!store.getBoolean(SystemUiSettingsKeys.KEY_CC_RESIZE_ENABLED, false)) {
+    if (!resize) {
         return CornerLayout(g.STOCK_CARD, g.STOCK_CARD, listOf(g.STOCK_CARD), g.STOCK_SLIDER, g.STOCK_SLIDER, g.STOCK_MEDIA, g.STOCK_DEVICE)
     }
     // The same presets the resize hook applies, so the preview never shows a size it skips.
     fun span(size: ControlCenterSizes.Size) = Span(size.cols, size.rows)
-    val cards = ControlCenterSizes.parseCardSizes(store.getString(SystemUiSettingsKeys.KEY_CC_CARD_SIZES, ""))
+    val cards = ControlCenterSizes.parseCardSizes(read(SystemUiSettingsKeys.KEY_CC_CARD_SIZES))
         .mapValues { (_, size) -> span(size) }
     fun token(key: String, element: ControlCenterSizes.Element, stock: Span) =
-        ControlCenterSizes.resolve(element, store.getString(key, ""))?.let(::span) ?: stock
+        ControlCenterSizes.resolve(element, read(key))?.let(::span) ?: stock
     return CornerLayout(
         wifiCard = cards["wifi"] ?: g.STOCK_CARD,
         cellCard = cards["cell"] ?: g.STOCK_CARD,

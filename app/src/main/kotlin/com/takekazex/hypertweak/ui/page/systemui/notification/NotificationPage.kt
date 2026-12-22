@@ -101,7 +101,7 @@ fun NotificationPage(
                     summary = stringResource(R.string.settings_notification_keep_together_summary)
                 )
             }
-            val iconLevelLabels = NotificationIconLevel.OPTIONS.map { stringResource(iconLevelLabel(it)) }
+            val iconLevelLabels = NotificationIconLevel.OPTIONS.map { stringResource(notificationIconLevelLabel(it)) }
             val iconLevelIndex = NotificationIconLevel.OPTIONS.indexOf(iconLevel).coerceAtLeast(0)
             OverlayDropdownPreference(
                 title = stringResource(R.string.notification_icon_threshold_title),
@@ -220,7 +220,7 @@ private fun NotificationMenuLayout(title: String, onBack: () -> Unit, content: @
     }
 }
 
-private fun iconLevelLabel(level: Int): Int = when (level) {
+internal fun notificationIconLevelLabel(level: Int): Int = when (level) {
     NotificationIconLevel.HIDE_MIN -> R.string.notification_icon_level_hide_min
     NotificationIconLevel.HIDE_LOW -> R.string.notification_icon_level_hide_low
     NotificationIconLevel.HIGH_ONLY -> R.string.notification_icon_level_high_only

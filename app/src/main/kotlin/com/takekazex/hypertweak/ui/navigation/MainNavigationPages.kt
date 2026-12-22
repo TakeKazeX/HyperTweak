@@ -8,22 +8,22 @@ import com.takekazex.hypertweak.ui.search.SearchLanding
 import top.yukonga.miuix.kmp.nav.core.NavController
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 
+internal fun NavController.openSearchResult(
+    entry: SearchEntry,
+    mainPagerState: com.takekazex.hypertweak.ui.liquid.MainPagerState,
+) {
+    SearchLanding.request(entry)
+    navigateTo(entry.route)
+    if (entry.route == Route.Main && entry.tab >= 0) mainPagerState.animateToPage(entry.tab)
+}
+
 internal fun NavEntryBuilder.mainPages(
     settings: NavigationSettings,
     navController: NavController,
     mainPagerState: com.takekazex.hypertweak.ui.liquid.MainPagerState,
     search: MainSearch,
 ) {
-    // A result opens its page, switches to its tab if tabbed, and scrolls to/highlights the row.
-    fun openResult(entry: SearchEntry) {
-        SearchLanding.request(entry)
-        if (entry.route == Route.Main) {
-            navController.navigateTo(Route.Main)
-            if (entry.tab >= 0) mainPagerState.animateToPage(entry.tab)
-        } else {
-            navController.navigateTo(entry.route)
-        }
-    }
+    fun openResult(entry: SearchEntry) = navController.openSearchResult(entry, mainPagerState)
     with(settings) {
         routeEntry<Route.Main> {
             MainPagerScreen(

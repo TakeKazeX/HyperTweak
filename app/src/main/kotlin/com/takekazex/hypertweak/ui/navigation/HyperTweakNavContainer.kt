@@ -3,9 +3,13 @@ package com.takekazex.hypertweak.ui.navigation
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import com.takekazex.hypertweak.app.functions.FunctionCatalog
+import com.takekazex.hypertweak.app.functions.SettingsFunctions
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
@@ -103,6 +107,13 @@ fun HyperTweakNavContainer(
         scaleBackTransition(predictiveBackFollowGesture)
     }
     val activity = LocalActivity.current
+    LaunchedEffect(activity) {
+        val intent = activity?.intent ?: return@LaunchedEffect
+        val id = intent.getStringExtra(SettingsFunctions.EXTRA_SETTING) ?: return@LaunchedEffect
+        intent.removeExtra(SettingsFunctions.EXTRA_SETTING)
+        val row = withContext(Dispatchers.Default) { FunctionCatalog.get(activity) }.byId[id]
+        if (row != null) navController.openSearchResult(row.item.entry, mainPagerState)
+    }
     val debugRevision by com.takekazex.hypertweak.util.diagnostics.DebugSettingsEvents.revision.collectAsStateWithLifecycle()
     val navDisplay: @Composable () -> Unit = {
     NavDisplay(

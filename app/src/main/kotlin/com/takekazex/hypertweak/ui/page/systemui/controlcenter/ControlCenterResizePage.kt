@@ -148,7 +148,7 @@ private fun Note(text: String) {
 
 // ─── Size rows ───────────────────────────────────────────────────────────────
 
-private enum class CardRow(val spec: String, val titleRes: Int) {
+internal enum class CardRow(val spec: String, val titleRes: Int) {
     WIFI("wifi", R.string.cc_size_card_wifi),
     CELL("cell", R.string.cc_size_card_cell),
     BT("bt", R.string.cc_size_card_bt),

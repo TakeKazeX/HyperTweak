@@ -20,6 +20,35 @@ Kotlin sources are under `app/src/main/kotlin/com/takekazex/hypertweak/` (map in
 
 ## Settings
 
+### AppFunctions
+
+`app/functions` exposes settings to on-device assistants. AndroidX KSP generates the bound service and
+`assets/hypertweak_settings.xml`; keep the manifest properties aligned with the generated file. The KDoc of
+`SettingsFunctions` and its data classes is the schema the assistant reads, so write it for that reader.
+
+- **Catalog**: run `generate_debug_catalog.py`, then `generate_search_index.py`, which calls
+  `generate_function_bindings.py` to join each row's bound state or explicit key to the typed inventory and emit
+  `FunctionBindings.kt` (never hand-edit). Custom editors use its reviewed helper mappings, including the group
+  shown in `path`. Icon slots and control center cards reuse the UI catalogs.
+- **Values**: `FunctionValues.kt` holds types, domains and the interactive-only list. Every choice needs labels:
+  plain dropdowns are detected, others go in `FunctionOptions.kt`. A token must mean what the page says (the power
+  key's 0 is `system`, not `disabled`). `requirements()` mirrors the pages' `enabled`/expandable conditions; update
+  it when a row gains a parent switch. Never forward arbitrary keys, privileged actions or backup data.
+- **Writes**: `FunctionEdits.kt` maps related controls to one revision-checked patch, including migrations and
+  sibling-preserving field edits.
+- **Effect**: `setSetting` collects host receipts. While `RuntimeSettingsReceipts.collect` runs, snapshots carry a
+  receipt flag; each host answers with `RUNTIME_SETTINGS_APPLIED` once `SettingsReloadDispatcher` has settled,
+  listing failed groups. UI writes request none. A receipt proves that the participants ran, not the visible result.
+  The launcher's native payload never answers, so its keys stay `unconfirmed`.
+- **Search**: `FunctionSearch` scores partial matches in the device language, English and Chinese. Add everyday
+  words to `SYNONYMS`. The in-app search keeps its exact matching.
+
+Check on device with `adb shell cmd app_function list-app-functions --package com.takekazex.hypertweak` and
+`execute-app-function` (IDs start with `com.takekazex.hypertweak.app.functions.SettingsFunctions#`). Undo test writes
+with `previousValue`, and do not send the PendingIntent from `openSetting`.
+
+### Storage and delivery
+
 - **`Preferences`** is the runtime read and acknowledged-write boundary. Its member list is frozen (`check_hook_callbacks.py` / `PREFERENCES_API`). Logic that interprets several keys (migration, coercion) goes in a `<Feature>Prefs` object in `hook/preferences/`; the guard checks the name and that `hook/rules` reads it only inside a `hookSetting` capture.
 - **`hookSetting(default) { ... }`** slots are volatile values refreshed by the snapshot listener before live effects run. Never read storage under registry locks or under a hooker's monitor.
 - **Synchronous commits** that need the result go through `util/storage/commitEdit`. KTX `edit(commit = true)` returns Unit and drops a rejection.

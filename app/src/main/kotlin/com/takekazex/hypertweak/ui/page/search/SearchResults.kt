@@ -31,13 +31,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun rememberSearchItems(): List<SearchItem> {
     val resources = LocalResources.current
     val context = LocalContext.current
-    return remember(resources) {
-        fun text(id: Int) = if (id == 0) "" else resources.getString(id)
-        // The outer-screen page exists only on flip phones.
-        val flip = com.takekazex.hypertweak.util.device.FlipDevice.isFlip(context)
-        SettingsSearchIndex.filter { flip || it.route != Route.Flip }.map {
-            SearchItem(it, text(it.title), text(it.summary), text(it.page), text(it.section))
-        }
+    return remember(resources) { resolveSearchItems(context) }
+}
+
+internal fun resolveSearchItems(context: android.content.Context, extra: List<SearchEntry> = emptyList()): List<SearchItem> {
+    fun text(id: Int) = if (id == 0) "" else context.getString(id)
+    val flip = com.takekazex.hypertweak.util.device.FlipDevice.isFlip(context)
+    return (SettingsSearchIndex + extra).filter { flip || it.route != Route.Flip }.map {
+        SearchItem(it, text(it.title), text(it.summary), text(it.page), text(it.section))
     }
 }
 

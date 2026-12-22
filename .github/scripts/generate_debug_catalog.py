@@ -89,7 +89,8 @@ reads['SystemUiSettingsKeys.KEY_SLIDER_SIZE_PERCENT'] = ('Int', _slider_typograp
 reads['SystemUiSettingsKeys.KEY_SLIDER_WEIGHT'] = ('Int', _slider_typography + '.DEFAULT_WEIGHT', 0)
 # Legacy switches still have executing readers through IconSettingsPreferencePolicy.
 for key in keys:
-    if key.startswith('MarketSettingsKeys.KEY_MARKET_'): reads[key] = ('Boolean','false',0)
+    if key == 'MarketSettingsKeys.KEY_MARKET_DEFAULT_PAGE': reads[key] = ('Int','com.takekazex.hypertweak.settings.contract.MarketSettingsKeys.DEFAULT_PAGE_HOME',0)
+    elif key.startswith('MarketSettingsKeys.KEY_MARKET_'): reads[key] = ('Boolean','false',0)
     if key.startswith('PackageManagerSettingsKeys.KEY_'): reads[key] = ('Boolean','false',0)
     if key.startswith('IconSettingsKeys.KEY_ICON_LEFT_'): reads.setdefault(key,('Boolean','false',0))
     if key.startswith('SystemUiSettingsKeys.KEY_CC_CORNER_') and key != 'SystemUiSettingsKeys.KEY_CC_CORNER_ENABLED': reads[key]=('Float','0f',0)
