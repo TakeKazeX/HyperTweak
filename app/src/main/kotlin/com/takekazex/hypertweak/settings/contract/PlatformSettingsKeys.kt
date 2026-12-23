@@ -215,6 +215,14 @@ object PlatformSettingsKeys {
     // `NotificationMaxNumberHooker` both use.
     const val KEY_STATUSBAR_NOTIFICATION_MAX = "statusbar_notif_max"
     const val KEY_STATUSBAR_NOTIFICATION_ICON_MAX = "statusbar_notif_icon_max"
+    const val KEY_EDITOR_DEBLUR = "editor_deblur"
+    const val KEY_EDITOR_IMAGE_VIDEO = "editor_image_video"
+    const val KEY_EDITOR_ID_PHOTO = "editor_id_photo"
+    const val KEY_EDITOR_AGENT = "editor_agent"
+    const val KEY_EDITOR_COMPOSITION = "editor_composition"
+    const val KEY_EDITOR_LEGEND = "editor_legend"
+    const val KEY_EDITOR_FILTERS = "editor_filters"
+
     // Media-editor watermark unlock (com.miui.mediaeditor). See
     // `MediaEditorWatermarkHooker`; switches are read live, so only the first enable of
     // KEY_WM_UNLOCK_MASTER needs the editor process restarted (to install the hooks).

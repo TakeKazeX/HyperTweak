@@ -73,6 +73,13 @@ internal object RuntimeSettingsDefinitions {
         IconSettingsKeys.KEY_ICON_PRIVACY_INDICATOR_MODE, IconSettingsKeys.KEY_ICON_PRIVACY_EXCLUDED_APPS,
     )
     private val watermarkKeys = setOf(
+        PlatformSettingsKeys.KEY_EDITOR_DEBLUR,
+        PlatformSettingsKeys.KEY_EDITOR_IMAGE_VIDEO,
+        PlatformSettingsKeys.KEY_EDITOR_ID_PHOTO,
+        PlatformSettingsKeys.KEY_EDITOR_AGENT,
+        PlatformSettingsKeys.KEY_EDITOR_COMPOSITION,
+        PlatformSettingsKeys.KEY_EDITOR_LEGEND,
+        PlatformSettingsKeys.KEY_EDITOR_FILTERS,
         PlatformSettingsKeys.KEY_WM_UNLOCK_MASTER, PlatformSettingsKeys.KEY_WM_LEICA, PlatformSettingsKeys.KEY_WM_XIAOMI,
         PlatformSettingsKeys.KEY_WM_REDMI, PlatformSettingsKeys.KEY_WM_POCO, PlatformSettingsKeys.KEY_WM_DISNEY1,
         PlatformSettingsKeys.KEY_WM_DISNEY2, PlatformSettingsKeys.KEY_WM_DISNEY3, PlatformSettingsKeys.KEY_WM_VICTORIA,

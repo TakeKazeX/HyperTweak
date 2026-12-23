@@ -1,6 +1,7 @@
 package com.takekazex.hypertweak.hook.bootstrap
 
 import com.takekazex.hypertweak.hook.rules.systemui.aod.AodStatusIconHooker
+import com.takekazex.hypertweak.hook.rules.mediaeditor.MediaEditorFeatureHooker
 import com.takekazex.hypertweak.hook.rules.mediaeditor.MediaEditorWatermarkHooker
 import com.takekazex.hypertweak.hook.rules.module.RestartBroadcastHooker
 import com.takekazex.hypertweak.hook.rules.personalassistant.AndroidWidgetPickerHooker
@@ -34,6 +35,7 @@ internal object LauncherCompanionHookPlan {
                 hook { AndroidWidgetPickerHooker }
             }
             "com.miui.mediaeditor" -> {
+                hook { MediaEditorFeatureHooker }
                 hook { MediaEditorWatermarkHooker }
             }
         }

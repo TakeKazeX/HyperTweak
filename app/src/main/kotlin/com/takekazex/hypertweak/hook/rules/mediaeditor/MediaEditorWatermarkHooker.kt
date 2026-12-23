@@ -162,7 +162,9 @@ object MediaEditorWatermarkHooker : StaticHooker() {
         deoptimize(method)
         method.hook("wm_dev_$prefKey") {
             after { param ->
-                if (masterAnd(prefKey)) param.result = true
+                if (masterAnd(prefKey) &&
+                    (prefKey != PlatformSettingsKeys.KEY_WM_LCC || !MediaEditorFeatureHooker.buildingFullMenu)
+                ) param.result = true
             }
         }
         DebugLog.d(TAG, "device check hooked ${method.declaringClass.name}#${method.name} -> $prefKey")

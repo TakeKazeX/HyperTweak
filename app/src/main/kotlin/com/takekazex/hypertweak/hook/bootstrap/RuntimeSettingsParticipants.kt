@@ -241,6 +241,8 @@ internal object RuntimeSettingsParticipants {
         registerForProcess(RuntimeSettingsGroups.GATED_FEATURES) { keys ->
             Preferences.invalidateRuntimeReadCache()
             var applied = true
+            actions.hookers().filterIsInstance<com.takekazex.hypertweak.hook.rules.mediaeditor.MediaEditorFeatureHooker>()
+                .forEach { if (!it.refreshModules()) applied = false }
             actions.hookers().filterIsInstance<AicrDefaultBrowserHooker>().forEach { hooker ->
                 runCatching { hooker.refreshPresentation() }.onFailure {
                     applied = false

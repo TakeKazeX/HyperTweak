@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
+import com.takekazex.hypertweak.ui.app.rememberStoredSetting
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 
@@ -37,6 +38,27 @@ fun WatermarkUnlockContent(
     bottomPadding: Dp
 ) {
     val settingsStore = LocalAppSettingsStore.current
+    var deblur by rememberStoredSetting(PlatformSettingsKeys.KEY_EDITOR_DEBLUR, settingsStore::putBoolean) {
+        settingsStore.getBoolean(PlatformSettingsKeys.KEY_EDITOR_DEBLUR, false)
+    }
+    var imageVideo by rememberStoredSetting(PlatformSettingsKeys.KEY_EDITOR_IMAGE_VIDEO, settingsStore::putBoolean) {
+        settingsStore.getBoolean(PlatformSettingsKeys.KEY_EDITOR_IMAGE_VIDEO, false)
+    }
+    var id_photo by rememberStoredSetting(PlatformSettingsKeys.KEY_EDITOR_ID_PHOTO, settingsStore::putBoolean) {
+        settingsStore.getBoolean(PlatformSettingsKeys.KEY_EDITOR_ID_PHOTO, false)
+    }
+    var agent by rememberStoredSetting(PlatformSettingsKeys.KEY_EDITOR_AGENT, settingsStore::putBoolean) {
+        settingsStore.getBoolean(PlatformSettingsKeys.KEY_EDITOR_AGENT, false)
+    }
+    var composition by rememberStoredSetting(PlatformSettingsKeys.KEY_EDITOR_COMPOSITION, settingsStore::putBoolean) {
+        settingsStore.getBoolean(PlatformSettingsKeys.KEY_EDITOR_COMPOSITION, false)
+    }
+    var legend by rememberStoredSetting(PlatformSettingsKeys.KEY_EDITOR_LEGEND, settingsStore::putBoolean) {
+        settingsStore.getBoolean(PlatformSettingsKeys.KEY_EDITOR_LEGEND, false)
+    }
+    var filters by rememberStoredSetting(PlatformSettingsKeys.KEY_EDITOR_FILTERS, settingsStore::putBoolean) {
+        settingsStore.getBoolean(PlatformSettingsKeys.KEY_EDITOR_FILTERS, false)
+    }
 
     // Local remember-backed state so the switches update instantly; the remote preference write is
     // async and reading Preferences directly in composition made them bounce back.
@@ -59,6 +81,47 @@ fun WatermarkUnlockContent(
 
     Column(modifier = modifier) {
         Spacer(Modifier.height(topPadding + 8.dp))
+
+        AppSection(title = stringResource(R.string.editor_features)) {
+            SwitchPreference(
+                checked = deblur,
+                onCheckedChange = { deblur = it },
+                title = stringResource(R.string.editor_deblur),
+                summary = stringResource(R.string.editor_deblur_summary),
+            )
+            SwitchPreference(
+                checked = imageVideo,
+                onCheckedChange = { imageVideo = it },
+                title = stringResource(R.string.editor_image_video),
+            )
+            SwitchPreference(
+                checked = id_photo,
+                onCheckedChange = { id_photo = it },
+                title = stringResource(R.string.editor_id_photo),
+            )
+            SwitchPreference(
+                checked = agent,
+                onCheckedChange = { agent = it },
+                title = stringResource(R.string.editor_agent),
+            )
+            SwitchPreference(
+                checked = composition,
+                onCheckedChange = { composition = it },
+                title = stringResource(R.string.editor_composition),
+            )
+            SwitchPreference(
+                checked = legend,
+                onCheckedChange = { legend = it },
+                title = stringResource(R.string.editor_legend),
+                summary = stringResource(R.string.editor_legend_summary),
+            )
+            SwitchPreference(
+                checked = filters,
+                onCheckedChange = { filters = it },
+                title = stringResource(R.string.editor_filters),
+                summary = stringResource(R.string.editor_filters_summary),
+            )
+        }
 
         AppSection(title = stringResource(R.string.watermark_master)) {
             SwitchPreference(

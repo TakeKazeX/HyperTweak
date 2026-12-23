@@ -54,6 +54,13 @@ Hooks act where the `com.miui.screenrecorder` main process prepares destination 
 - Config hooks install synchronously at `CameraApplicationInit` (before `Application.onCreate` builds modes) with `DexRuntime.synchronousScan`. A warm start must never build the camera operand index (35k classes, 0.2–0.8 s on the install thread): every bytecode lookup goes through `cachedUnique` / `cachedMethods` / `cachedField` / `cachedValues`, validated by reflection on a hit. `DexOperandIndex: loaded ... thread=main caller=...` names a new uncached query.
 - `CameraWatermarkHooker` is not needed before modes are built, so it uses `prepareCachedDexTargets` and publishes ~2 s later on a cold cache.
 
+## Media editor
+
+- The second CameraWatermark tab hosts independent editor switches and the existing watermark controls. The editor switches use GATED_FEATURES and never depend on the watermark master.
+- On 2.10.43.3.4 the candidate menu is pruned by a static ArrayList filter. Resolve its boolean callees by their consumers and field reads. The AI catalog snapshots motion deblur and composition eligibility at initialization and requires PhotoShopApp. Adopt entries by model key after app attachment, leave the two gates native until adoption, reapply on settings delivery and restore original bits on retirement. Reopen the editor to rebuild a visible menu. An already fetched model catalog may need a process restart.
+- The local photo and video Leica menus share a gate. LCC selects four filters before the six-filter branch and also controls the Leica variant of Legendary. Suppress that check and the watermark LCC override only inside the two local list builders. Change only device lists in newly constructed cloud repository records, preserving business, time and renderer checks. The Xiaomi Legendary variant still requires compatible capture metadata.
+- Check with a compatible image and the actual service. A visible entry cannot establish download, inference or export success. The native adjust tool uses AUTO_ENHANCE. A separate AIBEAUTIFY route lacks a registered module on this build.
+
 ## Default-browser redirection
 
 - One `WHEN_ENABLED` switch per host on `Route.DefaultBrowser`. `rules/shared/DefaultBrowserRedirect` re-targets only a VIEW HTTP(S) intent pinned to a Xiaomi Browser package, or a `mibrowser:…web_url=` link, to the resolved default; no default, or one that cannot open the URL, keeps the host intent. Every hook rewrites a host-built intent at its factory; there is no `startActivity` catch-all. Research: `docs/apps/DEFAULT_BROWSER_REDIRECT_PLAN_20261128.md`.
