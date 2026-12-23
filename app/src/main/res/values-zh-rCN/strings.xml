@@ -1360,6 +1360,12 @@
     <string name="camera_unlock_content_credential_summary">在「水印设置」中显示「内容凭证」</string>
     <string name="camera_unlock_adaptive_lens_title">自适应镜头</string>
     <string name="camera_unlock_adaptive_lens_summary">在拍照设置中显示「自适应镜头」（实验性）</string>
+    <string name="camera_unlock_filter_color_pad_title">滤镜色盘</string>
+    <string name="camera_unlock_filter_color_pad_summary">使用新版滤镜面板，可用色盘调节影调与鲜艳度，并提供更多参数（实验性）</string>
+    <string name="camera_unlock_wide_depth_title">主摄清晰度扩展</string>
+    <string name="camera_unlock_wide_depth_summary">在清晰度扩展设置中单独提供主摄开关，效果取决于机型（实验性）</string>
+    <string name="camera_unlock_video_scene_title">录像场景推荐</string>
+    <string name="camera_unlock_video_scene_summary">在录像模式中显示场景推荐，效果取决于机型（实验性）</string>
     <string name="camera_unlock_masterlive_title">实况运镜（MasterLive）</string>
     <string name="camera_unlock_masterlive_summary">解锁「实况运镜」模式</string>
     <string name="camera_unlock_red_carpet_title">红毯运镜</string>

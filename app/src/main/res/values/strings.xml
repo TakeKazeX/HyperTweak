@@ -1367,6 +1367,12 @@
     <string name="camera_unlock_content_credential_summary">Show the Content Credentials (C2PA) option in watermark settings</string>
     <string name="camera_unlock_adaptive_lens_title">Adaptive lens</string>
     <string name="camera_unlock_adaptive_lens_summary">Show the Adaptive lens option in photo settings (experimental)</string>
+    <string name="camera_unlock_filter_color_pad_title">Filter color pad</string>
+    <string name="camera_unlock_filter_color_pad_summary">Use the new filter panel, with a tone and vibrance pad and more parameters (experimental)</string>
+    <string name="camera_unlock_wide_depth_title">Main camera clarity extension</string>
+    <string name="camera_unlock_wide_depth_summary">Add a separate main camera switch to the clarity extension settings. Results depend on the device (experimental)</string>
+    <string name="camera_unlock_video_scene_title">Video scene suggestions</string>
+    <string name="camera_unlock_video_scene_summary">Show scene suggestions in Video mode. Results depend on the device (experimental)</string>
     <string name="camera_unlock_masterlive_title">Motion cam (MasterLive)</string>
     <string name="camera_unlock_masterlive_summary">Unlock the Motion cam mode</string>
     <string name="camera_unlock_red_carpet_title">Red carpet motion cam</string>

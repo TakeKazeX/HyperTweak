@@ -1,6 +1,7 @@
 package com.takekazex.hypertweak.hook.bootstrap
 
 import com.takekazex.hypertweak.hook.rules.barrage.BarrageAnyAppHooker
+import com.takekazex.hypertweak.hook.rules.camera.CameraCapabilityHooker
 import com.takekazex.hypertweak.hook.rules.camera.CameraDeviceMismatchHooker
 import com.takekazex.hypertweak.hook.rules.camera.CameraImpersonationHooker
 import com.takekazex.hypertweak.hook.rules.camera.CameraLegendaryProfileHooker
@@ -59,6 +60,7 @@ internal object AndroidAppHookPlan {
                 hook { CameraImpersonationHooker }
                 // Queue config-dependent hooks behind provider initialization and profile selection.
                 hook { CameraUltraQualityHooker }
+                hook { CameraCapabilityHooker }
             }
             "com.android.providers.downloads" -> {
                 // The provider's optional Xunlei log setup creates /storage/emulated/0/.xlDownload

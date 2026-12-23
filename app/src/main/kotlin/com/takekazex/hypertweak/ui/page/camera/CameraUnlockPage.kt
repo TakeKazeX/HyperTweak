@@ -69,6 +69,9 @@ fun CameraUnlockContent(
     var smartComposition by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_SMART_COMPOSITION, false)) }
     var contentCredential by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_CONTENT_CREDENTIAL, false)) }
     var adaptiveLens by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_ADAPTIVE_LENS, false)) }
+    var filterColorPad by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_FILTER_COLOR_PAD, false)) }
+    var wideDepthExpand by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_WIDE_DEPTH_EXPAND, false)) }
+    var videoSceneSuggestion by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_VIDEO_SCENE_SUGGESTION, false)) }
     var masterLiveEnable by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_MASTERLIVE_ENABLE, false)) }
     var mlRedCarpet by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_MASTERLIVE_RED_CARPET, false)) }
     var mlFullFocal by remember { mutableStateOf(settingsStore.getBoolean(CameraSettingsKeys.KEY_CAMERA_MASTERLIVE_FULL_FOCAL, false)) }
@@ -183,6 +186,33 @@ fun CameraUnlockContent(
                 },
                 title = stringResource(R.string.camera_unlock_adaptive_lens_title),
                 summary = stringResource(R.string.camera_unlock_adaptive_lens_summary)
+            )
+            SwitchPreference(
+                checked = filterColorPad,
+                onCheckedChange = { enabled ->
+                    filterColorPad = enabled
+                    set(CameraSettingsKeys.KEY_CAMERA_FILTER_COLOR_PAD, enabled)
+                },
+                title = stringResource(R.string.camera_unlock_filter_color_pad_title),
+                summary = stringResource(R.string.camera_unlock_filter_color_pad_summary)
+            )
+            SwitchPreference(
+                checked = wideDepthExpand,
+                onCheckedChange = { enabled ->
+                    wideDepthExpand = enabled
+                    set(CameraSettingsKeys.KEY_CAMERA_WIDE_DEPTH_EXPAND, enabled)
+                },
+                title = stringResource(R.string.camera_unlock_wide_depth_title),
+                summary = stringResource(R.string.camera_unlock_wide_depth_summary)
+            )
+            SwitchPreference(
+                checked = videoSceneSuggestion,
+                onCheckedChange = { enabled ->
+                    videoSceneSuggestion = enabled
+                    set(CameraSettingsKeys.KEY_CAMERA_VIDEO_SCENE_SUGGESTION, enabled)
+                },
+                title = stringResource(R.string.camera_unlock_video_scene_title),
+                summary = stringResource(R.string.camera_unlock_video_scene_summary)
             )
             SwitchPreference(
                 checked = masterLiveEnable,

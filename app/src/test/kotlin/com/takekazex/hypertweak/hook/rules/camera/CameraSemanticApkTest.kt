@@ -20,6 +20,21 @@ class CameraSemanticApkTest {
  check(dex.code(install).calls.any { it.method.definingClass == "Landroid/app/IActivityManager;" &&
   it.method.name == "publishContentProviders" })
 }
+@org.junit.Test fun `capability gates resolve uniquely on any supplied camera build`() {
+ val apks = System.getenv("CAMERA_GATE_APKS")
+ org.junit.Assume.assumeTrue("Set CAMERA_GATE_APKS (path-separated) to verify the capability gates", apks != null)
+ apks!!.split(java.io.File.pathSeparator).forEach { apk ->
+  val dex = DexOperandIndex.fixture(apk)
+  val gates = mapOf("style" to CameraCapabilityGates.styleVersion(dex),
+   "wide depth" to CameraCapabilityGates.wideDepthExpand(dex), "scene mask" to CameraCapabilityGates.smartSceneMask(dex))
+  gates.forEach { (key, found) ->
+   println("$apk $key: ${found.map(DexOperandIndex::descriptor)}")
+   // Camera 6.8 suggests video scenes under the shared scene gate, so it has no separate mask to resolve.
+   check(found.size == 1 || key == "scene mask" && found.isEmpty()) { "$apk $key" }
+  }
+  check(dex.callers(gates.values.flatten().map(DexOperandIndex::descriptor)).size in 3..60)
+ }
+}
 @org.junit.Test fun `current camera semantic contracts resolve without a version name table`() {
  val apk = System.getenv("CAMERA_APK")
  org.junit.Assume.assumeTrue("Set CAMERA_APK to run host artifact verification", apk != null)

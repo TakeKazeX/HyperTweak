@@ -53,6 +53,7 @@ Hooks act where the `com.miui.screenrecorder` main process prepares destination 
 
 - Config hooks install synchronously at `CameraApplicationInit` (before `Application.onCreate` builds modes) with `DexRuntime.synchronousScan`. A warm start must never build the camera operand index (35k classes, 0.2–0.8 s on the install thread): every bytecode lookup goes through `cachedUnique` / `cachedMethods` / `cachedField` / `cachedValues`, validated by reflection on a hit. `DexOperandIndex: loaded ... thread=main caller=...` names a new uncached query.
 - `CameraWatermarkHooker` is not needed before modes are built, so it uses `prepareCachedDexTargets` and publishes ~2 s later on a cold cache.
+- `CameraCapabilityHooker` holds the unlocks that only lift one capability getter, with gates in `CameraCapabilityGates` (check with `CAMERA_GATE_APKS`, a path-separated APK list). The getters are inlinable, so their direct callers are deoptimized. Style version 2 selects the color-pad filter panel. Wide depth expansion and video scene suggestions only open the app side: the HAL must still return wide depth data or scene results. Camera 6.8 has no separate video scene bit, so that gate stays unresolved and native there. ID photo needs no unlock: 6.8 opens it on every CN phone.
 
 ## Media editor
 
