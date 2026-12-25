@@ -25,6 +25,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenBottomT
 import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenChargingDetailHooker
 import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenDateHooker
 import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenKeepNotificationsHooker
+import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardAodHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardHideAppIconHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardHideDeviceSwitchHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MultiSessionMediaIslandHooker
@@ -119,6 +120,7 @@ internal object SystemUiHookPlan {
                 hook { HideBottomBarHooker }
                 add(HookStep.Icons)
                 hook { GlassMaterialHooker }
+                hook { MediaCardAodHooker }
                 hook { MediaCardHideAppIconHooker }
                 hook { MediaCardHideDeviceSwitchHooker }
                 hook { MultiSessionMediaIslandHooker }

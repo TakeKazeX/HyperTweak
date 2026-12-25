@@ -419,6 +419,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.settings_system_ui_section_general, R.string.settings_immediate_monet_refresh, R.string.settings_immediate_monet_refresh_summary),
     SearchEntry(Route.SystemUi, -1, R.string.settings_system_ui, R.string.settings_system_ui_section_general, R.string.settings_freeform_blur_title, R.string.settings_freeform_blur_summary),
     SearchEntry(Route.SystemUiLockscreen, -1, R.string.settings_system_ui_section_lockscreen, R.string.lockscreen_section_aod, R.string.tweaks_aod_fullscreen_title, R.string.tweaks_aod_fullscreen_summary),
+    SearchEntry(Route.SystemUiLockscreen, -1, R.string.settings_system_ui_section_lockscreen, R.string.lockscreen_section_aod, R.string.media_card_aod_title, R.string.media_card_aod_summary),
     SearchEntry(Route.SystemUiLockscreen, -1, R.string.settings_system_ui_section_lockscreen, R.string.lockscreen_section_security, R.string.tweaks_hide_fingerprint_lockscreen_title, R.string.tweaks_hide_fingerprint_lockscreen_summary),
     SearchEntry(Route.SystemUiLockscreen, -1, R.string.settings_system_ui_section_lockscreen, R.string.lockscreen_section_security, R.string.tweaks_hide_fingerprint_aod_title, R.string.tweaks_hide_fingerprint_aod_summary),
     SearchEntry(Route.SystemUiLockscreen, -1, R.string.settings_system_ui_section_lockscreen, R.string.lockscreen_section_security, R.string.tweaks_hide_fingerprint_app_auth_title, R.string.tweaks_hide_fingerprint_app_auth_summary),

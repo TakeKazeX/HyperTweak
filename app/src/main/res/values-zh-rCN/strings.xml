@@ -1585,6 +1585,11 @@
     <string name="icon_duo_airplane_scale">飞行模式 (%)</string>
     <string name="icon_duo_battery_scale">内嵌电池 (%)</string>
     <string name="icon_duo_percent_scale">电量百分比 (%)</string>
+    <string name="media_card_aod_title">AOD 媒体卡片</string>
+    <string name="media_card_aod_summary">在全屏 AOD 上保持媒体卡片展开，并选择进度更新频率。实时更新更耗电。</string>
+    <string name="media_card_aod_native">折叠（系统默认）</string>
+    <string name="media_card_aod_minute">展开，每分钟更新</string>
+    <string name="media_card_aod_realtime">展开，实时更新</string>
     <string name="settings_aod_icons_title">AOD 图标</string>
     <string name="settings_aod_icons_summary">设置 AOD 的电量、三合一图标和百分比</string>
     <string name="settings_aod_icons_back">返回系统界面</string>

@@ -89,6 +89,11 @@ object SystemUiSettingsKeys {
     const val KEY_MEDIA_CARD_HIDE_DEVICE_SWITCH = "media_card_hide_device_switch"
     const val KEY_MEDIA_CARD_SWIPE = "media_card_swipe"
     const val KEY_MEDIA_CARD_CAROUSEL_STYLE = "media_card_carousel_style"
+    /** Media card on the full-screen AOD: host's short card, or expanded with minute/continuous progress. */
+    const val KEY_MEDIA_CARD_AOD_MODE = "media_card_aod_mode"
+    const val MEDIA_CARD_AOD_NATIVE = 0
+    const val MEDIA_CARD_AOD_MINUTE = 1
+    const val MEDIA_CARD_AOD_REALTIME = 2
     const val KEY_LOCKSCREEN_ALL_NOTIFICATIONS = "lockscreen_all_notifications"
     const val KEY_LOCKSCREEN_KEEP_NOTIFICATIONS = "lockscreen_keep_notifications"
     const val KEY_NOTIFICATION_MORE_SETTINGS = "notification_more_settings"

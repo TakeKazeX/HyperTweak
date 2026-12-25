@@ -8,6 +8,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.HideFingerprintIc
 import com.takekazex.hypertweak.hook.rules.systemui.gesturebar.HideBottomBarHooker
 import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.HideLockscreenStatusBarHooker
 import com.takekazex.hypertweak.hook.rules.systemui.lockscreen.KeyguardFingerprintAvoidHooker
+import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardAodHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardHideAppIconHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardHideDeviceSwitchHooker
 import com.takekazex.hypertweak.hook.rules.systemui.media.MultiSessionMediaIslandHooker
@@ -383,6 +384,7 @@ internal object RuntimeSettingsParticipants {
             true
         }
         registerForProcess(RuntimeSettingsGroups.MEDIA_CARD) { _ ->
+            MediaCardAodHooker.refreshSettings()
             MediaCardHideAppIconHooker.refreshSettings()
             MediaCardHideDeviceSwitchHooker.refreshSettings()
             MediaCardSwipeHooker.refreshSettings()

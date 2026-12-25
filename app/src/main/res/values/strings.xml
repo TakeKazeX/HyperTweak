@@ -1595,6 +1595,11 @@
     <string name="icon_duo_airplane_scale">Airplane (%)</string>
     <string name="icon_duo_battery_scale">Inner battery (%)</string>
     <string name="icon_duo_percent_scale">Battery percentage (%)</string>
+    <string name="media_card_aod_title">Media card on AOD</string>
+    <string name="media_card_aod_summary">Keep the media card expanded on the full-screen AOD and choose how often progress updates. Real-time updates use more battery.</string>
+    <string name="media_card_aod_native">Collapsed (system default)</string>
+    <string name="media_card_aod_minute">Expanded, update every minute</string>
+    <string name="media_card_aod_realtime">Expanded, real-time updates</string>
     <string name="settings_aod_icons_title">AOD icons</string>
     <string name="settings_aod_icons_summary">Battery, three-in-one icon, and percentage</string>
     <string name="settings_aod_icons_back">Back to System UI</string>

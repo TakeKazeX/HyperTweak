@@ -53,6 +53,14 @@ The host's combined `tempHidden` can stay false when only Control Center changes
 - Long press opens a copy in a full-screen sub-panel with a dedicated `ModalWindowManager` from the host factory (the stock row modal requires a NotificationEntry). The source page goes invisible without changing size. Hide app filters in memory until leaving the style or restarting SystemUI.
 - AOSP style hosts SystemUI's Compose `Media` carousel in the header; the bridge releases only entries it published, and the MIUI player stays until the Compose view measures a nonzero area.
 
+## Media card on the full-screen AOD
+
+`media_card_aod_mode`: 0 host (collapsed), 1 expanded with minute progress, 2 expanded with continuous progress. `MediaCardAodHooker` is installed only for 1 and 2.
+
+- The host collapses in two places that must agree: `MiuiMediaViewControllerImpl.onFullAodStateChanged(true)` (card height, seek bar, times) and `MiuiMediaHeaderView.setAnimateHeight` from `KeyguardPanelViewController.linkageViewAnim$default` (stack row; that caller is deoptimized).
+- Cards observe `MiuiMediaSeekBarProgressOwner` only while awake. The hooker holds that registration itself, records what the host wants meanwhile, and hands it back on exit; a detached card is always let go. Attached cards, carousel pages included, come from `NotifiFullAodController.mListeners`.
+- Drawing in a suspended doze display needs a draw wake lock. Minute mode takes one per `TIME_TICK` and media change; continuous mode renews it on each progress emission, so it lapses when playback pauses, and stops while the display is off.
+
 ## Independent media Super Islands
 
 `media_super_island_multi_session` takes over when at least two cards play. Each card gets its own holders, binder, seek model and scope, keyed by a session-owned task key; the media instance ID dedupes stale aliases. The native controller's single-task add/remove is held during takeover, its template builder runs with plugin lookup suspended, and the plugin's single pending media-view reuse is skipped for these keys so a new card cannot take another's animation view. Disable and hot reload retire the cards and resume the native publisher; recovery reads the living Dagger component and media list.

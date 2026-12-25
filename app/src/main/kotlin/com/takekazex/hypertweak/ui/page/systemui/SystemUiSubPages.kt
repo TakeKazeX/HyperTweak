@@ -57,6 +57,9 @@ fun SystemUiLockscreenPage(
     var lockscreenPinGlassKeys by rememberStoredSetting(SystemUiSettingsKeys.KEY_LOCKSCREEN_PIN_GLASS_KEYS, settingsStore::putBoolean) {
         settingsStore.getBoolean(SystemUiSettingsKeys.KEY_LOCKSCREEN_PIN_GLASS_KEYS, false)
     }
+    var mediaCardAodMode by rememberStoredSetting(SystemUiSettingsKeys.KEY_MEDIA_CARD_AOD_MODE, settingsStore::putInt) {
+        settingsStore.getInt(SystemUiSettingsKeys.KEY_MEDIA_CARD_AOD_MODE, SystemUiSettingsKeys.MEDIA_CARD_AOD_NATIVE)
+    }
     var hideLockscreenDate by rememberStoredSetting(SystemUiSettingsKeys.KEY_HIDE_LOCKSCREEN_DATE, settingsStore::putBoolean) {
         settingsStore.getBoolean(SystemUiSettingsKeys.KEY_HIDE_LOCKSCREEN_DATE, false)
     }
@@ -74,6 +77,20 @@ fun SystemUiLockscreenPage(
                 onCheckedChange = { appSettings.aodFullscreen = it },
                 title = stringResource(R.string.tweaks_aod_fullscreen_title),
                 summary = stringResource(R.string.tweaks_aod_fullscreen_summary),
+            )
+            OverlayDropdownPreference(
+                title = stringResource(R.string.media_card_aod_title),
+                summary = stringResource(R.string.media_card_aod_summary),
+                items = listOf(
+                    stringResource(R.string.media_card_aod_native),
+                    stringResource(R.string.media_card_aod_minute),
+                    stringResource(R.string.media_card_aod_realtime),
+                ),
+                selectedIndex = mediaCardAodMode.coerceIn(
+                    SystemUiSettingsKeys.MEDIA_CARD_AOD_NATIVE,
+                    SystemUiSettingsKeys.MEDIA_CARD_AOD_REALTIME,
+                ),
+                onSelectedIndexChange = { mediaCardAodMode = it },
             )
             ArrowPreference(
                 title = stringResource(R.string.settings_aod_icons_title),
