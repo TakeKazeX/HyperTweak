@@ -99,7 +99,7 @@ Each generation is about 12 MB of in-memory DEX and is freed only when nothing i
 
 - a module value in a host `ClassValue` (use `RetiringClassValue`, retired last by `GenerationRetirement`);
 - a live module thread. Hook code uses `HookDispatchers.IO` and `HookExecutors.serial` / `generationWorker` (idle threads exit, no Cleaner action); the guard rejects `Dispatchers.IO/Default` and `Executors` factories in hook code, because the bundled kotlinx scheduler never retires its workers and terminating it crashes later dispatches;
-- a module `Class` key in a host cache (`HostClassCaches.purge`);
+- a module `Class` or loader key in a host cache, including `Parcel`'s CREATOR maps (`HostClassCaches.purge`);
 - a host callback registered late by a retiring generation's still-firing hooks (register through `generation*` helpers, or check `generationRetired` on the cleanup's thread);
 - a delivered Intent's extras loader (`ModuleBroadcastReceiver`), a module binder in a cross-process cycle, a module `View` left in a host tree.
 
