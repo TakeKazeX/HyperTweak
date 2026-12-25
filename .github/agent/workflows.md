@@ -18,7 +18,7 @@ Read only the section the task needs. These supplement [AGENTS.md](../../AGENTS.
 
 Use `./gradlew`, one invocation for all selected tasks. Kotlin-only: `:app:compileDebugKotlin`; add `:app:compileDebugJavaWithJavac` for Java. Filter with `--tests '<pattern>'`. `BUILD_CHANNEL=stable` only for stable builds. Run slow commands (`./gradlew`, `jadx`, native harnesses) synchronously with an adequate timeout—never poll background progress with 1s `write_stdin`/`tail` loops, and check imports across touched main/test files before invoking Gradle. Fix failures the change caused; report unrelated ones.
 
-**Hot-reload leak check**: `python3 .github/scripts/hot_reload_check.py --root-adbd rounds <apk>` (3 rounds). Expect no reload errors, crashes or pid changes, and system_server, powerkeeper, xmsf and SystemUI back to their starting loader/DEX counts. Find a holder with `hot_reload_check.py heap <process>`; for SystemUI tell the user not to touch the phone first (the dump pauses SystemUI for seconds and a touch restarts it).
+**Hot-reload leak check**: `python3 .github/scripts/hot_reload_check.py --root-adbd rounds <apk>` (3 rounds, about 3 minutes; it moves on once each process logs its release, so a slow round with `unreleased=[...]` names the process that held on). Expect `RESULT: back to starting counts`, no reload errors, crashes or pid changes, and system_server, powerkeeper, xmsf and SystemUI back to their starting loader/DEX counts. Find a holder with `hot_reload_check.py heap <process>`; for SystemUI tell the user not to touch the phone first (the dump pauses SystemUI for seconds and a touch restarts it).
 
 ### Writing tests
 

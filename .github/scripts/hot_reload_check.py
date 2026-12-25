@@ -4,7 +4,9 @@
   rounds  Install the APK N times as LSPosed hot reloads and, after each, report reload errors,
           crashes, host pid changes and, per scoped process, live module loaders, in-memory DEX,
           and HyperTweak threads. A leak shows as loaders/DEX that grow by one generation per round
-          and do not fall back after the final settle.
+          and do not fall back after the final settle. Waits end as soon as the module logs that
+          its retired generations are released, or the counts are back at the start; a leaking or
+          pinned process runs into the full --settle / --final-settle limit instead.
           loaders=? means no trace appeared: the host intercepts SIGQUIT (xmsf's XCrash
           writes its own); its DEX figure still applies.
   heap    Dump one process's heap and print the strong paths that keep retired module
@@ -42,31 +44,77 @@ def pids(name, serial, root):
 
 
 # `kill -10` makes ART run a full GC; two passes let finalizers and cleaners drain between them.
-# `kill -3` writes a trace whose class-loader section lists every live loader by class.
+GC = "for p in $PIDS; do kill -10 $p 2>/dev/null; done; sleep 8\n" * 2
+# `kill -3` writes a trace whose class-loader section lists every live loader by class. All processes
+# are signalled together and matched by the pid in the trace, so a missing trace is waited for once.
 MEASURE = r'''
-for p in $PIDS; do kill -10 $p 2>/dev/null; done; sleep 8
-for p in $PIDS; do kill -10 $p 2>/dev/null; done; sleep 8
+mark=/data/local/tmp/ht-trace-mark; touch $mark; sleep 1
+for p in $TRACED; do kill -3 $p; done
+i=0; left="$TRACED"
+while [ -n "$left" ] && [ $i -lt 20 ]; do
+  sleep 1; i=$((i+1)); left=
+  files=$(find /data/anr -name 'trace_*' -newer $mark)
+  for p in $TRACED; do
+    [ -n "$files" ] && grep -q -e "^----- end $p -----" $files || left="$left $p"
+  done
+done
+rm -f $mark
 for p in $PIDS; do
-  before=$(ls -t /data/anr/trace_* 2>/dev/null | head -1)
-  kill -3 $p; i=0; f=$before
-  while [ "$f" = "$before" ] && [ $i -lt 15 ]; do sleep 1; i=$((i+1)); f=$(ls -t /data/anr/trace_* 2>/dev/null | head -1); done
-  sleep 2
-  [ "$f" = "$before" ] && n=? || n=$(awk '/Dumping registered class loaders/,/Done dumping/' $f | grep -c " $LOADER:")
+  f=; [ -n "$files" ] && f=$(grep -l -e "^----- end $p -----" $files | head -1)
+  [ -z "$f" ] && n=? || n=$(awk '/Dumping registered class loaders/,/Done dumping/' $f | grep -c " $LOADER:")
   kb=$(awk '/dalvik-DEX data/{f=1;next} /^[0-9a-f]+-/{f=0} f&&/^Size:/{s+=$2} END{print s+0}' /proc/$p/smaps)
   th=$(cat /proc/$p/task/*/comm 2>/dev/null | grep '^HyperTweak' | sort | uniq -c | tr -s ' ' | tr '\n' ';')
   echo "$p loaders=$n dexMB=$((kb/1024)) threads=[$th]"
 done
 '''
+ROW = re.compile(r"(\d+) loaders=(\S+) dexMB=(\d+)")
+RELEASE = re.compile(r"^\S+ \S+ +(\d+) .* HyperTweak: RetiredDexFiles: (?:adopted retired generations=(\d+)|(closed) retired)")
 
 
-def measure(serial, root, loader):
-    named = [(name, pid) for name in PROCESSES for pid in pids(name, serial, root)]
+def released(log):
+    # Pids that closed every retired generation but one: LSPosed's own table pins the boot generation.
+    adopted, closed = {}, collections.Counter()
+    for m in filter(None, map(RELEASE.match, log.splitlines())):
+        if m[3]: closed[m[1]] += 1
+        else: adopted[m[1]] = int(m[2])
+    return {pid for pid, count in adopted.items() if closed[pid] >= count - 1}
+
+
+def measure(args, untraced=(), collect=True):
+    # Prints one row per process; returns {name: [(loaders or None, dexMB)]} for comparison.
+    named = [(name, pid) for name in PROCESSES for pid in pids(name, args.serial, args.root_adbd)]
     if not named:
-        return
-    script = f"PIDS={shlex.quote(' '.join(p for _, p in named))}; LOADER={shlex.quote(loader)}\n" + MEASURE
-    rows = {line.split()[0]: line for line in shell(script, serial, root).splitlines() if line.strip()}
+        return {}
+    traced = [pid for _, pid in named if pid not in untraced]
+    script = (f"PIDS={shlex.quote(' '.join(p for _, p in named))}; TRACED={shlex.quote(' '.join(traced))}; "
+              f"LOADER={shlex.quote(args.loader_class)}\n" + (GC if collect else "") + MEASURE)
+    rows = {line.split()[0]: line for line in shell(script, args.serial, args.root_adbd).splitlines() if line.strip()}
+    counts = {}
     for name, pid in named:
         print(f"  {name:28} pid={rows.get(pid, pid + ' unmeasured')}")
+        row = ROW.match(rows.get(pid, ""))
+        if row:
+            counts[pid] = (None if row[2] == "?" else int(row[2]), int(row[3]))
+    return counts
+
+
+def grown(start, now):
+    # Pids above their starting loader or DEX count; 1 MB absorbs a different build's DEX size.
+    return [pid for pid, (loaders, dex) in now.items() if pid in start and
+            (dex > start[pid][1] + 1 or None not in (loaders, start[pid][0]) and loaders > start[pid][0])]
+
+
+def wait_released(args, watched, limit):
+    # Requests GCs until every watched process has released its retired generations.
+    # The module otherwise waits up to a minute for the same collections.
+    started = time.time()
+    while True:
+        log = shell("logcat -d | grep ' HyperTweak: RetiredDexFiles: ' || true", args.serial, args.root_adbd)
+        left = watched - released(log)
+        if not left or time.time() - started >= limit:
+            return left, time.time() - started
+        shell(f"kill -10 {' '.join(sorted(left))} 2>/dev/null || true", args.serial, args.root_adbd)
+        time.sleep(4)
 
 
 def rounds(args):
@@ -75,15 +123,17 @@ def rounds(args):
         os.makedirs(args.out, exist_ok=True)
     start = host_pids()
     print("before", start)
-    measure(args.serial, args.root_adbd, args.loader_class)
+    baseline = measure(args)
+    untraced = {pid for pid, (loaders, _) in baseline.items() if loaders is None}
     for r in range(1, args.rounds + 1):
         adb(["logcat", "-c"], args.serial)
         installed = adb(["install", "-r", args.apk], args.serial, check=False).strip().splitlines()[-1:]
         print(f"=== round {r} {time.strftime('%H:%M:%S')} install: {' '.join(installed)}")
+        ready = f"logcat -d | grep -c '{READY}com.android.systemui' || true"
         deadline = time.time() + 120
-        while time.time() < deadline and READY + "com.android.systemui" not in adb(["logcat", "-d"], args.serial):
-            time.sleep(2)
-        time.sleep(args.settle)
+        while time.time() < deadline and shell(ready, args.serial, args.root_adbd).strip() in ("", "0"):
+            time.sleep(1)
+        left, waited = wait_released(args, set(baseline), args.settle)
         log = adb(["logcat", "-d"], args.serial)
         if args.out:
             with open(os.path.join(args.out, f"round{r}.log"), "w") as f:
@@ -91,11 +141,16 @@ def rounds(args):
         ht = [line for line in log.splitlines() if "HyperTweak" in line]
         print(f"  reloadErrors={sum(bool(ERRORS.search(l)) for l in ht)} "
               f"fatal={log.count('FATAL EXCEPTION')} signal={log.count('Fatal signal')} "
-              f"dexReleased={log.count('released retired module dex')} hosts={host_pids()}")
-        measure(args.serial, args.root_adbd, args.loader_class)
-    print(f"=== final settle {args.final_settle}s")
-    time.sleep(args.final_settle)
-    measure(args.serial, args.root_adbd, args.loader_class)
+              f"settled={waited:.0f}s unreleased={sorted(left)} hosts={host_pids()}")
+        measure(args, untraced, collect=False)
+    print(f"=== final, up to {args.final_settle}s")
+    deadline = time.time() + args.final_settle
+    while True:
+        above = grown(baseline, measure(args, untraced))
+        if not above or time.time() >= deadline:
+            break
+        print(f"  above start: {above}; measuring again")
+    print(f"RESULT: {'still above start: ' + str(above) if above else 'back to starting counts'}")
     end = host_pids()
     if end != start:
         print(f"WARNING: a host restarted during the run: {start} -> {end}")
@@ -270,8 +325,9 @@ def main():
     r = sub.add_parser("rounds")
     r.add_argument("apk")
     r.add_argument("--rounds", type=int, default=3)
-    r.add_argument("--settle", type=int, default=60, help="seconds after SystemUI reports the replacement")
-    r.add_argument("--final-settle", type=int, default=120)
+    r.add_argument("--settle", type=int, default=60, help="longest wait per round for retired generations to be released")
+    r.add_argument("--final-settle", type=int, default=120,
+                   help="longest time to keep measuring while a process is above its starting counts")
     r.add_argument("--loader-class", default="p1",
                    help="class of LSPosed's in-memory module loader as named in kill -3 traces")
     r.add_argument("--out", help="directory for per-round logcat")
@@ -284,6 +340,7 @@ def main():
     p.add_argument("hprof")
     p.add_argument("--limit", type=int, default=20)
     args = parser.parse_args()
+    sys.stdout.reconfigure(line_buffering=True)
     if args.command == "rounds": rounds(args)
     elif args.command == "heap": heap(args)
     else: analyze(args.hprof, args.limit)
