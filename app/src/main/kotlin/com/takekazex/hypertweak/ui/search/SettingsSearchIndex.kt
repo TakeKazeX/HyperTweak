@@ -96,6 +96,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.ScopePrompts, -1, R.string.scope_prompts_title, 0, R.string.scope_prompts_empty, R.string.scope_prompts_empty_summary),
     SearchEntry(Route.Appearance, -1, R.string.appearance_title, 0, R.string.settings_appearance, 0, isPage = true),
     SearchEntry(Route.Main, 2, R.string.main_tab_settings, R.string.settings_module_preferences, R.string.settings_show_entry_in_system_settings, R.string.settings_show_entry_in_system_settings_summary),
+    SearchEntry(Route.Main, 2, R.string.main_tab_settings, R.string.settings_module_preferences, R.string.settings_entry_position, R.string.settings_entry_position_summary),
     SearchEntry(Route.Main, 2, R.string.main_tab_settings, R.string.settings_module_preferences, R.string.settings_hide_desktop_icon, R.string.settings_hide_desktop_icon_summary),
     SearchEntry(Route.AppShortcuts, -1, R.string.shortcuts_title, 0, R.string.settings_app_shortcuts, R.string.settings_app_shortcuts_summary, isPage = true),
     SearchEntry(Route.Main, 2, R.string.main_tab_settings, R.string.settings_module_preferences, R.string.settings_allow_landscape, R.string.settings_allow_landscape_summary),

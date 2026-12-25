@@ -1058,6 +1058,10 @@
     <string name="settings_settings">Settings</string>
     <string name="settings_show_entry_in_system_settings">Show Entry in System Settings</string>
     <string name="settings_show_entry_in_system_settings_summary">Show a HyperTweak entry in the system Settings app</string>
+    <string name="settings_entry_position">Entry Position</string>
+    <string name="settings_entry_position_summary">Top joins the My device card; bottom follows other modules’ entries, or goes last</string>
+    <string name="settings_entry_position_top">Top</string>
+    <string name="settings_entry_position_bottom">Bottom</string>
     <string name="settings_show_google_services_in_settings">Show Google services</string>
     <string name="settings_show_google_services_in_settings_summary">Restore the Google services entry in Settings</string>
     <string name="shortcuts_back">Back</string>

@@ -54,6 +54,9 @@ object PlatformSettingsKeys {
     const val POWER_BUTTON_ACTION_GOOGLE_LENS = 3
     const val KEY_POWER_BUTTON_CTS = "power_button_circle_to_search"
     const val KEY_SHOW_IN_SETTINGS = "show_in_settings"
+    const val KEY_SHOW_IN_SETTINGS_POSITION = "show_in_settings_position"
+    const val SHOW_IN_SETTINGS_POSITION_TOP = 0
+    const val SHOW_IN_SETTINGS_POSITION_BOTTOM = 1
     const val KEY_SHOW_GOOGLE_SERVICES_IN_SETTINGS = "show_google_services_in_settings"
     const val KEY_SETTINGS_GLOBAL_INTERFACE = "settings_global_interface"
     const val KEY_SETTINGS_ONDEVICE_MODEL_ENTRY = "settings_ondevice_model_entry"

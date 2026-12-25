@@ -53,6 +53,19 @@ fun SettingsScreenContent(
                 summary = stringResource(R.string.settings_show_entry_in_system_settings_summary)
             )
 
+            MiuixExpandableContent(visible = appSettings.showInSettings) {
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.settings_entry_position),
+                    summary = stringResource(R.string.settings_entry_position_summary),
+                    items = listOf(
+                        stringResource(R.string.settings_entry_position_top),
+                        stringResource(R.string.settings_entry_position_bottom)
+                    ),
+                    selectedIndex = appSettings.showInSettingsPosition.coerceIn(0, 1),
+                    onSelectedIndexChange = { appSettings.showInSettingsPosition = it }
+                )
+            }
+
             SwitchPreference(
                 checked = hideLauncherIcon,
                 onCheckedChange = onHideLauncherIconChange,

@@ -21,6 +21,7 @@ import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.util.platform.ResourceLookup
+import io.github.libxposed.api.XposedInterface
 import org.luckypray.dexkit.query.enums.StringMatchType
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
@@ -34,6 +35,9 @@ object SettingsHooker : StaticHooker() {
 
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val settingShowInSettings by hookSetting(false) { Preferences.getBoolean(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS, false) }
+    private val settingPosition by hookSetting(PlatformSettingsKeys.SHOW_IN_SETTINGS_POSITION_TOP) {
+        Preferences.getInt(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS_POSITION, PlatformSettingsKeys.SHOW_IN_SETTINGS_POSITION_TOP)
+    }
 
     private var retired by generationState { false }
 
@@ -99,6 +103,8 @@ object SettingsHooker : StaticHooker() {
             name("updateHeaderList")
             params(List::class.java)
         }?.hook {
+            // Outermost, so entries other modules add to this list are already there to join.
+            priority(XposedInterface.PRIORITY_HIGHEST)
             after { param ->
                 @Suppress("UNCHECKED_CAST")
                 val list = param.args[0] as? MutableList<Any?> ?: return@after
@@ -125,17 +131,20 @@ object SettingsHooker : StaticHooker() {
                     list.removeAll { head ->
                         head?.let { headerField(it.javaClass, "id")?.get(it) } == HEADER_ID
                     }
-                    val myDeviceId = ResourceLookup.identifier(
-                        activity.resources, "my_device", "id", "com.android.settings",
-                    ).toLong()
-                    if (myDeviceId == 0L) return@after
-                    val targetIndex = list.indexOfFirst { head ->
-                        head?.let { (headerField(it.javaClass, "id")?.get(it) as? Number)?.toLong() } == myDeviceId
+                    val rows = list.map { head ->
+                        val type = (head ?: return@after).javaClass
+                        SettingsHeaderPlacement.Row(
+                            id = (headerField(type, "id")?.get(head) as? Number ?: return@after).toLong(),
+                            group = headerField(type, "groupId")?.get(head) as? Int ?: return@after,
+                        )
                     }
-                    if (targetIndex < 0) return@after
-                    val anchor = list[targetIndex] ?: return@after
-                    val anchorGroup = headerField(anchor.javaClass, "groupId")?.get(anchor) as? Int
-                        ?: return@after
+                    fun rowId(name: String): Long =
+                        ResourceLookup.identifier(activity.resources, name, "id", "com.android.settings").toLong()
+                    val placement = if (settingPosition == PlatformSettingsKeys.SHOW_IN_SETTINGS_POSITION_BOTTOM) {
+                        SettingsHeaderPlacement.bottom(rows, rowId("application_settings"))
+                    } else {
+                        SettingsHeaderPlacement.top(rows, rowId("my_device"))
+                    } ?: return@after
 
                     // Instantiate new Header object
                     val headerCtor = clzHeader?.let { type ->
@@ -148,9 +157,9 @@ object SettingsHooker : StaticHooker() {
                     if (header != null) {
                         headerField(header.javaClass, "id")?.set(header, HEADER_ID)
                         // ProxyHeaderViewAdapter.getItemViewGroup reads this native field to join
-                        // adjacent rows into a card. Copy the actual group instead of hardcoding it.
+                        // adjacent rows into a card.
                         val groupField = headerField(header.javaClass, "groupId") ?: return@after
-                        groupField.setInt(header, anchorGroup)
+                        groupField.setInt(header, placement.group)
 
                         val intent = Intent().apply {
                             putExtra("isDisplayHomeAsUpEnabled", true)
@@ -167,7 +176,7 @@ object SettingsHooker : StaticHooker() {
                         }
                         HostAccess.requireDeclaredField(header.javaClass, "extras", accessible = true).set(header, bundle)
 
-                        list.add(SettingsHeaderPlacement.after(targetIndex, list.size), header)
+                        list.add(placement.index, header)
                     }
                 } catch (t: Throwable) {
                     // Ignore

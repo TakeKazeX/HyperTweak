@@ -76,3 +76,8 @@ Hooks act where the `com.miui.screenrecorder` main process prepares destination 
 ## XMSF focus authentication
 
 `UnlockFocusAuthHooker` (every XMSF process) resolves the AuthError-to-Bundle dispatch. On XMSF 7.6.0-C (`b92fede4…`) success is inlined in `AuthManager.innerAuth`, so the hook returns `result_code=0` with the original params and also delivers through the callback's `void(Bundle)`. Failed notifications already shown need reposting by their app.
+
+## Module entry in system Settings
+- `SettingsHooker` adds the entry after `MiuiSettings.updateHeaderList(List)`. The home list draws adjacent headers with the same `groupId` as one card, so `SettingsHeaderPlacement` picks both the index and the group.
+- `show_in_settings_position`: top (default) sits below `my_device` in its card. Bottom goes right below the last module entry found after `application_settings`, in that entry's card; without one, to the end of the list in a new card. Other modules anchor their "bottom" after `app_timer`, or append to the list, usually copying the previous row's group, so the end of the list alone would miss them.
+- Native rows are told apart by their `R.id` values (`0x7f…`). The hook runs at `PRIORITY_HIGHEST`, so its after-step sees entries other modules added at lower priority.

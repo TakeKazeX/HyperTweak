@@ -89,6 +89,8 @@ internal val indexedLabels: Map<String, List<Int>> = mapOf(
     "notification_header_weather_type" to weatherItems,
     Platform.KEY_WIFI_SAVED_NETWORKS_ENTRY_POSITION to listOf(R.string.wifi_saved_networks_position_default,
         R.string.wifi_saved_networks_position_accel, R.string.wifi_saved_networks_position_advanced),
+    Platform.KEY_SHOW_IN_SETTINGS_POSITION to listOf(R.string.settings_entry_position_top,
+        R.string.settings_entry_position_bottom),
 )
 
 /** Booleans the page shows as two named choices, as (label for false, label for true). */

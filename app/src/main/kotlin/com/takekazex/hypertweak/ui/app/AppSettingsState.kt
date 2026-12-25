@@ -63,6 +63,7 @@ internal class AppSettingsState(val storage: AppSettingsStore) {
         )
     }
     var showInSettings by persisted(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS, false) }
+    var showInSettingsPosition by persisted(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS_POSITION, storage::putInt) { storage.getInt(PlatformSettingsKeys.KEY_SHOW_IN_SETTINGS_POSITION, PlatformSettingsKeys.SHOW_IN_SETTINGS_POSITION_TOP) }
     var hideGestureBar by persisted(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR, false) }
     var gestureBarRaiseLayout by persisted(SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT, storage::putBoolean) { storage.getBoolean(SystemUiSettingsKeys.KEY_GESTURE_BAR_RAISE_LAYOUT, false) }
     var hideGestureBarRecents by persisted(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_HIDE_GESTURE_BAR_RECENTS, false) }

@@ -1051,6 +1051,10 @@
     <string name="settings_settings">设置</string>
     <string name="settings_show_entry_in_system_settings">在系统设置中显示入口</string>
     <string name="settings_show_entry_in_system_settings_summary">在系统设置中显示 HyperTweak 入口</string>
+    <string name="settings_entry_position">入口位置</string>
+    <string name="settings_entry_position_summary">顶部与「我的设备」同一卡片；底部跟在其他模块的入口后面，没有则放在最后</string>
+    <string name="settings_entry_position_top">顶部</string>
+    <string name="settings_entry_position_bottom">底部</string>
     <string name="settings_show_google_services_in_settings">显示 Google 服务</string>
     <string name="settings_show_google_services_in_settings_summary">恢复系统设置中的 Google 服务入口</string>
     <string name="shortcuts_back">返回</string>
