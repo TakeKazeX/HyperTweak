@@ -97,6 +97,14 @@ Part of the [feature reference](../features.md). Search by feature or class name
 ## Notification groups
 `NotificationGroupHooker` raises the expanded-group limit to the host debug value 500 and the bind cutoff during inflation, and skips `CountLimitCoordinator`'s bind listener (which dismisses entries above the package quota; dismissed entries cannot come back). System-server retention, collapsed counts and Android bundles keep native limits. Live changes rebuild through the shade pipeline's Dagger provider.
 
+## Notification header layout
+- `NotificationHeaderLayoutController` never edits the clock/date constraints. The host's expansion (`NotificationHeaderExpandController`) assumes start-anchored rows: it scales the clock around its start edge, translates by `statusBarClock.x - bigTime.left`, and relayouts at progress 0.5 (text size) and around 1/6 and 1/3 (weight). Constraint-based centering moved `left` at each of those and made the clock jump.
+- After each host `onExpansionChanged`, `render` rewrites the row transforms from absolute host values. `NotificationHeaderPlacement` holds the pure geometry, in terms of text widths at the status-bar and expanded sizes.
+- `onSwitchProgressChanged` (shade/control-center handover) writes translations relative to the host's resting place; `renderSwitch` adds ours back. Skip the frames the host skips (`switching` at progress 1).
+- Vertical changes stack up from the host's bottom row. Only what does not fit below the status bar becomes extra list padding and clip height, constant during the animation.
+- A moved date gives its space back through the carrier's start margin, not padding: the weather hook counts carrier padding as content.
+- Alignment, order and size apply in portrait only.
+
 ## Status-bar notification icon level
 - `notification_icon_filter_mode`: lowest importance that keeps its icon (0 native, 2 hide Min, 3 hide Low and below, 4 High only; legacy 1 reads as 3). HyperOS labels are one step above AOSP's.
 - Native HyperOS hides nothing by importance (`RankingCoordinatorInjectorImpl` is a stub, so `isSilent` is always false). The hook rewrites `isSilent` in `toModel` and clears `showLowPriority` in the DEX-resolved predicate only for the status-bar call (`showAmbient` false). Native until the predicate is prepared.

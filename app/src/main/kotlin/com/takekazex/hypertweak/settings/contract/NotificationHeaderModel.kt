@@ -107,24 +107,3 @@ internal object NotificationHeaderMotionModel {
         return nativeHeight + (notificationHeight - nativeHeight) * alpha
     }
 }
-
-internal object NotificationHeaderGeometryModel {
-    fun safeTopMargin(safeInsetTopInWindow: Int, rootTopInWindow: Int): Int =
-        (safeInsetTopInWindow - rootTopInWindow).coerceAtLeast(0)
-
-    fun visualOverflow(rootHeight: Int, transformedContentBottom: Int): Int =
-        (transformedContentBottom - rootHeight).coerceAtLeast(0)
-
-    fun requiredNotificationReserveHeight(
-        stockHeaderHeight: Int,
-        estimatedHeight: Int,
-        visualOverflow: Int
-    ): Int {
-        val baseline = stockHeaderHeight.coerceAtLeast(0)
-        return maxOf(
-            baseline,
-            estimatedHeight.coerceAtLeast(0),
-            baseline + visualOverflow.coerceAtLeast(0)
-        )
-    }
-}

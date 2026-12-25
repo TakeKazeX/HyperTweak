@@ -12,8 +12,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.widget.TextView
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.StaticHooker
@@ -24,7 +22,6 @@ import com.takekazex.hypertweak.hook.base.ViewVisibilityRouter
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Field
 import java.lang.reflect.Method
-import java.util.IdentityHashMap
 import java.util.WeakHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -105,14 +102,13 @@ object NotificationHeaderHooker : StaticHooker() {
     private val clockSizing = NotificationHeaderClockSizing(::field, ::read,
         resolveClass = { it.toClassOrNull() }, timeScale = { timeScale },
         reportFailure = { DebugLog.w(TAG, "clock size restore failed", it) })
-    private val layoutController = NotificationHeaderLayoutController(
-        hostUsesVerticalMode = clockSizing::isVerticalMode,
-        hostUsesLandscapeMode = clockSizing::isLandscapeMode
-    ) { stage, error -> DebugLog.w(TAG, "$stage failed", error) }
+    private val layoutController = NotificationHeaderLayoutController(clockSizing::isVerticalMode) {
+        syncShadeHeaderClipHeight()
+        refreshNotificationTopPadding()
+    }
     private val shadeHeaderHeightAnimators = generationMainResource(WeakHashMap<Any, Boolean>()) { it.clear() }
     private val appliedClipHeights = generationMainResource(WeakHashMap<Any, Float>()) { it.clear() }
     private val notificationTopPaddingControllers = generationMainResource(WeakHashMap<Any, Boolean>()) { it.clear() }
-    private val resettingHeaders = generationMainResource(IdentityHashMap<ViewGroup, Int>()) { it.clear() }
     private val notificationTopPaddingRefreshDepth = ThreadLocal<Int>()
     private val notificationClockPositionDepth = ThreadLocal<Int>()
 
@@ -160,7 +156,7 @@ object NotificationHeaderHooker : StaticHooker() {
         roots.forEach { root ->
             guarded("existing header layout") {
                 // Include the cached header while detached so its next attachment uses current options.
-                if (hasHeaderWork()) layoutController.apply(root, root.rootWindowInsets)
+                if (hasHeaderWork()) layoutController.apply(root)
                 applyHeader(root)
             }
         }
@@ -190,16 +186,38 @@ object NotificationHeaderHooker : StaticHooker() {
      */
     fun refreshSettings() {
         val previousWork = hasHeaderWork()
+        readOptions()
+        val work = hasHeaderWork()
+        main.post {
+            guarded("settings refresh") {
+                val roots = (layoutController.roots() + NotificationHeaderRegistry.headerRoots()).distinct()
+                if (!work) {
+                    // Release everything this module owns in the header before the native values
+                    // are applied; the sessions are dropped so the next enable rebuilds them.
+                    layoutController.restoreAll()
+                    clockSizing.restore()
+                } else {
+                    roots.forEach { guarded("header settings apply") { layoutController.apply(it) } }
+                    clockSizing.controllers().forEach { guarded("clock size apply") { clockSizing.applyClockSize(it) } }
+                }
+                // The host decides the carrier's visibility; the hook on its method hides it again.
+                roots.forEach(::updateCarrierFromHost)
+                clockSizing.controllers().forEach { guarded("expansion replay") { replayExpansion(it) } }
+                syncShadeHeaderClipHeight()
+                refreshNotificationTopPadding()
+            }
+        }
+        DebugLog.i(TAG, "settings applied work=" + work + " previous=" + previousWork +
+            " roots=" + layoutController.roots().size)
+    }
+
+    private fun readOptions() {
         hideCarrier = settingNotificationHeaderHideCarrier
         hideTime = settingNotificationHeaderHideTime
         hideDate = settingNotificationHeaderHideDate
         dateAboveTime = settingNotificationHeaderDateAboveTime
-        dateAlignment = NotificationHeaderModel.normalizeAlignment(
-            settingNotificationHeaderDateAlignment
-        )
-        timeAlignment = NotificationHeaderModel.normalizeAlignment(
-            settingNotificationHeaderTimeAlignment
-        )
+        dateAlignment = NotificationHeaderModel.normalizeAlignment(settingNotificationHeaderDateAlignment)
+        timeAlignment = NotificationHeaderModel.normalizeAlignment(settingNotificationHeaderTimeAlignment)
         timeScale = NotificationHeaderModel.normalizeTimeScale(settingGetNotificationHeaderTimeScale)
         layoutController.configure(
             NotificationHeaderLayoutController.Options(
@@ -212,32 +230,6 @@ object NotificationHeaderHooker : StaticHooker() {
                 timeScale = timeScale
             )
         )
-        val work = hasHeaderWork()
-        main.post {
-            guarded("settings refresh") {
-                val roots = (layoutController.roots() + NotificationHeaderRegistry.headerRoots()).distinct()
-                if (!work) {
-                    // Release everything this module owns in the header before the native values
-                    // are applied; the sessions are dropped so the next enable rebuilds them.
-                    layoutController.restoreAll()
-                    val sizedControllers = clockSizing.controllerSizes.keys.toList()
-                    clockSizing.restore()
-                    sizedControllers.forEach { guarded("restore expansion") { replayExpansion(it) } }
-                    roots.forEach { guarded("restore header host") {
-                        updateCarrierFromHost(it)
-                        it.requestLayout()
-                    } }
-                    syncShadeHeaderClipHeight()
-                    refreshNotificationTopPadding()
-                } else {
-                    roots.forEach { guarded("header settings apply") { layoutController.apply(it, it.rootWindowInsets); applyHeader(it) } }
-                    clockSizing.controllers().forEach { guarded("clock size apply") { clockSizing.applyClockSize(it); replayExpansion(it) } }
-                    refreshNotificationTopPadding()
-                }
-            }
-        }
-        DebugLog.i(TAG, "settings applied work=" + work + " previous=" + previousWork +
-            " roots=" + layoutController.roots().size)
     }
 
     private fun replayExpansion(controller: Any) {
@@ -253,14 +245,12 @@ object NotificationHeaderHooker : StaticHooker() {
             shadeHeaderHeightAnimators.keys.toList().forEach(::restoreShadeHeaderClipHeight)
             refreshNotificationTopPadding()
             headerRoots.forEach(::updateCarrierFromHost)
-            val sizedControllers = clockSizing.controllerSizes.keys.toList()
             clockSizing.restore()
-            sizedControllers.forEach { guarded("restore native expansion") { replayExpansion(it) } }
+            clockSizing.controllers().forEach { guarded("restore native expansion") { replayExpansion(it) } }
             clockSizing.clear()
             shadeHeaderHeightAnimators.clear()
             appliedClipHeights.clear()
             notificationTopPaddingControllers.clear()
-            resettingHeaders.clear()
             notificationTopPaddingRefreshDepth.remove()
             notificationClockPositionDepth.remove()
             clockSizing.clearConfigMethods()
@@ -282,39 +272,7 @@ object NotificationHeaderHooker : StaticHooker() {
 
     override fun onHook() {
         restoring = false
-        hideCarrier = settingNotificationHeaderHideCarrier
-        hideTime = settingNotificationHeaderHideTime
-        hideDate = settingNotificationHeaderHideDate
-        dateAboveTime = settingNotificationHeaderDateAboveTime
-        dateAlignment = NotificationHeaderModel.normalizeAlignment(
-            settingNotificationHeaderDateAlignment
-        )
-        timeAlignment = NotificationHeaderModel.normalizeAlignment(
-            settingNotificationHeaderTimeAlignment
-        )
-        timeScale = NotificationHeaderModel.normalizeTimeScale(
-            settingGetNotificationHeaderTimeScale
-        )
-        layoutController.configure(
-            NotificationHeaderLayoutController.Options(
-                hideCarrier = hideCarrier,
-                hideTime = hideTime,
-                hideDate = hideDate,
-                dateAboveTime = dateAboveTime,
-                dateAlignment = dateAlignment,
-                timeAlignment = timeAlignment,
-                timeScale = timeScale
-            )
-        )
-        layoutController.setNotificationReserveChangedListener {
-            syncShadeHeaderClipHeight()
-            refreshNotificationTopPadding()
-        }
-
-        val hasViewWork = hideCarrier || hideTime || hideDate || dateAboveTime ||
-            dateAlignment != NotificationHeaderModel.ALIGN_START ||
-            timeAlignment != NotificationHeaderModel.ALIGN_START
-        val hasSizeWork = timeScale != NotificationHeaderModel.DEFAULT_TIME_SCALE
+        readOptions()
         // The header hooks stay installed for the process generation (RuntimeSettingsGroups
         // .HEADER owns these keys). Every entry point re-reads the current options through
         // layoutController and [hasHeaderWork], so a first enable, a size change or a disable is
@@ -331,6 +289,11 @@ object NotificationHeaderHooker : StaticHooker() {
                 install = { callbacks ->
                     generatedCallbacks = callbacks
                     installGeneratedCallbackHooks(callbacks)
+                    // Rows are placed from the expansion hook, which a living header missed until now.
+                    main.post {
+                        if (!restoring && hasHeaderWork()) clockSizing.controllers()
+                            .forEach { guarded("initial expansion replay") { replayExpansion(it) } }
+                    }
                 }
             )
         }
@@ -355,61 +318,26 @@ object NotificationHeaderHooker : StaticHooker() {
                 guarded("notification mask visibility") { syncShadeHeaderClipHeight() }
             }
         })
-        val lifecycleMethods = listOf(
-            "onFinishInflate" to false,
-            "onAttachedToWindow" to false,
-            "updateLayout" to true,
-            "updateHeaderResources" to true,
-            "updateFlipResources" to true,
-            "updateCarrierText\$1" to true
+        // Row placement follows the host's own layout listener, so these only reconcile the
+        // orientation and the visibility the host just rewrote.
+        val reconcilingMethods = setOf(
+            "onFinishInflate",
+            "onAttachedToWindow",
+            "onConfigChanged",
+            "onDensityOrFontScaleChanged",
+            "updateLayout",
+            "updateCarrierText\$1"
         )
         var hookCount = 0
-        lifecycleMethods.forEach { (name, resetsLayout) ->
-            headerClass.declaredMethods.filter { it.name == name && it.parameterCount == 0 }
-                .forEach { method ->
-                    deoptimize(method)
-                    method.hook {
-                        if (resetsLayout) before { param ->
-                            if (!restoring) guarded("$name before layout") {
-                                (param.thisObject as? ViewGroup)?.let(::beginHostLayoutReset)
-                            }
-                        }
-                        after { param ->
-                            if (!restoring) guarded(name) {
-                                val root = param.thisObject as? ViewGroup ?: return@guarded
-                                if (resetsLayout) endHostLayoutReset(root) else applyHeader(root)
-                            }
-                        }
-                    }
-                    hookCount++
+        headerClass.declaredMethods.filter { it.name in reconcilingMethods }.forEach { method ->
+            deoptimize(method)
+            method.hook {
+                after { param ->
+                    if (!restoring) guarded(method.name) { applyHeader(param.thisObject as ViewGroup) }
                 }
-        }
-
-        val hostConfigurationCallbacks = setOf(
-            "onConfigChanged",
-            "onConfigurationChanged",
-            "onDensityOrFontScaleChanged",
-            "onMaxBoundsChanged",
-            "onUiModeChanged"
-        )
-        headerClass.declaredMethods
-            .filter { it.name in hostConfigurationCallbacks }
-            .forEach { method ->
-                deoptimize(method)
-                method.hook {
-                    before { param ->
-                        if (!restoring) guarded("${method.name} begin") {
-                            (param.thisObject as? ViewGroup)?.let(::beginHostLayoutReset)
-                        }
-                    }
-                    after { param ->
-                        if (!restoring) guarded("${method.name} end") {
-                            (param.thisObject as? ViewGroup)?.let(::endHostLayoutReset)
-                        }
-                    }
-                }
-                hookCount++
             }
+            hookCount++
+        }
 
         headerClass.declaredMethods
             .filter { it.name == "onDetachedFromWindow" && it.parameterCount == 0 }
@@ -418,31 +346,10 @@ object NotificationHeaderHooker : StaticHooker() {
                 method.hook {
                     after { param ->
                         if (!restoring) guarded("header detach") {
-                            (param.thisObject as? ViewGroup)?.let { root ->
-                                resettingHeaders.remove(root)
-                                layoutController.release(root)
-                                updateCarrierFromHost(root)
-                                syncShadeHeaderClipHeight()
-                            }
-                        }
-                    }
-                }
-                hookCount++
-            }
-
-        ViewGroup::class.java.declaredMethods
-            .firstOrNull {
-                it.name == "dispatchApplyWindowInsets" &&
-                    it.parameterTypes.contentEquals(arrayOf(WindowInsets::class.java))
-            }?.let { method ->
-                method.hook {
-                    after { param ->
-                        if (!restoring) guarded("header insets") {
-                            val root = param.thisObject as? ViewGroup ?: return@guarded
-                            if (resettingHeaders.containsKey(root) || !layoutController.contains(root)) return@guarded
-                            layoutController.apply(root, param.args.firstOrNull() as? WindowInsets)
+                            val root = param.thisObject as ViewGroup
+                            layoutController.release(root)
+                            updateCarrierFromHost(root)
                             syncShadeHeaderClipHeight()
-                            refreshNotificationTopPadding()
                         }
                     }
                 }
@@ -459,7 +366,7 @@ object NotificationHeaderHooker : StaticHooker() {
                         method.hook {
                             after { param ->
                                 if (!restoring) guarded("$name visibility") {
-                                    (param.thisObject as? View)?.let(::enforceVisibility)
+                                    (param.thisObject as? View)?.let(layoutController::enforceVisibility)
                                 }
                             }
                         }
@@ -470,45 +377,63 @@ object NotificationHeaderHooker : StaticHooker() {
         if (hookCount == 0) {
             DebugLog.hookSkipped(TAG, "notification header view hooks", "no hook methods found")
         }
+        installSwitchHook()
+    }
+
+    private fun installSwitchHook() {
+        val method = COMBINED_HEADER_CLASS.toClassOrNull()?.let {
+            HostSelect.method(it) { name("onSwitchProgressChanged"); params(Float::class.javaPrimitiveType!!) }
+        } ?: run {
+            DebugLog.hookSkipped(TAG, "$COMBINED_HEADER_CLASS#onSwitchProgressChanged", "method not found")
+            return
+        }
+        method.hook {
+            after { param ->
+                if (!restoring) guarded("header switch") {
+                    // The host writes the notification rows only on this half of the handover.
+                    if (param.args[0] as Float <= 0.5f) return@guarded
+                    val combined = param.thisObject
+                    val root = read(combined, "notificationHeaderView") as ViewGroup
+                    if (!layoutController.placesRows(root)) return@guarded
+                    val panel = read(combined, "notificationPanelExpandController") ?: return@guarded
+                    if (read(panel, "appearance") != true) return@guarded
+                    val controller = read(combined, "notificationExpandProgressController") ?: return@guarded
+                    layoutController.renderSwitch(root, hostMotion(controller))
+                }
+            }
+        }
     }
 
     private fun applyHeader(root: ViewGroup) {
-        com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationHeaderRegistry.noteHeaderRoot(root)
-        if (!hasHeaderWork() || !root.isAttachedToWindow || resettingHeaders.containsKey(root)) return
-        layoutController.apply(root, root.rootWindowInsets)
-        val time = layoutController.views(root)?.time as? TextView ?: return
-        // Text/content and measured width can settle after the lifecycle/resource callback.
-        main.post {
-            if (!restoring && layoutController.onClockTextChanged(time)) {
-                syncShadeHeaderClipHeight()
-                refreshNotificationTopPadding()
-            }
-        }
+        NotificationHeaderRegistry.noteHeaderRoot(root)
+        if (!hasHeaderWork() || !root.isAttachedToWindow) return
+        layoutController.apply(root)
         syncShadeHeaderClipHeight()
         refreshNotificationTopPadding()
     }
 
-    private fun beginHostLayoutReset(root: ViewGroup) {
-        resettingHeaders[root] = (resettingHeaders[root] ?: 0) + 1
-        layoutController.beforeHostLayoutReset(root)
+    private fun renderExpansion(callback: Any, progress: Float) {
+        // The host leaves its rows alone in these cases, so there is nothing to replace.
+        if (progress < 0f || progress > 1f) return
+        val controller = readOuter(callback, EXPAND_CONTROLLER_CLASS) ?: return
+        val combined = read(controller, "headerController")?.let { invokeNoArgs(it, "get") } ?: return
+        val root = read(combined, "notificationHeaderView") as ViewGroup
+        if (!layoutController.placesRows(root)) return
+        if (progress == 1f && read(combined, "switching") == true) return
+        layoutController.render(root, hostMotion(controller), progress)
+        if (layoutController.isCustomPortrait(root)) syncShadeHeaderClipHeight()
     }
 
-    private fun endHostLayoutReset(root: ViewGroup) {
-        val depth = resettingHeaders[root] ?: return
-        if (depth > 1) {
-            resettingHeaders[root] = depth - 1
-            return
-        }
-        resettingHeaders.remove(root)
-        applyHeader(root)
-        main.post { if (!restoring) applyHeader(root) }
-    }
-
-    private fun enforceVisibility(view: View) {
-        if (layoutController.rootFor(view) == null) return
-        layoutController.enforceVisibility(view)
-        syncShadeHeaderClipHeight()
-        refreshNotificationTopPadding()
+    private fun hostMotion(controller: Any): NotificationHeaderLayoutController.HostMotion {
+        fun number(name: String) = (read(controller, name) as Int).toFloat()
+        return NotificationHeaderLayoutController.HostMotion(
+            translationX = number("notificationTranslationX"),
+            clockTranslationY = number("bigTimeTranslationY"),
+            dateTranslationY = number("notificationTranslationY"),
+            statusBarTextSize = number("statusBarClockSize"),
+            expandedTextSize = number("bigTimeSize"),
+            statusBarClockTop = (read(controller, "realClockLocation") as IntArray)[1].toFloat()
+        )
     }
 
     private fun installHeaderHeightAccounting() {
@@ -533,12 +458,11 @@ object NotificationHeaderHooker : StaticHooker() {
     private fun installGeneratedCallbackHooks(callbacks: NotificationHeaderCallbacks.GeneratedCallbacks) {
         callbacks.notificationExpansion?.let { method ->
             method.hook {
-                after { guarded("notification expansion height") {
-                    if (layoutController.onNativeExpansionChanged()) {
-                        refreshNotificationTopPadding()
+                after { param ->
+                    if (!restoring) guarded("notification expansion") {
+                        renderExpansion(param.thisObject, param.args[0] as Float)
                     }
-                    syncShadeHeaderClipHeight()
-                } }
+                }
             }
         } ?: DebugLog.hookSkipped(TAG, "notification expansion callback", "unique DexKit target not found")
 
@@ -557,25 +481,6 @@ object NotificationHeaderHooker : StaticHooker() {
                 } }
             }
         } ?: DebugLog.hookSkipped(TAG, "combined header stretch callback", "unique DexKit target not found")
-
-        callbacks.combinedHeaderConfiguration?.let { method ->
-            deoptimize(method)
-            method.hook {
-                before { param -> guarded("shade header configuration before") {
-                    val owner = readOuter(param.thisObject, COMBINED_HEADER_CLASS) ?: return@guarded
-                    val root = read(owner, "notificationHeaderView") as? ViewGroup
-                        ?: return@guarded
-                    beginHostLayoutReset(root)
-                } }
-                after { param -> guarded("shade header configuration") {
-                    val owner = readOuter(param.thisObject, COMBINED_HEADER_CLASS) ?: return@guarded
-                    val root = read(owner, "notificationHeaderView") as? ViewGroup
-                        ?: return@guarded
-                    endHostLayoutReset(root)
-                    syncShadeHeaderClipHeight()
-                } }
-            }
-        } ?: DebugLog.hookSkipped(TAG, "combined header configuration callback", "unique DexKit target not found")
 
         callbacks.expandConfiguration?.let { method ->
             deoptimize(method)
@@ -790,24 +695,6 @@ object NotificationHeaderHooker : StaticHooker() {
                 clockSizing.applyClockSize(param.thisObject)
             } }
         }
-
-        CLOCK_CLASS.toClassOrNull()?.declaredMethods
-            ?.filter { it.name == "updateTime" && it.parameterCount == 0 }
-            ?.forEach { method ->
-                deoptimize(method)
-                method.hook {
-                    after { param -> guarded("expanded clock text width") {
-                        val clock = param.thisObject as? TextView ?: return@guarded
-                        if (layoutController.rootFor(clock) == null) return@guarded
-                        main.post {
-                            if (!restoring && layoutController.onClockTextChanged(clock)) {
-                                syncShadeHeaderClipHeight()
-                                refreshNotificationTopPadding()
-                            }
-                        }
-                    } }
-                }
-            }
     }
 
     private fun read(owner: Any, name: String): Any? = field(owner.javaClass, name)?.get(owner)

@@ -13,8 +13,6 @@ internal object NotificationHeaderCallbacks {
     private const val TAG = "NotificationHeader"
     private const val CONFIG_CALLBACK_OWNER_MARKER =
         "com.android.systemui.controlcenter.shade.NotificationHeaderExpandController\$configurationControllerCallback"
-    private const val COMBINED_HEADER_CONFIG_CALLBACK_OWNER_MARKER =
-        "com.android.systemui.controlcenter.shade.CombinedHeaderController\$configurationListener"
     private const val NOTIFICATION_EXPANSION_CALLBACK_OWNER_MARKER =
         "com.android.systemui.controlcenter.shade.NotificationHeaderExpandController\$notificationCallback"
     private const val COMBINED_EXPANSION_CALLBACK_OWNER_MARKER =
@@ -22,7 +20,6 @@ internal object NotificationHeaderCallbacks {
     data class GeneratedCallbacks(
         val notificationExpansion: Method?,
         val combinedExpansion: Method?,
-        val combinedHeaderConfiguration: Method?,
         val expandConfiguration: Method?
     )
 
@@ -34,7 +31,6 @@ internal object NotificationHeaderCallbacks {
                 val contract = when (key) {
                     "notification" -> NOTIFICATION_EXPANSION_CALLBACK_OWNER_MARKER to "onExpansionChanged"
                     "combined" -> COMBINED_EXPANSION_CALLBACK_OWNER_MARKER to "onStretchHeightChanged"
-                    "header" -> COMBINED_HEADER_CONFIG_CALLBACK_OWNER_MARKER to "onConfigChanged"
                     "expand" -> CONFIG_CALLBACK_OWNER_MARKER to "onConfigChanged"
                     else -> "" to ""
                 }
@@ -54,11 +50,6 @@ internal object NotificationHeaderCallbacks {
                     COMBINED_EXPANSION_CALLBACK_OWNER_MARKER,
                     "onStretchHeightChanged", classLoader
                 ),
-                combinedHeaderConfiguration = resolveGeneratedCallback(
-                    bridge,
-                    COMBINED_HEADER_CONFIG_CALLBACK_OWNER_MARKER,
-                    "onConfigChanged", classLoader
-                ),
                 expandConfiguration = resolveGeneratedCallback(
                     bridge,
                     CONFIG_CALLBACK_OWNER_MARKER,
@@ -66,10 +57,10 @@ internal object NotificationHeaderCallbacks {
                 )
             )
             mapOf("notification" to targets.notificationExpansion, "combined" to targets.combinedExpansion,
-                "header" to targets.combinedHeaderConfiguration, "expand" to targets.expandConfiguration)
+                "expand" to targets.expandConfiguration)
                 .filterValues { it != null }.mapValues { requireNotNull(it.value) }
         } ?: return null
-        return GeneratedCallbacks(methods["notification"], methods["combined"], methods["header"], methods["expand"])
+        return GeneratedCallbacks(methods["notification"], methods["combined"], methods["expand"])
     }
 
     private fun resolveGeneratedCallback(

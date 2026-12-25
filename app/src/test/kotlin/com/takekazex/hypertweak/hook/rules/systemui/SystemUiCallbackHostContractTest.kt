@@ -36,10 +36,21 @@ class SystemUiCallbackHostContractTest {
             assertEquals(name, "I", controller.fields.single { it.name == name }.type)
         }
         assertEquals("Landroid/content/Context;", controller.fields.single { it.name == "context" }.type)
+        for (name in listOf("notificationTranslationX", "notificationTranslationY", "bigTimeTranslationY", "statusBarClockSize")) {
+            assertEquals(name, "I", controller.fields.single { it.name == name }.type)
+        }
+        assertEquals("[I", controller.fields.single { it.name == "realClockLocation" }.type)
+        val combined = classes.getValue("Lcom/android/systemui/controlcenter/shade/CombinedHeaderController;")
+        assertEquals("Z", combined.fields.single { it.name == "switching" }.type)
+        assertTrue(combined.fields.any { it.name == "notificationExpandProgressController" })
+        assertEquals("V", combined.methods.single {
+            it.name == "onSwitchProgressChanged" && it.parameterTypes.map { p -> p.toString() } == listOf("F")
+        }.returnType)
+        val panel = combined.fields.single { it.name == "notificationPanelExpandController" }.type
+        assertEquals("Z", classes.getValue(panel).fields.single { it.name == "appearance" }.type)
         val contracts = mapOf(
             "NotificationHeaderExpandController\$notificationCallback" to "onExpansionChanged",
             "CombinedHeaderExpandController\$notificationCallback" to "onStretchHeightChanged",
-            "CombinedHeaderController\$configurationListener" to "onConfigChanged",
             "NotificationHeaderExpandController\$configurationControllerCallback" to "onConfigChanged",
         )
         for ((owner, name) in contracts) {
