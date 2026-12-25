@@ -79,6 +79,8 @@ internal object AodKeyguardPolicy {
      *   the keyguard row into (or out of) AOD and revealing the stock row here flashes it.
      * - A settled host with full-AOD rendering available uses the native AOD children, or Duo
      *   when the AOD Duo option is on. Without an AOD renderer the lease alone is held.
+     * - Without the Duo switch or any AOD option the row stays the host's in every phase: full-AOD
+     *   support alone is no reason to touch it.
      */
     fun decide(
         phase: AodHostPhase,
@@ -96,7 +98,7 @@ internal object AodKeyguardPolicy {
             phase,
             when {
                 aodDuo -> KeyguardRowOwner.AOD_DUO
-                fullAodRendering -> KeyguardRowOwner.AOD_NATIVE
+                fullAodRendering && (standardDuo || aodCustomized) -> KeyguardRowOwner.AOD_NATIVE
                 aodCustomized -> KeyguardRowOwner.AOD_HOLD
                 else -> KeyguardRowOwner.NONE
             }

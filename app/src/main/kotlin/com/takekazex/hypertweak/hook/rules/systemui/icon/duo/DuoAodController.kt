@@ -118,8 +118,10 @@ internal class DuoAodController(owner: BaseHooker, private val host: Host) : Ico
                 binding.parent.postInvalidateOnAnimation()
             }
         } else if (phase == AodHostPhase.LIT && binding.fullAodNativeState != null &&
+            batteryRealStyle?.getInt(binding.battery) != 3 &&
             batteryAodMode?.getBoolean(binding.battery) == true) {
-            // Wake dozing can clear before the animation handshake arrives.
+            // Wake dozing can clear before the animation handshake arrives. Style 3 is excluded:
+            // its animated wake never resets mToAod, so waiting for it would hold the row forever.
             phase = AodHostPhase.TRANSITIONING
         }
         val settings = if (phase == AodHostPhase.LIT || phase == AodHostPhase.UNKNOWN)
@@ -196,8 +198,11 @@ internal class DuoAodController(owner: BaseHooker, private val host: Host) : Ico
         binding.view.visibility = View.INVISIBLE
         host.setPrivacyInset(binding, 0)
         field(binding.parent.javaClass, "mIsHideBattery")?.setBoolean(binding.parent, false)
-        SlotMaskApplier.setDuoMask(binding.icons, true, com.takekazex.hypertweak.presentation.icon.PlanSurface.AOD)
-        host.setNativeAirplaneMasked(binding, true)
+        // The mask only bridges to the lit Duo row. Without that row the host fades the whole icon
+        // container itself, and lifting a mask on wake would replay every icon's appear animation.
+        val bridgesDuo = host.standardEnabled
+        SlotMaskApplier.setDuoMask(binding.icons, bridgesDuo, com.takekazex.hypertweak.presentation.icon.PlanSurface.AOD)
+        host.setNativeAirplaneMasked(binding, bridgesDuo)
         applyFullAodNativeChildren(binding)
         val rowVisibility = if (settings.showRow) View.VISIBLE else View.GONE
         if (battery.visibility != rowVisibility) battery.visibility = rowVisibility
