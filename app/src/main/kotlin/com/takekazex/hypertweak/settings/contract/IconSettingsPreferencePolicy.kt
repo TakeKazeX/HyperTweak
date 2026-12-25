@@ -49,6 +49,8 @@ internal enum class CcBatteryPercentStyle { SYSTEM, OUTSIDE_TRAILING, OUTSIDE_LE
 internal enum class IndependentIconDomain {
     SAMPLING,
     NOTIFICATIONS,
+    /** Connection speed; its hook reinstalls alone and restyles the living views. */
+    NETWORK_SPEED,
     /** Slot visibility, left placement and the control-center row split, applied in place. */
     POLICY,
     /** Duo options; the living Duo bindings reconcile in place. */

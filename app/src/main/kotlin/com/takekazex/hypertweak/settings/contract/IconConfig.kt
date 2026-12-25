@@ -217,6 +217,15 @@ data class MiscIconConfig internal constructor(val values: Map<String, Any>) {
         notification = AirplaneLabelMode.fromStored(values.getValue(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_NOTIFICATION) as Int),
         keyguard = AirplaneLabelMode.fromStored(values.getValue(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_KEYGUARD) as Int)
     )
+    val networkSpeed: NetworkSpeedOptions get() = NetworkSpeedOptions(
+        dualRow = boolean(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW),
+        arrow = NetworkSpeedArrow.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW)],
+        precision = NetworkSpeedPrecision.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION)],
+        unit = NetworkSpeedUnit.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT)],
+        hideSlow = boolean(IconSettingsKeys.KEY_ICON_NET_SPEED_HIDE_SLOW),
+        slowThresholdKb = int(IconSettingsKeys.KEY_ICON_NET_SPEED_SLOW_THRESHOLD),
+        intervalSeconds = int(IconSettingsKeys.KEY_ICON_NET_SPEED_INTERVAL)
+    )
     val regionSampling: Int get() = values.getValue(PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING) as Int
     val notificationMax: Boolean get() = values.getValue(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX) as Boolean
     val notificationIconMax: Int get() = values.getValue(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX) as Int
@@ -363,6 +372,7 @@ internal object IconConfigReload {
         if (miscChanged(PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING)) effects += IndependentIconDomain.SAMPLING
         if (miscChanged(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX) ||
             miscChanged(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX)) effects += IndependentIconDomain.NOTIFICATIONS
+        if (before.misc.networkSpeed != after.misc.networkSpeed) effects += IndependentIconDomain.NETWORK_SPEED
         // Compact control-center rows draw their own label, so label options also reach the header owners.
         if (miscChanged(IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE)) effects += setOf(
             IndependentIconDomain.AIRPLANE, IndependentIconDomain.DUO, IndependentIconDomain.CONTROL_CENTER_HEADER)
@@ -490,6 +500,13 @@ object IconConfigDecoder {
         put(PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING, 0)
         put(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX, false)
         put(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX, 3)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW, false)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW, 0)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION, 0)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT, 0)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_HIDE_SLOW, false)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_SLOW_THRESHOLD, 10) // NetworkSpeedOptions.DEFAULT_THRESHOLD_KB
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_INTERVAL, 0)
         put(IconSettingsKeys.KEY_ICON_SIGNAL_STYLE, 0)
         IconSlotPolicy.configurableSlots.forEach { put(IconSettingsPreferencePolicy.slotKey(it), 0) }
     }
@@ -533,6 +550,11 @@ object IconConfigDecoder {
                         key == IconSettingsKeys.KEY_ICON_SIM_TWO_VISIBILITY ||
                         key == IconSettingsKeys.KEY_ICON_NON_DEFAULT_SIM_VISIBILITY ||
                         key == SystemUiSettingsKeys.KEY_CC_BATTERY_PERCENT_STYLE -> (value as Int).takeIf { it in 0..2 } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW -> (value as Int).takeIf { it in NetworkSpeedArrow.entries.indices } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION -> (value as Int).takeIf { it in NetworkSpeedPrecision.entries.indices } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT -> (value as Int).takeIf { it in NetworkSpeedUnit.entries.indices } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_SLOW_THRESHOLD -> (value as Int).coerceIn(NetworkSpeedOptions.THRESHOLD_RANGE_KB)
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_INTERVAL -> (value as Int).takeIf { it in NetworkSpeedOptions.INTERVAL_RANGE } ?: 0
                     key in airplaneLabelKeys -> AirplaneLabelMode.fromStored(value as Int).storedValue
                     else -> value
                 }
@@ -684,5 +706,12 @@ object IconConfigDecoder {
         PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING,
         PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX,
         PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_HIDE_SLOW,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_SLOW_THRESHOLD,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_INTERVAL,
     )
 }

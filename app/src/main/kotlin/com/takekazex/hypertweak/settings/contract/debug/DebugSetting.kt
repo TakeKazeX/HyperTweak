@@ -14,6 +14,11 @@ internal data class DebugSetting(val key: String, val type: String, val default:
         key.startsWith("icon_tuner_slot_") -> 0..4
         key.startsWith("icon_airplane_label_") -> com.takekazex.hypertweak.settings.contract.AirplaneLabelMode.RANGE
         key == "opened_folder_columns" -> 3..5
+        key == "icon_net_speed_arrow" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedArrow.entries.indices
+        key == "icon_net_speed_precision" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedPrecision.entries.indices
+        key == "icon_net_speed_unit" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedUnit.entries.indices
+        key == "icon_net_speed_slow_threshold_kb" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions.THRESHOLD_RANGE_KB
+        key == "icon_net_speed_interval" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions.INTERVAL_RANGE
         key in setOf("securitycenter_dock_predict_limit", "statusbar_notif_icon_max") -> 0..15
         key in setOf("securitycenter_low_battery_mode", "securitycenter_permission_warning_mode", "securitycenter_anti_peeping_mode", "securitycenter_sidebar_mode",
             "app_blur_mode", "theme_mode", "icon_left_container_mode", "systemui_cc_battery_percent_style",

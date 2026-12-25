@@ -39,6 +39,7 @@ PAGE_TABS = {
         'WifiSection': 2,
         'CarrierSection': 3, 'BatteryStyleSection': 3, 'RotationLockSection': 3,
         'AirplaneSection': 3, 'StatusBarMiscSection': 3, 'NotificationSection': 3,
+        'NetworkSpeedSection': 3, 'SlowThresholdRow': 3,
     },
 }
 # Pages whose title is chosen at run time.

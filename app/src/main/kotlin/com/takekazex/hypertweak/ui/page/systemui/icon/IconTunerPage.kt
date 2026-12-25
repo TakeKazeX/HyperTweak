@@ -459,6 +459,7 @@ fun IconTunerPage(
                     regionSampling = pref(PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING, 0) != 0,
                     onChange = onChange
                 )
+                NetworkSpeedSection(config.misc.networkSpeed, onChange)
                 NotificationSection(
                     enabled = pref(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX, false),
                     maximum = NotificationIconLimit.clamp(

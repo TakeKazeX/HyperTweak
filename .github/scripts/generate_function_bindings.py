@@ -24,6 +24,7 @@ EXPLICIT = {
     'haptic_feedback_effect_title': 'hyperos_indicator_haptics',
     'icon_battery_style_percent': 'systemui_cc_battery_percent_style',
     'icon_duo_size': 'icon_duo_size',
+    'icon_net_speed_threshold': 'icon_net_speed_slow_threshold_kb',
     'icon_notification_max_value': 'statusbar_notif_icon_max',
     'ime_raise_style_title': 'aosp_ime_raise_style',
     'ime_left_key': 'aosp_ime_nav_bar_start',

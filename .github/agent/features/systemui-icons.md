@@ -75,6 +75,15 @@ Status-bar icons are layered: settings → shared host hooks → state hubs → 
 - A keyguard label change posts `IconHostPorts.left.visibilityChanged()`: the host delivers carrier text while the window attaches, and a synchronous reconcile there adds views mid-`dispatchAttachedToWindow` (SystemUI crash loop).
 - Fake-row copies stay hidden while the panel is open: `updateFakeAlpha` fades the fake row only after the window reports expanded.
 
+## Connection speed
+
+`NetworkSpeedHooker` (`icon_net_speed_*`, defaults install no hooks) needs the system's own switch, `Settings.System` `status_bar_show_network_speed`.
+
+- The host samples total bytes on `mBgHandler` every 4 s and formats on `mHandler`; both are one merged `Handler` class. The module samples Tx/Rx beside it and replaces only the formatting. The speed is the only `Long` the main handler receives, so no message number is matched. Our baseline is valid only while the host's `mLastTime` equals the value seen after our last sample.
+- Upload goes into the number `TextView` and download into the unit `TextView`; `updateResources$N` resets both, so rows are restyled after it. Arrows are module drawables in host views and are removed on retirement.
+- Slow hiding must not change `NetworkSpeedState.visible` for longer than one publish: the host resumes sampling after a hidden status bar only while it is true. `updateVisibility` keeps views the host recreates hidden.
+- The shorter interval re-posts the pending background message, only while one is pending and the screen is interactive.
+
 ## Privacy indicator
 
 `icon_privacy_indicator_mode` (0 default, 1 control-center only, 2 status-bar only) and `icon_privacy_excluded_apps`; installs no hooks in default mode with no exclusions. Status-bar attribution reads `MiuiPrivacyControllerImpl` prompt info, history and items; empty attribution fails closed. `normal_fake_privacy_container` is set INVISIBLE, never GONE, so the pull-down anchor keeps its bounds. Hot reload passes through natively and replays `updatePrompt` / `updateDotVisibility`.

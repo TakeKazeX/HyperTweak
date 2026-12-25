@@ -129,6 +129,15 @@ object IconSettingsKeys {
     const val KEY_ICON_HIDE_CARRIER_HD = "statusbar_hide_carrier_hd"
     const val KEY_ICON_HIDE_LS_CARRIER_ONE = "systemui_ls_hide_carrier_one"
     const val KEY_ICON_HIDE_LS_CARRIER_TWO = "systemui_ls_hide_carrier_two"
+    // Status-bar connection speed; stored indexes follow the enums in `NetworkSpeedOptions`.
+    const val KEY_ICON_NET_SPEED_DUAL_ROW = "icon_net_speed_dual_row"
+    const val KEY_ICON_NET_SPEED_ARROW = "icon_net_speed_arrow"
+    const val KEY_ICON_NET_SPEED_PRECISION = "icon_net_speed_precision"
+    const val KEY_ICON_NET_SPEED_UNIT = "icon_net_speed_unit"
+    const val KEY_ICON_NET_SPEED_HIDE_SLOW = "icon_net_speed_hide_slow"
+    const val KEY_ICON_NET_SPEED_SLOW_THRESHOLD = "icon_net_speed_slow_threshold_kb"
+    /** Seconds between samples; 0 keeps the host's 4 s. */
+    const val KEY_ICON_NET_SPEED_INTERVAL = "icon_net_speed_interval"
     const val KEY_ICON_MOBILE_ROW_STYLE = "icon_tuner_mobile_row_style"
     const val KEY_ICON_EXT_BLOCKED = "icon_ext_blocked"
     // Ignore the system's own icon hiding.

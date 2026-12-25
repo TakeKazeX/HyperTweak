@@ -22,6 +22,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.icon.IconManagerHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconSlotTintHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IgnoreSysIconSettingsHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.MobilePipelineAdapter
+import com.takekazex.hypertweak.hook.rules.systemui.icon.NetworkSpeedHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.NotificationMaxNumberHooker
 import com.takekazex.hypertweak.hook.rules.systemui.icon.PanelMotionAdapter
 import com.takekazex.hypertweak.hook.rules.systemui.icon.RegionSamplingHooker
@@ -70,7 +71,8 @@ internal class SystemUiSettingsHost(
         SlotMaskApplier, AirplaneIconHooker, IconSlotTintHooker, IgnoreSysIconSettingsHooker,
         LeftRenderer, DuoRenderer, StackedRenderer, HideCarrierLabelHooker, AirplaneLabelHooker,
         ControlCenterHeaderHooker, CcBatteryStyleHooker, CcRotationLockIconHooker, CarrierRenderer,
-        PrivacyIndicatorHooker, ControlCenterPrivacyHooker, RegionSamplingHooker, CellularTypeIconHooker, NotificationMaxNumberHooker
+        PrivacyIndicatorHooker, ControlCenterPrivacyHooker, RegionSamplingHooker, CellularTypeIconHooker, NotificationMaxNumberHooker,
+        NetworkSpeedHooker
     )
 
     /**
@@ -214,6 +216,7 @@ internal class SystemUiSettingsHost(
             when (domain) {
                 IndependentIconDomain.SAMPLING -> reloaded += RegionSamplingHooker
                 IndependentIconDomain.NOTIFICATIONS -> reloaded += NotificationMaxNumberHooker
+                IndependentIconDomain.NETWORK_SPEED -> reloaded += NetworkSpeedHooker
                 IndependentIconDomain.POLICY -> live += listOf(IconManagerHooker, SlotMaskApplier, LeftRenderer)
                 IndependentIconDomain.DUO -> live += DuoRenderer
                 // The label re-evaluates when compact rows take or release the native carrier text.
