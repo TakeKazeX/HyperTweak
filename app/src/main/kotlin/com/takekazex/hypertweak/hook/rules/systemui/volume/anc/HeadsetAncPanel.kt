@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.volume.anc
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -19,6 +20,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver
+import android.view.animation.AnimationUtils
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -37,7 +39,8 @@ import kotlin.math.abs
  *
  * - Constant row height (`host.buttonHeight`, 40dp on OS4) keeps native button gaps untouched.
  * - Four equal-width icon slots share a single continuous sliding thumb (`thumbView`) that tracks
- *   finger X 1:1 while dragging and snaps smoothly on release — zero per-slot relayout or flicker.
+ *   finger X 1:1 while dragging and glides to its slot on release. [AncThumbMotion] is the only
+ *   writer of its position, advanced once per frame.
  * - A non-touchable floating label pill lives in the dialog window's root overlay above the active
  *   thumb so the thumb never occludes it and it never alters `mVolumeView` height.
  * - Supports both tap-to-expand + drag/tap selection and press-and-hold / slide-left directly on
@@ -61,6 +64,7 @@ internal class HeadsetAncPanel(
     private var strip: FrameLayout? = null
     private var stripSurface: View? = null
     private var thumbView: View? = null
+    private val thumbMotion = AncThumbMotion()
     private var thumbFallback: GradientDrawable? = null
     private var entry: FrameLayout? = null
     private var entryBlur: View? = null
@@ -169,7 +173,6 @@ internal class HeadsetAncPanel(
         cancelEntryHold()
         row?.animate()?.cancel()
         strip?.animate()?.cancel()
-        thumbView?.animate()?.cancel()
         (row?.parent as? ViewGroup)?.removeView(row)
         (labelOverlay?.parent as? ViewGroup)?.removeView(labelOverlay)
         row = null
@@ -301,7 +304,7 @@ internal class HeadsetAncPanel(
             }
             styledOpen = null
             styledMode = null
-            renderState(animateThumb = false)
+            renderState(snapThumb = true)
         }.onFailure { DebugLog.w(TAG, "Cannot restyle headset ANC views", it) }
         sync()
     }
@@ -332,7 +335,7 @@ internal class HeadsetAncPanel(
         if (stripVisible) alignBadgeForShow = true
         setVisibility(strip, stripVisible)
         labelOverlay?.let { setVisibility(it, stripVisible && currentFocusedMode() != null) }
-        renderState(animateThumb = false)
+        renderState()
     }
 
     /** Shows only [modes]' slots and resizes the strip to them. */
@@ -471,23 +474,19 @@ internal class HeadsetAncPanel(
                 val prev = feature.anc?.mode
                 dragMode = hit
                 if (hit != prev) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                renderState(animateThumb = true)
+                renderState()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging) return false
                 cancelTimeout()
-                if (!freeDrag && abs(event.x - stripDownX) > touchSlop * 0.35f) {
-                    freeDrag = true
-                }
-                if (freeDrag) {
-                    moveThumbToFinger(event.x)
-                }
-                val hit = hitTestSlot(event.x)
+                // Below the slop this is still a tap: the thumb keeps gliding to the pressed slot.
+                if (freeDrag || abs(event.x - stripDownX) > touchSlop) moveThumbToFinger(event.x)
+                val hit = hitTestSlot(event.x, held = dragMode)
                 if (hit != dragMode) {
                     dragMode = hit
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    renderState(animateThumb = !freeDrag)
+                    renderState()
                 }
                 return true
             }
@@ -501,7 +500,7 @@ internal class HeadsetAncPanel(
                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     feature.anc?.setMode(chosen)
                 }
-                renderState(animateThumb = true)
+                renderState()
                 rescheduleTimeout()
                 return true
             }
@@ -510,7 +509,7 @@ internal class HeadsetAncPanel(
                 freeDrag = false
                 dragMode = null
                 view.parent?.requestDisallowInterceptTouchEvent(false)
-                renderState(animateThumb = true)
+                renderState()
                 rescheduleTimeout()
                 return true
             }
@@ -571,18 +570,17 @@ internal class HeadsetAncPanel(
                     val localX = event.rawX - screenLoc[0]
                     val margin = dp(4f, strip.resources.displayMetrics.density).toFloat()
                     if (localX <= strip.width + margin) {
-                        freeDrag = true
                         moveThumbToFinger(localX)
-                        val hit = hitTestSlot(localX)
+                        val hit = hitTestSlot(localX, held = dragMode)
                         if (hit != dragMode) {
                             dragMode = hit
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            renderState(animateThumb = false)
+                            renderState()
                         }
                     } else if (freeDrag || dragMode != feature.anc?.mode) {
                         freeDrag = false
                         dragMode = feature.anc?.mode
-                        renderState(animateThumb = true)
+                        renderState()
                     }
                 }
                 return true
@@ -601,7 +599,7 @@ internal class HeadsetAncPanel(
                         feature.anc?.setMode(chosen)
                     }
                     open = false
-                    renderState(animateThumb = false)
+                    renderState()
                     foldStrip()
                     rescheduleTimeout()
                 } else {
@@ -618,7 +616,7 @@ internal class HeadsetAncPanel(
                     dragMode = null
                     open = false
                     view.parent?.requestDisallowInterceptTouchEvent(false)
-                    renderState(animateThumb = false)
+                    renderState()
                     foldStrip()
                     rescheduleTimeout()
                 }
@@ -662,7 +660,7 @@ internal class HeadsetAncPanel(
             sync()
             expandStrip()
         } else {
-            renderState(animateThumb = false)
+            renderState()
             foldStrip()
         }
         rescheduleTimeout()
@@ -670,29 +668,55 @@ internal class HeadsetAncPanel(
 
     private fun moveThumbToFinger(localX: Float) {
         val strip = strip ?: return
-        val thumb = thumbView ?: return
         val density = strip.resources.displayMetrics.density
         val pad = dp(STRIP_PAD_DP, density).toFloat()
         val slotWidth = dp(SLOT_WIDTH_DP, density).toFloat()
-        val maxX = slotWidth * (laidOutModes.size - 1)
-        val targetX = (localX - pad - slotWidth / 2f).coerceIn(0f, maxX)
-        thumb.animate().cancel()
-        thumb.visibility = View.VISIBLE
-        thumb.translationX = targetX
+        val targetX = (localX - pad - slotWidth / 2f).coerceIn(0f, slotWidth * laidOutModes.lastIndex)
+        if (freeDrag) {
+            thumbMotion.follow(targetX)
+        } else {
+            freeDrag = true
+            glideThumb(targetX)
+        }
+        placeThumb()
     }
 
-    private fun hitTestSlot(localX: Float): HeadsetAncMode {
+    private fun glideThumb(targetX: Float) {
+        if (ValueAnimator.areAnimatorsEnabled()) thumbMotion.retarget(targetX) else thumbMotion.snap(targetX)
+        row?.postInvalidateOnAnimation()
+    }
+
+    private fun placeThumb() {
+        val thumb = thumbView ?: return
+        val slotWidth = dp(SLOT_WIDTH_DP, thumb.resources.displayMetrics.density).toFloat()
+        val x = thumbMotion.position.coerceIn(0f, slotWidth * laidOutModes.lastIndex)
+        if (thumb.translationX != x) thumb.translationX = x
+    }
+
+    private fun advanceThumb(row: View) {
+        if (thumbMotion.advance(AnimationUtils.currentAnimationTimeMillis())) row.postInvalidateOnAnimation()
+        placeThumb()
+    }
+
+    /** [held] keeps its slot slightly past the edge, so a finger rolling on release cannot flip it. */
+    private fun hitTestSlot(localX: Float, held: HeadsetAncMode? = null): HeadsetAncMode {
         val strip = strip ?: return HeadsetAncMode.ON
         val density = strip.resources.displayMetrics.density
         val pad = dp(STRIP_PAD_DP, density).toFloat()
         val slotWidth = dp(SLOT_WIDTH_DP, density).toFloat()
+        val heldIndex = held?.let(laidOutModes::indexOf) ?: -1
+        if (heldIndex >= 0) {
+            val slack = dp(SLOT_HOLD_DP, density)
+            val left = pad + slotWidth * heldIndex
+            if (localX >= left - slack && localX <= left + slotWidth + slack) return laidOutModes[heldIndex]
+        }
         val index = ((localX - pad) / slotWidth).toInt().coerceIn(0, laidOutModes.lastIndex)
         return laidOutModes[index]
     }
 
     private fun currentFocusedMode(): HeadsetAncMode? = if (dragging) dragMode else feature.anc?.mode
 
-    private fun renderState(animateThumb: Boolean) {
+    private fun renderState(snapThumb: Boolean = false) {
         val blur = entryBlur ?: return
         val standard = entryStandard ?: return
         val active = feature.anc?.mode
@@ -727,22 +751,16 @@ internal class HeadsetAncPanel(
         thumbView?.let { thumb ->
             val focusedIndex = focused?.let(laidOutModes::indexOf) ?: -1
             if (focusedIndex < 0) {
-                thumb.animate().cancel()
                 thumb.visibility = View.INVISIBLE
             } else if (!freeDrag) {
                 val targetX = dp(SLOT_WIDTH_DP, resources.displayMetrics.density) * focusedIndex.toFloat()
                 val wasVisible = thumb.visibility == View.VISIBLE
                 thumb.visibility = View.VISIBLE
-                if (animateThumb && wasVisible && strip?.isVisible == true) {
-                    thumb.animate().cancel()
-                    thumb.animate()
-                        .translationX(targetX)
-                        .setDuration(THUMB_SNAP_MS)
-                        .setInterpolator(EASE)
-                        .start()
+                if (!snapThumb && wasVisible && strip?.isVisible == true) {
+                    glideThumb(targetX)
                 } else {
-                    thumb.animate().cancel()
-                    thumb.translationX = targetX
+                    thumbMotion.snap(targetX)
+                    placeThumb()
                 }
             }
         }
@@ -1019,7 +1037,10 @@ internal class HeadsetAncPanel(
 
     private inner class RowLayout(context: Context) : LinearLayout(context) {
         private val preDraw = ViewTreeObserver.OnPreDrawListener {
-            HookFailurePolicy.open(TAG, "follow volume panel", Unit) { follow(this) }
+            HookFailurePolicy.open(TAG, "follow volume panel", Unit) {
+                advanceThumb(this)
+                follow(this)
+            }
             true
         }
         override fun onAttachedToWindow() {
@@ -1045,6 +1066,7 @@ internal class HeadsetAncPanel(
         // Four equal 48dp icon slots + 3dp padding each side = 198dp total width, 40dp height.
         private const val SLOT_WIDTH_DP = 48f
         private const val SLOT_ICON_DP = 24f
+        private const val SLOT_HOLD_DP = 6f
         private const val STRIP_PAD_DP = 3f
         private const val STRIP_ENTRY_GAP_DP = 8f
         private const val LABEL_SP = 12f
@@ -1053,7 +1075,6 @@ internal class HeadsetAncPanel(
         private const val ENTRY_LAG_NANOS = 20_000_000L
         private const val ENTRY_LAG_AFTER_APP_NANOS = 40_000_000L
         private const val STAGGER_SAMPLES = 16
-        private const val THUMB_SNAP_MS = 180L
         private const val REVEAL_DURATION_MS = 180L
         private const val REVEAL_START_SCALE = 0.85f
         private const val EXPAND_DURATION_MS = 260L

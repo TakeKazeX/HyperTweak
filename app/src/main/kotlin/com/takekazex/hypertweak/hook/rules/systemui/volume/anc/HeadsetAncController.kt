@@ -53,6 +53,9 @@ internal class HeadsetAncController(
         private set
     @Volatile private var activeDevice: BluetoothDevice? = null
     @Volatile private var backend: Backend? = null
+    private val modeLock = Any()
+    /** AirPods commands not yet sent; until the last one is, reads still report an earlier mode. */
+    private var pendingCommands = 0
     // Guarded by miLink.
     private var dialogVisible = false
     private var probedAddress: String? = null
@@ -205,11 +208,12 @@ internal class HeadsetAncController(
             return
         }
         // Optimistic update so the capsule responds immediately while IPC completes.
-        if (mode != next) {
-            mode = next
-            main.post { if (started) onStateChanged() }
+        val changed = synchronized(modeLock) {
+            pendingCommands++
+            (mode != next).also { mode = next }
         }
-        worker.execute {
+        if (changed) main.post { if (started) onStateChanged() }
+        val queued = worker.execute {
             val bundle = Bundle().apply {
                 putString(EXTRA_KEY, KEY_AIR_ANC)
                 putString(EXTRA_VALUE, next.airCode)
@@ -220,11 +224,13 @@ internal class HeadsetAncController(
             DebugLog.i(TAG, "setMode mode=${next.name}(${next.airCode}) status=$status")
             // Re-read authoritative state (e.g. if BluetoothExtension rewrote the command).
             val actual = readAncMode(device)
-            if (actual != null && actual != mode) {
-                mode = actual
-                main.post { if (started) onStateChanged() }
+            val corrected = synchronized(modeLock) {
+                pendingCommands--
+                (pendingCommands == 0 && actual != null && actual != mode).also { if (it) mode = actual }
             }
+            if (corrected) main.post { if (started) onStateChanged() }
         }
+        if (!queued) synchronized(modeLock) { pendingCommands-- }
     }
 
     private fun setMiLinkMode(device: BluetoothDevice, next: HeadsetAncMode) {
@@ -265,18 +271,18 @@ internal class HeadsetAncController(
         current: HeadsetAncMode?,
     ) {
         val nextModes = if (source == Backend.MILINK) HeadsetAncMode.MILINK_MODES else HeadsetAncMode.entries
-        val changed = activeDevice?.address != device?.address ||
-            backend != source ||
-            supported != isSupported ||
-            mode != current
+        val sameDevice = activeDevice?.address == device?.address && backend == source
+        val changed = synchronized(modeLock) {
+            val shown = if (sameDevice && pendingCommands > 0) mode else current
+            (!sameDevice || supported != isSupported || mode != shown).also { mode = shown }
+        }
         activeDevice = device
         activeDeviceName = name
         backend = source
         modes = nextModes
         supported = isSupported
-        mode = current
         if (changed) {
-            DebugLog.d(TAG, "state backend=$source supported=$isSupported mode=$current hasDevice=${device != null}")
+            DebugLog.d(TAG, "state backend=$source supported=$isSupported mode=$mode hasDevice=${device != null}")
             main.post { if (started) onStateChanged() }
         }
     }
