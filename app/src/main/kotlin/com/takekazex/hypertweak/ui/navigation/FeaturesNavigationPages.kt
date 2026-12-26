@@ -63,6 +63,15 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
         routeEntry<Route.PowerKeeper> {
             PowerKeeperPage(onBack = { navController.pop() })
         }
+        routeEntry<Route.GameEnhance> {
+            com.takekazex.hypertweak.ui.page.game.GameEnhancePage(
+                onBack = { navController.pop() },
+                onNavigateToGames = { navController.navigateTo(Route.GameEnhanceGames) },
+            )
+        }
+        routeEntry<Route.GameEnhanceGames> {
+            com.takekazex.hypertweak.ui.page.game.GameEnhanceGamesPage(onBack = { navController.pop() })
+        }
         routeEntry<Route.SecurityCenter> {
             SecurityCenterPage(
                 onBack = { navController.pop() },

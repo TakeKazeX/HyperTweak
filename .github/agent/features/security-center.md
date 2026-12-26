@@ -1,4 +1,4 @@
-# Security Center and PowerKeeper
+# Security Center, PowerKeeper and Joyose
 
 Part of the [feature reference](../features.md). Search by feature or class name and read only the matching section.
 
@@ -81,3 +81,13 @@ PowerKeeper removes apps only through `IDeviceIdleController.removePowerSaveWhit
 **Compared with upstream.** HyperCeiler's `PreventBatteryWitelist` hooks `DeviceIdlePolicyHelper.c` and blocks only arrays longer than 1. It misses single-package adds, and it blocks PowerKeeper's legitimate restores whenever they are batched.
 
 **Inlining.** `CommonAdapter.addPowerSaveWhitelistApps` has no AOT code in `PowerKeeper.odex`, so nothing inlines the proxy.
+
+## Joyose game enhancement cutoff
+
+`GameEnhanceCutoffHooker` (`com.xiaomi.joyose` main process), keys `game_enhance_cutoffs` (`pkg:temperature;…`, `0` = never) and `game_enhance_double_rate_games` (StringSet of packages), group `GAME_ENHANCE`. Verified against Joyose 2.5.38 (SHA-256 `6a318270760c7bd9811039772f9229b55a2c3502dce910ff92bf3097e2f128c1`).
+
+- **Native check.** Each enhancement backend (`NovaTekEnhanceContext`, and a second one for other hardware) has a handler that re-posts message 1004 every 10 s with the game's package in `obj`. It compares `board_sensor_temp` with the config's close/recover arrays: `tgame*` in performance mode, `mgame*` in balanced mode. Reaching the last level stops interpolation and super-resolution; earlier levels only switch parameters.
+- **Contract.** `GameEnhanceContract` finds the config model by the labels in its `toString`, then the two `tgame*` getters and the `handleMessage` methods calling both; it also resolves `MiDFUtils`'s `/data/system/mcd/df` writer (`w.h`) and NovaTek's `DUALDPU_GAMEMEMC` sender (`a.z`) as a pair, and 60→120 stays off unless both resolve. Test: `GameEnhanceTest` (`JOYOSE_APK`).
+- **What the hook does.** During the check of a listed game, the getters return copies with the last level replaced. Never write the arrays: all games without their own entry share the `OTHER` object. The checks are deoptimized because the getters can be inlined. For games in `game_enhance_double_rate_games`, `w.h` raises `reason == 4` `DynamicFPS` caps `< 61` to `61f`, and `a.z` rewrites `InputFPS:<n>` (`< 60`) to `InputFPS:60` on `TargetFPS:120` + `MEMC:1` commands while keeping the native `MEMCMode`/LDSR/SDR2HDR fields.
+- **Live changes.** Threshold changes apply on the next 10 s check with no recovery path. The 60→120 override applies on the next enhancement start (game restart or interpolation toggle).
+- **Still native:** balanced mode, power saving, the display chip's limit (`x7_thermal_limit_switch`), `MEMCMode` and the cloud config. While interpolation runs, Joyose also skips its temperature frame-rate lock.

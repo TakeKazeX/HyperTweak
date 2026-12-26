@@ -344,6 +344,13 @@ internal object RuntimeSettingsDefinitions {
         RuntimeSettingsGroups.SECURITY_CLIPBOARD to Group(setOf("com.miui.securitycenter", "com.lbe.security.miui"), strict = setOf(PlatformSettingsKeys.KEY_LBE_CLIPBOARD_TOAST)),
         RuntimeSettingsGroups.SECURITY_APP_LOCK to Group(setOf("com.miui.securitycenter"), strict = setOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_APP_LOCK_SCRAMBLE_PIN)),
         RuntimeSettingsGroups.BARRAGE to Group(setOf("com.xiaomi.barrage"), strict = setOf(PlatformSettingsKeys.KEY_BARRAGE_ANY_APP)),
+        RuntimeSettingsGroups.GAME_ENHANCE to Group(
+            setOf(com.takekazex.hypertweak.settings.contract.GameEnhanceKeys.PACKAGE),
+            keys = setOf(
+                com.takekazex.hypertweak.settings.contract.GameEnhanceKeys.KEY_CUTOFFS,
+                com.takekazex.hypertweak.settings.contract.GameEnhanceKeys.KEY_DOUBLE_RATE_GAMES,
+            ),
+        ),
         RuntimeSettingsGroups.BUSINESS_HALL_ADS to Group(setOf("com.android.contacts"), strict = setOf(PlatformSettingsKeys.KEY_CONTACTS_BUSINESS_HALL_AD_BLOCK)),
         // The Network Assistant classes are packaged in Security Center; its activities run in
         // the main process and its service/provider consumers also use the .remote process.

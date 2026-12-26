@@ -55,6 +55,7 @@ internal fun NavEntryBuilder.mainPages(
                 onNavigateToPersonalAssistant = { navController.navigateTo(Route.PersonalAssistant) },
                 onNavigateToBluetooth = { navController.navigateTo(Route.Bluetooth) },
                 onNavigateToPowerKeeper = { navController.navigateTo(Route.PowerKeeper) },
+                onNavigateToGameEnhance = { navController.navigateTo(Route.GameEnhance) },
                 onNavigateToSecurityCenter = { navController.navigateTo(Route.SecurityCenter) },
                 hideLauncherIcon = hideLauncherIcon,
                 onHideLauncherIconChange = onHideLauncherIconChange,

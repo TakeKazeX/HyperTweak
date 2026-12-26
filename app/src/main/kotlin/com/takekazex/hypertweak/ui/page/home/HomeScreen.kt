@@ -255,6 +255,7 @@ internal fun friendlyProcessName(context: android.content.Context, processName: 
         "com.miui.guardprovider" -> context.getString(R.string.home_scope_guard_provider)
         "com.android.contacts" -> context.getString(R.string.home_scope_contacts)
         "com.xiaomi.barrage" -> context.getString(R.string.home_scope_barrage)
+        "com.xiaomi.joyose" -> "Joyose"
         "com.android.thememanager" -> context.getString(R.string.home_scope_theme_manager)
         "com.xiaomi.bluetooth" -> context.getString(R.string.home_scope_bluetooth)
         "com.takekazex.hypertweak" -> "HyperTweak"

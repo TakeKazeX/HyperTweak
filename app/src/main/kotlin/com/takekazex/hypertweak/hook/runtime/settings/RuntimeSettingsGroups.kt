@@ -56,6 +56,7 @@ internal object RuntimeSettingsGroups {
     const val OFFLINE_CONFIG = "carrier.offline_config"
     const val BUSINESS_HALL_ADS = "contacts.business_hall_ads"
     const val BARRAGE = "barrage.any_app"
+    const val GAME_ENHANCE = "joyose.game_enhance"
     const val XIAOAI_GESTURES = "xiaoai.gesture_input"
     const val SETTINGS_AI = "settings.hyperos_ai"
     const val WIFI_DETAILS = "settings.wifi_details"

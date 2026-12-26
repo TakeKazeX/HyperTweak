@@ -47,6 +47,7 @@ fun TweaksScreenContent(
     onNavigateToPersonalAssistant: () -> Unit,
     onNavigateToBluetooth: () -> Unit,
     onNavigateToPowerKeeper: () -> Unit,
+    onNavigateToGameEnhance: () -> Unit,
 ) {
     AppScrollPage(
         title = stringResource(R.string.tweaks_features),
@@ -239,6 +240,18 @@ fun TweaksScreenContent(
                     )
                 },
                 onClick = onNavigateToPowerKeeper,
+            )
+            ArrowPreference(
+                title = stringResource(R.string.game_enhance_title),
+                summary = stringResource(R.string.game_enhance_menu_summary),
+                startAction = {
+                    ApplicationIcon(
+                        packageName = com.takekazex.hypertweak.settings.contract.GameEnhanceKeys.PACKAGE,
+                        modifier = Modifier.padding(end = 6.dp),
+                        contentDescription = stringResource(R.string.game_enhance_title),
+                    )
+                },
+                onClick = onNavigateToGameEnhance,
             )
             ArrowPreference(
                 title = stringResource(R.string.tweaks_system_core_title),

@@ -2430,4 +2430,16 @@
     <string name="bottom_corner_action_expand_notifications">Expand notifications</string>
     <string name="bottom_corner_action_expand_control_center">Expand Control Center</string>
     <string name="bottom_corner_action_assistant_format">Assistant · %1$s</string>
+    <string name="game_enhance_title">Game interpolation &amp; super resolution</string>
+    <string name="game_enhance_menu_summary">Choose the temperature at which each game turns them off</string>
+    <string name="game_enhance_section">Turn-off temperature</string>
+    <string name="game_enhance_games_title">Games to adjust</string>
+    <string name="game_enhance_games_summary">Other games keep Xiaomi\'s settings</string>
+    <string name="game_enhance_games_hint">Games added here start at 45°C, Xiaomi\'s usual limit. Applies in performance mode, to games with frame interpolation or super resolution turned on in Game Turbo.</string>
+    <string name="game_enhance_never_title">Never turn off for heat</string>
+    <string name="game_enhance_never_summary">Power saving and the display chip\'s own overheating protection still turn them off</string>
+    <string name="game_enhance_cutoff_title">Turn off at</string>
+    <string name="game_enhance_cutoff_summary">Body temperature. They resume after it drops by %1$d°C</string>
+    <string name="game_enhance_double_rate_title">60→120 interpolation input</string>
+    <string name="game_enhance_double_rate_summary">Lift the 40.6 fps cap and send InputFPS:60 to the display chip (2× interpolation to 120 Hz). Restart the game or toggle interpolation to apply</string>
 </resources>

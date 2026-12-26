@@ -113,6 +113,8 @@ internal object DebugSettingsCatalog {
         DebugSetting("force_adaptive_anc", "Boolean", false),
         DebugSetting("freeform_blur_transition", "Boolean", false),
         DebugSetting("fullscreen_direct_back", "Boolean", false),
+        DebugSetting("game_enhance_cutoffs", "String", ""),
+        DebugSetting("game_enhance_double_rate_games", "StringSet", emptySet<String>()),
         DebugSetting("gesture_bar_attach_transition", "Boolean", false),
         DebugSetting("gesture_bar_auto_hide", "Boolean", false),
         DebugSetting("gesture_bar_raise_layout", "Boolean", false),

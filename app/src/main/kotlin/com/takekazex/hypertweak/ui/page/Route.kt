@@ -69,6 +69,8 @@ sealed interface Route : NavKey {
     data object PersonalAssistant : Route
     data object Bluetooth : Route
     data object PowerKeeper : Route
+    data object GameEnhance : Route
+    data object GameEnhanceGames : Route
     data object SystemUiLockscreen : Route
     data object SystemUiControlCenter : Route
     data object SystemUiVolumePanel : Route
@@ -155,6 +157,8 @@ val Route.saveKey: String
         Route.PersonalAssistant -> "PersonalAssistant"
         Route.Bluetooth -> "Bluetooth"
         Route.PowerKeeper -> "PowerKeeper"
+        Route.GameEnhance -> "GameEnhance"
+        Route.GameEnhanceGames -> "GameEnhanceGames"
         Route.SystemUiLockscreen -> "SystemUiLockscreen"
         Route.SystemUiControlCenter -> "SystemUiControlCenter"
         Route.SystemUiVolumePanel -> "SystemUiVolumePanel"
@@ -236,6 +240,8 @@ fun routeFromSaveKey(key: String): Route? = when (key) {
     "PersonalAssistant" -> Route.PersonalAssistant
     "Bluetooth" -> Route.Bluetooth
     "PowerKeeper" -> Route.PowerKeeper
+    "GameEnhance" -> Route.GameEnhance
+    "GameEnhanceGames" -> Route.GameEnhanceGames
     "SystemUiLockscreen" -> Route.SystemUiLockscreen
     "SystemUiControlCenter" -> Route.SystemUiControlCenter
     "SystemUiVolumePanel" -> Route.SystemUiVolumePanel

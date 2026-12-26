@@ -300,6 +300,7 @@ internal object RuntimeSettingsParticipants {
             true
         }
         registerForProcess(RuntimeSettingsGroups.BARRAGE) { _ -> true }
+        registerForProcess(RuntimeSettingsGroups.GAME_ENHANCE) { _ -> true }
         registerForProcess(RuntimeSettingsGroups.BUSINESS_HALL_ADS) { _ -> true }
         registerForProcess(RuntimeSettingsGroups.OFFLINE_CONFIG) { _ -> Preferences.invalidateRuntimeReadCache(); true }
         registerForProcess(RuntimeSettingsGroups.XIAOAI_GESTURES) { _ -> true }

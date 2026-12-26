@@ -72,6 +72,9 @@ internal object ServiceAppHookPlan {
                 // Per-app refresh rates chosen on MiSettings' custom high refresh page.
                 if (processName == packageName) hook { com.takekazex.hypertweak.hook.rules.powerkeeper.AppRefreshRateHooker }
             }
+            com.takekazex.hypertweak.settings.contract.GameEnhanceKeys.PACKAGE -> {
+                if (processName == packageName) hook { com.takekazex.hypertweak.hook.rules.joyose.GameEnhanceCutoffHooker }
+            }
             "com.google.android.googlequicksearchbox" -> {
                 // Keep the package scope for Lens/OMNI features, but dispatch only in their UI process.
                 if (GoogleAppProcessPolicy.ownsUi(packageName, processName)) {
