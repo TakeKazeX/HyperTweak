@@ -121,6 +121,15 @@ bool PrepareRecentsHeaderTargets(void*) { return true; }
 bool ApplyRecentsHeaderRule(void*) { return true; }
 const char* RecentsHeaderRuleReason() { return "disabled"; }
 void ResetRecentsHeaderAfterFork() {}
+void SetWidgetClockEnabled(bool) {}
+bool WidgetClockNeedsPreparation(void*) { return false; }
+bool PrepareWidgetClock(void*, bool) { return true; }
+bool ValidBottomCornerActions(int32_t packed) { return packed == 0; }
+void SetBottomCornerActions(int32_t) {}
+bool BottomCornerActionsRequested() { return false; }
+bool ApplyBottomCornerActions(void*) { return true; }
+const char* BottomCornerActionsReason() { return "disabled"; }
+void ResetBottomCornerActionsAfterFork() {}
 void SetBadgeColorEnabled(bool) {}
 bool BadgeColorRequested() { return false; }
 bool BadgeColorNeedsPreparation() { return false; }
@@ -156,6 +165,7 @@ const TargetSpec kRecentsClearButtonTarget{"recents_clear_button", "", nullptr, 
 const TargetSpec kFolderColumnsTarget{"folder_columns", "", nullptr, 0};
 const TargetSpec kAssistantWidgetTarget{"assistant_android_widgets", "", nullptr, 0};
 const TargetSpec kRecentsHapticTarget{"recents_card_haptic", "", nullptr, 0};
+const TargetSpec kBottomCornerTarget{"bottom_corner_actions", "", nullptr, 0};
 const TargetSpec kFolderStackTarget{"folder_stack_preview", "", nullptr, 0};
 const TargetSpec kWidgetStackTarget{"android_widget_stack", "", nullptr, 0};
 const TargetSpec kXiaoaiGestureOptionsTarget{"xiaoai_gesture_options", "", nullptr, 0};
