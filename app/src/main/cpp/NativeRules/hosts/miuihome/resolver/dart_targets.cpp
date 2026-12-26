@@ -657,6 +657,7 @@ const TargetSpec kAssistantWidgetTarget = {
 #include "desktop_grid_target.inc"
 #include "launcher_small_window_target.inc"
 #include "launcher_share_app_target.inc"
+#include "launcher_shortcut_management_target.inc"
 #include "widget_clock_target.inc"
 #include "folder_launch_close_target.inc"
 #include "workspace_loop_target.inc"
@@ -683,6 +684,7 @@ const TargetSpec* const kLauncherTargetSpecs[] = {
     &kXiaoaiGestureOptionsTarget,
     &kLauncherSmallWindowTarget,
     &kLauncherShareAppTarget,
+    &kLauncherShortcutManagementTarget,
     &kWidgetClockTarget,
     &kFolderLaunchCloseTarget,
     &kWorkspaceLoopTarget,

@@ -14,7 +14,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
     val recentsHeaderCenter: Boolean = false, val recentsHeaderHideIcon: Boolean = false, val recentsHeaderHideTitle: Boolean = false,
     val badgeColor: Boolean = false, val folderLaunchClose: Boolean = false,
     val layoutMargins: Int = LauncherLayoutMargins.DEFAULT_PACKED, val clockWidget: Boolean = false,
-    val bottomCorners: Int = 0) {
+    val bottomCorners: Int = 0, val shortcutManagement: Boolean = false) {
     /** Native recents header mode: bit 0 center, bit 1 hide icon, bit 2 hide title. */
     val recentsHeaderMode: Int get() = (if (recentsHeaderCenter) 1 else 0) or (if (recentsHeaderHideIcon) 2 else 0) or (if (recentsHeaderHideTitle) 4 else 0)
     fun settingsValues(): Map<String, Any> = mapOf(
@@ -33,6 +33,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
         PlatformSettingsKeys.KEY_NATIVE_DOCK_GLASS to dockGlass,
         PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU to smallWindowMenu,
         PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU to shareAppMenu,
+        PlatformSettingsKeys.KEY_LAUNCHER_SHORTCUT_MANAGEMENT to shortcutManagement,
         PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP to workspaceLoop,
         PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER to recentsHeaderCenter,
         PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON to recentsHeaderHideIcon,
@@ -71,6 +72,8 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
             if (smallWindowMenu != null && smallWindowMenu !is Boolean) return null
             val shareAppMenu = values[PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU]
             if (shareAppMenu != null && shareAppMenu !is Boolean) return null
+            val shortcutManagement = values[PlatformSettingsKeys.KEY_LAUNCHER_SHORTCUT_MANAGEMENT] ?: false
+            if (shortcutManagement !is Boolean) return null
             val workspaceLoop = values[PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP]
             if (workspaceLoop != null && workspaceLoop !is Boolean) return null
             val headerCenter = values[PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER]
@@ -107,7 +110,7 @@ internal data class NativeRuleStateSnapshot(val hidden: Boolean, val columns: In
                 resolvedRevision, resolvedEpoch, widgets ?: false, haptic ?: false, stack ?: false, widgetStack ?: false, xiaoaiOptions ?: false, resolvedPercent, grid ?: 0, themeMode ?: 0, themeColor ?: LauncherDesktopKeys.DEFAULT_ICON_COLOR, nativePadDock ?: false,
                 resolvedDockGlass, smallWindowMenu ?: false, shareAppMenu ?: false, workspaceLoop ?: false,
                 headerCenter ?: false, headerHideIcon ?: false, headerHideTitle ?: false, badgeColor ?: false, folderLaunchClose ?: false,
-                resolvedMargins, clockWidget ?: false, bottomCorners)
+                resolvedMargins, clockWidget ?: false, bottomCorners, shortcutManagement)
         }.getOrNull()
     }
 }

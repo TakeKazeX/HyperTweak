@@ -94,6 +94,9 @@ void PrepareLauncherSmallWindowRule(void*) {}
 void SetLauncherShareAppEnabled(bool) {}
 bool LauncherShareAppNeedsPreparation(void*) { return false; }
 void PrepareLauncherShareAppRule(void*) {}
+void SetLauncherShortcutManagementEnabled(bool) {}
+bool LauncherShortcutManagementNeedsPreparation(void*) { return false; }
+void PrepareLauncherShortcutManagementRule(void*) {}
 void SetFolderLaunchCloseEnabled(bool) {}
 bool FolderLaunchCloseNeedsPreparation(void*) { return false; }
 void PrepareFolderLaunchCloseRule(void*) {}

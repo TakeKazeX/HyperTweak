@@ -223,6 +223,8 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.LauncherBackGesture, -1, R.string.back_gesture_section, R.string.back_gesture_section, R.string.hyperos_slide_animation_title, R.string.hyperos_slide_animation_summary),
     SearchEntry(Route.LauncherBackGesture, -1, R.string.back_gesture_section, R.string.back_gesture_section, R.string.back_cross_activity_wallpaper_title, R.string.back_cross_activity_wallpaper_summary),
     SearchEntry(Route.LauncherBackGesture, -1, R.string.back_gesture_section, R.string.back_gesture_section, R.string.back_cross_task_wallpaper_title, R.string.back_cross_task_wallpaper_summary),
+    SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_entries, R.string.desktop_shortcut_unlock, R.string.desktop_shortcut_unlock_summary),
+    SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, R.string.desktop_entries, R.string.desktop_shortcut_management, 0),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_home_section, R.string.settings_launcher_workspace_loop_title, R.string.settings_launcher_workspace_loop_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_home_section, R.string.settings_launcher_badge_icon_color_title, R.string.settings_launcher_badge_icon_color_summary),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, R.string.settings_launcher_home_section, R.string.settings_launcher_small_window_menu_title, R.string.settings_launcher_small_window_menu_summary),

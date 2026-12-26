@@ -2113,6 +2113,11 @@
     <string name="debug_bundle_share">Share diagnostic bundle</string>
     <string name="debug_bundle_sources">Module sources · collected: %1$d · unavailable: %2$d. Detailed system-source status is inside the archive.</string>
     <string name="desktop_icon_title">Desktop icons and layout</string>
+    <string name="desktop_entries">App icons</string>
+    <string name="desktop_shortcut_unlock">Expand shortcut management</string>
+    <string name="desktop_shortcut_unlock_summary">Manage more app icons and keep notifications when hiding them. Restore any icons you need before turning this off.</string>
+    <string name="desktop_shortcut_management">Home screen shortcut management</string>
+    <string name="desktop_shortcut_unavailable">Could not open shortcut management</string>
     <string name="desktop_icon_entry_summary">Icon size saves automatically; grid changes require confirmation</string>
     <string name="desktop_icon_preview_title">Local preview</string>
     <string name="desktop_icon_preview_note">Approximate preview. Select rows and columns, then confirm to apply the desktop layout.</string>

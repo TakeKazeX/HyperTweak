@@ -173,6 +173,7 @@ internal class NativeRuleStatePublisher {
                 .putExtra("hypertweak_rule_dock_glass", snapshot.dockGlass)
                 .putExtra("hypertweak_rule_small_window_menu", snapshot.smallWindowMenu)
                 .putExtra("hypertweak_rule_share_app_menu", snapshot.shareAppMenu)
+                .putExtra("hypertweak_rule_shortcut_management", snapshot.shortcutManagement)
                 .putExtra("hypertweak_rule_workspace_loop", snapshot.workspaceLoop)
                 .putExtra("hypertweak_rule_recents_header", snapshot.recentsHeaderMode)
                 .putExtra("hypertweak_rule_badge_color", snapshot.badgeColor)

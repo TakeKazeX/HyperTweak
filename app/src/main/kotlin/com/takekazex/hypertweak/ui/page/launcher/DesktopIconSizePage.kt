@@ -189,6 +189,7 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
             }
         }
         if (PlatformLevel.isOs4) {
+            LauncherEntryPreferences()
             AppSection(title = stringResource(R.string.desktop_layout_margins_title)) {
                 val applyNote = stringResource(R.string.desktop_layout_margins_restart)
                 DockSlider(stringResource(R.string.desktop_layout_margin_top), margins.top, LauncherLayoutMargins.TOP,

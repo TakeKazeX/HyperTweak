@@ -94,6 +94,10 @@ The only Dock background style (historical names `native_pad_dock`). Keeps the p
 - Adaptive width adds (columns − max(n, 1)) × cell / 2 per side, read the way the item builder computes the cell. Any mismatch keeps fixed width, logged once. It updates when the Hotseat rebuilds after an item change, not during a drag, and does not animate.
 - `native_dock_route` / `native_dock_interaction` are resolved but unpatched; they feed the idle admission check (live HomePage, no drag).
 
+### Shortcut management
+
+- `launcher_shortcut_management` (id 24) expands the host management page. Resolve both regional metadata checks, their common rejection and the prohibited-component check together. Install the notification skip before redirecting the rejection, restore in reverse order. The switch affects the next list load. Hidden components stay in the host list when disabled. Re-enable the switch to restore them. The independent long-press menu keeps its own policy.
+
 ### Desktop icon size and theme
 
 - Size: check the live `GridConfig` iconSize, not the accepted API value; the old Dart clamp can still limit it. The record stays 20 bytes in schema 9.

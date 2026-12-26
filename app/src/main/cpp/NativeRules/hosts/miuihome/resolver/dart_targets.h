@@ -48,6 +48,7 @@ extern const TargetSpec kWidgetStackTarget;
 extern const TargetSpec kXiaoaiGestureOptionsTarget;
 extern const TargetSpec kLauncherSmallWindowTarget;
 extern const TargetSpec kLauncherShareAppTarget;
+extern const TargetSpec kLauncherShortcutManagementTarget;
 // Close the open folder on app launch: the laptop-mode gate in
 // AppIconRemoteClick.handleRemoteClick, and the host block it guards.
 extern const TargetSpec kWidgetClockTarget;

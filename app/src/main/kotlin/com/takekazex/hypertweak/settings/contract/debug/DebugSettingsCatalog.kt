@@ -255,6 +255,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("launcher_recents_header_hide_title", "Boolean", false),
         DebugSetting("launcher_recents_hide_status_bar", "Boolean", false),
         DebugSetting("launcher_share_app_menu", "Boolean", false),
+        DebugSetting("launcher_shortcut_management", "Boolean", false),
         DebugSetting("launcher_small_window_menu", "Boolean", false),
         DebugSetting("launcher_workspace_loop", "Boolean", false),
         DebugSetting("lbe_clipboard_toast", "Boolean", false),

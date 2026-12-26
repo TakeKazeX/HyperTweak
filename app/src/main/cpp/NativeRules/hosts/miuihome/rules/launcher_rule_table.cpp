@@ -25,6 +25,7 @@
 #include "icon_theme_rule.h"
 #include "launcher_margin_rule.h"
 #include "launcher_share_app_rule.h"
+#include "launcher_shortcut_management_rule.h"
 #include "launcher_small_window_rule.h"
 #include "recents_haptic_rule.h"
 #include "recents_header_rule.h"
@@ -51,6 +52,7 @@ enum LauncherSettingId : uint16_t {
     kNativePadDock = 13, kSmallWindowMenu = 14, kShareAppMenu = 15, kWorkspaceLoop = 16,
     kRecentsHeader = 17, kBadgeColor = 18, kFolderLaunchClose = 19, kDockGlass = 20,
     kLayoutMargins = 21, kWidgetClock = 22, kBottomCorners = 23,
+    kShortcutManagement = 24,
 };
 
 constexpr bool ValidColumns(int32_t value) { return value >= 3 && value <= 5; }
@@ -102,6 +104,8 @@ constexpr NativeSettingSpec kSettings[] = {
      [](int32_t v) { SetLauncherSmallWindowEnabled(v != 0); }},
     {kShareAppMenu, "share_app_menu", "hypertweak_rule_share_app_menu", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
      [](int32_t v) { SetLauncherShareAppEnabled(v != 0); }},
+    {kShortcutManagement, "shortcut_management", "hypertweak_rule_shortcut_management", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetLauncherShortcutManagementEnabled(v != 0); }},
     {kWorkspaceLoop, "workspace_loop", "hypertweak_rule_workspace_loop", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
      [](int32_t v) { SetWorkspaceLoopEnabled(v != 0); }},
     {kRecentsHeader, "recents_header", "hypertweak_rule_recents_header", T::kInt32, false, 0, ValidHeaderMode, I::kRejectSnapshot,
@@ -303,6 +307,10 @@ constexpr NativeRuleDescriptor kRules[] = {
      LauncherShareAppNeedsPreparation, false,
      [](void* h, bool) { PrepareLauncherShareAppRule(h); return true; }, false,
      nullptr, nullptr, nullptr, false, nullptr, nullptr, nullptr},
+    {"launcher_shortcut_management",
+     LauncherShortcutManagementNeedsPreparation, false,
+     [](void* h, bool) { PrepareLauncherShortcutManagementRule(h); return true; }, false,
+     nullptr, nullptr, nullptr, false, nullptr, nullptr, nullptr},
     {"widget_clock", WidgetClockNeedsPreparation, false, PrepareWidgetClock, false,
      nullptr, nullptr, nullptr, false, nullptr, nullptr, nullptr},
     {"folder_launch_close",
@@ -334,7 +342,7 @@ constexpr const NativeRuleDescriptor* Rule(const char* id) {
 // Standalone gates first, then the scanned contracts; the grid prepares after
 // icon scale (whose frame hook carries the grid boundary) and the Dock last.
 constexpr const NativeRuleDescriptor* kPrepareOrder[] = {
-    Rule("launcher_small_window"), Rule("launcher_share_app"),
+    Rule("launcher_small_window"), Rule("launcher_share_app"), Rule("launcher_shortcut_management"),
     Rule("widget_clock"), Rule("folder_launch_close"), Rule("launcher_margin"),
     Rule("workspace_loop"), Rule("recents_header"), Rule("badge_color"),
     Rule("recents_clear_button"), Rule("folder_columns"),

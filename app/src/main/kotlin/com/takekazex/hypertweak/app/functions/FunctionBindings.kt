@@ -96,6 +96,7 @@ internal val functionKeys = mapOf(
     R.string.desktop_icon_override to "home_icon_size_percent",
     R.string.desktop_icon_theme_color to "home_icon_theme_color",
     R.string.desktop_icon_theme_mode to "home_icon_theme_mode",
+    R.string.desktop_shortcut_unlock to "launcher_shortcut_management",
     R.string.display_more_refresh_rates_title to "misettings_more_refresh_rates",
     R.string.display_never_screen_timeout_title to "allow_never_screen_timeout",
     R.string.display_per_app_refresh_rates_title to "misettings_per_app_refresh_rates",

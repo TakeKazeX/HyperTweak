@@ -192,6 +192,7 @@ internal class SettingsMutationWriter(private val storage: Storage) {
                                     putBoolean(PlatformSettingsKeys.KEY_NATIVE_PAD_DOCK, snapshot.nativePadDock)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SMALL_WINDOW_MENU, snapshot.smallWindowMenu)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SHARE_APP_MENU, snapshot.shareAppMenu)
+                                    putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_SHORTCUT_MANAGEMENT, snapshot.shortcutManagement)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_WORKSPACE_LOOP, snapshot.workspaceLoop)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_CENTER, snapshot.recentsHeaderCenter)
                                     putBoolean(PlatformSettingsKeys.KEY_LAUNCHER_RECENTS_HEADER_HIDE_ICON, snapshot.recentsHeaderHideIcon)
