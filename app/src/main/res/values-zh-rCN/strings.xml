@@ -1858,6 +1858,8 @@
     <string name="settings_notification_ungroup_summary">将组内通知逐条显示，隐藏对应的汇总通知</string>
     <string name="settings_notification_keep_together_title">同一应用的通知排在一起</string>
     <string name="settings_notification_keep_together_summary">在同一通知分区内相邻排列，保留应用内的通知顺序</string>
+    <string name="settings_notification_pinned_apps_title">置顶特定应用的通知</string>
+    <string name="settings_notification_pinned_apps_hint">所选应用的通知排在其他通知之上，仅次于悬浮通知和焦点通知。多个置顶应用之间按时间排列。</string>
     <string name="settings_notification_mini_window_title">解锁横幅通知小窗手势</string>
     <string name="settings_notification_mini_window_summary">移除应用白名单，允许更多横幅通知显示手势条并下拉打开小窗</string>
     <string name="settings_notification_heads_up_mini_bar_hidden_title">隐藏悬浮通知小横条</string>

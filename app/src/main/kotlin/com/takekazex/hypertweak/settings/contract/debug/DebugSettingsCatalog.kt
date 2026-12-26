@@ -329,6 +329,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("notification_mini_window", "Boolean", false),
         DebugSetting("notification_monet_text_color", "Boolean", false),
         DebugSetting("notification_more_settings", "Boolean", false),
+        DebugSetting("notification_pinned_apps", "StringSet", emptySet<String>()),
         DebugSetting("notification_ungroup", "Boolean", false),
         DebugSetting("open_with_hidden", "String", ""),
         DebugSetting("open_with_hide_recommend", "Boolean", false),

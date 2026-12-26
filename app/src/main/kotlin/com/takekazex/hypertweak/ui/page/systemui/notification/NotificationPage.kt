@@ -2,9 +2,13 @@ package com.takekazex.hypertweak.ui.page.systemui.notification
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.settings.contract.NotificationIconLevel
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
@@ -25,6 +29,7 @@ import com.takekazex.hypertweak.ui.chrome.SwitchPreference
 fun NotificationPage(
     onBack: () -> Unit,
     onNavigateToNotificationHeader: () -> Unit,
+    onNavigateToPinnedApps: () -> Unit,
 ) {
     val appSettings = LocalAppSettings.current
     val settingsStore = LocalAppSettingsStore.current
@@ -38,6 +43,12 @@ fun NotificationPage(
     var notifHeadsUpBarHidden by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, false) }
     var notifBlockFold by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BLOCK_FOLD, settingsStore::putBoolean) { settingsStore.systemUi.notificationBlockFold() }
     var iconLevel by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, settingsStore::putInt) { NotificationIconLevel.normalize(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, NotificationIconLevel.NATIVE)) }
+    var pinnedApps by remember { mutableStateOf(settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)) }
+    // The pinned-apps page edits the set while this page stays composed below it.
+    LifecycleResumeEffect(settingsStore) {
+        pinnedApps = settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)
+        onPauseOrDispose {}
+    }
     NotificationMenuLayout(stringResource(R.string.settings_system_ui_section_notifications), onBack) {
         MissingScopeCard("com.xiaomi.barrage")
         AppSection(title = stringResource(R.string.settings_system_ui_section_notifications)) {
@@ -101,6 +112,15 @@ fun NotificationPage(
                     summary = stringResource(R.string.settings_notification_keep_together_summary)
                 )
             }
+            ArrowPreference(
+                title = stringResource(R.string.settings_notification_pinned_apps_title),
+                summary = if (pinnedApps.isEmpty()) {
+                    stringResource(R.string.app_selection_none)
+                } else {
+                    pluralStringResource(R.plurals.app_selection_count, pinnedApps.size, pinnedApps.size)
+                },
+                onClick = onNavigateToPinnedApps
+            )
             val iconLevelLabels = NotificationIconLevel.OPTIONS.map { stringResource(notificationIconLevelLabel(it)) }
             val iconLevelIndex = NotificationIconLevel.OPTIONS.indexOf(iconLevel).coerceAtLeast(0)
             OverlayDropdownPreference(

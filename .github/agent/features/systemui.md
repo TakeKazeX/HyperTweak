@@ -97,6 +97,11 @@ Part of the [feature reference](../features.md). Search by feature or class name
 ## Notification groups
 `NotificationGroupHooker` raises the expanded-group limit to the host debug value 500 and the bind cutoff during inflation, and skips `CountLimitCoordinator`'s bind listener (which dismisses entries above the package quota; dismissed entries cannot come back). System-server retention, collapsed counts and Android bundles keep native limits. Live changes rebuild through the shade pipeline's Dagger provider.
 
+## Notification order
+`NotificationOrderHooker` (`notification_pinned_apps`). Host order: section index, then `MiuiComparator`, then time; the system rank only orders children inside a group.
+- Pinned apps: `HighPriorityCoordinator$sectioner$1.isInSection` returns true for them, which places them below heads-up and Focus. Do not widen `HighPriorityNotificationHelper`: it also drives folding and default expansion.
+- While the shade is open the host defers moving rows it already shows.
+
 ## Notification header layout
 - `NotificationHeaderLayoutController` never edits the clock/date constraints. The host's expansion (`NotificationHeaderExpandController`) assumes start-anchored rows: it scales the clock around its start edge, translates by `statusBarClock.x - bigTime.left`, and relayouts at progress 0.5 (text size) and around 1/6 and 1/3 (weight). Constraint-based centering moved `left` at each of those and made the clock jump.
 - After each host `onExpansionChanged`, `render` rewrites the row transforms from absolute host values. `NotificationHeaderPlacement` holds the pure geometry, in terms of text widths at the status-bar and expanded sizes.

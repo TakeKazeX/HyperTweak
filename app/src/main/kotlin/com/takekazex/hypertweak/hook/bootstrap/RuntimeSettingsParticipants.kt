@@ -15,6 +15,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.media.MultiSessionMediaIslan
 import com.takekazex.hypertweak.hook.rules.systemui.media.MediaCardSwipeHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationGroupHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMiniWindowHooker
+import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationOrderHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationWhitelistBypassHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationIconLevelHooker
 import com.takekazex.hypertweak.hook.rules.systemui.freeform.FreeformBlurTransitionHooker
@@ -347,6 +348,9 @@ internal object RuntimeSettingsParticipants {
         }
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_GROUPS) { _ ->
             NotificationGroupHooker.refreshSettings()
+        }
+        registerForProcess(RuntimeSettingsGroups.NOTIFICATION_ORDER) { _ ->
+            NotificationOrderHooker.refreshSettings()
         }
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_MINI_WINDOW) { _ ->
             NotificationMiniWindowHooker.refreshSettings()

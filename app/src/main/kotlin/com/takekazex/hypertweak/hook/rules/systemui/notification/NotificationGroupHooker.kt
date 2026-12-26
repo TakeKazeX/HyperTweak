@@ -153,14 +153,7 @@ object NotificationGroupHooker : StaticHooker() {
         if (!isMainProcess) return@open true
         HostAccess.onMain {
             applyLimit()
-            val app = hookParam.appContext ?: HostContext.appContextOrNull ?: return@onMain false
-            val component = HostAccess.read(app, "mSysUIComponent")
-                ?: HostAccess.read(app, "mInitializer")?.let { HostAccess.invoke(it, "getSysUIComponent") }
-                ?: return@onMain false
-            val builder = HostAccess.provider(component, "shadeListBuilderProvider") ?: return@onMain false
-            val choreographer = HostAccess.read(builder, "mChoreographer") ?: return@onMain false
-            HostAccess.invoke(choreographer, "schedule")
-            true
+            (hookParam.appContext ?: HostContext.appContextOrNull)?.let(NotificationShadePipeline::rebuild) ?: false
         }
     }
 }

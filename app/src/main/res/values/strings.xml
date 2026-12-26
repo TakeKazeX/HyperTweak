@@ -1870,6 +1870,8 @@
     <string name="settings_notification_ungroup_summary">Show individual notifications and hide their group summary</string>
     <string name="settings_notification_keep_together_title">Keep notifications from each app together</string>
     <string name="settings_notification_keep_together_summary">Keep each app’s notifications adjacent within a section, preserving their order</string>
+    <string name="settings_notification_pinned_apps_title">Pin notifications from selected apps</string>
+    <string name="settings_notification_pinned_apps_hint">Notifications from selected apps stay above the others, below only heads-up and focus notifications. Pinned apps are ordered by time.</string>
     <string name="settings_notification_mini_window_title">Unlock banner mini-window gesture</string>
     <string name="settings_notification_mini_window_summary">Remove the app whitelist for the native banner handle and pull-down floating window gesture</string>
     <string name="settings_notification_heads_up_mini_bar_hidden_title">Hide banner handle</string>

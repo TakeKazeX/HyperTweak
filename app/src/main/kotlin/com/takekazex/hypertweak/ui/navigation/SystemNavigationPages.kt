@@ -18,6 +18,7 @@ import com.takekazex.hypertweak.ui.page.systemui.icon.IconTunerPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.MediaCardPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationHeaderPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationPage
+import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationPinnedAppsPage
 import top.yukonga.miuix.kmp.nav.core.NavController
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
 
@@ -93,10 +94,14 @@ internal fun NavEntryBuilder.systemPages(settings: NavigationSettings, navContro
             NotificationPage(
                 onBack = { navController.pop() },
                 onNavigateToNotificationHeader = { navController.navigateTo(Route.NotificationHeader) },
+                onNavigateToPinnedApps = { navController.navigateTo(Route.NotificationPinnedApps) },
             )
         }
         routeEntry<Route.MediaCard> {
             MediaCardPage(onBack = { navController.pop() })
+        }
+        routeEntry<Route.NotificationPinnedApps> {
+            NotificationPinnedAppsPage(onBack = { navController.pop() })
         }
         routeEntry<Route.NotificationHeader> {
             NotificationHeaderPage(onBack = { navController.pop() })

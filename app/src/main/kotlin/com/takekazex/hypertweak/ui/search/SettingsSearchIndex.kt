@@ -73,6 +73,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.NotificationHeader, -1, R.string.notification_header_title, 0, R.string.notification_header_title, 0, isPage = true),
     SearchEntry(Route.Notifications, -1, R.string.settings_system_ui_section_notifications, 0, R.string.settings_system_ui_section_notifications, 0, isPage = true),
     SearchEntry(Route.MediaCard, -1, R.string.settings_system_ui_section_media, 0, R.string.settings_system_ui_section_media, 0, isPage = true),
+    SearchEntry(Route.NotificationPinnedApps, -1, R.string.settings_notification_pinned_apps_title, 0, R.string.settings_notification_pinned_apps_title, 0, isPage = true),
     SearchEntry(Route.About, -1, R.string.about_title, 0, R.string.about_view_source_code, R.string.about_view_source_code_summary),
     SearchEntry(Route.About, -1, R.string.about_title, 0, R.string.about_telegram_group, R.string.about_telegram_group_summary),
     SearchEntry(Route.Debug, -1, R.string.debug_page_title, 0, R.string.settings_debug, R.string.settings_debug_summary, isPage = true),

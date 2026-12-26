@@ -38,6 +38,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationHea
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationHeaderWeatherHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationGroupHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMiniWindowHooker
+import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationOrderHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMonetTextColorHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationWhitelistBypassHooker
 import com.takekazex.hypertweak.hook.rules.systemui.ProxyLaunchHooker
@@ -133,6 +134,7 @@ internal object SystemUiHookPlan {
                 hook { FlashlightIslandRetentionHooker }
                 hook { DownloadFocusAuthPluginHooker }
                 hook { NotificationGroupHooker }
+                hook { NotificationOrderHooker }
                 hook { NotificationMiniWindowHooker }
                 hook { SystemUiFreeformHooker }
                 hook { NotificationWhitelistBypassHooker }
