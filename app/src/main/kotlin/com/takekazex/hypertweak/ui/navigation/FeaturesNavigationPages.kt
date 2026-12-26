@@ -192,7 +192,13 @@ internal fun NavEntryBuilder.featuresPages(settings: NavigationSettings, navCont
             LauncherBackGesturePage(onBack = { navController.pop() })
         }
         routeEntry<Route.DesktopIconSize> {
-            com.takekazex.hypertweak.ui.page.launcher.DesktopIconSizePage(onBack = { navController.pop() })
+            com.takekazex.hypertweak.ui.page.launcher.DesktopIconSizePage(
+                onBack = { navController.pop() },
+                onTitles = { navController.navigateTo(Route.LauncherTitles) },
+            )
+        }
+        routeEntry<Route.LauncherTitles> {
+            com.takekazex.hypertweak.ui.page.launcher.LauncherTitlesPage(onBack = { navController.pop() })
         }
         routeEntry<Route.DockBackground> {
             com.takekazex.hypertweak.ui.page.glass.DockBackgroundPage(onBack = { navController.pop() })

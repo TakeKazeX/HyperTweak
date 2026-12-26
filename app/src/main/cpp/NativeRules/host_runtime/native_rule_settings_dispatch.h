@@ -13,13 +13,13 @@ struct NativeRuleSettingsSnapshot {
 // Intent/Context belong to the native receiver callback. Capture only primitive
 // values before forwarding: the downstream receiver may consume its arguments.
 // Never inspect the borrowed Intent after the original dispatch returns.
-using CaptureRuleSettings = bool (*)(void*, NativeRuleSettingsSnapshot*);
+
 using ForwardRuleReceiver = void (*)(void*, void*, void*);
-using AcceptRuleSettings = void (*)(const NativeRuleSettingsSnapshot&);
+template <typename Snapshot>
 inline void DispatchNativeRuleSettings(void* receiver, void* context, void* intent,
-        CaptureRuleSettings capture, ForwardRuleReceiver original, AcceptRuleSettings accept) {
+        bool (*capture)(void*, Snapshot*), ForwardRuleReceiver original, void (*accept)(const Snapshot&)) {
     if (original == nullptr) return;
-    NativeRuleSettingsSnapshot snapshot{};
+    Snapshot snapshot{};
     const bool captured = capture != nullptr && capture(intent, &snapshot);
     original(receiver, context, intent);
     if (captured && accept != nullptr) accept(snapshot);

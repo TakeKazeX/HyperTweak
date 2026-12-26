@@ -26,6 +26,7 @@
 #include "launcher_margin_rule.h"
 #include "launcher_share_app_rule.h"
 #include "launcher_shortcut_management_rule.h"
+#include "title_alias_rule.h"
 #include "launcher_small_window_rule.h"
 #include "recents_haptic_rule.h"
 #include "recents_header_rule.h"
@@ -52,7 +53,7 @@ enum LauncherSettingId : uint16_t {
     kNativePadDock = 13, kSmallWindowMenu = 14, kShareAppMenu = 15, kWorkspaceLoop = 16,
     kRecentsHeader = 17, kBadgeColor = 18, kFolderLaunchClose = 19, kDockGlass = 20,
     kLayoutMargins = 21, kWidgetClock = 22, kBottomCorners = 23,
-    kShortcutManagement = 24,
+    kShortcutManagement = 24, kTitleAlias = 25,
 };
 
 constexpr bool ValidColumns(int32_t value) { return value >= 3 && value <= 5; }
@@ -106,6 +107,8 @@ constexpr NativeSettingSpec kSettings[] = {
      [](int32_t v) { SetLauncherShareAppEnabled(v != 0); }},
     {kShortcutManagement, "shortcut_management", "hypertweak_rule_shortcut_management", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
      [](int32_t v) { SetLauncherShortcutManagementEnabled(v != 0); }},
+    {kTitleAlias, "title_alias", "hypertweak_rule_title_alias", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
+     [](int32_t v) { SetTitleAliasEnabled(v != 0); }},
     {kWorkspaceLoop, "workspace_loop", "hypertweak_rule_workspace_loop", T::kBool, false, 0, nullptr, I::kRejectSnapshot,
      [](int32_t v) { SetWorkspaceLoopEnabled(v != 0); }},
     {kRecentsHeader, "recents_header", "hypertweak_rule_recents_header", T::kInt32, false, 0, ValidHeaderMode, I::kRejectSnapshot,
@@ -275,6 +278,12 @@ constexpr NativeRuleDescriptor kRules[] = {
      ApplyBadgeColorRule, BadgeColorRuleReason,
      ApplyIgnoringResult<ApplyBadgeColorRule>, false, nullptr,
      ResetBadgeColorAfterFork, nullptr},
+    {"title_alias",
+     [](void*) { return TitleAliasNeedsPreparation(); }, false,
+     [](void* h, bool) { return PrepareTitleAliasTargets(h); }, true,
+     ApplyTitleAliasRule, TitleAliasRuleReason,
+     ApplyIgnoringResult<ApplyTitleAliasRule>, false, nullptr,
+     ResetTitleAliasAfterFork, nullptr},
     {"desktop_icon_theme",
      [](void*) { return IconThemeNeedsPreparation(); }, false,
      ResolveWhenWanted<dart::kIconThemeTarget>, true,
@@ -345,6 +354,7 @@ constexpr const NativeRuleDescriptor* kPrepareOrder[] = {
     Rule("launcher_small_window"), Rule("launcher_share_app"), Rule("launcher_shortcut_management"),
     Rule("widget_clock"), Rule("folder_launch_close"), Rule("launcher_margin"),
     Rule("workspace_loop"), Rule("recents_header"), Rule("badge_color"),
+    Rule("title_alias"),
     Rule("recents_clear_button"), Rule("folder_columns"),
     Rule("assistant_android_widgets"), Rule("recents_card_haptic"), Rule("bottom_corner_actions"),
     Rule("folder_stack_preview"), Rule("xiaoai_gesture_options"),
@@ -356,6 +366,7 @@ constexpr const NativeRuleDescriptor* kResetOrder[] = {
     Rule("native_dock"), Rule("recents_card_haptic"), Rule("folder_stack_preview"), Rule("bottom_corner_actions"),
     Rule("android_widget_stack"), Rule("xiaoai_gesture_options"),
     Rule("workspace_loop"), Rule("recents_header"), Rule("badge_color"),
+    Rule("title_alias"),
     Rule("desktop_icon_scale"), Rule("desktop_grid_pipeline"), Rule("desktop_icon_theme"),
 };
 

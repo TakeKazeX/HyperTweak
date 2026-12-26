@@ -257,6 +257,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("launcher_share_app_menu", "Boolean", false),
         DebugSetting("launcher_shortcut_management", "Boolean", false),
         DebugSetting("launcher_small_window_menu", "Boolean", false),
+        DebugSetting("launcher_titles", "String", ""),
         DebugSetting("launcher_workspace_loop", "Boolean", false),
         DebugSetting("lbe_clipboard_toast", "Boolean", false),
         DebugSetting("link_turbo_all_apps", "Boolean", false),

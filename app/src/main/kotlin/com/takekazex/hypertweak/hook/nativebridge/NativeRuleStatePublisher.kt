@@ -1,5 +1,7 @@
 package com.takekazex.hypertweak.hook.nativebridge
 
+import com.takekazex.hypertweak.settings.contract.LauncherTitles
+
 import com.takekazex.hypertweak.hook.base.ModuleBroadcastReceiver
 
 import com.takekazex.hypertweak.hook.Preferences
@@ -174,6 +176,7 @@ internal class NativeRuleStatePublisher {
                 .putExtra("hypertweak_rule_small_window_menu", snapshot.smallWindowMenu)
                 .putExtra("hypertweak_rule_share_app_menu", snapshot.shareAppMenu)
                 .putExtra("hypertweak_rule_shortcut_management", snapshot.shortcutManagement)
+                .putExtra("hypertweak_rule_title_alias", snapshot.hasTitles)
                 .putExtra("hypertweak_rule_workspace_loop", snapshot.workspaceLoop)
                 .putExtra("hypertweak_rule_recents_header", snapshot.recentsHeaderMode)
                 .putExtra("hypertweak_rule_badge_color", snapshot.badgeColor)
@@ -184,6 +187,12 @@ internal class NativeRuleStatePublisher {
                 .putExtra("hypertweak_grid_nonce", gridNonce)
                 .putExtra("hypertweak_rule_icon_percent", snapshot.iconPercent)
                 .putExtra("sender_uid", Process.myUid())
+            if (snapshot.hasTitles) {
+                intent.putExtra("hypertweak_title_units", snapshot.titles.length)
+                LauncherTitles.words(snapshot.titles).forEachIndexed { index, word ->
+                    intent.putExtra("hypertweak_title_$index", word)
+                }
+            }
             SettingsTransport.send(context, intent)
             // After the settings carrier: the table is useless to a launcher that has the rule off.
             badgeColors?.submit(snapshot, iconTheme?.tint)

@@ -30,9 +30,9 @@ internal class NativeSnapshotLedger {
         // Slot 14 was the retired icon-theme refresh switch. Trailing slots appear only
         // when they differ from their defaults, so an older generation still restores.
         when {
-            it.shortcutManagement -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + it.workspaceLoop +
+            it.shortcutManagement || it.hasTitles -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + it.workspaceLoop +
                 it.recentsHeaderCenter + it.recentsHeaderHideIcon + it.recentsHeaderHideTitle + it.badgeColor + it.folderLaunchClose +
-                it.layoutMargins + it.clockWidget + it.bottomCorners + it.shortcutManagement
+                it.layoutMargins + it.clockWidget + it.bottomCorners + it.shortcutManagement + it.titles
             it.bottomCorners != 0 -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + it.workspaceLoop +
                 it.recentsHeaderCenter + it.recentsHeaderHideIcon + it.recentsHeaderHideTitle + it.badgeColor + it.folderLaunchClose + it.layoutMargins + it.clockWidget + it.bottomCorners
             it.clockWidget -> base + false + it.nativePadDock + it.dockGlass + it.smallWindowMenu + it.shareAppMenu + it.workspaceLoop +
@@ -55,7 +55,7 @@ internal class NativeSnapshotLedger {
     }
     fun restore(state: Any?) {
         val values = state as? Array<*> ?: return
-        if (values.size !in 6..29 || values.any { it == null }) return
+        if (values.size !in 6..30 || values.any { it == null }) return
         NativeRuleStateSnapshot.read { mapOf(PlatformSettingsKeys.KEY_HIDE_RECENTS_CLEAR_BUTTON to values[0],
             PlatformSettingsKeys.KEY_OPENED_FOLDER_COLUMNS to values[1], PlatformSettingsKeys.KEY_CONTEXTUAL_SEARCH_LONG_PRESS to values[2],
             PlatformSettingsKeys.KEY_NATIVE_RULE_REVISION to values[3], "prefs_epoch" to values[4], PlatformSettingsKeys.KEY_ALLOW_ANDROID_WIDGETS_TO_ASSISTANT to values[5],
@@ -80,6 +80,7 @@ internal class NativeSnapshotLedger {
             PlatformSettingsKeys.KEY_LAUNCHER_CLOCK_WIDGET to (values.getOrNull(26) ?: false),
             PlatformSettingsKeys.KEY_BOTTOM_CORNER_ACTIONS to (values.getOrNull(27) ?: 0),
             PlatformSettingsKeys.KEY_LAUNCHER_SHORTCUT_MANAGEMENT to (values.getOrNull(28) ?: false),
+            PlatformSettingsKeys.KEY_LAUNCHER_TITLES to (values.getOrNull(29) ?: ""),
             PlatformSettingsKeys.KEY_LAUNCHER_LAYOUT_MARGINS to (values.getOrNull(25) ?: LauncherLayoutMargins.DEFAULT_PACKED)) }?.let(::offer)
     }
 }

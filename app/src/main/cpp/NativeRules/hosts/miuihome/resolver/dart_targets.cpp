@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "dart_targets.h"
+#include "title_alias_rule.h"
 #include "dart_object_model.h"
 
 #include <string.h>
@@ -663,6 +664,7 @@ const TargetSpec kAssistantWidgetTarget = {
 #include "workspace_loop_target.inc"
 #include "recents_header_target.inc"
 #include "badge_color_target.inc"
+#include "title_alias_target.inc"
 #include "launcher_margin_target.inc"
 
 namespace {
@@ -690,6 +692,7 @@ const TargetSpec* const kLauncherTargetSpecs[] = {
     &kWorkspaceLoopTarget,
     &kRecentsHeaderTarget,
     &kBadgeColorTarget,
+    &kTitleAliasTarget,
     &kLauncherMarginTarget,
 };
 

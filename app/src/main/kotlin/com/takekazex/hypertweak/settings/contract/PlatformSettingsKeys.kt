@@ -10,6 +10,7 @@ object PlatformSettingsKeys {
     /** Shows the share-app action in the launcher icon shortcut menu (native rule + system_server route). */
     const val KEY_LAUNCHER_SHARE_APP_MENU = "launcher_share_app_menu"
     const val KEY_LAUNCHER_SHORTCUT_MANAGEMENT = "launcher_shortcut_management"
+    const val KEY_LAUNCHER_TITLES = "launcher_titles"
     /** Lets a swipe past the last desktop page scroll back to the first page (native rule). */
     const val KEY_LAUNCHER_WORKSPACE_LOOP = "launcher_workspace_loop"
     /** Centers the recents card header's icon and title (native rule). */

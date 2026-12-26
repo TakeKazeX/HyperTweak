@@ -173,7 +173,7 @@ fun AppSelectionPage(
 }
 
 @Composable
-private fun AppRowIcon(
+internal fun AppRowIcon(
     context: Context,
     packageName: String,
     cache: LruCache<String, ImageBitmap>,

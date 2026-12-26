@@ -97,6 +97,12 @@ void PrepareLauncherShareAppRule(void*) {}
 void SetLauncherShortcutManagementEnabled(bool) {}
 bool LauncherShortcutManagementNeedsPreparation(void*) { return false; }
 void PrepareLauncherShortcutManagementRule(void*) {}
+void SetTitleAliasEnabled(bool) {}
+bool TitleAliasNeedsPreparation() { return false; }
+bool PrepareTitleAliasTargets(void*) { return true; }
+bool ApplyTitleAliasRule(void*) { return true; }
+const char* TitleAliasRuleReason() { return "disabled"; }
+void ResetTitleAliasAfterFork() {}
 void SetFolderLaunchCloseEnabled(bool) {}
 bool FolderLaunchCloseNeedsPreparation(void*) { return false; }
 void PrepareFolderLaunchCloseRule(void*) {}

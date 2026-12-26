@@ -45,7 +45,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Icon size saves live; grid drafts reach the launcher only through explicit confirmation. */
 @Composable
-internal fun DesktopIconSizePage(onBack: () -> Unit) {
+internal fun DesktopIconSizePage(onBack: () -> Unit, onTitles: () -> Unit) {
     val context = LocalContext.current
     val store = LocalAppSettingsStore.current
     val services = LocalAppServices.current
@@ -189,7 +189,7 @@ internal fun DesktopIconSizePage(onBack: () -> Unit) {
             }
         }
         if (PlatformLevel.isOs4) {
-            LauncherEntryPreferences()
+            LauncherEntryPreferences(onTitles)
             AppSection(title = stringResource(R.string.desktop_layout_margins_title)) {
                 val applyNote = stringResource(R.string.desktop_layout_margins_restart)
                 DockSlider(stringResource(R.string.desktop_layout_margin_top), margins.top, LauncherLayoutMargins.TOP,

@@ -24,6 +24,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.DesktopIconSize, -1, R.string.desktop_icon_title, 0, R.string.desktop_icon_title, 0, isPage = true),
     SearchEntry(Route.LauncherRecents, -1, R.string.settings_launcher_recents_section, 0, R.string.settings_launcher_recents_section, 0, isPage = true),
     SearchEntry(Route.LauncherBackGesture, -1, R.string.back_gesture_section, 0, R.string.back_gesture_section, 0, isPage = true),
+    SearchEntry(Route.LauncherTitles, -1, R.string.desktop_titles, 0, R.string.desktop_titles, 0, isPage = true),
     SearchEntry(Route.SystemLauncher, -1, R.string.settings_launcher_section, 0, R.string.settings_launcher_section, 0, isPage = true),
     SearchEntry(Route.Market, -1, R.string.market_title, 0, R.string.market_title, 0, isPage = true),
     SearchEntry(Route.Phrase, -1, R.string.phrase_title, 0, R.string.phrase_title, 0, isPage = true),

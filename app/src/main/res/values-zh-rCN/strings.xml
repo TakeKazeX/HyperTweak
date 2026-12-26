@@ -2105,6 +2105,11 @@
     <string name="desktop_shortcut_unlock_summary">允许管理更多应用图标，隐藏时保留通知。关闭前请先恢复需要显示的图标。</string>
     <string name="desktop_shortcut_management">桌面快捷方式管理</string>
     <string name="desktop_shortcut_unavailable">无法打开桌面快捷方式管理</string>
+    <string name="desktop_titles">自定义应用名称</string>
+    <string name="desktop_titles_summary">单独修改桌面图标下方的名称</string>
+    <string name="desktop_titles_hint">点按应用设置桌面名称。已改名的应用排在前面，仅对主用户生效。</string>
+    <string name="desktop_titles_edit">留空恢复原名称</string>
+    <string name="desktop_titles_full">已达到名称存储上限，请先清除其他自定义名称</string>
     <string name="desktop_icon_entry_summary">图标大小自动保存，行列修改需确认</string>
     <string name="desktop_icon_preview_title">本地预览</string>
     <string name="desktop_icon_preview_note">此处为近似示意；选择行列只更新预览，点确定后才提交桌面布局。</string>

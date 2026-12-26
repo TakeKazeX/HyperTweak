@@ -94,9 +94,11 @@ The only Dock background style (historical names `native_pad_dock`). Keeps the p
 - Adaptive width adds (columns − max(n, 1)) × cell / 2 per side, read the way the item builder computes the cell. Any mismatch keeps fixed width, logged once. It updates when the Hotseat rebuilds after an item change, not during a drag, and does not animate.
 - `native_dock_route` / `native_dock_interaction` are resolved but unpatched; they feed the idle admission check (live HomePage, no drag).
 
-### Shortcut management
+### Shortcut management and icon titles
 
 - `launcher_shortcut_management` (id 24) expands the host management page. Resolve both regional metadata checks, their common rejection and the prohibited-component check together. Install the notification skip before redirecting the rejection, restore in reverse order. The switch affects the next list load. Hidden components stay in the host list when disabled. Re-enable the switch to restore them. The independent long-press menu keeps its own policy.
+- `launcher_titles` stores flattened component, tab, UTF-16 title per line for user 0. SystemUI packs four units per Int64 extra on the authenticated settings carrier. The persisted `title_alias` gate (id 25) prepares the rule at startup. Names are replayed from Preferences, never written into launcher records. A table replacement or activation requests the existing layout reload without changing grid settings.
+- Resolve the three controller title reads in `ShortcutIconWidget._buildTextWidget`, the shortcut model family, item type, user, container, intent and component fields, and both string allocation fast paths. Only placed application entries qualify. Run the shim on the Dart mutator, return the original reference if allocation cannot fit and retain no managed objects. The disabled shim replays the displaced instructions. Test with `run_title_alias_test.py`, `run_title_alias_abi_test.py`, `launcher_shortcut_management_target_test.cpp` and `run_native_settings_test.py`.
 
 ### Desktop icon size and theme
 

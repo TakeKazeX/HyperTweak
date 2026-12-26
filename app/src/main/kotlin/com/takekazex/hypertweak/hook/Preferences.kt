@@ -598,7 +598,8 @@ object Preferences {
 
     fun putString(key: String, value: String) {
         memoInvalidate(key)
-        write(localKey = key, runtimeMutation = if (RuntimeSettingsSnapshot.owns(key)) key to value else null) { putString(key, value) }
+        write(localKey = key, nativeMutation = if (key == PlatformSettingsKeys.KEY_LAUNCHER_TITLES) key to value else null,
+            runtimeMutation = if (RuntimeSettingsSnapshot.owns(key)) key to value else null) { putString(key, value) }
     }
 
     /** Writes [changes] as one acknowledged runtime snapshot; feature readers own the keys. */

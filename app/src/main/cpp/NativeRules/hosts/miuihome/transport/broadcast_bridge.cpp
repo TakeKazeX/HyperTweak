@@ -5,6 +5,10 @@
 // miui_home_hook_internal.h.
 #include "miui_home_hook_internal.h"
 #include "widget_clock_rule.h"
+#include "title_alias_table.h"
+#include "title_alias_rule.h"
+#include "desktop_grid_rule.h"
+#include <stdlib.h>
 
 namespace miui_home_hook::detail {
 
@@ -334,7 +338,33 @@ void CaptureBadgeColorTable(void* intent, void* extras, IntentGetSenderPackageFn
     }
     if (!hypertweak::native::SetBadgeColorTable(entries, static_cast<size_t>(count))) RejectNativeRuleSnapshot(8u);
 }
-bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRuleSettingsSnapshot* output) {
+struct LauncherSnapshot : hypertweak::native::NativeRuleSettingsSnapshot {
+    char16_t* titles = nullptr;
+    size_t title_units = 0;
+    ~LauncherSnapshot() { free(titles); }
+};
+
+bool CaptureTitles(void* extras, LauncherSnapshot* output) {
+    int32_t size;
+    if (!ReadNativeI32(extras, "hypertweak_title_units", &size) || size <= 0 ||
+        size > static_cast<int32_t>(hypertweak::native::kMaxTitleUnits)) return false;
+    const auto get = ResolveLauncherSymbol<BundleGetI64Fn>("Bundle_get_i64");
+    if (!get) return false;
+    output->title_units = static_cast<size_t>(size);
+    output->titles = static_cast<char16_t*>(malloc(output->title_units * sizeof(char16_t)));
+    if (!output->titles) return false;
+    for (int32_t i = 0; i < size; i += 4) {
+        char key[32];
+        const int length = snprintf(key, sizeof(key), "hypertweak_title_%d", i / 4);
+        const NativeI64Option word = get(extras, key, length);
+        if (word.tag & 1u) return false;
+        for (int j = 0; j < 4 && i + j < size; ++j)
+            output->titles[i + j] = static_cast<char16_t>(static_cast<uint64_t>(word.value) >> (16 * j));
+    }
+    return hypertweak::native::ValidTitleAliases(output->titles, output->title_units);
+}
+
+bool CaptureNativeRuleSettingsIntent(void* intent, LauncherSnapshot* output) {
     __atomic_fetch_add(&g_native_rule_dispatch_count, uint32_t{1}, __ATOMIC_RELAXED);
     if (!HyperTweakIsLauncherProcess() || output == nullptr) return false;
     hypertweak::native::NativeRuleLibraryQuery internal;
@@ -374,6 +404,8 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
         } else {
             read = ReadNativeI32(extras, spec.extra, &output->values.value[index]);
         }
+        if (read && output->values.value[index] && strcmp(spec.extra, "hypertweak_rule_title_alias") == 0 &&
+            !CaptureTitles(extras, output)) return RejectNativeRuleSnapshot(9u);
         if (read) output->values.present |= 1u << index;
         else if (spec.required) return RejectNativeRuleSnapshot(5u);
     }
@@ -384,8 +416,13 @@ bool CaptureNativeRuleSettingsIntent(void* intent, hypertweak::native::NativeRul
 extern "C" bool HyperTweakNotifyNativeRulePrepared() {
     return SendNativeBroadcast("com.takekazex.hypertweak.action.NATIVE_RULE_PREPARED", nullptr);
 }
-void AcceptNativeRuleSettings(const hypertweak::native::NativeRuleSettingsSnapshot& snapshot) {
+void AcceptNativeRuleSettings(const LauncherSnapshot& snapshot) {
     if (hypertweak::native::ReceiveNativeRuleSettings(snapshot.values, snapshot.revision)) {
+        if (hypertweak::native::ReplaceTitleAliases(snapshot.titles, snapshot.title_units, snapshot.revision) &&
+            !hypertweak::native::TitleAliasNeedsPreparation()) {
+            hypertweak::native::RequestDesktopGridReload();
+            hypertweak::native::TryNotifyDesktopGridPreparation();
+        }
         hypertweak::native::ApplyPreparedNativeRules();
         hypertweak::native::ReplayWidgetClock();
         static int64_t grid_nonce_handled=0;
