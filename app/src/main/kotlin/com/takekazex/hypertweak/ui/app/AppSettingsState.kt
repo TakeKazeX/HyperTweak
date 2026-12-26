@@ -110,6 +110,7 @@ internal class AppSettingsState(val storage: AppSettingsStore) {
     var blockMiLinkHpplayFiles by persisted(PlatformSettingsKeys.KEY_MILINK_BLOCK_HPPLAY_FILES, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_MILINK_BLOCK_HPPLAY_FILES, false) }
     var unlockMiLinkSendApp by persisted(PlatformSettingsKeys.KEY_MILINK_UNLOCK_SEND_APP, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_MILINK_UNLOCK_SEND_APP, false) }
     var ignoreMiLinkClipboardRegion by persisted(PlatformSettingsKeys.KEY_MILINK_IGNORE_CLIPBOARD_REGION, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_MILINK_IGNORE_CLIPBOARD_REGION, false) }
+    var fitMiLinkCastScreen by persisted(PlatformSettingsKeys.KEY_MILINK_CAST_FIT_SCREEN, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_MILINK_CAST_FIT_SCREEN, false) }
     var allowThirdPartyTheme by persisted(PlatformSettingsKeys.KEY_ALLOW_THIRD_PARTY_THEME, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_ALLOW_THIRD_PARTY_THEME, false) }
     var removeIslandPlaceholder by persisted(PlatformSettingsKeys.KEY_REMOVE_ISLAND_PLACEHOLDER, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_REMOVE_ISLAND_PLACEHOLDER, false) }
     var threeIslands by persisted(PlatformSettingsKeys.KEY_THREE_ISLANDS, storage::putBoolean) { storage.getBoolean(PlatformSettingsKeys.KEY_THREE_ISLANDS, false) }
@@ -181,6 +182,7 @@ internal class AppSettingsState(val storage: AppSettingsStore) {
             PlatformSettingsKeys.KEY_MILINK_BLOCK_HPPLAY_FILES -> blockMiLinkHpplayFiles
             PlatformSettingsKeys.KEY_MILINK_UNLOCK_SEND_APP -> unlockMiLinkSendApp
             PlatformSettingsKeys.KEY_MILINK_IGNORE_CLIPBOARD_REGION -> ignoreMiLinkClipboardRegion
+            PlatformSettingsKeys.KEY_MILINK_CAST_FIT_SCREEN -> fitMiLinkCastScreen
             PlatformSettingsKeys.KEY_ALLOW_THIRD_PARTY_THEME -> allowThirdPartyTheme
             PlatformSettingsKeys.KEY_REMOVE_ISLAND_PLACEHOLDER -> removeIslandPlaceholder
             PlatformSettingsKeys.KEY_THREE_ISLANDS -> threeIslands

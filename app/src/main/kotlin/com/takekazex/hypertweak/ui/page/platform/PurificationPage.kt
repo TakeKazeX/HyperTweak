@@ -159,6 +159,12 @@ fun PurificationPage(
                 summary = stringResource(R.string.tweaks_milink_unlock_send_app_summary)
             )
             SwitchPreference(
+                checked = appSettings.fitMiLinkCastScreen,
+                onCheckedChange = { appSettings.fitMiLinkCastScreen = it },
+                title = stringResource(R.string.tweaks_milink_cast_fit_screen_title),
+                summary = stringResource(R.string.tweaks_milink_cast_fit_screen_summary)
+            )
+            SwitchPreference(
                 checked = appSettings.ignoreMiLinkClipboardRegion,
                 onCheckedChange = { appSettings.ignoreMiLinkClipboardRegion = it },
                 title = stringResource(R.string.tweaks_milink_ignore_clipboard_region_title),

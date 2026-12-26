@@ -110,6 +110,7 @@ internal object RuntimeSettingsDefinitions {
         PlatformSettingsKeys.KEY_MILINK_BLOCK_HPPLAY_FILES,
         PlatformSettingsKeys.KEY_MILINK_UNLOCK_SEND_APP,
         PlatformSettingsKeys.KEY_MILINK_IGNORE_CLIPBOARD_REGION,
+        PlatformSettingsKeys.KEY_MILINK_CAST_FIT_SCREEN,
         PlatformSettingsKeys.KEY_DISABLE_VIDEO_RINGBACK,
         PlatformSettingsKeys.KEY_SETTINGS_GLOBAL_INTERFACE,
         PlatformSettingsKeys.KEY_UNLOCK_THIRD_PARTY_DARK_MODE,

@@ -458,6 +458,7 @@ internal val functionKeys = mapOf(
     R.string.tweaks_lbe_clipboard_toast_title to "lbe_clipboard_toast",
     R.string.tweaks_media_super_island_multi_session_title to "media_super_island_multi_session",
     R.string.tweaks_media_super_island_unlock_whitelist_title to "media_super_island_unlock_whitelist",
+    R.string.tweaks_milink_cast_fit_screen_title to "milink_cast_fit_screen",
     R.string.tweaks_milink_ignore_clipboard_region_title to "milink_ignore_clipboard_region",
     R.string.tweaks_milink_unlock_send_app_title to "milink_unlock_send_app",
     R.string.tweaks_passkey_title to "unlock_passkey",

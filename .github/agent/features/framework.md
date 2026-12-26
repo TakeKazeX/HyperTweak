@@ -62,6 +62,15 @@ Xiaomi puts the Motion Cues `TYPE_VOLUME_OVERLAY` in both tap-excluded lists and
 - Not ported on purpose: SDK and peer capability getters (already true with Mirror's switch on, or peer-side). Mirror hard-codes phone targets off.
 - Clipboard: `UniversalClipDataReceiver.processMessageData` drops non-PC peers of another region; the hook answers true for the static check before the "not same region" log.
 
+## MiPlay cast fit
+
+- `MiPlayCastFitHooker` (`com.milink.service` main process), `milink_cast_fit_screen`. MiPlay draws a virtual display sized like the phone into a TV-sized stream. `BlackCheck` treats dark sides as bars and `STextureRender` then zooms to fill; `BlackEdgeSmoother` keeps the last crop after three failed detections.
+- Mirroring, landscape: the raw detection is right (Hills on 2608x1200: 237/237 with a bare 16:9 video, 205/177 with controls shown); only `BlackEdgeSmoother` is wrong. Its hook zooms after two empty checks in a row and zooms out on the first check that finds content. The host samples every 90 frames or 5 s, so controls can stay cut for that long.
+- Mirroring, portrait: the fill argument of `getScale` is forced, because the display's sides are empty.
+- App cast (`mMirrorMode == 1`): the app's task lives on the virtual display. The hooker resizes it to the stream size and sets the scale to 1 on the render thread, because `drawFrame(true)` never recomputes it. Mode 0, disable and hot reload restore the source size. Set the `SurfaceTexture` default buffer size before `VirtualDisplay.resize`: `ContentRecorder` reads it during the resize to place mirrored content. Density is kept: most players do not declare `density` in `configChanges`.
+- The host drops a mode that arrives before the encoder exists; the hooker replays it after `EGLRender.start()`.
+- Not covered: LeLink, Miracast and wired casts, and streams above the negotiated size.
+
 ## Flip outer screen: all apps
 
 - `FlipHomeAllAppsHooker` (FlipHome) and `FlipInterceptHooker` (system_server), `flip_outer_screen_all_apps`. Shown only when `util/device/FlipDevice` finds the outer launcher. Contract: `FlipHomeAllAppsContractTest` (`FLIPHOME_APK`).

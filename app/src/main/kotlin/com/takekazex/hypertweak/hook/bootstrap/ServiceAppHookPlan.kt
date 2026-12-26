@@ -104,6 +104,7 @@ internal object ServiceAppHookPlan {
                 hook { RestartBroadcastHooker }
                 hook { MiLinkHpplayHooker }
                 hook { com.takekazex.hypertweak.hook.rules.milink.MiLinkSubScreenAppsHooker }
+                if (processName == packageName) hook { com.takekazex.hypertweak.hook.rules.milink.MiPlayCastFitHooker }
                 if (processName == com.takekazex.hypertweak.hook.rules.milink.MiLinkClipboardRegionHooker.PROCESS) {
                     hook { com.takekazex.hypertweak.hook.rules.milink.MiLinkClipboardRegionHooker }
                 }

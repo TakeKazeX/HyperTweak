@@ -310,6 +310,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.Purification, -1, R.string.purification_title, R.string.tweaks_guard_provider_title, R.string.tweaks_block_upload_app_list_title, R.string.tweaks_block_upload_app_list_summary),
     SearchEntry(Route.Purification, -1, R.string.purification_title, R.string.tweaks_milink_title, R.string.tweaks_block_milink_hpplay_files_title, R.string.tweaks_block_milink_hpplay_files_summary),
     SearchEntry(Route.Purification, -1, R.string.purification_title, R.string.tweaks_milink_title, R.string.tweaks_milink_unlock_send_app_title, R.string.tweaks_milink_unlock_send_app_summary),
+    SearchEntry(Route.Purification, -1, R.string.purification_title, R.string.tweaks_milink_title, R.string.tweaks_milink_cast_fit_screen_title, R.string.tweaks_milink_cast_fit_screen_summary),
     SearchEntry(Route.Purification, -1, R.string.purification_title, R.string.tweaks_milink_title, R.string.tweaks_milink_ignore_clipboard_region_title, R.string.tweaks_milink_ignore_clipboard_region_summary),
     SearchEntry(Route.Purification, -1, R.string.purification_title, R.string.tweaks_phone_title, R.string.settings_disable_video_ringback_title, R.string.settings_disable_video_ringback_summary),
     SearchEntry(Route.Purification, -1, R.string.purification_title, R.string.tweaks_phone_title, R.string.settings_enable_network_type_menu_title, R.string.settings_enable_network_type_menu_summary),
