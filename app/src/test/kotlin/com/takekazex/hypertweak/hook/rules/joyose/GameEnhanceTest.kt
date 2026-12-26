@@ -15,10 +15,14 @@ class GameEnhanceTest {
         assertEquals(emptyMap<String, Int>(), GameEnhanceCutoffs.parse(""))
     }
 
-    @Test fun `double-rate helpers raise only 120 Hz MEMC enhancement inputs`() {
+    @Test fun `double-rate helpers raise only 40 to 120 interpolation`() {
         assertEquals(61f, GameEnhanceCutoffs.raiseDfps(40.6f, GameEnhanceCutoffs.REASON_ENHANCE_DFPS))
         assertEquals(40.6f, GameEnhanceCutoffs.raiseDfps(40.6f, 8))
-        assertEquals(90f, GameEnhanceCutoffs.raiseDfps(90f, GameEnhanceCutoffs.REASON_ENHANCE_DFPS))
+        assertEquals(61f, GameEnhanceCutoffs.raiseDfps(61f, GameEnhanceCutoffs.REASON_ENHANCE_DFPS))
+        // Joyose's 30→90 entries: neither the cap nor the command may change.
+        assertEquals(31f, GameEnhanceCutoffs.raiseDfps(31f, GameEnhanceCutoffs.REASON_ENHANCE_DFPS))
+        val ninety = "\"Category:0,InputFPS:30,TargetFPS:90,MEMC:1,MEMCMode:0x2002\""
+        assertEquals(ninety, GameEnhanceCutoffs.raiseCommandInputFps(ninety))
         val cmd = "\"Category:0,InputFPS:40,TargetFPS:120,MEMC:1,MEMCMode:0x2702,LDSR:1\""
         assertEquals(
             "\"Category:0,InputFPS:60,TargetFPS:120,MEMC:1,MEMCMode:0x2702,LDSR:1\"",

@@ -12,13 +12,16 @@ object GameEnhanceCutoffs {
     /** Enhancement comes back this far below the cutoff, as in Xiaomi's own entries. */
     const val RECOVERY_GAP = 2
 
+    /** `DynamicFPS` cap of every 40→120 entry; other caps (e.g. `31#90#30,90,...`) stay native. */
+    private const val SINGLE_RATE_DFPS = 40.6f
+
     /** `DynamicFPS` cap used by Joyose's own 60→120 entries (e.g. `61#120#60,120,...`). */
     const val DOUBLE_RATE_DFPS = 61f
 
     /** `MiDFUtils` reason code for NovaTek frame interpolation / super-resolution. */
     const val REASON_ENHANCE_DFPS = 4
 
-    private val inputFpsPattern = Regex("""\bInputFPS:(\d+)\b""")
+    private val inputFpsPattern = Regex("""\bInputFPS:40\b""")
 
     fun parse(value: String): Map<String, Int> = value.split(';').mapNotNull { entry ->
         val pkg = entry.substringBeforeLast(':', "")
@@ -34,14 +37,11 @@ object GameEnhanceCutoffs {
     fun recoverAt(cutoff: Int): Float = if (cutoff == NEVER) Float.MAX_VALUE else (cutoff - RECOVERY_GAP).toFloat()
 
     fun raiseDfps(dfps: Float, reason: Int): Float =
-        if (reason == REASON_ENHANCE_DFPS && dfps > 0f && dfps < DOUBLE_RATE_DFPS) DOUBLE_RATE_DFPS else dfps
+        if (reason == REASON_ENHANCE_DFPS && dfps == SINGLE_RATE_DFPS) DOUBLE_RATE_DFPS else dfps
 
-    /** Raises `InputFPS` to 60 for 120 Hz MEMC commands while leaving other fields untouched. */
+    /** Raises `InputFPS` from 40 to 60 for 120 Hz MEMC commands while leaving other fields untouched. */
     fun raiseCommandInputFps(command: String): String {
         if (!command.contains("TargetFPS:120") || !command.contains("MEMC:1")) return command
-        return inputFpsPattern.replace(command) { match ->
-            val current = match.groupValues[1].toIntOrNull() ?: return@replace match.value
-            if (current in 1 until 60) "InputFPS:60" else match.value
-        }
+        return inputFpsPattern.replace(command, "InputFPS:60")
     }
 }
