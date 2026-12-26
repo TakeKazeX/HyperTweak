@@ -43,6 +43,7 @@ fun NotificationPage(
     var notifHeadsUpBarHidden by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, false) }
     var notifBlockFold by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BLOCK_FOLD, settingsStore::putBoolean) { settingsStore.systemUi.notificationBlockFold() }
     var iconLevel by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, settingsStore::putInt) { NotificationIconLevel.normalize(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, NotificationIconLevel.NATIVE)) }
+    var sinkSilent by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT, false) }
     var pinnedApps by remember { mutableStateOf(settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)) }
     // The pinned-apps page edits the set while this page stays composed below it.
     LifecycleResumeEffect(settingsStore) {
@@ -120,6 +121,12 @@ fun NotificationPage(
                     pluralStringResource(R.plurals.app_selection_count, pinnedApps.size, pinnedApps.size)
                 },
                 onClick = onNavigateToPinnedApps
+            )
+            SwitchPreference(
+                checked = sinkSilent,
+                onCheckedChange = { sinkSilent = it },
+                title = stringResource(R.string.settings_notification_sink_silent_title),
+                summary = stringResource(R.string.settings_notification_sink_silent_summary)
             )
             val iconLevelLabels = NotificationIconLevel.OPTIONS.map { stringResource(notificationIconLevelLabel(it)) }
             val iconLevelIndex = NotificationIconLevel.OPTIONS.indexOf(iconLevel).coerceAtLeast(0)

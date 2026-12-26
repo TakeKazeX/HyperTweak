@@ -375,6 +375,7 @@ internal val functionKeys = mapOf(
     R.string.settings_notification_mini_window_title to "notification_mini_window",
     R.string.settings_notification_monet_text_color_title to "notification_monet_text_color",
     R.string.settings_notification_more_settings_title to "notification_more_settings",
+    R.string.settings_notification_sink_silent_title to "notification_sink_silent",
     R.string.settings_notification_ungroup_title to "notification_ungroup",
     R.string.settings_ondevice_model_entry_title to "settings_ondevice_model_entry",
     R.string.settings_opened_folder_columns_title to "opened_folder_columns",

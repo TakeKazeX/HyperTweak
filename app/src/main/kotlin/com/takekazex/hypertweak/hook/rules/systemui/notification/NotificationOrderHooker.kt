@@ -10,6 +10,7 @@ import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
+import java.lang.reflect.Method
 
 /**
  * Notification order in the shade.
@@ -17,6 +18,9 @@ import com.takekazex.hypertweak.util.logging.DebugLog
  * Pinned apps join the host's own HighPriority section, below heads-up and focus notifications.
  * Only the section predicate is widened: `HighPriorityNotificationHelper` also decides folding and
  * default expansion.
+ *
+ * Silent notifications sort last inside the Alerting section. The host's Silent section is left
+ * unused because entering it also marks the model silent and restyles the row.
  */
 object NotificationOrderHooker : StaticHooker() {
     private const val TAG = "NotificationOrder"
@@ -26,9 +30,13 @@ object NotificationOrderHooker : StaticHooker() {
     private val pinned by hookSetting(emptySet<String>()) {
         Preferences.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)
     }
+    private val sinkSilent by hookSetting(false) {
+        Preferences.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT, false)
+    }
+    private var highPriority: Pair<Any, Method>? by generationState { null }
 
     override val installPolicy = InstallPolicy.WHEN_ENABLED
-    override fun isFeatureEnabled() = pinned.isNotEmpty()
+    override fun isFeatureEnabled() = pinned.isNotEmpty() || sinkSilent
 
     override fun onHook() {
         if (!isMainProcess) return
@@ -37,6 +45,7 @@ object NotificationOrderHooker : StaticHooker() {
             return
         }
         installPinning(entry)
+        installSinking(entry)
     }
 
     private fun installPinning(entry: Class<*>) {
@@ -55,6 +64,45 @@ object NotificationOrderHooker : StaticHooker() {
             }
         }
         DebugLog.hookRegistered(TAG, "pinned apps section")
+    }
+
+    private fun installSinking(entry: Class<*>) {
+        val target = "$COLLECTION.legacy.NotificationRankingManagerInjectorImplKt\$miuiRankingComparator\$1"
+        val method = target.toClassOrNull()?.let { HostAccess.method(it, "compare", entry, entry) }
+        if (method == null || method.declaringClass.name != target) {
+            DebugLog.hookSkipped(TAG, target, "comparator not found")
+            return
+        }
+        method.hook("notification_order_sink") {
+            after { param ->
+                // A non-zero result is the host's own tail / system-warning placement.
+                if (!sinkSilent || param.hasThrowable || param.result != 0) return@after
+                HookFailurePolicy.open(TAG, "sink", Unit) {
+                    param.result = sinks(param.args[0]).compareTo(sinks(param.args[1]))
+                }
+            }
+        }
+        DebugLog.hookRegistered(TAG, "silent order comparator")
+    }
+
+    /** Whether [entry] belongs to the silent tail of the Alerting section. */
+    internal fun sinks(entry: Any?): Boolean {
+        if (!sinkSilent || entry == null) return false
+        val section = HostAccess.read(entry, "attachState")?.let { HostAccess.read(it, "section") } ?: return false
+        if (HostAccess.read(section, "bucket") != BUCKET_ALERTING) return false
+        // The host's AOSP rule: importance below Default, except media and conversations whose
+        // importance the user did not set; a group counts when any child does.
+        val (provider, isHighPriority) = highPriority ?: resolveHighPriority()?.also { highPriority = it } ?: return false
+        return isHighPriority.invoke(provider, entry, true) == false
+    }
+
+    private fun resolveHighPriority(): Pair<Any, Method>? {
+        val app = hookParam.appContext ?: HostContext.appContextOrNull ?: return null
+        val component = NotificationShadePipeline.component(app) ?: return null
+        val provider = HostAccess.provider(component, "highPriorityProvider") ?: return null
+        val entry = "$COLLECTION.PipelineEntry".toClassOrNull() ?: return null
+        val method = HostAccess.method(provider, "isHighPriority", entry, Boolean::class.javaPrimitiveType!!) ?: return null
+        return provider to method
     }
 
     /** Null for bundles, which hold several apps. */

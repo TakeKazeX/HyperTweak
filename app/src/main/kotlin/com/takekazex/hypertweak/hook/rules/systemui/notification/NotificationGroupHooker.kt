@@ -134,7 +134,8 @@ object NotificationGroupHooker : StaticHooker() {
                         val sbn = HostAccess.read(row, "mSbn") as? StatusBarNotification ?: return@orderNotifications null
                         val attach = HostAccess.read(row, "attachState") ?: return@orderNotifications null
                         val section = HostAccess.read(attach, "section") ?: return@orderNotifications null
-                        NotificationPosition(section, sbn.user, sbn.packageName)
+                        // The silent tail counts as its own section, or it would rejoin its app above.
+                        NotificationPosition(section to NotificationOrderHooker.sinks(row), sbn.user, sbn.packageName)
                     }
                 }
             }

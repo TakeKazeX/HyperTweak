@@ -232,6 +232,7 @@ internal object RuntimeSettingsDefinitions {
         )),
         RuntimeSettingsGroups.NOTIFICATION_ORDER to Group(systemUi, keys = setOf(
             SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS,
+            SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT,
         )),
         RuntimeSettingsGroups.NOTIFICATION_MINI_WINDOW to Group(systemUi, keys = setOf(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN)),
         RuntimeSettingsGroups.NOTIFICATION_WHITELIST to Group(systemUi, strict = setOf(SystemUiSettingsKeys.KEY_NOTIFICATION_WHITELIST_BYPASS)),

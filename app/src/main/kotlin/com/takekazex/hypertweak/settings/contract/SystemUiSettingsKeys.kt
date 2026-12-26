@@ -104,6 +104,7 @@ object SystemUiSettingsKeys {
     const val KEY_NOTIFICATION_UNGROUP = "notification_ungroup"
     const val KEY_NOTIFICATION_KEEP_TOGETHER = "notification_keep_together"
     const val KEY_NOTIFICATION_PINNED_APPS = "notification_pinned_apps"
+    const val KEY_NOTIFICATION_SINK_SILENT = "notification_sink_silent"
     const val KEY_NOTIFICATION_MINI_WINDOW = "notification_mini_window"
     const val KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN = "notification_heads_up_mini_bar_hidden"
     const val KEY_NOTIFICATION_BLOCK_FOLD = "notification_block_fold"
