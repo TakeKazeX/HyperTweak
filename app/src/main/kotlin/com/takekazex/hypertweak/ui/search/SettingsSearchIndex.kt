@@ -462,7 +462,6 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, R.string.cc_size_section_other, R.string.cc_size_media, R.string.cc_size_media_summary),
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, R.string.cc_size_section_other, R.string.cc_size_device, R.string.cc_size_device_summary),
     SearchEntry(Route.ControlCenterResize, -1, R.string.cc_resize_title, 0, R.string.cc_tile_custom_title, 0),
-    SearchEntry(Route.PrivacyExcludedApps, -1, R.string.privacy_indicator_excluded_apps, 0, R.string.privacy_indicator_excluded_apps_show_system, 0),
     SearchEntry(Route.PrivacyIndicator, -1, R.string.settings_privacy_indicator, R.string.settings_system_ui_section_status_bar, R.string.privacy_indicator_display_mode, 0),
     SearchEntry(Route.PrivacyIndicator, -1, R.string.settings_privacy_indicator, R.string.icon_cc_privacy_title, R.string.icon_cc_privacy_reset, R.string.icon_cc_privacy_reset_summary),
     SearchEntry(Route.CellularTypeNames, -1, R.string.icon_cellular_type_custom, 0, R.string.icon_cellular_type_custom_enable, R.string.icon_cellular_type_custom_enable_summary),

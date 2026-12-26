@@ -1744,16 +1744,16 @@
     <string name="privacy_indicator_mode_cc_only">仅在控制中心显示</string>
     <string name="privacy_indicator_mode_sb_only">仅在状态栏显示</string>
     <string name="privacy_indicator_excluded_apps">特定应用不在状态栏显示</string>
-    <string name="privacy_indicator_excluded_apps_summary_empty">未选择应用</string>
-    <plurals name="privacy_indicator_excluded_apps_count">
+    <string name="app_selection_none">未选择应用</string>
+    <plurals name="app_selection_count">
         <item quantity="other">已选择 %d 个应用</item>
     </plurals>
     <string name="privacy_indicator_excluded_apps_hint">当仅有所选应用调用敏感权限时，不在状态栏显示隐私提示指示符。</string>
-    <string name="privacy_indicator_excluded_apps_search">搜索应用名称或包名</string>
-    <string name="privacy_indicator_excluded_apps_show_system">显示系统应用</string>
-    <string name="privacy_indicator_excluded_apps_loading">正在加载应用…</string>
-    <string name="privacy_indicator_excluded_apps_empty">没有匹配的应用</string>
-    <string name="privacy_indicator_excluded_apps_clear_search">清除搜索</string>
+    <string name="app_selection_search">搜索应用名称或包名</string>
+    <string name="app_selection_show_system">显示系统应用</string>
+    <string name="app_selection_loading">正在加载应用…</string>
+    <string name="app_selection_empty">没有匹配的应用</string>
+    <string name="app_selection_clear_search">清除搜索</string>
     <string name="privacy_value_range">范围：%1$d 至 %2$d %3$s</string>
     <string name="fullscreen_back_behavior_title">全屏返回行为</string>
     <string name="fullscreen_back_show_bars">先显示系统栏</string>

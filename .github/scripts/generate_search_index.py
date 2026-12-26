@@ -20,7 +20,7 @@ ROW_CALLEES = {
     'ChargingFieldSwitch', 'TokenSizeRow', 'TypographySlider', 'DockSlider', 'CardSizeRow',
     'CornerRadiusRow',
 }
-PAGE_CALLEES = {'AppScrollPage', 'AppLazyPage', 'AppTabPagerPage', 'AppPage', 'PurificationAppPage', 'NotificationMenuLayout'}
+PAGE_CALLEES = {'AppScrollPage', 'AppLazyPage', 'AppTabPagerPage', 'AppPage', 'PurificationAppPage', 'NotificationMenuLayout', 'AppSelectionPage'}
 SECTION_CALLEE = 'AppSection'
 
 # The main pager tabs are not routes; results open Route.Main on that tab.

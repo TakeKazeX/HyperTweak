@@ -122,10 +122,10 @@ fun PrivacyIndicatorPage(
                 ArrowPreference(
                     title = stringResource(R.string.privacy_indicator_excluded_apps),
                     summary = if (excludedApps.isEmpty()) {
-                        stringResource(R.string.privacy_indicator_excluded_apps_summary_empty)
+                        stringResource(R.string.app_selection_none)
                     } else {
                         pluralStringResource(
-                            R.plurals.privacy_indicator_excluded_apps_count,
+                            R.plurals.app_selection_count,
                             excludedApps.size,
                             excludedApps.size,
                         )

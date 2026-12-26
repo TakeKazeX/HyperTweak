@@ -1755,17 +1755,17 @@
     <string name="privacy_indicator_mode_cc_only">Control center only</string>
     <string name="privacy_indicator_mode_sb_only">Status bar only</string>
     <string name="privacy_indicator_excluded_apps">Hide in status bar for selected apps</string>
-    <string name="privacy_indicator_excluded_apps_summary_empty">No apps selected</string>
-    <plurals name="privacy_indicator_excluded_apps_count">
+    <string name="app_selection_none">No apps selected</string>
+    <plurals name="app_selection_count">
         <item quantity="one">%d app selected</item>
         <item quantity="other">%d apps selected</item>
     </plurals>
     <string name="privacy_indicator_excluded_apps_hint">Selected apps will not show the privacy indicator in the status bar while only they are using permissions.</string>
-    <string name="privacy_indicator_excluded_apps_search">Search apps or package names</string>
-    <string name="privacy_indicator_excluded_apps_show_system">Show system apps</string>
-    <string name="privacy_indicator_excluded_apps_loading">Loading apps…</string>
-    <string name="privacy_indicator_excluded_apps_empty">No matching apps</string>
-    <string name="privacy_indicator_excluded_apps_clear_search">Clear search</string>
+    <string name="app_selection_search">Search apps or package names</string>
+    <string name="app_selection_show_system">Show system apps</string>
+    <string name="app_selection_loading">Loading apps…</string>
+    <string name="app_selection_empty">No matching apps</string>
+    <string name="app_selection_clear_search">Clear search</string>
     <string name="privacy_value_range">Range: %1$d to %2$d %3$s</string>
     <string name="fullscreen_back_behavior_title">Fullscreen back behavior</string>
     <string name="fullscreen_back_show_bars">Show system bars first</string>
