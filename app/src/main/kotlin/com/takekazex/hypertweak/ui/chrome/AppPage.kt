@@ -313,7 +313,12 @@ fun AppTabPagerPage(
     }
 }
 
-/** A lazy list page: [AppPage] with the same gaps and insets as [AppScrollPage]. */
+/**
+ * A lazy list page: [AppPage] with the same gaps and insets as [AppScrollPage].
+ *
+ * @param dialogs Page-level [AppOverlayDialog]s, composed inside the page but outside the list so
+ *   scrolling never disposes them.
+ */
 @Composable
 fun AppLazyPage(
     title: String,
@@ -325,6 +330,7 @@ fun AppLazyPage(
     actions: @Composable RowScope.() -> Unit = {},
     topBarBottom: @Composable () -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
+    dialogs: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -350,6 +356,7 @@ fun AppLazyPage(
                 content = content,
             )
         }
+        dialogs()
     }
 }
 
