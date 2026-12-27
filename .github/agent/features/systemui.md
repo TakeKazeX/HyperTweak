@@ -22,7 +22,8 @@ Part of the [feature reference](../features.md). Search by feature or class name
 
 ## Lock-screen PIN glass keys
 - `LockscreenPinGlassKeysHooker` copies the emergency dialer's look (`Glass_Bionic_Medium_Bold_Motion`, press params from `MaterialUtils`). A tagged (`hypertweak:pin_glass_disc`) disc is child 0 of each `NumPadKey`, sized to `min(w, h)`; the host ripple is parked in tag `0x5a71c0de` and restored by any generation.
-- Never enlarge the disc: PIN rows are packed to clear the fingerprint sensor.
+- Never enlarge the disc: PIN rows are 5.3 dp apart on every phone.
+- Press feedback follows the dialer: light, disc and labels (scale 0.9) share `PressSpring`, Folme `spring(1, 0.2)` down and `spring(0.95, 0.35)` up. Scale the children, never the key: the host animates the key itself.
 - MiGlass needs a blur container ancestor: `KeyguardSecurityContainer` gets the in-call dialpad's container settings. Without it the element draws nothing.
 - Gate: `persist.sys.bionic_material_supported`, Secure `material_style==1`, `background_blur_enable==1`, read when a key is built; changes need a rebuild or toggle.
 

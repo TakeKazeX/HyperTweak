@@ -1,7 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
 import com.takekazex.hypertweak.hook.base.InstallPolicy
-import android.animation.ValueAnimator
+import android.animation.TimeAnimator
 import android.graphics.Outline
 import android.graphics.Point
 import android.graphics.drawable.Drawable
@@ -10,13 +10,13 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.view.animation.DecelerateInterpolator
 import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.HookFailurePolicy
 import com.takekazex.hypertweak.hook.base.HostAccess
 import com.takekazex.hypertweak.hook.base.HostRecoveryPhase
 import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
+import com.takekazex.hypertweak.presentation.PressSpring
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Method
@@ -31,7 +31,8 @@ import kotlin.math.min
  * `CallOvalImageButton`s with `MaterialUtils.Glass_Colored_Extra_Thin_Dark`. With bionic glass on,
  * only its glass config is applied: `setMiViewBlurMode(1)`, `setMiViewMaterialType(1)`,
  * `setMiGlassBlurRadius(120, 120)` and `setMiGlass(Glass_Bionic_Medium_Bold_Motion)`. A press
- * interpolates the 42 shader params toward `..._Press` (`PressLightAnimator`). Params below are
+ * interpolates the 42 shader params toward `..._Press` (`PressLightAnimator`) while Folme's touch
+ * style shrinks the disc and both labels to 0.9, all on the same springs ([PressSpring]). Params below are
  * `GlassToken.toShaderParams()` of those tokens, which flattens the `create()` arguments in order.
  *
  * SystemUI's `NumPadKey` (`6c6c1121…`) draws nothing at rest; its press ring's full radius is
@@ -53,7 +54,7 @@ import kotlin.math.min
  * Like the dialers, glass keys show no stroke: the key's `NumPadRippleDrawable` press ring is
  * taken off and kept in a view tag, so any generation can put it back. The host only animates
  * that ring through `background is NumPadRippleDrawable` checks, which then do nothing. The disc
- * keeps the native ring diameter; PIN rows are packed tight to clear the fingerprint sensor.
+ * keeps the native ring diameter; rows are only 5.3 dp apart on every phone.
  *
  * Live: enabling adds discs to living keys, disabling and retirement remove them. Discs are
  * found by tag, so the next generation also removes or reuses discs left by any older build.
@@ -78,8 +79,8 @@ object LockscreenPinGlassKeysHooker : StaticHooker() {
     /** Boot-class String, so discs from another generation's classloader still match. */
     private const val DISC_TAG = "hypertweak:pin_glass_disc"
     private const val GLASS_BLUR_RADIUS = 120
-    private const val PRESS_IN_MS = 180L
-    private const val PRESS_OUT_MS = 320L
+    /** Folme's touch-down scale for views this small: `max(0.9, (size - 10dp) / size)`. */
+    private const val PRESS_SCALE = 0.9f
 
     private val NORMAL = floatArrayOf(
         0f, 0f, 0.09f, 0.8f, 0.24f, 1.4f, 0.14f, 0.14f, 0.6f, 1f,
@@ -102,9 +103,9 @@ object LockscreenPinGlassKeysHooker : StaticHooker() {
 
     private class Disc(val view: View) {
         val params = NORMAL.copyOf()
-        var progress = 0f
-        var target = 0f
-        var animator: ValueAnimator? = null
+        val spring = PressSpring()
+        var pressed = false
+        var animator: TimeAnimator? = null
     }
 
     init {
@@ -181,7 +182,7 @@ object LockscreenPinGlassKeysHooker : StaticHooker() {
                 HookFailurePolicy.open(TAG, "PIN key pressed", Unit) {
                     val group = param.thisObject as? ViewGroup ?: return@open
                     val disc = keys[group] ?: return@open
-                    animatePress(resolved, disc, group.isPressed)
+                    animatePress(resolved, group, disc, group.isPressed)
                 }
             }
         }
@@ -293,29 +294,43 @@ object LockscreenPinGlassKeysHooker : StaticHooker() {
         containers.clear()
     }
 
-    /** Interpolates normal → press params like the dialer's `PressLightAnimator`. */
-    private fun animatePress(api: GlassApi, disc: Disc, pressed: Boolean) {
-        val target = if (pressed) 1f else 0f
-        if (disc.target == target) return
-        disc.target = target
-        disc.animator?.cancel()
-        disc.animator = ValueAnimator.ofFloat(disc.progress, target).apply {
-            duration = if (pressed) PRESS_IN_MS else PRESS_OUT_MS
-            interpolator = DecelerateInterpolator()
-            addUpdateListener { anim ->
+    /** Drives the press light and the shrink of the whole key from one spring, as the dialer does. */
+    private fun animatePress(api: GlassApi, group: ViewGroup, disc: Disc, pressed: Boolean) {
+        if (disc.pressed == pressed) return
+        disc.pressed = pressed
+        if (disc.animator != null) return
+        disc.animator = TimeAnimator().apply {
+            setTimeListener { animator, _, delta ->
                 HookFailurePolicy.open(TAG, "press light frame", Unit) {
-                    val t = anim.animatedValue as Float
-                    disc.progress = t
-                    for (i in disc.params.indices) disc.params[i] = NORMAL[i] + (PRESSED[i] - NORMAL[i]) * t
+                    val settled = disc.spring.advance(delta / 1000f, disc.pressed)
+                    val progress = disc.spring.value
+                    val light = progress.coerceIn(0f, 1f)
+                    for (i in disc.params.indices) disc.params[i] = NORMAL[i] + (PRESSED[i] - NORMAL[i]) * light
                     api.glass.invoke(disc.view, disc.params)
+                    scaleContent(group, 1f + (PRESS_SCALE - 1f) * progress)
+                    if (settled) {
+                        disc.animator = null
+                        animator.cancel()
+                    }
                 }
             }
             start()
         }
     }
 
+    /** The key itself carries the host's appear animation, so only its children are scaled. */
+    private fun scaleContent(group: ViewGroup, scale: Float) {
+        for (i in 0 until group.childCount) group.getChildAt(i).let {
+            it.scaleX = scale
+            it.scaleY = scale
+        }
+    }
+
     private fun detach(group: ViewGroup) {
-        keys[group]?.animator?.cancel()
+        keys[group]?.let {
+            it.animator?.cancel()
+            scaleContent(group, 1f)
+        }
         keys[group] = null
         findDisc(group)?.let(group::removeView)
         (group.getTag(NATIVE_BACKGROUND_KEY) as? Drawable)?.let {

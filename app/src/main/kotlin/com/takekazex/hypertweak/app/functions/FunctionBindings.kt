@@ -358,6 +358,7 @@ internal val functionKeys = mapOf(
     R.string.settings_launcher_small_window_menu_title to "launcher_small_window_menu",
     R.string.settings_launcher_workspace_loop_title to "launcher_workspace_loop",
     R.string.settings_lockscreen_all_notifications_title to "lockscreen_all_notifications",
+    R.string.settings_lockscreen_bouncer_no_fingerprint_title to "systemui_lockscreen_bouncer_no_fingerprint",
     R.string.settings_lockscreen_fingerprint_avoid to "lockscreen_fingerprint_avoid",
     R.string.settings_lockscreen_keep_notifications_title to "lockscreen_keep_notifications",
     R.string.settings_lockscreen_pin_glass_keys_title to "systemui_lockscreen_pin_glass_keys",
