@@ -219,6 +219,7 @@ data class MiscIconConfig internal constructor(val values: Map<String, Any>) {
     )
     val networkSpeed: NetworkSpeedOptions get() = NetworkSpeedOptions(
         dualRow = boolean(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW),
+        textSizePercent = int(IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE),
         arrow = NetworkSpeedArrow.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW)],
         precision = NetworkSpeedPrecision.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION)],
         unit = NetworkSpeedUnit.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT)],
@@ -501,6 +502,7 @@ object IconConfigDecoder {
         put(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX, false)
         put(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX, 3)
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW, false)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE, 100) // NetworkSpeedOptions.DEFAULT_TEXT_SIZE_PERCENT
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW, 0)
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION, 0)
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT, 0)
@@ -550,6 +552,7 @@ object IconConfigDecoder {
                         key == IconSettingsKeys.KEY_ICON_SIM_TWO_VISIBILITY ||
                         key == IconSettingsKeys.KEY_ICON_NON_DEFAULT_SIM_VISIBILITY ||
                         key == SystemUiSettingsKeys.KEY_CC_BATTERY_PERCENT_STYLE -> (value as Int).takeIf { it in 0..2 } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE -> (value as Int).coerceIn(NetworkSpeedOptions.TEXT_SIZE_RANGE_PERCENT)
                     key == IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW -> (value as Int).takeIf { it in NetworkSpeedArrow.entries.indices } ?: 0
                     key == IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION -> (value as Int).takeIf { it in NetworkSpeedPrecision.entries.indices } ?: 0
                     key == IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT -> (value as Int).takeIf { it in NetworkSpeedUnit.entries.indices } ?: 0
@@ -707,6 +710,7 @@ object IconConfigDecoder {
         PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX,
         PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX,
         IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE,
         IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW,
         IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION,
         IconSettingsKeys.KEY_ICON_NET_SPEED_UNIT,

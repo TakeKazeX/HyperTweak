@@ -17,6 +17,8 @@ enum class NetworkSpeedUnit(val suffix: String) { BYTES_PER_SECOND("B/s"), BYTES
 /** Status-bar connection speed. The defaults leave the host's display untouched. */
 data class NetworkSpeedOptions(
     val dualRow: Boolean = false,
+    /** Two-row text size relative to the host's number text. */
+    val textSizePercent: Int = DEFAULT_TEXT_SIZE_PERCENT,
     val arrow: NetworkSpeedArrow = NetworkSpeedArrow.LINE,
     val precision: NetworkSpeedPrecision = NetworkSpeedPrecision.THREE_DIGITS,
     val unit: NetworkSpeedUnit = NetworkSpeedUnit.BYTES_PER_SECOND,
@@ -38,6 +40,9 @@ data class NetworkSpeedOptions(
     }
 
     companion object {
+        const val DEFAULT_TEXT_SIZE_PERCENT = 100
+        /** At the upper end both rows still fit the 20 dp status-bar icon height. */
+        val TEXT_SIZE_RANGE_PERCENT = 70..130
         const val DEFAULT_THRESHOLD_KB = 10
         val THRESHOLD_RANGE_KB = 1..100
         val INTERVAL_RANGE = 0..3

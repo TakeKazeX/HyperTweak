@@ -135,7 +135,8 @@ internal fun requirements(key: String): List<Requirement> = when {
     key == "icon_tuner_type_weight" || key == "icon_tuner_type_size_percent" ->
         listOf(Requirement("icon_tuner_type_typography", "true"))
     key == "statusbar_notif_icon_max" -> listOf(Requirement("statusbar_notif_max", "true"))
-    key == "icon_net_speed_arrow" -> listOf(Requirement("icon_net_speed_dual_row", "true"))
+    key == "icon_net_speed_arrow" || key == "icon_net_speed_text_size_percent" ->
+        listOf(Requirement("icon_net_speed_dual_row", "true"))
     key == "icon_net_speed_slow_threshold_kb" -> listOf(Requirement("icon_net_speed_hide_slow", "true"))
     key == "icon_left_keyguard_carrier" -> listOf(Requirement("icon_left_container_mode", "2"))
     key.startsWith("icon_left_") && key != "icon_left_container_mode" ->

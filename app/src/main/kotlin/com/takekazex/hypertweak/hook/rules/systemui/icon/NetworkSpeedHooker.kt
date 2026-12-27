@@ -84,7 +84,10 @@ object NetworkSpeedHooker : StaticHooker() {
             if (!options.active && !replayHost) return@hostRecovery
             replayHost = false
             val views = viewHost
-            if (views != null && options.dualRow) scope.views.filter(views.type::isInstance).forEach { style(views, it) }
+            if (views != null && options.dualRow) {
+                // Through the hook: style() scales the host's own size, which this call puts back first.
+                scope.views.filter(views.type::isInstance).forEach { views.updateResources.invoke(it) }
+            }
             scope.component?.let { HostAccess.provider(it, "networkSpeedControllerProvider") }?.let(::replay)
         }
     }
@@ -287,13 +290,17 @@ object NetworkSpeedHooker : StaticHooker() {
         host.refresh.invoke(null, controller, "HyperTweak")
     }
 
+    /** Only runs right after the host's `updateResources`, which resets the sizes and offsets scaled here. */
     private fun style(host: ViewHost, view: View) {
         val number = host.number.get(view) as? TextView ?: return
         val unit = host.unit.get(view) as? TextView ?: return
         if (view !in styled) styled[view] = unit.typeface
         // The host offsets its two lines unevenly because the unit line is smaller.
-        val offset = (abs(number.translationY) + abs(unit.translationY)) / 2f
-        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, number.textSize)
+        val scale = options.textSizePercent / 100f
+        val offset = (abs(number.translationY) + abs(unit.translationY)) / 2f * scale
+        val textSize = number.textSize * scale
+        number.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
+        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         unit.typeface = number.typeface
         number.translationY = -offset
         unit.translationY = offset

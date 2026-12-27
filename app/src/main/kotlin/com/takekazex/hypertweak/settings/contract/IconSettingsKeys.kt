@@ -131,6 +131,8 @@ object IconSettingsKeys {
     const val KEY_ICON_HIDE_LS_CARRIER_TWO = "systemui_ls_hide_carrier_two"
     // Status-bar connection speed; stored indexes follow the enums in `NetworkSpeedOptions`.
     const val KEY_ICON_NET_SPEED_DUAL_ROW = "icon_net_speed_dual_row"
+    /** Two-row text size relative to the host's number text. */
+    const val KEY_ICON_NET_SPEED_TEXT_SIZE = "icon_net_speed_text_size_percent"
     const val KEY_ICON_NET_SPEED_ARROW = "icon_net_speed_arrow"
     const val KEY_ICON_NET_SPEED_PRECISION = "icon_net_speed_precision"
     const val KEY_ICON_NET_SPEED_UNIT = "icon_net_speed_unit"

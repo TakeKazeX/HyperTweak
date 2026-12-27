@@ -754,6 +754,7 @@
     <string name="icon_net_speed_hint">需先在系统设置中打开实时网速显示</string>
     <string name="icon_net_speed_dual_row">双层显示</string>
     <string name="icon_net_speed_dual_row_summary">上层显示上传速度，下层显示下载速度</string>
+    <string name="icon_net_speed_text_size">字体大小</string>
     <string name="icon_net_speed_arrow">箭头样式</string>
     <string name="icon_net_speed_arrow_line">箭头</string>
     <string name="icon_net_speed_arrow_triangle">实心三角</string>

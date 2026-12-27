@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.takekazex.hypertweak.R
@@ -49,6 +50,15 @@ internal fun NetworkSpeedSection(options: NetworkSpeedOptions, onChange: (String
             stringResource(R.string.icon_net_speed_dual_row_summary)
         ) { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW, it) }
         MiuixExpandableContent(visible = options.dualRow) {
+            SliderRow(
+                stringResource(R.string.icon_net_speed_text_size),
+                options.textSizePercent.toFloat(),
+                NetworkSpeedOptions.TEXT_SIZE_RANGE_PERCENT.first.toFloat(),
+                NetworkSpeedOptions.TEXT_SIZE_RANGE_PERCENT.last.toFloat(),
+                normalize = { it.roundToInt().toFloat() },
+                valueLabel = { "${it.roundToInt()}%" },
+                keyPoints = listOf(NetworkSpeedOptions.DEFAULT_TEXT_SIZE_PERCENT.toFloat())
+            ) { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE, it.roundToInt()) }
             OverlayDropdownPreference(
                 title = stringResource(R.string.icon_net_speed_arrow),
                 items = listOf(
@@ -152,9 +162,10 @@ private fun NetworkSpeedPreview(options: NetworkSpeedOptions) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (options.dualRow) {
+            val textSize = (PREVIEW_SP * options.textSizePercent / 100f).sp
             Column(horizontalAlignment = Alignment.End) {
-                PreviewRow(NetworkSpeedText.of(0L, options), options.arrow, up = true)
-                PreviewRow(NetworkSpeedText.of(PREVIEW_BYTES, options), options.arrow, up = false)
+                PreviewRow(NetworkSpeedText.of(0L, options), options.arrow, textSize, up = true)
+                PreviewRow(NetworkSpeedText.of(PREVIEW_BYTES, options), options.arrow, textSize, up = false)
             }
         } else {
             val speed = NetworkSpeedText.of(PREVIEW_BYTES, options)
@@ -172,14 +183,14 @@ private fun NetworkSpeedPreview(options: NetworkSpeedOptions) {
 }
 
 @Composable
-private fun PreviewRow(speed: NetworkSpeedText, arrow: NetworkSpeedArrow, up: Boolean) {
+private fun PreviewRow(speed: NetworkSpeedText, arrow: NetworkSpeedArrow, textSize: TextUnit, up: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(speed.number + speed.unit, fontSize = PREVIEW_SP.sp)
+        Text(speed.number + speed.unit, fontSize = textSize)
         if (arrow != NetworkSpeedArrow.NONE) {
             val density = LocalDensity.current
             val color = MiuixTheme.colorScheme.onSurface.toArgb()
-            val drawable = remember(arrow, up, density, color, speed.idle) {
-                NetworkSpeedArrowDrawable(arrow, up, with(density) { PREVIEW_SP.sp.toPx() }, { color }, { speed.idle })
+            val drawable = remember(arrow, textSize, up, density, color, speed.idle) {
+                NetworkSpeedArrowDrawable(arrow, up, with(density) { textSize.toPx() }, { color }, { speed.idle })
             }
             val size = with(density) { drawable.intrinsicWidth.toDp() to drawable.intrinsicHeight.toDp() }
             Canvas(Modifier.size(size.first, size.second)) { drawIntoCanvas { drawable.draw(it.nativeCanvas) } }
