@@ -95,6 +95,7 @@ internal object RuntimeSettingsGroups {
     const val AOD_CAPABILITY = "aod.capability"
     const val NOTIFICATION_ICONS = "systemui.notification_icons"
     const val NOTIFICATION_GROUPS = "systemui.notification_groups"
+    const val NOTIFICATION_GROUP_IDENTITY = "systemui.notification_group_identity"
     const val NOTIFICATION_ORDER = "systemui.notification_order"
     const val NOTIFICATION_MINI_WINDOW = "systemui.notification_mini_window"
     /** Live floating-notification whitelist switch. */

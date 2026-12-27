@@ -370,6 +370,7 @@ internal val functionKeys = mapOf(
     R.string.settings_notification_block_fold_title to "notification_block_fold",
     R.string.settings_notification_expand_groups_title to "notification_expand_groups",
     R.string.settings_notification_font_weight_title to "notification_font_weight",
+    R.string.settings_notification_group_conversation_icon_title to "notification_group_conversation_icon",
     R.string.settings_notification_header_clock_seconds_title to "notification_header_clock_seconds",
     R.string.settings_notification_heads_up_mini_bar_hidden_title to "notification_heads_up_mini_bar_hidden",
     R.string.settings_notification_keep_together_title to "notification_keep_together",

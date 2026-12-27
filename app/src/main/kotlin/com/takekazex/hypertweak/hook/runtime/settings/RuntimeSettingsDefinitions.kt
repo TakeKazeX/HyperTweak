@@ -232,6 +232,7 @@ internal object RuntimeSettingsDefinitions {
             SystemUiSettingsKeys.KEY_NOTIFICATION_UNGROUP,
             SystemUiSettingsKeys.KEY_NOTIFICATION_KEEP_TOGETHER,
         )),
+        RuntimeSettingsGroups.NOTIFICATION_GROUP_IDENTITY to Group(systemUi, keys = setOf(SystemUiSettingsKeys.KEY_NOTIFICATION_GROUP_CONVERSATION_ICON)),
         RuntimeSettingsGroups.NOTIFICATION_ORDER to Group(systemUi, keys = setOf(
             SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS,
             SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT,

@@ -354,6 +354,8 @@ internal object RuntimeSettingsParticipants {
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_GROUPS) { _ ->
             NotificationGroupHooker.refreshSettings()
         }
+        // Switch-gated: installing and retiring the hook already refreshes the shown groups.
+        registerForProcess(RuntimeSettingsGroups.NOTIFICATION_GROUP_IDENTITY) { _ -> true }
         registerForProcess(RuntimeSettingsGroups.NOTIFICATION_ORDER) { _ ->
             NotificationOrderHooker.refreshSettings()
         }

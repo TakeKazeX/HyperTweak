@@ -317,6 +317,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("notification_expand_groups", "Boolean", false),
         DebugSetting("notification_float_whitelist_bypass", "Boolean", false),
         DebugSetting("notification_font_weight", "Boolean", false),
+        DebugSetting("notification_group_conversation_icon", "Boolean", false),
         DebugSetting("notification_header_clock_seconds", "Boolean", false),
         DebugSetting("notification_header_date_above_time", "Boolean", false),
         DebugSetting("notification_header_date_alignment", "Int", com.takekazex.hypertweak.settings.contract.NotificationHeaderModel.ALIGN_START),

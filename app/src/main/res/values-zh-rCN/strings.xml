@@ -1860,6 +1860,8 @@
     <string name="settings_notification_ungroup_summary">将组内通知逐条显示，隐藏对应的汇总通知</string>
     <string name="settings_notification_keep_together_title">同一应用的通知排在一起</string>
     <string name="settings_notification_keep_together_summary">在同一通知分区内相邻排列，保留应用内的通知顺序</string>
+    <string name="settings_notification_group_conversation_icon_title">分组显示会话图标</string>
+    <string name="settings_notification_group_conversation_icon_summary">组内通知都属于同一会话时，分组显示带应用角标的会话图标，并隐藏组内重复的图标</string>
     <string name="settings_notification_group_exemptions_title">通知强制分组豁免名单</string>
     <string name="settings_notification_group_exemptions_summary">阻止系统合并所选应用的通知，保留应用自己的分组</string>
     <string name="settings_notification_group_exemptions_hint">请选择实际发布通知的应用。已被系统合并的通知也会恢复原分组。若原分组摘要已被系统移除，通知可能单独显示，直到应用再次发送摘要。</string>

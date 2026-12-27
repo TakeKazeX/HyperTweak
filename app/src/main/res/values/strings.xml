@@ -1872,6 +1872,8 @@
     <string name="settings_notification_ungroup_summary">Show individual notifications and hide their group summary</string>
     <string name="settings_notification_keep_together_title">Keep notifications from each app together</string>
     <string name="settings_notification_keep_together_summary">Keep each app’s notifications adjacent within a section, preserving their order</string>
+    <string name="settings_notification_group_conversation_icon_title">Show conversation icon on groups</string>
+    <string name="settings_notification_group_conversation_icon_summary">When every notification in a group belongs to one conversation, show its icon with the app badge on the group and hide the repeated icons inside</string>
     <string name="settings_notification_group_exemptions_title">Forced grouping exemptions</string>
     <string name="settings_notification_group_exemptions_summary">Keep the notification groups selected apps create and prevent automatic grouping.</string>
     <string name="settings_notification_group_exemptions_hint">Select the app that posts the notifications. Existing notifications also return to their original groups. If the system removed a group summary, notifications may appear separately until the app posts it again.</string>

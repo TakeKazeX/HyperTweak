@@ -40,6 +40,7 @@ fun NotificationPage(
     var expandGroups by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_EXPAND_GROUPS, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_EXPAND_GROUPS, false) }
     var ungroup by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_UNGROUP, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_UNGROUP, false) }
     var keepTogether by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_KEEP_TOGETHER, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_KEEP_TOGETHER, false) }
+    var groupConversationIcon by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_GROUP_CONVERSATION_ICON, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_GROUP_CONVERSATION_ICON, false) }
     var notifMiniWindow by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_MINI_WINDOW, false) }
     var notifHeadsUpBarHidden by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_HEADS_UP_MINI_BAR_HIDDEN, false) }
     var notifBlockFold by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_BLOCK_FOLD, settingsStore::putBoolean) { settingsStore.systemUi.notificationBlockFold() }
@@ -116,6 +117,12 @@ fun NotificationPage(
                     summary = stringResource(R.string.settings_notification_keep_together_summary)
                 )
             }
+            SwitchPreference(
+                checked = groupConversationIcon,
+                onCheckedChange = { groupConversationIcon = it },
+                title = stringResource(R.string.settings_notification_group_conversation_icon_title),
+                summary = stringResource(R.string.settings_notification_group_conversation_icon_summary)
+            )
             ArrowPreference(
                 title = stringResource(R.string.settings_notification_group_exemptions_title),
                 summary = if (exemptApps.isEmpty()) {
