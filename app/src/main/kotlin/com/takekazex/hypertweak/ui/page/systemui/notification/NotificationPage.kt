@@ -30,6 +30,7 @@ fun NotificationPage(
     onBack: () -> Unit,
     onNavigateToNotificationHeader: () -> Unit,
     onNavigateToPinnedApps: () -> Unit,
+    onNavigateToGroupExemptions: () -> Unit,
 ) {
     val appSettings = LocalAppSettings.current
     val settingsStore = LocalAppSettingsStore.current
@@ -45,8 +46,10 @@ fun NotificationPage(
     var iconLevel by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, settingsStore::putInt) { NotificationIconLevel.normalize(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, NotificationIconLevel.NATIVE)) }
     var sinkSilent by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT, false) }
     var pinnedApps by remember { mutableStateOf(settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)) }
-    // The pinned-apps page edits the set while this page stays composed below it.
+    var exemptApps by remember { mutableStateOf(settingsStore.getStringSet(PlatformSettingsKeys.KEY_FORCE_GROUP_EXEMPT_APPS)) }
+    // The selection pages edit these sets while this page stays composed below them.
     LifecycleResumeEffect(settingsStore) {
+        exemptApps = settingsStore.getStringSet(PlatformSettingsKeys.KEY_FORCE_GROUP_EXEMPT_APPS)
         pinnedApps = settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)
         onPauseOrDispose {}
     }
@@ -113,6 +116,15 @@ fun NotificationPage(
                     summary = stringResource(R.string.settings_notification_keep_together_summary)
                 )
             }
+            ArrowPreference(
+                title = stringResource(R.string.settings_notification_group_exemptions_title),
+                summary = if (exemptApps.isEmpty()) {
+                    stringResource(R.string.settings_notification_group_exemptions_summary)
+                } else {
+                    pluralStringResource(R.plurals.app_selection_count, exemptApps.size, exemptApps.size)
+                },
+                onClick = onNavigateToGroupExemptions
+            )
             ArrowPreference(
                 title = stringResource(R.string.settings_notification_pinned_apps_title),
                 summary = if (pinnedApps.isEmpty()) {

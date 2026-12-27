@@ -104,6 +104,7 @@ internal object RuntimeSettingsGroups {
     const val RECENTS_STATUS_BAR = "systemui.recents_status_bar"
     const val GOOGLE_APP = "google.omni"
     const val GOOGLE_SETTINGS = "settings.google_services"
+    const val FORCE_GROUP_EXEMPTIONS = "system.force_group_exemptions"
     const val HTML_VIEWER_MILLET = "system.html_viewer_millet"
     const val GMS_RESTRICTIONS = "system.gms_restrictions"
     const val PASSKEY = "google.passkey"

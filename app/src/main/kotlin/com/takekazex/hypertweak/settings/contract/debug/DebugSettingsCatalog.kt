@@ -430,6 +430,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("statusbar_notif_max", "Boolean", false),
         DebugSetting("statusbar_region_sampling", "Int", 0),
         DebugSetting("support_aod_fullscreen", "Boolean", false),
+        DebugSetting("system_force_group_exempt_apps", "StringSet", emptySet<String>()),
         DebugSetting("system_force_screenshot", "Boolean", false),
         DebugSetting("system_freeform_copy_direct_command", "Boolean", false),
         DebugSetting("system_freeform_copy_direct_location", "Boolean", false),

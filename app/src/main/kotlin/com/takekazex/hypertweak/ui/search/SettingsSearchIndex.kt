@@ -73,6 +73,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.IconTuner, -1, R.string.icon_page_title, 0, R.string.icon_page_title, 0, isPage = true),
     SearchEntry(Route.ChargingDetail, -1, R.string.charging_title, 0, R.string.charging_title, 0, isPage = true),
     SearchEntry(Route.LockscreenBottomText, -1, R.string.bottom_text_title, 0, R.string.bottom_text_title, 0, isPage = true),
+    SearchEntry(Route.NotificationGroupExemptions, -1, R.string.settings_notification_group_exemptions_title, 0, R.string.settings_notification_group_exemptions_title, 0, isPage = true),
     SearchEntry(Route.NotificationHeader, -1, R.string.notification_header_title, 0, R.string.notification_header_title, 0, isPage = true),
     SearchEntry(Route.Notifications, -1, R.string.settings_system_ui_section_notifications, 0, R.string.settings_system_ui_section_notifications, 0, isPage = true),
     SearchEntry(Route.MediaCard, -1, R.string.settings_system_ui_section_media, 0, R.string.settings_system_ui_section_media, 0, isPage = true),

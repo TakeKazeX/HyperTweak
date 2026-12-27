@@ -2,6 +2,14 @@
 
 Part of the [feature reference](../features.md). Search by feature or class name and read only the matching section.
 
+## Notification forced grouping
+
+`ForceGroupExemptionHooker` runs in system_server. Notifications → Forced grouping exemptions stores extra publishers in `system_force_group_exempt_apps` (empty by default). On SDK 37, GroupHelper.NotificationSectioner asks NotificationManagerServiceImpl.skipGroup before assigning a section, including when checking sparse app groups. Preserve every native exemption and change a false decision to true for every notification from a selected StatusBarNotification.opPkg. The resolver uses `miui_skipForceGroup` only to identify the host method. Apps need no flag. App group keys remain intact and no new groups are created. SystemUI's ungroup option separately controls presentation.
+
+On selection and hot reload, recover live children through GroupHelper's section-change method on the NMS worker looper under mNotificationLock then mAggregatedNotifications. Only detach records matching both the aggregate membership and override. The host synchronously removes overrides before its empty-summary cancellation runs. Protect unmatched posted and pending children and notify ranking listeners. Clear canceled-summary metadata only for restored groups so apps can repost missing summaries. Android retains no full copy of those summaries. Clearing the selection resumes native policy on future posts.
+
+Run `ForceGroupContractTest` with `FORCE_GROUP_MIUI_SERVICES` pointing to miui-services.jar (SHA-256 `6afaf35a65f057e4fb5cecc19a7449be17749b7b93e3ab44f288076800ee81b3`) and `FORCE_GROUP_SERVICES` pointing to services.jar (`de7af69f05034a9570499cf48024b76aea0512aaedbbc6812e291ee2301fecb1`).
+
 ## Clipboard and phrases
 
 - Three default-off switches. `phrase_unlock_limits` controls phrase count and editor length (restores the native 256-character filter on disable, reset and hot reload; open drafts survive). Clipboard retention offers 10–500 entries and 3–90 days; unknown values normalize to the host's 20 and 3.

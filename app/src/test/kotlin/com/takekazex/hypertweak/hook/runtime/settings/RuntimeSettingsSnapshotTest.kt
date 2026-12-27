@@ -7,6 +7,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RuntimeSettingsSnapshotTest {
+    @Test fun forceGroupPublishersSurviveReloadAndClearOnReset() {
+        val key = PlatformSettingsKeys.KEY_FORCE_GROUP_EXEMPT_APPS
+        val publishers = setOf("example.first", "example.second")
+        val ledger = RuntimeSettingsLedger()
+        assertTrue(ledger.accept(RuntimeSettingsSnapshot.read(1, mapOf(key to publishers))!!))
+        val restored = RuntimeSettingsLedger().also { it.restore(ledger.save()) }
+        assertEquals(publishers, restored.value(key))
+        val reset = RuntimeSettingsSnapshot.read(2, emptyMap<String, Any>())!!
+        assertEquals(setOf(RuntimeSettingsGroups.FORCE_GROUP_EXEMPTIONS), restored.changedGroups(reset))
+        assertTrue(restored.accept(reset))
+        assertTrue(restored.owns(key))
+        assertNull(restored.value(key))
+    }
+
     @Test fun completeSnapshotOwnsMissingKeysSoOldRemoteValuesCannotReturn() {
         val ledger = RuntimeSettingsLedger()
         assertTrue(ledger.accept(RuntimeSettingsSnapshot.read(1, mapOf("icon_duo_enabled" to true))!!))

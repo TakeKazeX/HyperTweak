@@ -1872,6 +1872,9 @@
     <string name="settings_notification_ungroup_summary">Show individual notifications and hide their group summary</string>
     <string name="settings_notification_keep_together_title">Keep notifications from each app together</string>
     <string name="settings_notification_keep_together_summary">Keep each app’s notifications adjacent within a section, preserving their order</string>
+    <string name="settings_notification_group_exemptions_title">Forced grouping exemptions</string>
+    <string name="settings_notification_group_exemptions_summary">Keep the notification groups selected apps create and prevent automatic grouping.</string>
+    <string name="settings_notification_group_exemptions_hint">Select the app that posts the notifications. Existing notifications also return to their original groups. If the system removed a group summary, notifications may appear separately until the app posts it again.</string>
     <string name="settings_notification_pinned_apps_title">Pin notifications from selected apps</string>
     <string name="settings_notification_pinned_apps_hint">Notifications from selected apps stay above the others, below only heads-up and focus notifications. Pinned apps are ordered by time.</string>
     <string name="settings_notification_sink_silent_title">Move silent notifications to the bottom</string>

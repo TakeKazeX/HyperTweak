@@ -322,6 +322,10 @@ internal object RuntimeSettingsParticipants {
             com.takekazex.hypertweak.hook.rules.sms.SmsCodeHooker.refreshSettings()
             true
         }
+        registerForProcess(RuntimeSettingsGroups.FORCE_GROUP_EXEMPTIONS) { _ ->
+            com.takekazex.hypertweak.hook.rules.system.ForceGroupExemptionHooker.recoverHotReloadHosts()
+            true
+        }
         registerForProcess(RuntimeSettingsGroups.HTML_VIEWER_MILLET) { _ ->
             com.takekazex.hypertweak.hook.rules.system.HtmlViewerMilletHooker.refreshFeatureState()
             true

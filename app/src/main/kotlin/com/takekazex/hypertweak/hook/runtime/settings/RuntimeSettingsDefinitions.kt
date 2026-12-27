@@ -268,6 +268,7 @@ internal object RuntimeSettingsDefinitions {
         RuntimeSettingsGroups.AOSP_SECURITY to Group(setOf("com.miui.securitycenter"), strict = aospSecurityKeys),
         RuntimeSettingsGroups.DARK_MODE to Group(setOf("android"), strict = setOf(PlatformSettingsKeys.KEY_DARK_MODE_IMMEDIATE_SCHEDULE)),
         RuntimeSettingsGroups.FORCE_SCREENSHOT to Group(setOf("android"), strict = setOf(PlatformSettingsKeys.KEY_FORCE_SCREENSHOT)),
+        RuntimeSettingsGroups.FORCE_GROUP_EXEMPTIONS to Group(setOf("android"), keys = setOf(PlatformSettingsKeys.KEY_FORCE_GROUP_EXEMPT_APPS)),
         RuntimeSettingsGroups.HTML_VIEWER_MILLET to Group(setOf("android"), keys = setOf(PlatformSettingsKeys.KEY_HTML_VIEWER_MILLET)),
         RuntimeSettingsGroups.SCREEN_RECORDER to Group(
             setOf(ScreenRecorderSettingsKeys.PACKAGE),

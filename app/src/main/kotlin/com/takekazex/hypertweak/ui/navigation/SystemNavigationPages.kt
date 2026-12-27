@@ -16,6 +16,7 @@ import com.takekazex.hypertweak.ui.page.systemui.icon.CellularTypeNamesPage
 import com.takekazex.hypertweak.ui.page.systemui.icon.IconOrderPage
 import com.takekazex.hypertweak.ui.page.systemui.icon.IconTunerPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.MediaCardPage
+import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationGroupExemptionsPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationHeaderPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationPinnedAppsPage
@@ -95,10 +96,14 @@ internal fun NavEntryBuilder.systemPages(settings: NavigationSettings, navContro
                 onBack = { navController.pop() },
                 onNavigateToNotificationHeader = { navController.navigateTo(Route.NotificationHeader) },
                 onNavigateToPinnedApps = { navController.navigateTo(Route.NotificationPinnedApps) },
+                onNavigateToGroupExemptions = { navController.navigateTo(Route.NotificationGroupExemptions) },
             )
         }
         routeEntry<Route.MediaCard> {
             MediaCardPage(onBack = { navController.pop() })
+        }
+        routeEntry<Route.NotificationGroupExemptions> {
+            NotificationGroupExemptionsPage(onBack = { navController.pop() })
         }
         routeEntry<Route.NotificationPinnedApps> {
             NotificationPinnedAppsPage(onBack = { navController.pop() })
