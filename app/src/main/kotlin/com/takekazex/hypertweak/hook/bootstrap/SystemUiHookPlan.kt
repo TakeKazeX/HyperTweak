@@ -87,6 +87,7 @@ internal object SystemUiHookPlan {
                 hook { HideLockscreenStatusBarHooker }
                 hook { com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenPinScrambleHooker }
                 hook { com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenPinGlassKeysHooker }
+                hook { com.takekazex.hypertweak.hook.rules.systemui.lockscreen.BouncerFingerprintHooker }
                 hook { NotificationHeaderClockSecondsHooker }
                 hook { NotificationHeaderHooker }
                 hook { NotificationHeaderWeatherHooker }

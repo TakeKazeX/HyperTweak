@@ -27,6 +27,12 @@ Part of the [feature reference](../features.md). Search by feature or class name
 - MiGlass needs a blur container ancestor: `KeyguardSecurityContainer` gets the in-call dialpad's container settings. Without it the element draws nothing.
 - Gate: `persist.sys.bionic_material_supported`, Secure `material_style==1`, `background_blur_enable==1`, read when a key is built; changes need a rebuild or toggle.
 
+## No fingerprint on the bouncer
+- `BouncerFingerprintHooker` (under-display sensor only, `MiuiConfigs.GXZW_SENSOR`) pairs two changes; never ship one alone, because the lowered 8 key sits on the sensor.
+- Listening: `KeyguardUpdateMonitorInjector.shouldListenForFingerprint` answers false while `mPrimaryBouncerIsOrWillBeShowing`, the device is interactive and not going to sleep. The host cancels the session, system_server sends FOD action 102 and `MiuiGxzwManager` removes the icon and touch window; the title drops its fingerprint wording. Leaving the bouncer restarts listening.
+- Layout: after `updatePositionForFod()` of `KeyguardPINView`, `KeyguardPatternView` and `KeyguardPasswordView`, the sensor space is zeroed and the emergency row (and PIN row 4) get their non-FOD margins. The host rewrites all of these on each call, so calling it with the feature off is the restore path. PIN keys keep their size.
+- PIN row gap: rows 1-3 use the host's flip-device gap (20.7 dp). The host never rewrites these margins, so the native ones are recorded and restored before the host pass. `startAppearAnimation` computes key start offsets from the native gap; `keysAnimStartState` is corrected right after it.
+
 ## Gesture bar hiding
 - `HideBottomBarHooker` has one decision owner, `GestureBarState` (per-display idle/leaving/hidden/returning, each with a fail-safe deadline).
 - Three moments stay separate: the fade plays inside the app ~260 ms into the gesture (`FADE_OUT`); the platform's `sampling=true` restore stops drawing at once (`HIDE_NOW`), because the platform fades its own copy in there and animating flashes; the reveal on `appTransitionFinished` writes host alpha back only for a display not suppressed.

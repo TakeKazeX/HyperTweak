@@ -384,6 +384,7 @@ internal object RuntimeSettingsParticipants {
             HideFingerprintIcon.refreshSettings()
             com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenPinScrambleHooker.refreshSettings()
             com.takekazex.hypertweak.hook.rules.systemui.lockscreen.LockscreenPinGlassKeysHooker.refreshSettings()
+            com.takekazex.hypertweak.hook.rules.systemui.lockscreen.BouncerFingerprintHooker.refreshSettings()
             true
         }
         registerForProcess(RuntimeSettingsGroups.HEADER) { keys ->

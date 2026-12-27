@@ -1222,6 +1222,8 @@
     <string name="tweaks_cts_long_press_summary">Hold the bottom gesture bar to search the screen</string>
     <string name="tweaks_hide_lockscreen_status_bar_summary">Hide the clock and status icons while locked</string>
     <string name="tweaks_hide_lockscreen_status_bar_title">Hide Lockscreen Status Bar</string>
+    <string name="settings_lockscreen_bouncer_no_fingerprint_title">Disable Fingerprint on Password Page</string>
+    <string name="settings_lockscreen_bouncer_no_fingerprint_summary">Turn off the under-display fingerprint while entering the lockscreen password and move the keys down into its space, with wider gaps between PIN rows. Go back to the lockscreen to use the fingerprint</string>
     <string name="settings_lockscreen_scramble_pin_title">Scramble Lockscreen PIN Keypad</string>
     <string name="settings_lockscreen_pin_glass_keys_title">Glass Lockscreen PIN Keys</string>
     <string name="settings_lockscreen_pin_glass_keys_summary">Give each lockscreen PIN key the emergency dialer\'s glass circle, with a press light</string>
