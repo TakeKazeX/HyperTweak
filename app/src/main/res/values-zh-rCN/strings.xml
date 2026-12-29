@@ -1857,6 +1857,8 @@
     <string name="security_center_icon_launch_summary">点击应用详情页顶部的图标打开应用</string>
     <string name="security_center_more_app_info">显示更多应用信息</string>
     <string name="security_center_more_app_info_summary">在「应用信息」页显示版本号、SDK、UID、APK 路径等信息</string>
+    <string name="security_center_share_all_apps">允许分享所有应用</string>
+    <string name="security_center_share_all_apps_summary">在系统应用和分包应用的详情页也显示分享按钮，分包应用会打包为一个 .apks 文件</string>
     <string name="security_center_named_apk_share">分享 APK 时带应用名</string>
     <string name="security_center_named_apk_share_summary">从应用详情分享单 APK 时，在文件名中加入应用名和版本</string>
     <string name="security_center_hide_app_report">移除举报按钮</string>

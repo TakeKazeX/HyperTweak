@@ -335,6 +335,7 @@ internal val functionKeys = mapOf(
     R.string.security_center_network_assistant_ignore_offline to "network_assistant_ignore_offline",
     R.string.security_center_privacy_call_entry to "securitycenter_privacy_call_entry",
     R.string.security_center_restore_power_ranking to "securitycenter_restore_power_ranking",
+    R.string.security_center_share_all_apps to "app_details_share_all",
     R.string.security_center_show_berserk_mode to "securitycenter_show_berserk_mode",
     R.string.security_center_show_detailed_power_data to "securitycenter_show_detailed_power_data",
     R.string.security_center_sidebar_mode to "securitycenter_sidebar_mode",

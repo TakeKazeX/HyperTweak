@@ -8,6 +8,7 @@ import com.takekazex.hypertweak.hook.base.StaticHooker
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.PlatformSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
+import com.takekazex.hypertweak.util.share.ApkSharePage
 import com.takekazex.hypertweak.util.share.LauncherApkShare
 import java.lang.reflect.Modifier
 
@@ -71,11 +72,7 @@ object LauncherApkShareRouteHooker : StaticHooker() {
                         packageExtra = intent.getStringExtra(LauncherApkShare.EXTRA_PACKAGE_NAME),
                         miSharePackageExtra = intent.getStringExtra(LauncherApkShare.EXTRA_MISHARE_PACKAGE_NAME),
                     ) ?: return@open
-                    param.result = Intent()
-                        .setClassName(LauncherApkShare.MODULE_PACKAGE, LauncherApkShare.ACTIVITY)
-                        .putExtra(LauncherApkShare.EXTRA_PACKAGE_NAME, target)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
-                            Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                    param.result = ApkSharePage.intent(target)
                     DebugLog.i(TAG, "launcher share for $target routed to the module share page")
                 }
             }

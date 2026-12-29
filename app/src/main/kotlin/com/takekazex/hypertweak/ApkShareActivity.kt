@@ -19,7 +19,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Share page for the launcher's "Share app" shortcut, reached through system_server's route.
+ * Share page for the launcher's "Share app" shortcut, reached through system_server's route, and for
+ * system and split apps shared from Security Center's App details.
  * A plain app shares its installed base APK in place. A split app is packed into one `.apks`
  * archive in the background first; the translucent page stays until the chooser opens.
  */
@@ -41,7 +42,7 @@ class ApkShareActivity : Activity() {
             runCatching { packageManager.getApplicationInfo(it, 0) }.getOrNull()
         }
         if (app == null || app.sourceDir.isNullOrEmpty()) {
-            DebugLog.w(TAG, "launcher share rejected: unknown package $target")
+            DebugLog.w(TAG, "APK share rejected: unknown package $target")
             fail()
             return
         }
@@ -98,8 +99,8 @@ class ApkShareActivity : Activity() {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(label, uri)
         runCatching { startActivity(Intent.createChooser(send, label)) }
-            .onFailure { DebugLog.w(TAG, "launcher share chooser failed for $packageName", it); fail(); return }
-        DebugLog.i(TAG, "launcher share opened for $packageName")
+            .onFailure { DebugLog.w(TAG, "APK share chooser failed for $packageName", it); fail(); return }
+        DebugLog.i(TAG, "APK share opened for $packageName")
         finish()
     }
 

@@ -19,6 +19,16 @@ disallowed summary. The preference key and order stay available to the AOSP app 
 entry. Settings changes and new generations bind live fragments through the activity's
 typed fragment field. Disable, reset and retirement restore native text.
 
+## App details: share all apps
+
+`app_details_share_all` (default off) lives in `AppDetailsActionsHooker`. The host (13.8.0-261020)
+starts its share-file worker only without `FLAG_SYSTEM`, and the worker prepares no file when
+`splitNames` is non-empty, so `app_share` stays hidden for system apps (updated ones included) and
+split apps. The hooker reveals the item for exactly those apps of the calling user. A click on a
+revealed item is consumed and opens `ApkShareActivity`, which names the file and packs splits; the
+host's own dispatch would pass a null File to its FileProvider. Items the host shows stay native, so
+`NamedApkShareHooker` handles only those.
+
 ## Security Center privacy
 
 `SecurityCenterPrivacyResolver` reuses the operand/call-graph index to recover privacy gates, native function-card builders and the beauty initializer/support path. No obfuscated owner/member names or ROM-version branches are stored. Missing optional capabilities remain independent; selecting an absent anti-peeping variant preserves the native gates/visibility. Beauty support overrides are scoped to the native initializer with nested/exception-safe thread ownership.

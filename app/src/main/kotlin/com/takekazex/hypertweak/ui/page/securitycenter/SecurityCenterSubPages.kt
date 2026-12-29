@@ -38,6 +38,9 @@ fun SecurityAppDetailsPage(onBack: () -> Unit) {
     var appLinkManagement by rememberStoredSetting(AppSettingsKeys.KEY_APP_LINK_MANAGEMENT, settingsStore::putBoolean) {
         settingsStore.getBoolean(AppSettingsKeys.KEY_APP_LINK_MANAGEMENT, false)
     }
+    var shareAll by rememberStoredSetting(AppSettingsKeys.KEY_APP_DETAILS_SHARE_ALL, settingsStore::putBoolean) {
+        settingsStore.getBoolean(AppSettingsKeys.KEY_APP_DETAILS_SHARE_ALL, false)
+    }
     var namedApkShare by rememberStoredSetting(AppSettingsKeys.KEY_APP_DETAILS_NAMED_SHARE, settingsStore::putBoolean) {
         settingsStore.getBoolean(AppSettingsKeys.KEY_APP_DETAILS_NAMED_SHARE, false)
     }
@@ -67,6 +70,12 @@ fun SecurityAppDetailsPage(onBack: () -> Unit) {
                 onCheckedChange = { appLinkManagement = it },
                 title = stringResource(R.string.security_center_app_link_management),
                 summary = stringResource(R.string.security_center_app_link_management_summary),
+            )
+            SwitchPreference(
+                checked = shareAll,
+                onCheckedChange = { shareAll = it },
+                title = stringResource(R.string.security_center_share_all_apps),
+                summary = stringResource(R.string.security_center_share_all_apps_summary),
             )
             SwitchPreference(
                 checked = namedApkShare,

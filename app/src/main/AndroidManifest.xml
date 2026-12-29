@@ -196,8 +196,8 @@
             android:excludeFromRecents="true" />
 
         <!-- Share page for the launcher's "Share app" shortcut. system_server re-targets the
-             launcher's own stream-less APK share request here, so the launcher must be able to
-             start it. It only reads installed APKs and hands one granted URI to the chooser. -->
+             launcher's own stream-less APK share request here, and Security Center opens it for
+             system and split apps, so both must be able to start it. It only reads installed APKs and hands one granted URI to the chooser. -->
         <activity
             android:name="com.takekazex.hypertweak.ApkShareActivity"
             android:taskAffinity=""

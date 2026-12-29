@@ -1869,6 +1869,8 @@
     <string name="security_center_icon_launch_summary">Open the app by tapping its icon on the app details page.</string>
     <string name="security_center_more_app_info">Show more app information</string>
     <string name="security_center_more_app_info_summary">Show version code, SDK levels, UID, APK paths, and more on the App information page.</string>
+    <string name="security_center_share_all_apps">Allow sharing all apps</string>
+    <string name="security_center_share_all_apps_summary">Show Share for system and split apps in App details. Split apps are packed into one .apks file.</string>
     <string name="security_center_named_apk_share">Share APK with app name</string>
     <string name="security_center_named_apk_share_summary">Name single APKs using the app name and version when sharing from App details.</string>
     <string name="security_center_hide_app_report">Hide Report</string>

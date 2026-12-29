@@ -334,7 +334,8 @@ internal object RuntimeSettingsDefinitions {
         RuntimeSettingsGroups.APP_DETAILS to Group(setOf("com.miui.securitycenter"), strict = setOf(
             AppSettingsKeys.KEY_APP_DETAILS_ICON_LAUNCH, AppSettingsKeys.KEY_APP_DETAILS_HIDE_REPORT,
             AppSettingsKeys.KEY_APP_DETAILS_ALLOW_DISABLE, AppSettingsKeys.KEY_APP_DETAILS_MORE_INFO,
-            AppSettingsKeys.KEY_APP_DETAILS_NAMED_SHARE, AppSettingsKeys.KEY_APP_LINK_MANAGEMENT,
+            AppSettingsKeys.KEY_APP_DETAILS_NAMED_SHARE, AppSettingsKeys.KEY_APP_DETAILS_SHARE_ALL,
+            AppSettingsKeys.KEY_APP_LINK_MANAGEMENT,
         )),
         RuntimeSettingsGroups.SECURITY_GAMEBOOSTER to Group(setOf("com.miui.securitycenter"), strict = setOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_FORCE_UNLOCK_GUNSIGHT, PlatformSettingsKeys.KEY_SECURITY_CENTER_FORCE_UNLOCK_MACRO)),
         RuntimeSettingsGroups.SECURITY_POPUPS to Group(setOf("com.miui.securitycenter"), strict = setOf(PlatformSettingsKeys.KEY_SECURITY_CENTER_HIDE_DOLBY_POPUP, PlatformSettingsKeys.KEY_SECURITY_CENTER_HIDE_GAME_POPUP)),

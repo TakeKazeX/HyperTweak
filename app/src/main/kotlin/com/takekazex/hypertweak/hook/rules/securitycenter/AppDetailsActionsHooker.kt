@@ -17,6 +17,8 @@ import com.takekazex.hypertweak.hook.base.dex.MethodDescriptorCodec
 import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.AppSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
+import com.takekazex.hypertweak.util.share.ApkSharePage
+import com.takekazex.hypertweak.util.share.LauncherApkShare
 import org.luckypray.dexkit.DexKitBridge
 import org.luckypray.dexkit.query.enums.StringMatchType
 import org.luckypray.dexkit.result.MethodData
@@ -25,10 +27,14 @@ import java.lang.reflect.Method
 import java.util.WeakHashMap
 import com.takekazex.hypertweak.util.platform.ResourceLookup
 
-/** Adjusts the two native menu items while leaving the host's action dispatch in charge. */
+/**
+ * Adjusts native App details menu items. Report and disable keep the host's action dispatch. The host
+ * never prepares a share file for system or split apps, so their restored share item opens the module's
+ * share page.
+ */
 object AppDetailsActionsHooker : DynamicHooker() {
     override val installPolicy = InstallPolicy.WHEN_ENABLED
-    override fun isFeatureEnabled() = hideReport || allowDisable
+    override fun isFeatureEnabled() = hideReport || allowDisable || shareAll
 
     private const val TAG = "AppDetailsActions"
     private const val PACKAGE = "com.miui.securitycenter"
@@ -41,6 +47,9 @@ object AppDetailsActionsHooker : DynamicHooker() {
     }
     private val allowDisable by hookSetting(false) {
         Preferences.getBoolean(AppSettingsKeys.KEY_APP_DETAILS_ALLOW_DISABLE, false)
+    }
+    private val shareAll by hookSetting(false) {
+        Preferences.getBoolean(AppSettingsKeys.KEY_APP_DETAILS_SHARE_ALL, false)
     }
 
     private val protectedPackages = setOf(
@@ -62,16 +71,18 @@ object AppDetailsActionsHooker : DynamicHooker() {
 
     private data class Targets(
         val createMenu: Method,
+        val dispatch: Method,
         val updateDisable: Method,
         val isProtected: Method,
         val reportItem: Field,
+        val shareItem: Field,
         val disableItem: Field,
         val application: Field,
         val activityFragment: Field,
     ) {
         fun encode() = DexContractMembers.encode(
-            "createMenu" to createMenu, "updateDisable" to updateDisable, "isProtected" to isProtected,
-            "reportItem" to reportItem, "disableItem" to disableItem, "application" to application,
+            "createMenu" to createMenu, "dispatch" to dispatch, "updateDisable" to updateDisable, "isProtected" to isProtected,
+            "reportItem" to reportItem, "shareItem" to shareItem, "disableItem" to disableItem, "application" to application,
             "activityFragment" to activityFragment,
         )
     }
@@ -86,12 +97,13 @@ object AppDetailsActionsHooker : DynamicHooker() {
                 resolveDexContract(
                     id = "securitycenter.app_details_actions",
                     apk = apk,
+                    schema = 2,
                     compute = ::resolve,
                     encode = Targets::encode,
                     decode = { members ->
                         Targets(
-                            members.method("createMenu"), members.method("updateDisable"),
-                            members.method("isProtected"), members.field("reportItem"),
+                            members.method("createMenu"), members.method("dispatch"), members.method("updateDisable"),
+                            members.method("isProtected"), members.field("reportItem"), members.field("shareItem"),
                             members.field("disableItem"), members.field("application"),
                             members.field("activityFragment"),
                         )
@@ -137,13 +149,16 @@ object AppDetailsActionsHooker : DynamicHooker() {
 
         // The report item is assigned only when the market report is available. Validate its
         // resource ID on each instance before changing visibility.
-        val report = createMenu.usingFields.filter {
+        val menuItems = createMenu.usingFields.filter {
             it.usingType.isWrite() && it.field.declaredClassName == FRAGMENT &&
                 it.field.typeName == "android.view.MenuItem"
-        }.map { it.field }.distinctBy { it.descriptor }.singleOrNull { field ->
-            methods.none { method ->
-                method.usingFields.any { it.usingType.isRead() && it.field.descriptor == field.descriptor }
-            }
+        }.map { it.field }.distinctBy { it.descriptor }
+        fun MethodData.reads(descriptor: String) =
+            usingFields.any { it.usingType.isRead() && it.field.descriptor == descriptor }
+        val report = menuItems.singleOrNull { field -> methods.none { it.reads(field.descriptor) } } ?: return null
+        // The share item is only stored while the menu is built; the host's file worker reveals it later.
+        val share = menuItems.singleOrNull {
+            it.descriptor != report.descriptor && !createMenu.reads(it.descriptor)
         } ?: return null
         val disable = fragmentField(updateDisable, "android.view.MenuItem") ?: return null
         val app = fragmentField(updateDisable, "android.content.pm.ApplicationInfo") ?: return null
@@ -153,9 +168,11 @@ object AppDetailsActionsHooker : DynamicHooker() {
 
         return Targets(
             MethodDescriptorCodec.method(createMenu.descriptor, classLoader) ?: return null,
+            MethodDescriptorCodec.method(dispatch.descriptor, classLoader) ?: return null,
             MethodDescriptorCodec.method(updateDisable.descriptor, classLoader) ?: return null,
             MethodDescriptorCodec.method(protection.descriptor, classLoader) ?: return null,
             MethodDescriptorCodec.field(report.descriptor, classLoader) ?: return null,
+            MethodDescriptorCodec.field(share.descriptor, classLoader) ?: return null,
             disable, app, activityFragment.apply { isAccessible = true },
         )
     }
@@ -168,11 +185,27 @@ object AppDetailsActionsHooker : DynamicHooker() {
     private fun install(targets: Targets) {
         val getActivity = HostAccess.requirePublicMethod(targets.createMenu.declaringClass, "getActivity", accessible = false)
         targets.createMenu.hook {
-            after { call -> HookFailurePolicy.open(TAG, "bind report", Unit) {
+            after { call -> HookFailurePolicy.open(TAG, "bind report and share", Unit) {
                 val fragment = call.thisObject
                 val activity = getActivity.invoke(fragment) as? Activity ?: return@open
                 bindReport(targets, fragment, activity)
+                bindShare(targets, fragment, activity)
             } }
+        }
+        targets.dispatch.hook {
+            intercept { chain ->
+                val item = chain.args.firstOrNull() as? MenuItem ?: return@intercept chain.proceed()
+                val fragment = chain.thisObject ?: return@intercept chain.proceed()
+                // Only a share item this hooker revealed: the host has no file to share for it.
+                if (item !in modified || targets.shareItem.get(fragment) !== item) return@intercept chain.proceed()
+                HookFailurePolicy.open(TAG, "share app", Unit) {
+                    val activity = getActivity.invoke(fragment) as? Activity ?: return@open
+                    val info = targets.application.get(fragment) as? ApplicationInfo ?: return@open
+                    activity.startActivity(ApkSharePage.intent(info.packageName))
+                    DebugLog.i(TAG, "app share for ${info.packageName} sent to the module share page")
+                }
+                null
+            }
         }
         targets.updateDisable.hook {
             before { call -> HookFailurePolicy.open(TAG, "restore native disable item", Unit) {
@@ -202,6 +235,29 @@ object AppDetailsActionsHooker : DynamicHooker() {
         }
     }
 
+    private fun bindShare(targets: Targets, fragment: Any, activity: Activity) {
+        val item = targets.shareItem.get(fragment) as? MenuItem ?: return
+        if (!shareAll) {
+            restore(item)
+            return
+        }
+        val shareId = ResourceLookup.identifier(activity.resources, "app_share", "id", PACKAGE)
+        if (shareId == 0 || item.itemId != shareId || item.isVisible) return
+        val info = targets.application.get(fragment) as? ApplicationInfo ?: return
+        // For every other app the host reveals the item itself once its file is ready.
+        if (info.flags and ApplicationInfo.FLAG_SYSTEM == 0 && info.splitNames.isNullOrEmpty()) return
+        // The share page reads the calling user's packages, so other users' and cloned apps stay native.
+        if (!isOwnUser(info, activity) || !LauncherApkShare.isPackageName(info.packageName)) return
+        remember(item)
+        item.isVisible = true
+    }
+
+    private fun isOwnUser(info: ApplicationInfo, activity: Activity): Boolean {
+        val currentUserId = Process.myUid() / 100000
+        return UserHandle.getUserHandleForUid(info.uid) == Process.myUserHandle() &&
+            activity.intent.getIntExtra("miui.intent.extra.USER_ID", currentUserId) == currentUserId
+    }
+
     private fun bindDisable(targets: Targets, fragment: Any, activity: Activity) {
         val item = targets.disableItem.get(fragment) as? MenuItem ?: return
         if (item.itemId != DISABLE_ITEM_ID) return
@@ -211,10 +267,7 @@ object AppDetailsActionsHooker : DynamicHooker() {
         }
         if (item.isVisible) return
         val info = targets.application.get(fragment) as? ApplicationInfo ?: return
-        val currentUserId = Process.myUid() / 100000
-        if (!info.enabled || info.packageName in protectedPackages ||
-            UserHandle.getUserHandleForUid(info.uid) != Process.myUserHandle() ||
-            activity.intent.getIntExtra("miui.intent.extra.USER_ID", currentUserId) != currentUserId ||
+        if (!info.enabled || info.packageName in protectedPackages || !isOwnUser(info, activity) ||
             targets.isProtected.invoke(fragment) != false
         ) return
         val users = activity.getSystemService(UserManager::class.java) ?: return
@@ -247,6 +300,7 @@ object AppDetailsActionsHooker : DynamicHooker() {
                 if (activity.isDestroyed || activity.javaClass != targets.activityFragment.declaringClass) return@forEach
                 val fragment = targets.activityFragment.get(activity) ?: return@forEach
                 bindReport(targets, fragment, activity)
+                bindShare(targets, fragment, activity)
                 bindDisable(targets, fragment, activity)
             }
         }
