@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,9 @@ internal fun SearchPage(onBack: () -> Unit, onOpen: (SearchEntry) -> Unit) {
         if (query.isEmpty()) focusRequester.requestFocus()
     }
 
+    // Leaving by gesture pops the page without calling onBack, so record as it goes away.
+    DisposableEffect(history) { onDispose { history.recordSearch(query) } }
+
     AppLazyPage(
         title = stringResource(R.string.search_title),
         onBack = onBack,
@@ -53,7 +57,10 @@ internal fun SearchPage(onBack: () -> Unit, onOpen: (SearchEntry) -> Unit) {
             InputField(
                 query = query,
                 onQueryChange = { query = it },
-                onSearch = { keyboard?.hide() },
+                onSearch = {
+                    history.recordSearch(it)
+                    keyboard?.hide()
+                },
                 expanded = focused,
                 onExpandedChange = { focused = it },
                 label = stringResource(R.string.search_hint),
@@ -65,7 +72,7 @@ internal fun SearchPage(onBack: () -> Unit, onOpen: (SearchEntry) -> Unit) {
             )
         },
     ) {
-        searchResults(query, groups, history) { entry ->
+        searchResults(query, groups, history, onQuery = { query = it }) { entry ->
             keyboard?.hide()
             onOpen(entry)
         }

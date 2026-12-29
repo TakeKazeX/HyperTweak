@@ -44,27 +44,41 @@ internal fun resolveSearchItems(context: android.content.Context, extra: List<Se
 
 /**
  * Matching rows grouped by the page that holds them. Each row's summary is the section it sits in
- * (or its own summary when the section only repeats the page). A blank query shows the recently
- * opened results instead, with a row that clears them. Shared by the classic search page and the
- * OS4 glass search overlay.
+ * (or its own summary when the section only repeats the page). A blank query shows the recent
+ * queries, which [onQuery] puts back into the input, and the recently opened results, with a row
+ * that clears both. Shared by the classic search page and the OS4 glass search overlay.
  */
 internal fun LazyListScope.searchResults(
     query: String,
     groups: List<SearchGroup>,
     history: SearchHistory,
+    onQuery: (String) -> Unit,
     onOpen: (SearchEntry) -> Unit,
 ) {
     val open = { entry: SearchEntry ->
-        history.record(entry)
+        history.record(entry, query)
         onOpen(entry)
     }
     if (query.isBlank()) {
+        item(key = "queries") {
+            val queries = history.queries
+            if (queries.isNotEmpty()) {
+                AppSection(
+                    modifier = Modifier.padding(bottom = 12.dp),
+                    title = stringResource(R.string.search_history),
+                ) {
+                    queries.forEach { recent ->
+                        BasicComponent(title = recent, onClick = { onQuery(recent) })
+                    }
+                }
+            }
+        }
         item(key = "history") {
             val recent = history.recent
             if (recent.isNotEmpty()) {
                 AppSection(
                     modifier = Modifier.padding(bottom = 12.dp),
-                    title = stringResource(R.string.search_history),
+                    title = stringResource(R.string.search_history_opened),
                 ) {
                     recent.forEach { item ->
                         ArrowPreference(
@@ -73,6 +87,12 @@ internal fun LazyListScope.searchResults(
                             onClick = { open(item.entry) },
                         )
                     }
+                }
+            }
+        }
+        item(key = "clear") {
+            if (history.queries.isNotEmpty() || history.recent.isNotEmpty()) {
+                AppSection(modifier = Modifier.padding(bottom = 12.dp)) {
                     BasicComponent(
                         title = stringResource(R.string.search_history_clear),
                         titleColor = BasicComponentDefaults.titleColor(color = MiuixTheme.colorScheme.primary),

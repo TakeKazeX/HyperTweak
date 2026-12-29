@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -50,6 +52,7 @@ internal fun SettingsSearchOverlay(
     val items = rememberSearchItems()
     val history = rememberSearchHistory(items)
     val listState = rememberLazyListState()
+    val queryState = rememberTextFieldState()
     val searchTop = LocalSearchTopInset.current
     val topInsets = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.Top)
@@ -57,52 +60,60 @@ internal fun SettingsSearchOverlay(
         .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Horizontal))
         .sidebarStartInset()
     val searchBarSpace = GlassSearchOverlayDefaults.BarHeight + GlassSearchOverlayDefaults.VerticalPadding * 2
-    GlassSearchOverlay(
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 6.dp,
-        label = stringResource(R.string.search_hint),
-        scrollOffset = {
-            when {
-                listState.layoutInfo.totalItemsCount == 0 -> 0f
-                listState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
-                else -> listState.firstVisibleItemScrollOffset.toFloat()
+    val recordSearch = { history.recordSearch(queryState.text.toString()) }
+    SearchKeyInput(onSearch = recordSearch) {
+        GlassSearchOverlay(
+            expanded = expanded,
+            onDismissRequest = {
+                // Before dismissing: the overlay clears the input once it collapses.
+                recordSearch()
+                onDismissRequest()
+            },
+            scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 6.dp,
+            label = stringResource(R.string.search_hint),
+            scrollOffset = {
+                when {
+                    listState.layoutInfo.totalItemsCount == 0 -> 0f
+                    listState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+                    else -> listState.firstVisibleItemScrollOffset.toFloat()
+                }
+            },
+            topInsets = topInsets,
+            searchTopPadding = searchTop,
+            blurEnabled = LocalAppBlurMode.current != AppBlurMode.Off,
+            horizontalInsetsModifier = horizontalInsets,
+            searchIcon = AppIcons.Search,
+            closeIcon = AppIcons.Close,
+            queryState = queryState,
+        ) { query ->
+            val groups = remember(items, query) { SettingsSearch.search(items, query) }
+            // Back to the top in the same frame the new results are measured. A LaunchedEffect scroll
+            // lands a frame later, and LazyColumn first keeps the old first item's key in place, so a
+            // large result change flashed under the search band for one frame.
+            val scrolledFor = remember { QueryMark(query) }
+            if (scrolledFor.query != query) {
+                scrolledFor.query = query
+                listState.requestScrollToItem(0)
             }
-        },
-        topInsets = topInsets,
-        searchTopPadding = searchTop,
-        blurEnabled = LocalAppBlurMode.current != AppBlurMode.Off,
-        horizontalInsetsModifier = horizontalInsets,
-        searchIcon = AppIcons.Search,
-        closeIcon = AppIcons.Close,
-    ) { query ->
-        val groups = remember(items, query) { SettingsSearch.search(items, query) }
-        // Back to the top in the same frame the new results are measured. A LaunchedEffect scroll
-        // lands a frame later, and LazyColumn first keeps the old first item's key in place, so a
-        // large result change flashed under the search band for one frame.
-        val scrolledFor = remember { QueryMark(query) }
-        if (scrolledFor.query != query) {
-            scrolledFor.query = query
-            listState.requestScrollToItem(0)
-        }
-        val topPadding = topInsets.asPaddingValues()
-        val bottomPadding = WindowInsets.navigationBars.asPaddingValues()
-        val contentPadding = remember(topPadding, bottomPadding, searchTop, searchBarSpace) {
-            object : PaddingValues {
-                override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp
-                override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 0.dp
-                override fun calculateTopPadding(): Dp = topPadding.calculateTopPadding() + searchTop() + searchBarSpace + 8.dp
-                override fun calculateBottomPadding(): Dp = bottomPadding.calculateBottomPadding() + 16.dp
+            val topPadding = topInsets.asPaddingValues()
+            val bottomPadding = WindowInsets.navigationBars.asPaddingValues()
+            val contentPadding = remember(topPadding, bottomPadding, searchTop, searchBarSpace) {
+                object : PaddingValues {
+                    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+                    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+                    override fun calculateTopPadding(): Dp = topPadding.calculateTopPadding() + searchTop() + searchBarSpace + 8.dp
+                    override fun calculateBottomPadding(): Dp = bottomPadding.calculateBottomPadding() + 16.dp
+                }
             }
-        }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().then(horizontalInsets),
-            contentPadding = contentPadding,
-            overscrollEffect = null,
-        ) {
-            searchResults(query, groups, history, onOpen)
-            item(key = "ime") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime)) }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().then(horizontalInsets),
+                contentPadding = contentPadding,
+                overscrollEffect = null,
+            ) {
+                searchResults(query, groups, history, queryState::setTextAndPlaceCursorAtEnd, onOpen)
+                item(key = "ime") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime)) }
+            }
         }
     }
 }
