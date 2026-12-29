@@ -54,7 +54,7 @@ internal object RuntimeSettingsDefinitions {
         SystemUiSettingsKeys.KEY_HIDE_FINGERPRINT, SystemUiSettingsKeys.KEY_HIDE_FINGERPRINT_AOD,
         SystemUiSettingsKeys.KEY_HIDE_FINGERPRINT_LOCKSCREEN, SystemUiSettingsKeys.KEY_HIDE_FINGERPRINT_APP_AUTH,
         SystemUiSettingsKeys.KEY_LOCKSCREEN_SCRAMBLE_PIN, SystemUiSettingsKeys.KEY_LOCKSCREEN_PIN_GLASS_KEYS,
-        SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_NO_FINGERPRINT
+        SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_FINGERPRINT
     )
     /** Master and per-group power-save switches that decide whether the override hooker exists. */
     private val powerSaveKeys = setOf(

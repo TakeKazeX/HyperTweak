@@ -210,7 +210,8 @@ object HideFingerprintIcon : StaticHooker() {
 
     private fun shouldHide(surface: Surface): Boolean = when (surface) {
         Surface.AOD -> hideAodEnabled
-        Surface.LOCKSCREEN -> hideLockscreenEnabled
+        // On the bouncer fingerprint page the icon is the only content.
+        Surface.LOCKSCREEN -> hideLockscreenEnabled && !BouncerFingerprintHooker.showsFingerprintPage()
         Surface.APP_AUTH -> hideAppAuthEnabled
     }
 

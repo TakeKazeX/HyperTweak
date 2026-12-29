@@ -1,5 +1,6 @@
 package com.takekazex.hypertweak.hook.rules.systemui.lockscreen
 
+import android.content.Context
 import android.util.Pair
 import android.view.View
 import android.view.ViewGroup
@@ -14,6 +15,7 @@ import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.settings.contract.SystemUiSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
 import com.takekazex.hypertweak.util.platform.ResourceLookup
+import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -21,7 +23,12 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * Turns the under-display fingerprint off while the bouncer is up and gives its space back.
+ * Turns the under-display fingerprint off on the password page and gives its space back.
+ *
+ * With [SystemUiSettingsKeys.BOUNCER_FINGERPRINT_FIRST] the bouncer opens on a fingerprint page
+ * instead: the same view with its keys hidden, the sensor listening, and the back button switching
+ * to the password page. [passwordChosen] is the only page state; it lasts until the bouncer closes.
+ * When the fingerprint cannot unlock, the password page is chosen for the user.
  *
  * Both halves belong together: without the avoidance the 8 key sits on the sensor.
  *
@@ -41,11 +48,11 @@ import java.util.WeakHashMap
  */
 object BouncerFingerprintHooker : StaticHooker() {
     override val installPolicy = InstallPolicy.WHEN_ENABLED
-    override fun isFeatureEnabled() = settingEnabled
+    override fun isFeatureEnabled() = settingMode != SystemUiSettingsKeys.BOUNCER_FINGERPRINT_SYSTEM
 
     // Published on settings acceptance; hook callbacks perform no storage reads.
-    private val settingEnabled by hookSetting(false) {
-        Preferences.getBoolean(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_NO_FINGERPRINT, false)
+    private val settingMode by hookSetting(SystemUiSettingsKeys.BOUNCER_FINGERPRINT_SYSTEM) {
+        Preferences.getInt(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_FINGERPRINT, SystemUiSettingsKeys.BOUNCER_FINGERPRINT_SYSTEM)
     }
 
     private const val TAG = "BouncerFingerprint"
@@ -54,6 +61,9 @@ object BouncerFingerprintHooker : StaticHooker() {
     private const val PIN_VIEW = "com.android.keyguard.KeyguardPINView"
     private const val PATTERN_VIEW = "com.android.keyguard.KeyguardPatternView"
     private const val PASSWORD_VIEW = "com.android.keyguard.KeyguardPasswordView"
+    private const val MESSAGES = "com.android.keyguard.injector.MiuiKeyguardSecurityContainerControllerInjector"
+    /** `getTitleWithFingerprint` argument for "use the password or the fingerprint". */
+    private const val TITLE_FINGERPRINT_READY = 101
 
     /** One credential view and the values its layout has without an under-display sensor. */
     private class Page(
@@ -62,6 +72,8 @@ object BouncerFingerprintHooker : StaticHooker() {
         val sensorSpace: Field,
         val emergencyRow: Field,
         val emergencyMargin: String,
+        /** Ids of the views the fingerprint page hides. */
+        val content: List<String>,
         /** PIN only: the last digit row carries an extra margin above the sensor. */
         val lastRow: Field? = null,
         val lastRowMargin: String? = null,
@@ -73,15 +85,44 @@ object BouncerFingerprintHooker : StaticHooker() {
 
     private class MonitorState(val bouncer: Field, val interactive: Field, val goingToSleep: Field)
 
+    /** Host policy and message members behind the fingerprint page. */
+    private class Fingerprint(
+        val shouldListen: Method, val strongAuth: Method, val occluded: Field,
+        val possible: Method, val lockedOut: Field, val updateListening: Method, val showMessage: Method,
+    )
+
+    /** The last arguments of the host's message pass, reused to refresh the title after a switch. */
+    private class MessageCall(injector: Any, container: Any, input: Any) {
+        private val refs = listOf(injector, container, input).map { WeakReference(it) }
+        fun repeat(method: Method) {
+            val (injector, container, input) = refs.map { it.get() ?: return }
+            method.invoke(injector, container, input)
+        }
+    }
+
     init {
         hostRecovery(HostRecoveryPhase.WINDOWS) { scope -> recover(scope.views) }
     }
 
     private var pages: List<Page> by generationState { emptyList() }
     private var pinRows: PinRows? by generationState { null }
-    @Volatile private var enabled = false
+    private var monitorState: MonitorState? by generationState { null }
+    private var fingerprint: Fingerprint? by generationState { null }
+    private var monitorRef: WeakReference<Any>? by generationState { null }
+    private var messageCall: MessageCall? by generationState { null }
+    @Volatile private var mode = SystemUiSettingsKeys.BOUNCER_FINGERPRINT_SYSTEM
     @Volatile private var retiring = false
+    /** The password page is up, by choice or because the fingerprint cannot unlock. */
+    @Volatile private var passwordChosen = false
+    /** The bouncer was up at the last look; the next look with it closed starts over. */
+    @Volatile private var bouncerSeen = false
+    /** Main thread: [nativeListening] is asking for the host's own answer. */
+    private var probing = false
 
+    private val enabled get() = mode != SystemUiSettingsKeys.BOUNCER_FINGERPRINT_SYSTEM
+    private val fingerprintFirst get() = mode == SystemUiSettingsKeys.BOUNCER_FINGERPRINT_FIRST
+
+    private val pageSwitch = generationMainResource(BouncerPageSwitch()) { it.restoreAll() }
     /** Credential views seen by this generation. The host inflates them on a worker thread. */
     private val views = generationMainResource(Collections.synchronizedMap(WeakHashMap<View, Boolean>())) { it.clear() }
     /** Native bottom margins of digit rows 1..3, present while the gap is widened. */
@@ -91,7 +132,9 @@ object BouncerFingerprintHooker : StaticHooker() {
     override fun onHook() {
         if (!isMainProcess) return
         retiring = false
-        enabled = settingEnabled
+        passwordChosen = false
+        bouncerSeen = false
+        mode = settingMode
         runCatching { install() }
             .onFailure { DebugLog.hookSkipped(TAG, "bouncer fingerprint contract", it.message ?: it.javaClass.simpleName) }
     }
@@ -113,11 +156,31 @@ object BouncerFingerprintHooker : StaticHooker() {
         val shouldListen = HostAccess.requireDeclaredMethod(injector, "shouldListenForFingerprint", boolean, accessible = true)
         require(shouldListen.returnType == boolean) { "shouldListenForFingerprint returns ${shouldListen.returnType}" }
         requireNotNull(HostAccess.field(injector, "keyguardUpdateMonitor")) { "no keyguardUpdateMonitor" }
+        requireNotNull(HostAccess.field(injector, "selectedUserInteractor")) { "no selectedUserInteractor" }
+        requireNotNull(HostAccess.field(monitorType, "keyguardUpdateMonitorInjectorLazy")) { "no keyguardUpdateMonitorInjectorLazy" }
+        val int = Int::class.javaPrimitiveType!!
+        val messages = classLoader.loadClass(MESSAGES)
+        val inputController = classLoader.loadClass("com.android.keyguard.KeyguardInputViewController")
+        val title = HostAccess.requireDeclaredMethod(messages, "getTitleWithFingerprint", int, accessible = true)
+        val fingerprintChanged =
+            HostAccess.requireDeclaredMethod(messages, "handleFingerprintStateChanged", inputController, accessible = true)
+        val host = Fingerprint(
+            shouldListen,
+            HostAccess.requireDeclaredMethod(injector, "userNeedsStrongAuth", accessible = true),
+            HostAccess.requireDeclaredField(injector, "mKeyguardOccluded", accessible = true),
+            HostAccess.requireDeclaredMethod(monitorType, "isUnlockWithFingerprintPossible", int, accessible = true),
+            flag("mFingerprintLockedOut"),
+            HostAccess.requireDeclaredMethod(monitorType, "updateFingerprintListeningState", int, accessible = true),
+            HostAccess.requireDeclaredMethod(messages, "handleShowBouncerMessage",
+                classLoader.loadClass("com.android.keyguard.KeyguardSecurityContainerController"), inputController, accessible = true),
+        )
         val resolved = listOf(
             page(PIN_VIEW, "miui_keyguard_pin_view_row5_margin_bottom",
+                listOf("row0", "row1", "row2", "row3", "row4"),
                 lastRow = "mRow4", lastRowMargin = "miui_keyguard_pin_view_row4_margin_bottom"),
-            page(PATTERN_VIEW, "miui_keyguard_pattern_view_eca_margin_bottom", wrapEmergencyRow = true),
-            page(PASSWORD_VIEW, "miui_keyguard_password_view_eca_bottom_margin"),
+            page(PATTERN_VIEW, "miui_keyguard_pattern_view_eca_margin_bottom", listOf("lockPatternView"), wrapEmergencyRow = true),
+            page(PASSWORD_VIEW, "miui_keyguard_password_view_eca_bottom_margin",
+                listOf("passwordEntry", "mixed_password_keyboard_view")),
         )
 
         val pinType = resolved.first().type
@@ -129,13 +192,17 @@ object BouncerFingerprintHooker : StaticHooker() {
             matrixField("mNumViews", View::class.java),
             matrixField("keysAnimStartState", Pair::class.java),
         )
-        val appear = pinType.declaredMethods.single { it.name == "startAppearAnimation" && it.parameterCount == 0 }
+        val appear = resolved.associateWith { page ->
+            page.type.declaredMethods.single { it.name == "startAppearAnimation" && it.parameterCount == 0 }
+        }
 
         shouldListen.hook {
             after { param ->
-                if (retiring || !enabled || param.result != true) return@after
+                if (retiring || !enabled || probing) return@after
                 HookFailurePolicy.open(TAG, "fingerprint listening", Unit) {
                     val monitor = checkNotNull(HostAccess.provider(param.thisObject, "keyguardUpdateMonitor"))
+                    trackBouncer(state, monitor)
+                    if (param.result != true || fingerprintFirst && !passwordChosen) return@open
                     // The bouncer flag outlives screen-off briefly; screen-off unlock must not wait for it.
                     if (state.bouncer.getBoolean(monitor) && state.interactive.getBoolean(monitor) &&
                         !state.goingToSleep.getBoolean(monitor)
@@ -161,21 +228,149 @@ object BouncerFingerprintHooker : StaticHooker() {
                 }
             }
         }
-        appear.hook {
+        appear.forEach { (page, method) ->
+            method.hook {
+                after { param ->
+                    HookFailurePolicy.open(TAG, "credential view appear", Unit) {
+                        val view = param.thisObject as? View ?: return@open
+                        if (retiring) return@open
+                        if (page.type == pinType) correctAnimationStart(rows, view)
+                        if (fingerprintFirst) openPage(page, view)
+                    }
+                }
+            }
+        }
+        // Private and small enough to be inlined into its callers.
+        messages.declaredMethods
+            .filter { it == host.showMessage || it.name.endsWith("handleFaceUnlockBouncerMessage") }
+            .forEach { deoptimize(it) }
+        title.hook {
             after { param ->
-                HookFailurePolicy.open(TAG, "PIN appear offsets", Unit) {
-                    val view = param.thisObject as? View ?: return@open
-                    if (!retiring) correctAnimationStart(rows, view)
+                if (retiring || !fingerprintFirst || passwordChosen || param.args[0] != TITLE_FINGERPRINT_READY) return@after
+                HookFailurePolicy.open(TAG, "fingerprint page title", Unit) {
+                    val context = HostAccess.read(param.thisObject, "context") as Context
+                    val id = ResourceLookup.identifier(context, "fingerprint_dialog_touch_sensor", "string")
+                    if (id != 0) param.result = context.getString(id)
+                }
+            }
+        }
+        host.showMessage.hook {
+            after { param ->
+                HookFailurePolicy.open(TAG, "bouncer page", Unit) {
+                    if (retiring) return@open
+                    messageCall = MessageCall(param.thisObject, param.args[0]!!, param.args[1]!!)
+                    if (fingerprintFirst) settlePage()
+                }
+            }
+        }
+        fingerprintChanged.hook {
+            after {
+                HookFailurePolicy.open(TAG, "fingerprint state", Unit) {
+                    if (!retiring && fingerprintFirst) onFingerprintChanged()
                 }
             }
         }
         pinRows = rows
+        monitorState = state
+        fingerprint = host
         pages = resolved
         DebugLog.i(TAG, "HOOK_OK bouncer fingerprint and ${resolved.size} credential views")
     }
 
+    private fun trackBouncer(state: MonitorState, monitor: Any) {
+        if (monitorRef?.get() !== monitor) monitorRef = WeakReference(monitor)
+        val showing = state.bouncer.getBoolean(monitor)
+        if (!showing && bouncerSeen) passwordChosen = false
+        bouncerSeen = showing
+    }
+
+    /** True while the fingerprint page is up, where the sensor icon is the only content. */
+    fun showsFingerprintPage(): Boolean {
+        if (retiring || !fingerprintFirst || passwordChosen) return false
+        val monitor = monitorRef?.get() ?: return false
+        return monitorState?.bouncer?.getBoolean(monitor) == true
+    }
+
+    /** Conditions the host puts on its own "or use the fingerprint" title, without the listening policy. */
+    private fun canUnlock(host: Fingerprint, monitor: Any, injector: Any): Boolean {
+        val user = HostAccess.invoke(checkNotNull(HostAccess.provider(injector, "selectedUserInteractor")), "getSelectedUserId")
+        return host.possible.invoke(monitor, user) == true && !host.lockedOut.getBoolean(monitor) &&
+            host.strongAuth.invoke(injector) == false
+    }
+
+    private fun nativeListening(host: Fingerprint, injector: Any): Boolean {
+        probing = true
+        return try { host.shouldListen.invoke(injector, false) == true } finally { probing = false }
+    }
+
+    private fun injectorOf(monitor: Any) = checkNotNull(HostAccess.provider(monitor, "keyguardUpdateMonitorInjectorLazy"))
+
+    /** The bouncer starts to appear; the monitor may not have heard of it yet. */
+    private fun openPage(page: Page, view: View) {
+        val host = checkNotNull(fingerprint)
+        val state = checkNotNull(monitorState)
+        val monitor = checkNotNull(HostAccess.read(view, "mKeyguardUpdateMonitor")) { "no monitor" }
+        trackBouncer(state, monitor)
+        val injector = injectorOf(monitor)
+        // Over an app the host listens only once the bouncer flag is set; settlePage() asks again.
+        val waiting = host.occluded.getBoolean(injector) && !state.bouncer.getBoolean(monitor)
+        val available = canUnlock(host, monitor, injector) && (waiting || nativeListening(host, injector))
+        show(page, view, available, animate = false)
+    }
+
+    /** The host has written its message for the open bouncer, so its fingerprint policy is final. */
+    private fun settlePage() {
+        val host = checkNotNull(fingerprint)
+        val monitor = monitorRef?.get() ?: return
+        val injector = injectorOf(monitor)
+        val available = canUnlock(host, monitor, injector) && nativeListening(host, injector)
+        if (!available) passwordChosen = true
+        showAll(available)
+    }
+
+    /** A lockout moves to the password page; its end offers the fingerprint again. A match changes nothing. */
+    private fun onFingerprintChanged() {
+        val host = checkNotNull(fingerprint)
+        val monitor = monitorRef?.get() ?: return
+        val injector = injectorOf(monitor)
+        val usable = canUnlock(host, monitor, injector)
+        if (usable && !passwordChosen) return
+        if (!usable) passwordChosen = true
+        showAll(usable && nativeListening(host, injector))
+    }
+
+    private fun showAll(available: Boolean) {
+        synchronized(views) { views.keys.toList() }.filter { it.isAttachedToWindow }.forEach { view ->
+            pages.firstOrNull { it.type.isInstance(view) }?.let { show(it, view, available, animate = view.isShown) }
+        }
+    }
+
+    private fun show(page: Page, view: View, available: Boolean, animate: Boolean) {
+        val fingerprintPage = available && !passwordChosen
+        val button = when {
+            fingerprintPage -> BouncerPageSwitch.Button.USE_PASSWORD
+            available -> BouncerPageSwitch.Button.USE_FINGERPRINT
+            else -> BouncerPageSwitch.Button.BACK
+        }
+        pageSwitch.show(view, page.content, fingerprintPage, button, animate, ::choosePage)
+        DebugLog.d(TAG, "page fingerprint=$fingerprintPage button=$button in ${page.type.simpleName}")
+    }
+
+    private fun choosePage(password: Boolean) {
+        HookFailurePolicy.open(TAG, "switch bouncer page", Unit) {
+            if (retiring) return@open
+            val host = checkNotNull(fingerprint)
+            passwordChosen = password
+            // 2 = start or stop, whichever the policy now asks for.
+            monitorRef?.get()?.let { host.updateListening.invoke(it, 2) }
+            // The host rewrites the title for the new policy; the hook on it then shows the page.
+            messageCall?.repeat(host.showMessage) ?: settlePage()
+            DebugLog.i(TAG, "switched to the ${if (password) "password" else "fingerprint"} page")
+        }
+    }
+
     private fun page(
-        name: String, emergencyMargin: String,
+        name: String, emergencyMargin: String, content: List<String>,
         lastRow: String? = null, lastRowMargin: String? = null, wrapEmergencyRow: Boolean = false,
     ): Page {
         val type = classLoader.loadClass(name)
@@ -183,7 +378,7 @@ object BouncerFingerprintHooker : StaticHooker() {
             .also { require(View::class.java.isAssignableFrom(it.type)) { "$name.$field is ${it.type}" } }
         val update = HostAccess.requireDeclaredMethod(type, "updatePositionForFod", accessible = true)
         require(update.returnType == Void.TYPE && !Modifier.isStatic(update.modifiers)) { "$name.updatePositionForFod shape" }
-        return Page(type, update, viewField("mBottomSpaceForFod"), viewField("mEcaView"), emergencyMargin,
+        return Page(type, update, viewField("mBottomSpaceForFod"), viewField("mEcaView"), emergencyMargin, content,
             lastRow?.let(::viewField), lastRowMargin, wrapEmergencyRow)
     }
 
@@ -284,15 +479,21 @@ object BouncerFingerprintHooker : StaticHooker() {
 
     /** Accepted-snapshot refresh; listening follows at the host's next bouncer change. */
     fun refreshSettings() {
-        val next = settingEnabled
-        val changed = next != enabled
-        enabled = next
-        if (changed && !retiring && pages.isNotEmpty()) mainHandler.post { relayout() }
-        DebugLog.i(TAG, "settings applied enabled=$next views=${views.size}")
+        val next = settingMode
+        val changed = next != mode
+        mode = next
+        if (changed && !retiring && pages.isNotEmpty()) mainHandler.post {
+            if (!fingerprintFirst) pageSwitch.restoreAll()
+            relayout()
+        }
+        DebugLog.i(TAG, "settings applied mode=$next views=${views.size}")
     }
 
     override fun onPrepareHotReload() {
         retiring = true
-        HostAccess.onMain { relayout() }
+        HostAccess.onMain {
+            pageSwitch.restoreAll()
+            relayout()
+        }
     }
 }

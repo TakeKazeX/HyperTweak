@@ -1215,8 +1215,13 @@
     <string name="tweaks_cts_long_press_summary">长按底部手势条启动圈定即搜</string>
     <string name="tweaks_hide_lockscreen_status_bar_summary">锁屏时隐藏时钟与状态图标</string>
     <string name="tweaks_hide_lockscreen_status_bar_title">隐藏锁屏状态栏</string>
-    <string name="settings_lockscreen_bouncer_no_fingerprint_title">密码页停用屏下指纹</string>
-    <string name="settings_lockscreen_bouncer_no_fingerprint_summary">输入锁屏密码时不识别屏下指纹，让按键下移到原本为指纹留出的位置，并拉开数字键的行距。返回锁屏后可继续使用指纹</string>
+    <string name="settings_lockscreen_bouncer_fingerprint_title">密码页指纹</string>
+    <string name="settings_lockscreen_bouncer_fingerprint_system">跟随系统</string>
+    <string name="settings_lockscreen_bouncer_fingerprint_off">停用指纹</string>
+    <string name="settings_lockscreen_bouncer_fingerprint_first">先指纹，后密码</string>
+    <string name="lockscreen_bouncer_use_fingerprint">使用指纹</string>
+    <string name="lockscreen_bouncer_use_password">使用密码</string>
+    <string name="settings_lockscreen_bouncer_fingerprint_summary">停用后，密码按键会下移到原本为屏下指纹留出的位置。先指纹，后密码：上滑先显示指纹页，点右下角在指纹和密码之间切换，用返回手势关闭</string>
     <string name="settings_lockscreen_scramble_pin_title">锁屏乱序 PIN 键盘</string>
     <string name="settings_lockscreen_pin_glass_keys_title">锁屏 PIN 玻璃按键</string>
     <string name="settings_lockscreen_pin_glass_keys_summary">锁屏数字密码键盘的每个按键使用与紧急拨号相同的玻璃圆形背景，按下时有光效</string>

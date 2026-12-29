@@ -57,8 +57,8 @@ fun SystemUiLockscreenPage(
     var lockscreenPinGlassKeys by rememberStoredSetting(SystemUiSettingsKeys.KEY_LOCKSCREEN_PIN_GLASS_KEYS, settingsStore::putBoolean) {
         settingsStore.getBoolean(SystemUiSettingsKeys.KEY_LOCKSCREEN_PIN_GLASS_KEYS, false)
     }
-    var lockscreenBouncerNoFingerprint by rememberStoredSetting(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_NO_FINGERPRINT, settingsStore::putBoolean) {
-        settingsStore.getBoolean(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_NO_FINGERPRINT, false)
+    var lockscreenBouncerFingerprint by rememberStoredSetting(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_FINGERPRINT, settingsStore::putInt) {
+        settingsStore.getInt(SystemUiSettingsKeys.KEY_LOCKSCREEN_BOUNCER_FINGERPRINT, SystemUiSettingsKeys.BOUNCER_FINGERPRINT_SYSTEM)
     }
     var mediaCardAodMode by rememberStoredSetting(SystemUiSettingsKeys.KEY_MEDIA_CARD_AOD_MODE, settingsStore::putInt) {
         settingsStore.getInt(SystemUiSettingsKeys.KEY_MEDIA_CARD_AOD_MODE, SystemUiSettingsKeys.MEDIA_CARD_AOD_NATIVE)
@@ -122,11 +122,19 @@ fun SystemUiLockscreenPage(
                 summary = stringResource(R.string.tweaks_hide_fingerprint_app_auth_summary),
             )
             if (PlatformLevel.isOs4) {
-                SwitchPreference(
-                    checked = lockscreenBouncerNoFingerprint,
-                    onCheckedChange = { lockscreenBouncerNoFingerprint = it },
-                    title = stringResource(R.string.settings_lockscreen_bouncer_no_fingerprint_title),
-                    summary = stringResource(R.string.settings_lockscreen_bouncer_no_fingerprint_summary),
+                OverlayDropdownPreference(
+                    title = stringResource(R.string.settings_lockscreen_bouncer_fingerprint_title),
+                    summary = stringResource(R.string.settings_lockscreen_bouncer_fingerprint_summary),
+                    items = listOf(
+                        stringResource(R.string.settings_lockscreen_bouncer_fingerprint_system),
+                        stringResource(R.string.settings_lockscreen_bouncer_fingerprint_off),
+                        stringResource(R.string.settings_lockscreen_bouncer_fingerprint_first),
+                    ),
+                    selectedIndex = lockscreenBouncerFingerprint.coerceIn(
+                        SystemUiSettingsKeys.BOUNCER_FINGERPRINT_SYSTEM,
+                        SystemUiSettingsKeys.BOUNCER_FINGERPRINT_FIRST,
+                    ),
+                    onSelectedIndexChange = { lockscreenBouncerFingerprint = it },
                 )
                 SwitchPreference(
                     checked = lockscreenScramblePin,
