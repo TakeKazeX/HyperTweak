@@ -338,29 +338,45 @@ internal object SlotMaskApplier : IconRenderer() {
 
     private var iconVisibleMethod: Method? by generationState { null }
     private var removeFlagMethod: Method? by generationState { null }
+    /** Wi-Fi views kept undrawn while they yield; the host itself only writes their ordinary alpha. */
+    private val yieldedWifi = generationMainResource(WeakHashMap<View, Boolean>()) { views ->
+        views.keys.forEach { it.transitionAlpha = 1f }
+        views.clear()
+    }
 
     /**
-     * The stacked type-only label and the Wi-Fi glyph share one network slot. The host flips them
-     * from different inputs about 200 ms apart, so both briefly take width and the row grows and
-     * shrinks. The label instead yields while its container's Wi-Fi glyph is shown and not being
-     * removed. The container evaluates this in the same pass that adds or removes the glyph, and
-     * fades the leaving icon in place while the other takes the slot.
+     * The stacked type-only label and the Wi-Fi glyph share one network slot, held by the network
+     * that carries the traffic. The host shows the label only while Wi-Fi is not the default
+     * network, but keeps the glyph for any connected Wi-Fi: briefly during a switch, and for as
+     * long as a Wi-Fi without internet stays connected. The glyph therefore yields while its
+     * container shows the label. The container evaluates this in the same pass that adds or
+     * removes the label, and fades the leaving icon in place while the other takes the slot.
      */
-    private fun typeYieldsToWifi(view: View): Boolean {
-        if (retiring || currentConfig.keepCellularTypeOnWifi || mobileViewClass?.isInstance(view) != true) return false
+    private fun wifiYieldsToType(view: View): Boolean {
+        if (retiring || currentConfig.keepCellularTypeOnWifi || wifiViewClass?.isInstance(view) != true) return false
         val container = view.parent as? ViewGroup ?: return false
         val surface = planSurfaceFor(container) ?: return false
-        val subId = HostAccess.read(view, "subId") as? Int ?: return false
-        if (subId !in mobileMasks[surface]?.typeOnly.orEmpty() || "wifi" in maskSlotsFor(container)) return false
+        val labels = mobileMasks[surface]?.typeOnly.orEmpty()
+        if (labels.isEmpty() || "wifi" in maskSlotsFor(container)) return false
         val visible = iconVisibleMethod ?: return false
         val removing = removeFlagMethod ?: return false
+        if (removing.invoke(view) == true) return false
         for (index in 0 until container.childCount) {
             val child = container.getChildAt(index)
-            if (wifiViewClass?.isInstance(child) == true) {
-                return visible.invoke(child) == true && removing.invoke(child) != true
-            }
+            if (mobileViewClass?.isInstance(child) == true && HostAccess.read(child, "subId") as? Int in labels &&
+                visible.invoke(child) == true && removing.invoke(child) != true) return true
         }
         return false
+    }
+
+    /** The container writes alpha 1 back on every layout after the fade-out, even for a hidden icon. */
+    private fun drawYieldedWifi(view: View, yielded: Boolean) {
+        if (yielded) {
+            yieldedWifi[view] = true
+            view.transitionAlpha = 0f
+        } else if (yieldedWifi.remove(view) != null) {
+            view.transitionAlpha = 1f
+        }
     }
 
     override fun onHook() {
@@ -399,6 +415,10 @@ internal object SlotMaskApplier : IconRenderer() {
                             param.args[0] as? Int ?: return@before)
                     }
                     param.args[0] = 2
+                } else if (wifiViewClass?.isInstance(view) == true) {
+                    val yielded = wifiYieldsToType(view)
+                    if (yielded) param.args[0] = 2
+                    drawYieldedWifi(view, yielded)
                 }
             } }
         }
@@ -414,7 +434,7 @@ internal object SlotMaskApplier : IconRenderer() {
                     ?.takeIf { it.returnType == Boolean::class.javaPrimitiveType }
                 method.observe { before { param ->
                     val view = param.thisObject as? View ?: return@before
-                    if (mobileRowMasked(view) || typeYieldsToWifi(view)) param.result = false
+                    if (mobileRowMasked(view) || wifiYieldsToType(view)) param.result = false
                 } }
             }
         }
