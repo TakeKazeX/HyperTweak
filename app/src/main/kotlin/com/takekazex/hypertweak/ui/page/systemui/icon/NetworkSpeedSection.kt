@@ -1,5 +1,7 @@
 package com.takekazex.hypertweak.ui.page.systemui.icon
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +64,15 @@ internal fun NetworkSpeedSection(options: NetworkSpeedOptions, onChange: (String
                 valueLabel = { "${it.roundToInt()}%" },
                 keyPoints = listOf(NetworkSpeedOptions.DEFAULT_TEXT_SIZE_PERCENT.toFloat())
             ) { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE, it.roundToInt()) }
+            SliderRow(
+                stringResource(R.string.icon_net_speed_weight),
+                options.weight.toFloat(),
+                NetworkSpeedOptions.WEIGHT_RANGE.first.toFloat(),
+                NetworkSpeedOptions.WEIGHT_RANGE.last.toFloat(),
+                normalize = { it.roundToInt().toFloat() },
+                valueLabel = { it.roundToInt().toString() },
+                keyPoints = listOf(NetworkSpeedOptions.DEFAULT_WEIGHT.toFloat())
+            ) { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_WEIGHT, it.roundToInt()) }
             OverlayDropdownPreference(
                 title = stringResource(R.string.icon_net_speed_arrow),
                 items = listOf(
@@ -164,8 +178,8 @@ private fun NetworkSpeedPreview(options: NetworkSpeedOptions) {
         if (options.dualRow) {
             val textSize = (PREVIEW_SP * options.textSizePercent / 100f).sp
             Column(horizontalAlignment = Alignment.End) {
-                PreviewRow(NetworkSpeedText.of(0L, options), options.arrow, textSize, up = true)
-                PreviewRow(NetworkSpeedText.of(PREVIEW_BYTES, options), options.arrow, textSize, up = false)
+                PreviewRow(NetworkSpeedText.of(0L, options), options.arrow, textSize, options.weight, up = true)
+                PreviewRow(NetworkSpeedText.of(PREVIEW_BYTES, options), options.arrow, textSize, options.weight, up = false)
             }
         } else {
             val speed = NetworkSpeedText.of(PREVIEW_BYTES, options)
@@ -183,14 +197,29 @@ private fun NetworkSpeedPreview(options: NetworkSpeedOptions) {
 }
 
 @Composable
-private fun PreviewRow(speed: NetworkSpeedText, arrow: NetworkSpeedArrow, textSize: TextUnit, up: Boolean) {
+private fun PreviewRow(speed: NetworkSpeedText, arrow: NetworkSpeedArrow, textSize: TextUnit, weight: Int, up: Boolean) {
+    val density = LocalDensity.current
+    val color = MiuixTheme.colorScheme.onSurface.toArgb()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(speed.number + speed.unit, fontSize = textSize)
+        // Compose picks the nearest named weight; a Paint takes any axis value, like the status bar.
+        val text = speed.number + speed.unit
+        val paint = remember(textSize, weight, density, color) {
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                this.textSize = with(density) { textSize.toPx() }
+                typeface = Typeface.create("mipro-bold", Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
+                if (weight != NetworkSpeedOptions.DEFAULT_WEIGHT) fontVariationSettings = "'wght' $weight"
+            }
+        }
+        val metrics = paint.fontMetrics
+        val textBox = with(density) { DpSize(paint.measureText(text).toDp(), (metrics.descent - metrics.ascent).toDp()) }
+        Canvas(Modifier.size(textBox).semantics { contentDescription = text }) {
+            drawIntoCanvas { it.nativeCanvas.drawText(text, 0f, -metrics.ascent, paint) }
+        }
         if (arrow != NetworkSpeedArrow.NONE) {
-            val density = LocalDensity.current
-            val color = MiuixTheme.colorScheme.onSurface.toArgb()
-            val drawable = remember(arrow, textSize, up, density, color, speed.idle) {
-                NetworkSpeedArrowDrawable(arrow, up, with(density) { textSize.toPx() }, { color }, { speed.idle })
+            val drawable = remember(arrow, textSize, weight, up, density, color, speed.idle) {
+                NetworkSpeedArrowDrawable(arrow, up, with(density) { textSize.toPx() }, weight, { color }, { speed.idle })
             }
             val size = with(density) { drawable.intrinsicWidth.toDp() to drawable.intrinsicHeight.toDp() }
             Canvas(Modifier.size(size.first, size.second)) { drawIntoCanvas { drawable.draw(it.nativeCanvas) } }

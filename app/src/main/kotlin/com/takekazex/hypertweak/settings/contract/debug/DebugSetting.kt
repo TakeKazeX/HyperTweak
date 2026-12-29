@@ -15,6 +15,7 @@ internal data class DebugSetting(val key: String, val type: String, val default:
         key.startsWith("icon_airplane_label_") -> com.takekazex.hypertweak.settings.contract.AirplaneLabelMode.RANGE
         key == "opened_folder_columns" -> 3..5
         key == "icon_net_speed_text_size_percent" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions.TEXT_SIZE_RANGE_PERCENT
+        key == "icon_net_speed_weight" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions.WEIGHT_RANGE
         key == "icon_net_speed_arrow" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedArrow.entries.indices
         key == "icon_net_speed_precision" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedPrecision.entries.indices
         key == "icon_net_speed_unit" -> com.takekazex.hypertweak.settings.contract.NetworkSpeedUnit.entries.indices

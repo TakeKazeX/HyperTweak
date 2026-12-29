@@ -19,6 +19,8 @@ data class NetworkSpeedOptions(
     val dualRow: Boolean = false,
     /** Two-row text size relative to the host's number text. */
     val textSizePercent: Int = DEFAULT_TEXT_SIZE_PERCENT,
+    /** Two-row `wght` axis value; [DEFAULT_WEIGHT] keeps the host's own font. */
+    val weight: Int = DEFAULT_WEIGHT,
     val arrow: NetworkSpeedArrow = NetworkSpeedArrow.LINE,
     val precision: NetworkSpeedPrecision = NetworkSpeedPrecision.THREE_DIGITS,
     val unit: NetworkSpeedUnit = NetworkSpeedUnit.BYTES_PER_SECOND,
@@ -43,6 +45,10 @@ data class NetworkSpeedOptions(
         const val DEFAULT_TEXT_SIZE_PERCENT = 100
         /** At the upper end both rows still fit the 20 dp status-bar icon height. */
         val TEXT_SIZE_RANGE_PERCENT = 70..130
+        /** What the host's `mipro-bold` resolves to on the MiSans `wght` axis. */
+        const val DEFAULT_WEIGHT = 630
+        /** The whole MiSans axis; values beyond it change nothing. */
+        val WEIGHT_RANGE = 150..700
         const val DEFAULT_THRESHOLD_KB = 10
         val THRESHOLD_RANGE_KB = 1..100
         val INTERVAL_RANGE = 0..3

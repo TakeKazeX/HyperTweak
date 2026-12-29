@@ -301,7 +301,9 @@ object NetworkSpeedHooker : StaticHooker() {
         val textSize = number.textSize * scale
         number.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
-        unit.typeface = number.typeface
+        val typeface = number.typeface
+        setFont(number, typeface)
+        setFont(unit, typeface)
         number.translationY = -offset
         unit.translationY = offset
         styleRow(number, up = true)
@@ -312,11 +314,26 @@ object NetworkSpeedHooker : StaticHooker() {
         host.emptyWidth.setInt(view, ceil(text).toInt() + number.compoundPaddingEnd + view.paddingStart + view.paddingEnd)
     }
 
+    /**
+     * The host's `updateResources` resets the typeface but not the axes, and setting equal axes again
+     * is ignored, so they are cleared before the new typeface.
+     */
+    private fun setFont(row: TextView, typeface: Typeface?) {
+        row.fontVariationSettings = null
+        val weight = options.weight
+        if (weight == NetworkSpeedOptions.DEFAULT_WEIGHT) {
+            row.typeface = typeface
+        } else {
+            row.typeface = Typeface.create(typeface, weight, false)
+            row.fontVariationSettings = "'wght' $weight"
+        }
+    }
+
     private fun styleRow(row: TextView, up: Boolean) {
         setGravity(row, Gravity.CENTER_VERTICAL or Gravity.END)
         row.fontFeatureSettings = "tnum"
         val arrow = options.arrow.takeIf { it != NetworkSpeedArrow.NONE }?.let {
-            NetworkSpeedArrowDrawable(it, up, row.textSize, color = row::getCurrentTextColor,
+            NetworkSpeedArrowDrawable(it, up, row.textSize, options.weight, color = row::getCurrentTextColor,
                 idle = { if (up) uploadIdle else downloadIdle })
         }
         row.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
@@ -328,10 +345,11 @@ object NetworkSpeedHooker : StaticHooker() {
         listOf(number, unit).forEach { row ->
             setGravity(row, Gravity.CENTER)
             row.fontFeatureSettings = null
+            row.fontVariationSettings = null
             row.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null)
         }
         unit.typeface = unitTypeface
-        // Text size, offsets and the reserved width; style() must not run again from its hook.
+        // Typefaces, text size, offsets and the reserved width; style() must not run again from its hook.
         host.updateResources.invoke(view)
     }
 

@@ -7,19 +7,21 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedArrow
+import com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions
 import kotlin.math.ceil
 
-/** Direction arrow sized from [textSize]; [color] and [idle] are read on every draw. */
+/** Direction arrow sized from [textSize], as heavy as text at [weight]; [color] and [idle] are read on every draw. */
 internal class NetworkSpeedArrowDrawable(
     private val style: NetworkSpeedArrow,
     private val up: Boolean,
     private val textSize: Float,
+    weight: Int,
     private val color: () -> Int,
     private val idle: () -> Boolean,
 ) : Drawable() {
     private val width = textSize * WIDTH
     private val height = textSize * HEIGHT
-    private val line = textSize * STROKE
+    private val line = textSize * (STROKE + (weight - NetworkSpeedOptions.DEFAULT_WEIGHT) * STROKE_PER_WEIGHT)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeWidth = line
         strokeCap = Paint.Cap.ROUND
@@ -83,6 +85,8 @@ internal class NetworkSpeedArrowDrawable(
         const val WIDTH = 0.6f
         const val HEIGHT = 0.72f
         const val STROKE = 0.1f
+        /** Flatter than the stems of MiSans, so the lightest arrow (0.04) stays visible. */
+        const val STROKE_PER_WEIGHT = 0.000125f
         const val TRIANGLE_ASPECT = 0.86f
     }
 }

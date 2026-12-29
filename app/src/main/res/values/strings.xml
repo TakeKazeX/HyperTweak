@@ -759,6 +759,7 @@
     <string name="icon_net_speed_dual_row">Two Rows</string>
     <string name="icon_net_speed_dual_row_summary">Show upload speed above download speed</string>
     <string name="icon_net_speed_text_size">Text Size</string>
+    <string name="icon_net_speed_weight">Font Weight</string>
     <string name="icon_net_speed_arrow">Arrow Style</string>
     <string name="icon_net_speed_arrow_line">Arrow</string>
     <string name="icon_net_speed_arrow_triangle">Solid triangle</string>
