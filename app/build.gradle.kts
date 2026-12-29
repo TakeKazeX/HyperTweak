@@ -10,7 +10,7 @@ val baseVersion = providers.gradleProperty("hypertweak.version").get()
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp") version "2.3.13"
+    id("com.google.devtools.ksp") version "2.3.16"
 }
 
 android {
@@ -322,13 +322,13 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 
     // Miuix UI & Preferences
-    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
-    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc06")
-    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc06")
-    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc06")
-    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc06")
-    implementation("top.yukonga.miuix.kmp:miuix-material:0.9.5-rc06")
-    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc07")
+    implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc07")
+    implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc07")
+    implementation("top.yukonga.miuix.kmp:miuix-blur:0.9.5-rc07")
+    implementation("top.yukonga.miuix.kmp:miuix-nav:0.9.5-rc07")
+    implementation("top.yukonga.miuix.kmp:miuix-material:0.9.5-rc07")
+    implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc07")
     implementation("androidx.navigationevent:navigationevent-compose:1.2.0")
 
     // libxposed
