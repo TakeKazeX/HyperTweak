@@ -21,6 +21,7 @@ import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.presentation.icon.NetworkSpeedArrowDrawable
 import com.takekazex.hypertweak.presentation.icon.NetworkSpeedText
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedArrow
+import com.takekazex.hypertweak.settings.contract.NetworkSpeedContent
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Field
@@ -30,8 +31,8 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * Status-bar connection speed: separate upload and download rows, text format, hiding while slow
- * and the sampling interval.
+ * Status-bar connection speed: layout, direction, text format, hiding while slow and the sampling
+ * interval.
  *
  * `NetworkSpeedController` samples total bytes on its background handler and formats them on its
  * main handler. The module samples both directions beside the host and replaces only the
@@ -84,7 +85,7 @@ object NetworkSpeedHooker : StaticHooker() {
             if (!options.active && !replayHost) return@hostRecovery
             replayHost = false
             val views = viewHost
-            if (views != null && options.dualRow) {
+            if (views != null && options.restyles) {
                 // Through the hook: style() scales the host's own size, which this call puts back first.
                 scope.views.filter(views.type::isInstance).forEach { views.updateResources.invoke(it) }
             }
@@ -128,7 +129,7 @@ object NetworkSpeedHooker : StaticHooker() {
             }
             owner to handle
         }
-        val views = if (requested.dualRow || requested.hideSlow) resolveViews() ?: run {
+        val views = if (requested.restyles || requested.hideSlow) resolveViews() ?: run {
             DebugLog.hookSkipped(TAG, VIEW_CLASS, "speed view contract not found")
             return
         } else null
@@ -143,8 +144,8 @@ object NetworkSpeedHooker : StaticHooker() {
             // Views created or republished by the host while slow stay hidden; see publish().
             update.hook { before { if (slowHidden) visible.setBoolean(it.thisObject, false) } }
         }
-        if (requested.dualRow && views != null) {
-            views.updateResources.hook { after { param -> if (options.dualRow) (param.thisObject as? View)?.let { style(views, it) } } }
+        if (requested.restyles && views != null) {
+            views.updateResources.hook { after { param -> if (options.restyles) (param.thisObject as? View)?.let { style(views, it) } } }
         }
         options = requested
         handlers.forEach { (owner, handle) ->
@@ -255,7 +256,10 @@ object NetworkSpeedHooker : StaticHooker() {
                 downloadIdle = down.idle
                 arrayOf(up.number + up.unit, down.number + down.unit)
             } else {
-                NetworkSpeedText.of(upload + download, current).let { arrayOf(it.number, it.unit) }
+                val text = NetworkSpeedText.of(current.shown(upload, download), current)
+                uploadIdle = text.idle
+                downloadIdle = text.idle
+                if (current.restyles) arrayOf(text.number + text.unit, "") else arrayOf(text.number, text.unit)
             }
             host.updateText.invoke(controller, texts)
         }
@@ -296,8 +300,10 @@ object NetworkSpeedHooker : StaticHooker() {
         val unit = host.unit.get(view) as? TextView ?: return
         if (view !in styled) styled[view] = unit.typeface
         // The host offsets its two lines unevenly because the unit line is smaller.
-        val scale = options.textSizePercent / 100f
-        val offset = (abs(number.translationY) + abs(unit.translationY)) / 2f * scale
+        val scale = options.textScale
+        val offset = if (options.dualRow) {
+            (abs(number.translationY) + abs(unit.translationY)) / 2f * scale * options.rowSpacingPercent / 100f
+        } else 0f
         val textSize = number.textSize * scale
         number.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
         unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize)
@@ -306,8 +312,10 @@ object NetworkSpeedHooker : StaticHooker() {
         setFont(unit, typeface)
         number.translationY = -offset
         unit.translationY = offset
-        styleRow(number, up = true)
+        styleRow(number, up = options.dualRow || options.content == NetworkSpeedContent.UPLOAD)
         styleRow(unit, up = false)
+        // A single row is all in the number text; the host's placeholder unit would overlap it.
+        unit.visibility = if (options.dualRow) View.VISIBLE else View.GONE
         // The container reserves this width until the first text is laid out.
         val sample = NetworkSpeedText.of(0L, options)
         val text = number.paint.measureText(sample.number + sample.unit + " ")
@@ -332,7 +340,7 @@ object NetworkSpeedHooker : StaticHooker() {
     private fun styleRow(row: TextView, up: Boolean) {
         setGravity(row, Gravity.CENTER_VERTICAL or Gravity.END)
         row.fontFeatureSettings = "tnum"
-        val arrow = options.arrow.takeIf { it != NetworkSpeedArrow.NONE }?.let {
+        val arrow = options.arrow.takeIf { options.hasArrow && it != NetworkSpeedArrow.NONE }?.let {
             NetworkSpeedArrowDrawable(it, up, row.textSize, options.weight, color = row::getCurrentTextColor,
                 idle = { if (up) uploadIdle else downloadIdle })
         }
@@ -349,6 +357,7 @@ object NetworkSpeedHooker : StaticHooker() {
             row.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null)
         }
         unit.typeface = unitTypeface
+        unit.visibility = View.VISIBLE
         // Typefaces, text size, offsets and the reserved width; style() must not run again from its hook.
         host.updateResources.invoke(view)
     }

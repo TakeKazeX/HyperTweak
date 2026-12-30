@@ -26,6 +26,7 @@ data class SlotsIconConfig internal constructor(val values: Map<String, Any>, va
     val leftVpn: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_LEFT_VPN) as Boolean
     val leftAirplane: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_LEFT_AIRPLANE) as Boolean
     val leftHeadset: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_LEFT_HEADSET) as Boolean
+    val leftNetworkSpeed: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED) as Boolean
     val leftRotationLock: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK) as Boolean
     val extBlocked: String get() = values.getValue(IconSettingsKeys.KEY_ICON_EXT_BLOCKED) as String
     val ignoreSysHide: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE) as Boolean
@@ -218,8 +219,10 @@ data class MiscIconConfig internal constructor(val values: Map<String, Any>) {
         keyguard = AirplaneLabelMode.fromStored(values.getValue(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_KEYGUARD) as Int)
     )
     val networkSpeed: NetworkSpeedOptions get() = NetworkSpeedOptions(
-        dualRow = boolean(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW),
+        layout = NetworkSpeedLayout.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_LAYOUT)],
+        content = NetworkSpeedContent.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_CONTENT)],
         textSizePercent = int(IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE),
+        rowSpacingPercent = int(IconSettingsKeys.KEY_ICON_NET_SPEED_ROW_SPACING),
         weight = int(IconSettingsKeys.KEY_ICON_NET_SPEED_WEIGHT),
         arrow = NetworkSpeedArrow.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW)],
         precision = NetworkSpeedPrecision.entries[int(IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION)],
@@ -396,6 +399,7 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_LEFT_VPN, false)
         put(IconSettingsKeys.KEY_ICON_LEFT_AIRPLANE, false)
         put(IconSettingsKeys.KEY_ICON_LEFT_HEADSET, false)
+        put(IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED, false)
         put(IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK, false)
         put(IconSettingsKeys.KEY_ICON_EXT_BLOCKED, "")
         put(IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE, false)
@@ -502,8 +506,10 @@ object IconConfigDecoder {
         put(PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING, 0)
         put(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX, false)
         put(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX, 3)
-        put(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW, false)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_LAYOUT, 0)
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_CONTENT, 0)
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE, 100) // NetworkSpeedOptions.DEFAULT_TEXT_SIZE_PERCENT
+        put(IconSettingsKeys.KEY_ICON_NET_SPEED_ROW_SPACING, 100) // NetworkSpeedOptions.DEFAULT_ROW_SPACING_PERCENT
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_WEIGHT, 630) // NetworkSpeedOptions.DEFAULT_WEIGHT
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW, 0)
         put(IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION, 0)
@@ -554,7 +560,10 @@ object IconConfigDecoder {
                         key == IconSettingsKeys.KEY_ICON_SIM_TWO_VISIBILITY ||
                         key == IconSettingsKeys.KEY_ICON_NON_DEFAULT_SIM_VISIBILITY ||
                         key == SystemUiSettingsKeys.KEY_CC_BATTERY_PERCENT_STYLE -> (value as Int).takeIf { it in 0..2 } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_LAYOUT -> (value as Int).takeIf { it in NetworkSpeedLayout.entries.indices } ?: 0
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_CONTENT -> (value as Int).takeIf { it in NetworkSpeedContent.entries.indices } ?: 0
                     key == IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE -> (value as Int).coerceIn(NetworkSpeedOptions.TEXT_SIZE_RANGE_PERCENT)
+                    key == IconSettingsKeys.KEY_ICON_NET_SPEED_ROW_SPACING -> (value as Int).coerceIn(NetworkSpeedOptions.ROW_SPACING_RANGE_PERCENT)
                     key == IconSettingsKeys.KEY_ICON_NET_SPEED_WEIGHT -> (value as Int).coerceIn(NetworkSpeedOptions.WEIGHT_RANGE)
                     key == IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW -> (value as Int).takeIf { it in NetworkSpeedArrow.entries.indices } ?: 0
                     key == IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION -> (value as Int).takeIf { it in NetworkSpeedPrecision.entries.indices } ?: 0
@@ -589,6 +598,7 @@ object IconConfigDecoder {
         IconSettingsKeys.KEY_ICON_LEFT_VPN,
         IconSettingsKeys.KEY_ICON_LEFT_AIRPLANE,
         IconSettingsKeys.KEY_ICON_LEFT_HEADSET,
+        IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED,
         IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK,
         IconSettingsKeys.KEY_ICON_EXT_BLOCKED,
         IconSettingsKeys.KEY_ICON_IGNORE_SYS_HIDE,
@@ -712,8 +722,10 @@ object IconConfigDecoder {
         PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING,
         PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX,
         PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_ICON_MAX,
-        IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_LAYOUT,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_CONTENT,
         IconSettingsKeys.KEY_ICON_NET_SPEED_TEXT_SIZE,
+        IconSettingsKeys.KEY_ICON_NET_SPEED_ROW_SPACING,
         IconSettingsKeys.KEY_ICON_NET_SPEED_WEIGHT,
         IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW,
         IconSettingsKeys.KEY_ICON_NET_SPEED_PRECISION,

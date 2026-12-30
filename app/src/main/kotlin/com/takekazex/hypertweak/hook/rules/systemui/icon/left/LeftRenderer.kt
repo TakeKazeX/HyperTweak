@@ -630,6 +630,10 @@ internal object LeftRenderer : IconRenderer() {
         requestReconcile()
     }
 
+    internal fun syncSpeed() = runOnMain {
+        if (active) synchronized(states) { states.values.forEach(presentation::syncSpeed) }
+    }
+
     /** Island events update policy inputs; they never independently reveal a container. */
     internal fun applyIslandVisibility(handler: Any?, islandShowing: Boolean) = runOnMain {
         synchronized(states) {

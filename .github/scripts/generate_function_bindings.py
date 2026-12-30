@@ -91,9 +91,11 @@ helper_rows('IconTuner', 2, 'icon_page_title', {
 helper_rows('IconTuner', 0, 'icon_page_title', {
     'icon_left_' + k: 'icon_left_' + k for k in 'zen volume hotspot alarm_clock location bluetooth nfc vpn headset'.split()}, 'icon_left_container_title')
 helper_rows('IconTuner', 3, 'icon_page_title', {
-    'icon_left_airplane': 'icon_left_airplane', 'icon_slot_rotation_lock': 'icon_left_rotation_lock'}, 'icon_left_container_title')
+    'icon_left_airplane': 'icon_left_airplane', 'icon_slot_rotation_lock': 'icon_left_rotation_lock',
+    'icon_slot_network_speed': 'icon_left_network_speed'}, 'icon_left_container_title')
 helper_rows('IconTuner', 3, 'icon_page_title', {
-    'icon_net_speed_text_size': 'icon_net_speed_text_size_percent', 'icon_net_speed_weight': 'icon_net_speed_weight'}, 'icon_net_speed_title')
+    'icon_net_speed_text_size': 'icon_net_speed_text_size_percent', 'icon_net_speed_weight': 'icon_net_speed_weight',
+    'icon_net_speed_row_spacing': 'icon_net_speed_row_spacing_percent'},'icon_net_speed_title')
 helper_rows('PrivacyIndicator', -1, 'settings_privacy_indicator', {
     'icon_cc_privacy_' + k: 'systemui_cc_privacy_' + k for k in ('icon_size', 'text_size', 'offset')})
 helper_rows('ControlCenterCorner', -1, 'tweaks_cc_corner_enabled_title', {

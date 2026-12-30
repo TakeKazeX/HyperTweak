@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import com.takekazex.hypertweak.hook.base.BaseHooker
 import com.takekazex.hypertweak.hook.base.HookComponent
 import com.takekazex.hypertweak.hook.base.HostAccess
+import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -75,6 +76,7 @@ internal class LeftIconCloner(owner: BaseHooker) : HookComponent(owner) {
     private var iconViewSetResolved = false
     private var darkDispatcherField: Field? = null
     private var themeChangedMethod: Method? = null
+    private var speedClone: LeftSpeedClone? = null
     fun isAnimating(view: View): Boolean = cloneFades[view]?.animator != null
     /** The settled visibility a clone is fading towards, not its current frame. */
     fun shows(view: View): Boolean = cloneFades[view]?.visible ?: (view.isVisible)
@@ -90,6 +92,7 @@ internal class LeftIconCloner(owner: BaseHooker) : HookComponent(owner) {
         iconViewSetResolved = false
         darkDispatcherField = null
         themeChangedMethod = null
+        speedClone = null
     }
     fun prepare(): Boolean {
 
@@ -127,10 +130,17 @@ internal class LeftIconCloner(owner: BaseHooker) : HookComponent(owner) {
         if (themeChangedMethod == null) {
             DebugLog.hookSkipped(TAG, "$STATUS_BAR_ICON_VIEW_CLASS#onMiuiThemeChanged", "method not found")
         }
+        speedClone = LeftSpeedClone.VIEW_CLASS.toClassOrNull()?.let(LeftSpeedClone::resolve)
+        if (speedClone == null) DebugLog.hookSkipped(TAG, LeftSpeedClone.VIEW_CLASS, "speed view contract not found")
 
         return true
     }
     fun createClone(context: android.content.Context, slot: String): View? {
+        if (slot == IconSlotPolicy.SLOT_NETWORK_SPEED) {
+            return runCatching { speedClone?.create(context) }
+                .onFailure { DebugLog.w(TAG, "left speed view could not be inflated", it) }
+                .getOrNull()
+        }
         val ctor = iconViewConstructor ?: return null
         if (iconViewSetMethod == null) return null
         val clone = runCatching {
@@ -175,6 +185,11 @@ internal class LeftIconCloner(owner: BaseHooker) : HookComponent(owner) {
                 }
             }
         }
+        speedClone?.takeIf { it.owns(clone) }?.let { speed ->
+            return runCatching { speed.update(clone, child); true }
+                .onFailure { DebugLog.w(TAG, "left speed sync failed", it) }
+                .getOrDefault(false)
+        }
         // Icon payload: mirror the child's StatusBarIcon so scale/desc/colors are identical.
         val payloadSet = runCatching {
             val icon = iconViewMIconField?.get(child)
@@ -201,9 +216,10 @@ internal class LeftIconCloner(owner: BaseHooker) : HookComponent(owner) {
      * the clone with the old drawable and dimensions.
      */
     fun applyThemeChange(clone: View, force: Boolean): Boolean {
-        val method = themeChangedMethod ?: return false
-        if (!method.declaringClass.isInstance(clone)) return false
-        return runCatching { method.invoke(clone, force); true }
+        val speed = speedClone?.takeIf { it.owns(clone) }
+        val method = themeChangedMethod
+        if (speed == null && method?.declaringClass?.isInstance(clone) != true) return false
+        return runCatching { if (speed != null) speed.applyThemeChange(clone, force) else method?.invoke(clone, force); true }
             .onFailure { DebugLog.w(TAG, "left clone theme refresh failed", it) }
             .getOrDefault(false)
     }

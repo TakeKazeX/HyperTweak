@@ -756,9 +756,16 @@
     <string name="icon_stacked_signal_weight">Stacked Signal Boldness</string>
     <string name="icon_net_speed_title">Connection Speed</string>
     <string name="icon_net_speed_hint">Turn on the connection speed display in the system settings first</string>
-    <string name="icon_net_speed_dual_row">Two Rows</string>
-    <string name="icon_net_speed_dual_row_summary">Show upload speed above download speed</string>
+    <string name="icon_net_speed_layout">Layout</string>
+    <string name="icon_net_speed_layout_system">Number above unit (system)</string>
+    <string name="icon_net_speed_layout_single_row">Single row</string>
+    <string name="icon_net_speed_layout_dual_row">Upload above download</string>
+    <string name="icon_net_speed_content">Displayed Speed</string>
+    <string name="icon_net_speed_content_total">Upload + download (system)</string>
+    <string name="icon_net_speed_content_download">Download only</string>
+    <string name="icon_net_speed_content_upload">Upload only</string>
     <string name="icon_net_speed_text_size">Text Size</string>
+    <string name="icon_net_speed_row_spacing">Row Spacing</string>
     <string name="icon_net_speed_weight">Font Weight</string>
     <string name="icon_net_speed_arrow">Arrow Style</string>
     <string name="icon_net_speed_arrow_line">Arrow</string>
@@ -782,7 +789,7 @@
     <string name="icon_net_speed_interval_2s">2 seconds</string>
     <string name="icon_net_speed_interval_3s">3 seconds</string>
     <string name="icon_net_speed_hide_slow">Hide When Slow</string>
-    <string name="icon_net_speed_hide_slow_summary">Hide the speed below the threshold; with two rows, only when both are below it</string>
+    <string name="icon_net_speed_hide_slow_summary">Hide the displayed speed below the threshold; with two rows, only when both are below it</string>
     <string name="icon_net_speed_threshold">Slow Threshold</string>
     <string name="icon_net_speed_threshold_range">1 to 100 KB/s, default 10</string>
     <string name="icon_notification_title">Notification Icons</string>

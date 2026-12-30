@@ -4,9 +4,11 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -31,8 +33,12 @@ import com.takekazex.hypertweak.R
 import com.takekazex.hypertweak.presentation.icon.NetworkSpeedArrowDrawable
 import com.takekazex.hypertweak.presentation.icon.NetworkSpeedText
 import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
+import com.takekazex.hypertweak.settings.contract.IconSlotPolicy
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedArrow
+import com.takekazex.hypertweak.settings.contract.NetworkSpeedContent
+import com.takekazex.hypertweak.settings.contract.NetworkSpeedLayout
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions
+import com.takekazex.hypertweak.ui.app.LocalAppSettingsStore
 import com.takekazex.hypertweak.ui.chrome.AppDropdownPreference as OverlayDropdownPreference
 import com.takekazex.hypertweak.ui.chrome.AppSection
 import com.takekazex.hypertweak.ui.chrome.ArrowPreference
@@ -40,21 +46,62 @@ import com.takekazex.hypertweak.ui.components.MiuixExpandableContent
 import com.takekazex.hypertweak.ui.components.dialog.IntValueDialog
 import com.takekazex.hypertweak.ui.components.slider.rememberSliderEdit
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 实时网速: how the host's connection-speed icon looks and how often it samples. */
+/** 实时网速: where the host's connection-speed icon is, how it looks and how often it samples. */
 @Composable
-internal fun NetworkSpeedSection(options: NetworkSpeedOptions, onChange: (String, Any) -> Unit) {
+internal fun NetworkSpeedSection(
+    options: NetworkSpeedOptions,
+    slotMode: Int,
+    slotModes: List<String>,
+    leftPlacementEnabled: Boolean,
+    leftSelected: Boolean,
+    onChange: (String, Any) -> Unit
+) {
+    val settingsStore = LocalAppSettingsStore.current
     AppSection(title = stringResource(R.string.icon_net_speed_title)) {
         NetworkSpeedPreview(options)
-        TunerSwitch(
-            options.dualRow,
-            stringResource(R.string.icon_net_speed_dual_row),
-            stringResource(R.string.icon_net_speed_dual_row_summary)
-        ) { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_DUAL_ROW, it) }
-        MiuixExpandableContent(visible = options.dualRow) {
+        OverlayDropdownPreference(
+            title = stringResource(R.string.icon_rotation_lock_visibility),
+            items = slotModes,
+            selectedIndex = slotMode.coerceIn(0, slotModes.lastIndex),
+            onSelectedIndexChange = {
+                onChange(settingsStore.systemUi.slotKey(IconSlotPolicy.SLOT_NETWORK_SPEED), it)
+            }
+        )
+        MiuixExpandableContent(visible = leftPlacementEnabled) {
+            TunerSwitch(
+                leftSelected,
+                stringResource(R.string.icon_left_container_title)
+            ) { onChange(IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED, it) }
+        }
+        OverlayDropdownPreference(
+            title = stringResource(R.string.icon_net_speed_layout),
+            items = listOf(
+                stringResource(R.string.icon_net_speed_layout_system),
+                stringResource(R.string.icon_net_speed_layout_single_row),
+                stringResource(R.string.icon_net_speed_layout_dual_row)
+            ),
+            selectedIndex = options.layout.ordinal,
+            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_LAYOUT, it) }
+        )
+        MiuixExpandableContent(visible = !options.dualRow) {
+            OverlayDropdownPreference(
+                title = stringResource(R.string.icon_net_speed_content),
+                items = listOf(
+                    stringResource(R.string.icon_net_speed_content_total),
+                    stringResource(R.string.icon_net_speed_content_download),
+                    stringResource(R.string.icon_net_speed_content_upload)
+                ),
+                selectedIndex = options.content.ordinal,
+                onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_CONTENT, it) }
+            )
+        }
+        MiuixExpandableContent(visible = options.restyles) {
             SliderRow(
                 stringResource(R.string.icon_net_speed_text_size),
                 options.textSizePercent.toFloat(),
@@ -73,17 +120,38 @@ internal fun NetworkSpeedSection(options: NetworkSpeedOptions, onChange: (String
                 valueLabel = { it.roundToInt().toString() },
                 keyPoints = listOf(NetworkSpeedOptions.DEFAULT_WEIGHT.toFloat())
             ) { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_WEIGHT, it.roundToInt()) }
+        }
+        MiuixExpandableContent(visible = options.dualRow) {
+            SliderRow(
+                stringResource(R.string.icon_net_speed_row_spacing),
+                options.rowSpacingPercent.toFloat(),
+                NetworkSpeedOptions.ROW_SPACING_RANGE_PERCENT.first.toFloat(),
+                NetworkSpeedOptions.ROW_SPACING_RANGE_PERCENT.last.toFloat(),
+                normalize = { it.roundToInt().toFloat() },
+                valueLabel = { "${it.roundToInt()}%" },
+                keyPoints = listOf(NetworkSpeedOptions.DEFAULT_ROW_SPACING_PERCENT.toFloat())
+            ) { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_ROW_SPACING, it.roundToInt()) }
+        }
+        MiuixExpandableContent(visible = options.hasArrow) {
+            val labels = listOf(
+                stringResource(R.string.icon_net_speed_arrow_line),
+                stringResource(R.string.icon_net_speed_arrow_triangle),
+                stringResource(R.string.icon_net_speed_arrow_idle_outline),
+                stringResource(R.string.icon_net_speed_arrow_chevron),
+                stringResource(R.string.icon_net_speed_arrow_none)
+            )
             OverlayDropdownPreference(
                 title = stringResource(R.string.icon_net_speed_arrow),
-                items = listOf(
-                    stringResource(R.string.icon_net_speed_arrow_line),
-                    stringResource(R.string.icon_net_speed_arrow_triangle),
-                    stringResource(R.string.icon_net_speed_arrow_idle_outline),
-                    stringResource(R.string.icon_net_speed_arrow_chevron),
-                    stringResource(R.string.icon_net_speed_arrow_none)
-                ),
-                selectedIndex = options.arrow.ordinal,
-                onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW, it) }
+                entry = DropdownEntry(
+                    items = NetworkSpeedArrow.entries.map { arrow ->
+                        DropdownItem(
+                            text = labels[arrow.ordinal],
+                            selected = arrow == options.arrow,
+                            onClick = { onChange(IconSettingsKeys.KEY_ICON_NET_SPEED_ARROW, arrow.ordinal) },
+                            icon = { modifier -> ArrowSample(arrow, options.weight, modifier) }
+                        )
+                    }
+                )
             )
         }
         OverlayDropdownPreference(
@@ -175,15 +243,29 @@ private fun NetworkSpeedPreview(options: NetworkSpeedOptions) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (options.dualRow) {
-            val textSize = (PREVIEW_SP * options.textSizePercent / 100f).sp
-            Column(horizontalAlignment = Alignment.End) {
-                PreviewRow(NetworkSpeedText.of(0L, options), options.arrow, textSize, options.weight, up = true)
-                PreviewRow(NetworkSpeedText.of(PREVIEW_BYTES, options), options.arrow, textSize, options.weight, up = false)
+        val textSize = (PREVIEW_SP * options.textScale).sp
+        val speed = NetworkSpeedText.of(PREVIEW_BYTES, options)
+        when (options.layout) {
+            NetworkSpeedLayout.DUAL_ROW -> {
+                // Shifted from a common center, like the host's two texts.
+                val shift = with(LocalDensity.current) { textSize.toDp() } * (ROW_SHIFT * options.rowSpacingPercent / 100f)
+                Box(Modifier.padding(vertical = shift), contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.offset(y = -shift)) {
+                        PreviewRow(NetworkSpeedText.of(0L, options), options.arrow, textSize, options.weight, up = true)
+                    }
+                    Box(Modifier.offset(y = shift)) {
+                        PreviewRow(speed, options.arrow, textSize, options.weight, up = false)
+                    }
+                }
             }
-        } else {
-            val speed = NetworkSpeedText.of(PREVIEW_BYTES, options)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            NetworkSpeedLayout.SINGLE_ROW -> PreviewRow(
+                speed,
+                if (options.hasArrow) options.arrow else NetworkSpeedArrow.NONE,
+                textSize,
+                options.weight,
+                up = options.content == NetworkSpeedContent.UPLOAD
+            )
+            NetworkSpeedLayout.SYSTEM -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(speed.number, fontSize = PREVIEW_SP.sp)
                 Text(speed.unit, fontSize = PREVIEW_SP.sp)
             }
@@ -218,14 +300,33 @@ private fun PreviewRow(speed: NetworkSpeedText, arrow: NetworkSpeedArrow, textSi
             drawIntoCanvas { it.nativeCanvas.drawText(text, 0f, -metrics.ascent, paint) }
         }
         if (arrow != NetworkSpeedArrow.NONE) {
-            val drawable = remember(arrow, textSize, weight, up, density, color, speed.idle) {
-                NetworkSpeedArrowDrawable(arrow, up, with(density) { textSize.toPx() }, weight, { color }, { speed.idle })
-            }
-            val size = with(density) { drawable.intrinsicWidth.toDp() to drawable.intrinsicHeight.toDp() }
-            Canvas(Modifier.size(size.first, size.second)) { drawIntoCanvas { drawable.draw(it.nativeCanvas) } }
+            ArrowGlyph(arrow, textSize, weight, up, speed.idle)
         }
     }
 }
 
+/** An idle upload beside an active download, so every style shows how it differs. */
+@Composable
+private fun ArrowSample(arrow: NetworkSpeedArrow, weight: Int, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        ArrowGlyph(arrow, PREVIEW_SP.sp, weight, up = true, idle = true)
+        ArrowGlyph(arrow, PREVIEW_SP.sp, weight, up = false, idle = false)
+    }
+}
+
+/** [NetworkSpeedArrow.NONE] draws nothing but keeps the size, so labels beside samples stay aligned. */
+@Composable
+private fun ArrowGlyph(arrow: NetworkSpeedArrow, textSize: TextUnit, weight: Int, up: Boolean, idle: Boolean) {
+    val density = LocalDensity.current
+    val color = MiuixTheme.colorScheme.onSurface.toArgb()
+    val drawable = remember(arrow, textSize, weight, up, density, color, idle) {
+        NetworkSpeedArrowDrawable(arrow, up, with(density) { textSize.toPx() }, weight, { color }, { idle })
+    }
+    val size = with(density) { DpSize(drawable.intrinsicWidth.toDp(), drawable.intrinsicHeight.toDp()) }
+    Canvas(Modifier.size(size)) { drawIntoCanvas { drawable.draw(it.nativeCanvas) } }
+}
+
+/** The host shifts its 7 dp rows by 4.2 dp on average. */
+private const val ROW_SHIFT = 0.6f
 private const val PREVIEW_SP = 16
 private const val PREVIEW_BYTES = 1_293_943L

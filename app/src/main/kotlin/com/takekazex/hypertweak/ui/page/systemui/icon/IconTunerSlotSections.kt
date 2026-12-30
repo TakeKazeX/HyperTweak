@@ -63,12 +63,18 @@ internal val LEFT_TOGGLE_ROWS: List<LeftToggleRow> = listOf(
     LeftToggleRow(IconSettingsKeys.KEY_ICON_LEFT_VPN, R.string.icon_left_vpn, "vpn"),
     LeftToggleRow(IconSettingsKeys.KEY_ICON_LEFT_AIRPLANE, R.string.icon_left_airplane, "airplane"),
     LeftToggleRow(IconSettingsKeys.KEY_ICON_LEFT_HEADSET, R.string.icon_left_headset, "headset"),
+    LeftToggleRow(IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED, R.string.icon_slot_network_speed, IconSlotPolicy.SLOT_NETWORK_SPEED),
     LeftToggleRow(IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK, R.string.icon_slot_rotation_lock, IconSlotPolicy.SLOT_ROTATION_LOCK)
 )
 
 /** Slots and left-placement keys whose controls live in a dedicated card, not the generic lists. */
-private val OWN_CARD_SLOTS = setOf(IconSlotPolicy.SLOT_ROTATION_LOCK, IconSlotPolicy.SLOT_AIRPLANE)
-private val OWN_CARD_LEFT_KEYS = setOf(IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK, IconSettingsKeys.KEY_ICON_LEFT_AIRPLANE)
+private val OWN_CARD_SLOTS =
+    setOf(IconSlotPolicy.SLOT_ROTATION_LOCK, IconSlotPolicy.SLOT_AIRPLANE, IconSlotPolicy.SLOT_NETWORK_SPEED)
+private val OWN_CARD_LEFT_KEYS = setOf(
+    IconSettingsKeys.KEY_ICON_LEFT_ROTATION_LOCK,
+    IconSettingsKeys.KEY_ICON_LEFT_AIRPLANE,
+    IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED
+)
 
 /**
  * 飞行模式: the native slot's scope, mirroring and left placement, plus how each header's carrier

@@ -163,7 +163,7 @@ internal fun buildStatusBarPreview(input: StatusBarPreviewInput): StatusBarPrevi
     )
     val left = leftPreviewSlots(layout.leftSlots)
         .filter { it != rotation || showRotation }
-        .sortedBy(hostIndex)
+        .sortedWith(compareBy({ it == IconSlotPolicy.SLOT_NETWORK_SPEED }, hostIndex))
         .take(PREVIEW_MAX_LEFT_SLOTS)
     val indicatorSample = if (showRotation) PREVIEW_INDICATOR_SLOTS + rotation else PREVIEW_INDICATOR_SLOTS
     val indicators = indicatorSample

@@ -459,7 +459,14 @@ fun IconTunerPage(
                     regionSampling = pref(PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING, 0) != 0,
                     onChange = onChange
                 )
-                NetworkSpeedSection(config.misc.networkSpeed, onChange)
+                NetworkSpeedSection(
+                    options = config.misc.networkSpeed,
+                    slotMode = IconSlotPolicy.modeFor(IconSlotPolicy.SLOT_NETWORK_SPEED, slotModesByName).value,
+                    slotModes = slotModes,
+                    leftPlacementEnabled = leftMode != IconTunerContract.LEFT_MODE_DISABLED,
+                    leftSelected = leftSelected[IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED] == true,
+                    onChange = onChange
+                )
                 NotificationSection(
                     enabled = pref(PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX, false),
                     maximum = NotificationIconLimit.clamp(

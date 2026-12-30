@@ -76,6 +76,10 @@ internal val indexedLabels: Map<String, List<Int>> = mapOf(
     "icon_airplane_label_control_center" to airplaneLabels,
     "icon_airplane_label_notification" to airplaneLabels,
     "icon_airplane_label_keyguard" to airplaneLabels,
+    "icon_net_speed_layout" to listOf(R.string.icon_net_speed_layout_system, R.string.icon_net_speed_layout_single_row,
+        R.string.icon_net_speed_layout_dual_row),
+    "icon_net_speed_content" to listOf(R.string.icon_net_speed_content_total, R.string.icon_net_speed_content_download,
+        R.string.icon_net_speed_content_upload),
     "icon_net_speed_arrow" to listOf(R.string.icon_net_speed_arrow_line, R.string.icon_net_speed_arrow_triangle,
         R.string.icon_net_speed_arrow_idle_outline, R.string.icon_net_speed_arrow_chevron, R.string.icon_net_speed_arrow_none),
     "icon_net_speed_precision" to listOf(R.string.icon_net_speed_precision_system,
@@ -136,7 +140,9 @@ internal fun requirements(key: String): List<Requirement> = when {
         listOf(Requirement("icon_tuner_type_typography", "true"))
     key == "statusbar_notif_icon_max" -> listOf(Requirement("statusbar_notif_max", "true"))
     key == "icon_net_speed_arrow" || key == "icon_net_speed_text_size_percent" || key == "icon_net_speed_weight" ->
-        listOf(Requirement("icon_net_speed_dual_row", "true"))
+        listOf(Requirement("icon_net_speed_layout", "1", "2"))
+    key == "icon_net_speed_row_spacing_percent" -> listOf(Requirement("icon_net_speed_layout", "2"))
+    key == "icon_net_speed_content" -> listOf(Requirement("icon_net_speed_layout", "0", "1"))
     key == "icon_net_speed_slow_threshold_kb" -> listOf(Requirement("icon_net_speed_hide_slow", "true"))
     key == "icon_left_keyguard_carrier" -> listOf(Requirement("icon_left_container_mode", "2"))
     key.startsWith("icon_left_") && key != "icon_left_container_mode" ->

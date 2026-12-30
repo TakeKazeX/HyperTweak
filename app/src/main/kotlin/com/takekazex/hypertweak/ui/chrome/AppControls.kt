@@ -264,9 +264,8 @@ fun AppDropdownPreference(
 }
 
 /**
- * Entry form: uses OS4 [GlassDropdownPopup] + [GlassPopupItem] (which supports per-item `summary`)
- * when items have no custom icon composable or submenu; entries with custom icon lambdas or
- * submenus keep classic [OverlayDropdownPreference].
+ * Entry form: uses OS4 [GlassDropdownPopup] with rows that support a per-item `icon` and `summary`;
+ * entries with submenus keep classic [OverlayDropdownPreference].
  */
 @Composable
 fun AppDropdownPreference(
@@ -281,7 +280,7 @@ fun AppDropdownPreference(
     onExpandedChange: ((Boolean) -> Unit)? = null,
 ) {
     if (LocalAppUiStyle.current == AppUiStyle.Os4 &&
-        entry.items.all { it.icon == null && it.children.isNullOrEmpty() }
+        entry.items.all { it.children.isNullOrEmpty() }
     ) {
         GlassEntryDropdownPreference(
             entry = entry,
@@ -413,6 +412,7 @@ private fun GlassEntryDropdownPreference(
                     GlassSummaryPopupItem(
                         text = item.text,
                         summary = item.summary,
+                        icon = item.icon,
                         selected = item.selected,
                         enabled = entry.enabled && item.enabled,
                         onClick = {
@@ -431,6 +431,7 @@ private fun GlassEntryDropdownPreference(
 private fun GlassSummaryPopupItem(
     text: String,
     summary: String?,
+    icon: @Composable ((Modifier) -> Unit)?,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -475,6 +476,7 @@ private fun GlassSummaryPopupItem(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            icon?.invoke(Modifier.padding(end = GlassPopupDefaults.ItemIconGap))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = text,

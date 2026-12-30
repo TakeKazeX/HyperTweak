@@ -77,6 +77,7 @@ object IconSlotPolicy {
     const val SLOT_DEMO_WIFI = "demo_wifi"
     const val SLOT_ROTATION_LOCK = "hypertweak_rotation_lock"
     const val SLOT_AIRPLANE = "airplane"
+    const val SLOT_NETWORK_SPEED = "network_speed"
 
     val moduleSlots: Set<String> = setOf(SLOT_STACKED_SIGNAL, SLOT_ROTATION_LOCK)
 

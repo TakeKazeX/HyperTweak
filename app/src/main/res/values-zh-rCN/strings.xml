@@ -752,9 +752,16 @@
     <string name="icon_stacked_signal_weight">堆叠信号加粗</string>
     <string name="icon_net_speed_title">实时网速</string>
     <string name="icon_net_speed_hint">需先在系统设置中打开实时网速显示</string>
-    <string name="icon_net_speed_dual_row">双层显示</string>
-    <string name="icon_net_speed_dual_row_summary">上层显示上传速度，下层显示下载速度</string>
+    <string name="icon_net_speed_layout">布局</string>
+    <string name="icon_net_speed_layout_system">上数字下单位（系统）</string>
+    <string name="icon_net_speed_layout_single_row">单排</string>
+    <string name="icon_net_speed_layout_dual_row">双排，上传在上</string>
+    <string name="icon_net_speed_content">显示内容</string>
+    <string name="icon_net_speed_content_total">上传 + 下载（系统）</string>
+    <string name="icon_net_speed_content_download">仅下载</string>
+    <string name="icon_net_speed_content_upload">仅上传</string>
     <string name="icon_net_speed_text_size">字体大小</string>
+    <string name="icon_net_speed_row_spacing">上下间距</string>
     <string name="icon_net_speed_weight">字重</string>
     <string name="icon_net_speed_arrow">箭头样式</string>
     <string name="icon_net_speed_arrow_line">箭头</string>
@@ -778,7 +785,7 @@
     <string name="icon_net_speed_interval_2s">2 秒</string>
     <string name="icon_net_speed_interval_3s">3 秒</string>
     <string name="icon_net_speed_hide_slow">慢速时隐藏</string>
-    <string name="icon_net_speed_hide_slow_summary">低于阈值时隐藏网速；双层显示时，上传和下载都低于阈值才隐藏</string>
+    <string name="icon_net_speed_hide_slow_summary">所显示的网速低于阈值时隐藏；双排时，上传和下载都低于阈值才隐藏</string>
     <string name="icon_net_speed_threshold">慢速阈值</string>
     <string name="icon_net_speed_threshold_range">1 至 100 KB/s，默认 10</string>
     <string name="icon_notification_title">通知图标</string>

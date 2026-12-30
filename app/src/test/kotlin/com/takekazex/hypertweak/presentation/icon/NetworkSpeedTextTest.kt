@@ -1,5 +1,7 @@
 package com.takekazex.hypertweak.presentation.icon
 
+import com.takekazex.hypertweak.settings.contract.NetworkSpeedContent
+import com.takekazex.hypertweak.settings.contract.NetworkSpeedLayout
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedOptions
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedPrecision
 import com.takekazex.hypertweak.settings.contract.NetworkSpeedUnit
@@ -20,10 +22,14 @@ class NetworkSpeedTextTest {
         assertTrue(NetworkSpeedText.of(100, native.copy(precision = NetworkSpeedPrecision.INTEGER)).idle)
     }
 
-    @Test fun dualRowsAreSlowOnlyTogetherWhileOneRowUsesTheSum() {
+    @Test fun slownessFollowsWhatIsShown() {
         val single = NetworkSpeedOptions(hideSlow = true, slowThresholdKb = 10)
-        val dual = single.copy(dualRow = true)
+        // Two rows show both directions whatever the stored content is.
+        val dual = single.copy(layout = NetworkSpeedLayout.DUAL_ROW, content = NetworkSpeedContent.UPLOAD)
+        val download = single.copy(content = NetworkSpeedContent.DOWNLOAD)
         val six = 6 * 1024L
+        assertTrue(download.isSlow(100 * 1024L, six))
+        assertFalse(download.isSlow(0, 10 * 1024L))
         assertTrue(dual.isSlow(six, six))
         assertFalse(dual.isSlow(0, 10 * 1024L))
         assertFalse(single.isSlow(six, six))

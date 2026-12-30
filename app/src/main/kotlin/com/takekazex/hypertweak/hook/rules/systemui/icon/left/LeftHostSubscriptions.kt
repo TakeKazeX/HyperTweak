@@ -112,6 +112,7 @@ internal class LeftHostSubscriptions(owner: BaseHooker) : IconRenderComponent(ow
         KEYGUARD_ICON_MANAGER_CLASS.toClassOrNull()?.let { keyguardManagerClass ->
             hookManagerEvents(keyguardManagerClass)
         }
+        observeSpeed()
 
         // Capture the lockscreen manager only after KeyguardStatusBarViewController has completed
         // onViewAttached(): that is when mTintedIconManager and its group are initialized.
@@ -251,6 +252,32 @@ internal class LeftHostSubscriptions(owner: BaseHooker) : IconRenderComponent(ow
                 "snapshot=$activeSlots)"
         )
         }
+    }
+
+    /** The connection speed skips the icon-manager callbacks: the host writes it to every view here. */
+    private fun observeSpeed() {
+        val controller = LeftRenderer.THEME_CONTROLLER_CLASS.toClassOrNull()
+        val publish = controller?.let { type ->
+            HostSelect.method(type) { name("setNetworkSpeedIcon"); paramCount(1) }
+        }
+        if (publish == null) {
+            DebugLog.hookSkipped(LeftRenderer.TAG, "${LeftRenderer.THEME_CONTROLLER_CLASS}#setNetworkSpeedIcon", "method not found")
+        } else {
+            // Compiled callers may have it inlined.
+            SPEED_CONTROLLER_CLASS.toClassOrNull()?.declaredMethods
+                ?.filter { it.name == "updateText" || "mupdateVisibility" in it.name }
+                ?.forEach { deoptimize(it) }
+            publish.observe { after { LeftRenderer.syncSpeed() } }
+        }
+        // The lockscreen group tints its children directly; the clone is not one of them.
+        LeftRenderer.KEYGUARD_ICON_MANAGER_CLASS.toClassOrNull()?.let { type ->
+            HostSelect.method(type) { name("setLight"); paramCount(3) }
+        }?.observe { after { LeftRenderer.syncSpeed() } }
+            ?: DebugLog.hookSkipped(LeftRenderer.TAG, "${LeftRenderer.KEYGUARD_ICON_MANAGER_CLASS}#setLight", "method not found")
+    }
+
+    private companion object {
+        const val SPEED_CONTROLLER_CLASS = "com.android.systemui.statusbar.policy.NetworkSpeedController"
     }
 }
 

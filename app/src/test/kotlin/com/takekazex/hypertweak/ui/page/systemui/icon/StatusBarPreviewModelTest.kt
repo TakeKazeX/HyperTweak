@@ -1,6 +1,8 @@
 package com.takekazex.hypertweak.ui.page.systemui.icon
 
+import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.settings.contract.IconSlotPolicyConfig
+import com.takekazex.hypertweak.settings.contract.IconTunerContract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,6 +54,13 @@ class StatusBarPreviewModelTest {
         assertTrue(model.leftSlots.contains("bluetooth"))
         assertFalse(model.indicatorSlots.contains("bluetooth"))
         assertFalse(model.coreSlots.contains("bluetooth"))
+    }
+
+    @Test
+    fun connectionSpeedIsTheLastLeftIcon() {
+        val speed = IconTunerContract.slotsForLeftPreference(IconSettingsKeys.KEY_ICON_LEFT_NETWORK_SPEED)
+        val model = buildStatusBarPreview(input(leftSlots = speed.toSet() + "zen"))
+        assertEquals("network_speed", model.leftSlots.last())
     }
 
     @Test

@@ -145,11 +145,18 @@ internal class LeftPresentation(private val host: Host, private val cloner: Left
         }
 
         // 2. Create / refresh clones in right-container order, airplane first: it leads the row,
-        //    where the lockscreen carrier glyph hands over to it.
+        //    where the lockscreen carrier glyph hands over to it. The speed is last, so its changing
+        //    width does not move the other icons.
         val failed = LinkedHashSet<String>()
         var targetIndex = 0
         val children = (0 until right.childCount).mapNotNull { right.getChildAt(it) }
-            .sortedBy { if (host.slotOf(it) == IconSlotPolicy.SLOT_AIRPLANE) 0 else 1 }
+            .sortedBy {
+                when (host.slotOf(it)) {
+                    IconSlotPolicy.SLOT_AIRPLANE -> 0
+                    IconSlotPolicy.SLOT_NETWORK_SPEED -> 2
+                    else -> 1
+                }
+            }
         for (child in children) {
             val slot = host.slotOf(child) ?: continue
             if (slot !in slots) continue
@@ -187,6 +194,13 @@ internal class LeftPresentation(private val host: Host, private val cloner: Left
         }
         state.migratedSlots = state.clones.keys.toSet()
         applyVisibility(state)
+    }
+
+    /** The host refreshes the speed on its views directly, without an icon-manager callback. */
+    fun syncSpeed(state: LeftState) {
+        val clone = state.clones[IconSlotPolicy.SLOT_NETWORK_SPEED] ?: return
+        val child = rightChildForSlot(state, IconSlotPolicy.SLOT_NETWORK_SPEED) ?: return
+        cloner.updateClone(clone, child)
     }
 
     /**

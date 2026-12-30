@@ -117,6 +117,7 @@ object IconSettingsKeys {
     const val KEY_ICON_AIRPLANE_LABEL_CONTROL_CENTER = "icon_airplane_label_control_center"
     const val KEY_ICON_AIRPLANE_LABEL_NOTIFICATION = "icon_airplane_label_notification"
     const val KEY_ICON_AIRPLANE_LABEL_KEYGUARD = "icon_airplane_label_keyguard"
+    const val KEY_ICON_LEFT_NETWORK_SPEED = "icon_left_network_speed"
     const val KEY_ICON_LEFT_HEADSET = "icon_left_headset"
     const val KEY_ICON_LEFT_ROTATION_LOCK = "icon_left_rotation_lock"
     // Carrier label hiding, ported from Hyper Helper's `HideCarrierLabel` (keys match upstream
@@ -130,10 +131,13 @@ object IconSettingsKeys {
     const val KEY_ICON_HIDE_LS_CARRIER_ONE = "systemui_ls_hide_carrier_one"
     const val KEY_ICON_HIDE_LS_CARRIER_TWO = "systemui_ls_hide_carrier_two"
     // Status-bar connection speed; stored indexes follow the enums in `NetworkSpeedOptions`.
-    const val KEY_ICON_NET_SPEED_DUAL_ROW = "icon_net_speed_dual_row"
-    /** Two-row text size relative to the host's number text. */
+    const val KEY_ICON_NET_SPEED_LAYOUT = "icon_net_speed_layout"
+    const val KEY_ICON_NET_SPEED_CONTENT = "icon_net_speed_content"
+    /** Single- and two-row text size. */
     const val KEY_ICON_NET_SPEED_TEXT_SIZE = "icon_net_speed_text_size_percent"
-    /** Two-row font weight as a `wght` axis value. */
+    /** Two-row distance between the rows. */
+    const val KEY_ICON_NET_SPEED_ROW_SPACING = "icon_net_speed_row_spacing_percent"
+    /** Single- and two-row font weight as a `wght` axis value. */
     const val KEY_ICON_NET_SPEED_WEIGHT = "icon_net_speed_weight"
     const val KEY_ICON_NET_SPEED_ARROW = "icon_net_speed_arrow"
     const val KEY_ICON_NET_SPEED_PRECISION = "icon_net_speed_precision"
