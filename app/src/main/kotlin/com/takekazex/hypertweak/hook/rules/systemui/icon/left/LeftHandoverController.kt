@@ -13,6 +13,10 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 import java.util.WeakHashMap
 import kotlin.math.abs
 import com.takekazex.hypertweak.util.platform.ResourceLookup
+import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
+import com.takekazex.hypertweak.hook.Preferences
+
+internal val settingLeftPanelAnim by hookSetting(0) { Preferences.iconConfig().stacked.panelAnim }
 
 internal class LeftHandoverController(private val host: Host) {
     interface Host {
@@ -58,6 +62,7 @@ internal class LeftHandoverController(private val host: Host) {
     private val endpointStates = WeakHashMap<View, EndpointState>()
 
     private var statusIconsId = 0
+    private var fadeApplied = false
 
     /** This frame's other home rows (see [sourceAlpha]); read once per frame, main thread only. */
     private var mirrors: List<Map<String, View>> = emptyList()
@@ -67,6 +72,15 @@ internal class LeftHandoverController(private val host: Host) {
             mainHandler.post { if (!host.retiring) applyHandoverGuarded(progress) }
             return
         }
+        // Fade mode: drop every overlay once and leave the transition to the native crossfade.
+        if (settingLeftPanelAnim == 1) {
+            if (!fadeApplied) {
+                fadeApplied = true
+                restoreHandover()
+            }
+            return
+        }
+        fadeApplied = false
         // Policy changes can invalidate the source at any progress, including parked endpoints.
         if (!host.active || host.sourceClones().isNullOrEmpty()) {
             restoreHandover()

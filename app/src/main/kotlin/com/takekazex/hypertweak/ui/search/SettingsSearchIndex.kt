@@ -502,6 +502,7 @@ internal val SettingsSearchIndex: List<SearchEntry> = listOf(
     SearchEntry(Route.IconTuner, 3, R.string.icon_page_title, R.string.icon_airplane_title, R.string.icon_airplane_label_keyguard, R.string.icon_airplane_label_summary),
     SearchEntry(Route.IconTuner, 0, R.string.icon_page_title, R.string.icon_left_container_title, R.string.icon_left_container_mode, R.string.icon_left_container_mode_summary),
     SearchEntry(Route.IconTuner, 0, R.string.icon_page_title, R.string.icon_left_container_title, R.string.icon_left_keyguard_carrier, R.string.icon_left_keyguard_carrier_summary),
+    SearchEntry(Route.IconTuner, -1, R.string.icon_page_title, R.string.icon_panel_anim_section, R.string.icon_panel_anim_title, 0),
     SearchEntry(Route.IconTuner, 3, R.string.icon_page_title, 0, R.string.icon_notification_max_value, R.string.icon_notification_max_range),
     SearchEntry(Route.IconTuner, 3, R.string.icon_page_title, R.string.icon_battery_style_title, R.string.icon_battery_style_percent, 0),
     SearchEntry(Route.IconTuner, 3, R.string.icon_page_title, R.string.icon_net_speed_title, R.string.icon_net_speed_arrow, 0),

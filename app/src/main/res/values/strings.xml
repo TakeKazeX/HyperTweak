@@ -2090,6 +2090,12 @@
     <string name="icon_stacked_type_label_style_standalone">Standalone</string>
     <string name="icon_stacked_type_label_style_per_row">Per SIM row</string>
     <string name="icon_stacked_bar_gap">Bar spacing</string>
+    <string name="icon_panel_anim_section">Pull-down transition</string>
+    <string name="icon_panel_anim_title">Animation style</string>
+    <string name="icon_stacked_panel_anim_follow">Follow</string>
+    <string name="icon_stacked_panel_anim_fade">Fade</string>
+    <string name="icon_stacked_panel_anim_follow_summary">Module-drawn status-bar icons follow the pull-down into the control center</string>
+    <string name="icon_stacked_panel_anim_fade_summary">All module-drawn status-bar icons fade out in place; the control center crossfades in natively</string>
     <string name="icon_stacked_type_gap">Type label spacing</string>
     <string name="icon_stacked_size">Signal icon size</string>
     <string name="icon_stacked_margin_start">Signal icon left margin</string>

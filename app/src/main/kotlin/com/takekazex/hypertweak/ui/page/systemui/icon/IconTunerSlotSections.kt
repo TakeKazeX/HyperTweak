@@ -260,6 +260,25 @@ internal fun LeftContainerSection(
  * writes the same key, and a remembered copy would show the value from before the visit.
  */
 @Composable
+internal fun StatusBarTransitionSection(panelAnim: Int, onChange: (String, Any) -> Unit) {
+    AppSection(title = stringResource(R.string.icon_panel_anim_section)) {
+        OverlayDropdownPreference(
+            title = stringResource(R.string.icon_panel_anim_title),
+            summary = stringResource(
+                if (panelAnim == 1) R.string.icon_stacked_panel_anim_fade_summary
+                else R.string.icon_stacked_panel_anim_follow_summary
+            ),
+            items = listOf(
+                stringResource(R.string.icon_stacked_panel_anim_follow),
+                stringResource(R.string.icon_stacked_panel_anim_fade)
+            ),
+            selectedIndex = panelAnim.coerceIn(0, 1),
+            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_STACKED_PANEL_ANIM, it) }
+        )
+    }
+}
+
+@Composable
 internal fun PositionSection(position: Int, onNavigateToIconOrder: () -> Unit) {
     val positions = listOf(
         stringResource(R.string.icon_position_system),

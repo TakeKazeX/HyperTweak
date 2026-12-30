@@ -120,6 +120,7 @@ data class StackedIconConfig internal constructor(val values: Map<String, Any>) 
     val stackedSignalStyle: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE) as Int
     val stackedWeight: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_WEIGHT) as Float
     val typeLabelStyle: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE) as Int
+    val panelAnim: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_PANEL_ANIM) as Int
     val barGap: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP) as Float
     val typeGap: Float get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP) as Float
     val sizePercent: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_STACKED_SIZE) as Int
@@ -338,6 +339,7 @@ internal object IconConfigReload {
             effects += setOf(IndependentIconDomain.MOBILE_SIGNAL, IndependentIconDomain.DUO,
                 IndependentIconDomain.CONTROL_CENTER_HEADER)
         }
+        if (before.stacked.panelAnim != after.stacked.panelAnim) effects += IndependentIconDomain.POLICY
         // Per-row labels claim the whole native row instead of leaving its standalone label.
         if (before.stackedRowTypeLabels != after.stackedRowTypeLabels) effects += IndependentIconDomain.POLICY
         // Per-row labels are drawn by the stacked renderer from the cellular type settings.
@@ -441,6 +443,7 @@ object IconConfigDecoder {
         put(IconSettingsKeys.KEY_ICON_HIDE_MOBILE_ON_WIFI, false)
         put(IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE, 0)
         put(IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE, 0)
+        put(IconSettingsKeys.KEY_ICON_STACKED_PANEL_ANIM, 0)
         put(IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP, 0f) // StackedSpacing.DEFAULT_BAR_GAP_DP
         put(IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP, 2f) // StackedSpacing.DEFAULT_TYPE_GAP_DP
         put(IconSettingsKeys.KEY_ICON_STACKED_SIZE, 100) // StackedSpacing.DEFAULT_SIZE_PERCENT
@@ -537,6 +540,7 @@ object IconConfigDecoder {
                     key == IconSettingsKeys.KEY_ICON_CELLULAR_ROAM_MODE ||
                         key == IconSettingsKeys.KEY_ICON_WIFI_STANDARD_MODE -> (value as Int).coerceIn(0, 3)
                     key == IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE -> SignalArtworkStyle.fromStored(value as Int).storedValue
+                    key == IconSettingsKeys.KEY_ICON_STACKED_PANEL_ANIM -> (value as Int).takeIf { it in 0..1 } ?: 0
                     key == IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP -> StackedSpacing.barGap(value as Float)
                     key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP -> StackedSpacing.typeGap(value as Float)
                     key == IconSettingsKeys.KEY_ICON_STACKED_SIZE -> StackedSpacing.size(value as Int)
@@ -642,6 +646,7 @@ object IconConfigDecoder {
         IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE,
         IconSettingsKeys.KEY_ICON_STACKED_SIGNAL_STYLE,
         IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE,
+        IconSettingsKeys.KEY_ICON_STACKED_PANEL_ANIM,
         IconSettingsKeys.KEY_ICON_STACKED_BAR_GAP,
         IconSettingsKeys.KEY_ICON_STACKED_TYPE_GAP,
         IconSettingsKeys.KEY_ICON_STACKED_SIZE,

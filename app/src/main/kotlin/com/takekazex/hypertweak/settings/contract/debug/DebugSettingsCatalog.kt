@@ -214,6 +214,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("icon_stacked_bar_gap_dp", "Float", 0f),
         DebugSetting("icon_stacked_margin_end_dp", "Float", 0f),
         DebugSetting("icon_stacked_margin_start_dp", "Float", 0f),
+        DebugSetting("icon_stacked_panel_anim", "Int", 0),
         DebugSetting("icon_stacked_signal_style", "Int", 0),
         DebugSetting("icon_stacked_size_percent", "Int", 100),
         DebugSetting("icon_stacked_type_gap_dp", "Float", 2f),

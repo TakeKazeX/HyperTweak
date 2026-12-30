@@ -31,7 +31,7 @@ internal class LeftPanelBinding(owner: BaseHooker) : IconRenderComponent(owner) 
         panelProgressHooked = true
         PanelHub.subscribe(owner,
             beforeMotion = {
-                if (active && !panelVisible) handover.parkHandover()
+                if (settingLeftPanelAnim == 0 && active && !panelVisible) handover.parkHandover()
             },
             changed = {
                 val switching = PanelHub.state.shadeSwitching
@@ -55,7 +55,7 @@ internal class LeftPanelBinding(owner: BaseHooker) : IconRenderComponent(owner) 
         ccRows[row.javaClass.name] = WeakReference(row)
         // Install the parked copies immediately: a row that turns visible before the first expansion
         // callback (or attaches mid-gesture) must not draw the icon on the right.
-        mainHandler.post { if (!retiring) handover.applyHandoverGuarded(panelProgress) }
+        mainHandler.post { if (!retiring && settingLeftPanelAnim == 0) handover.applyHandoverGuarded(panelProgress) }
 
         }
     }
@@ -75,6 +75,10 @@ internal class LeftPanelBinding(owner: BaseHooker) : IconRenderComponent(owner) 
 
     fun onPanelProgress() {
         with(LeftRenderer) {
+        if (settingLeftPanelAnim == 1) {
+            handover.applyHandoverGuarded(panelProgress)
+            return
+        }
         if (panelProgress > 0f && !panelVisible) {
             // The first expansion callback can arrive after the fake row has already been made
             // visible. Park its copies before creating the overlay so that frame cannot flash the
@@ -99,7 +103,7 @@ internal class LeftPanelBinding(owner: BaseHooker) : IconRenderComponent(owner) 
      */
     fun onShadeSwitchStarted(controlCenterVisible: Boolean) {
         with(LeftRenderer) {
-        if (!active) return
+        if (!active || settingLeftPanelAnim == 1) return
         runCatching {
             handover.suspendHandoverForShadeSwitch()
             val sourceAlpha = if (controlCenterVisible) 0f else 1f
@@ -117,7 +121,7 @@ internal class LeftPanelBinding(owner: BaseHooker) : IconRenderComponent(owner) 
 
     fun onShadeSwitchFinished(controlCenterVisible: Boolean) {
         with(LeftRenderer) {
-        if (!active) return
+        if (!active || settingLeftPanelAnim == 1) return
         if (controlCenterVisible) scheduleReconcile() else requestReconcile()
         handover.applyHandoverGuarded(panelProgress)
 

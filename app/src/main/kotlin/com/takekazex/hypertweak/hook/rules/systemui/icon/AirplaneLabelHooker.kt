@@ -57,6 +57,7 @@ internal object AirplaneLabelHooker : IconRenderer() {
     // Published on settings acceptance; hook callbacks perform no storage reads.
     private val modes by hookSetting(AirplaneLabelModes()) { Preferences.iconConfig().misc.airplaneLabelModes }
     private val mirror by hookSetting(false) { Preferences.iconConfig().misc.mirrorAirplane }
+    private val panelAnim by hookSetting(0) { Preferences.iconConfig().stacked.panelAnim }
     private var carrierTextField: Field? by generationState { null }
     private var keyguardField: Field? by generationState { null }
     private var leftRowField: Field? by generationState { null }
@@ -217,7 +218,7 @@ internal object AirplaneLabelHooker : IconRenderer() {
             val glyphView = glyph?.view
             val leftOwned = IconSlotPolicy.SLOT_AIRPLANE in IconHostPorts.left.homeSlots()
             if (!installed || glyph == null || glyphView == null || leftOwned || state.shadeSwitching ||
-                !(progress > 0f && progress < 1f)) {
+                panelAnim == 1 || !(progress > 0f && progress < 1f)) {
                 releaseMotion()
                 return
             }

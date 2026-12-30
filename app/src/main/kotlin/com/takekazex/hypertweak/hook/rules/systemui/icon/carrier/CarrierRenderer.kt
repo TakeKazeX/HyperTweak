@@ -75,6 +75,7 @@ internal object CarrierRenderer : IconRenderer() {
         Preferences.iconConfig().boolean(IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_SMALL_5GA)
     }
     internal val settingIconMobileRowStyle by hookSetting(0) { Preferences.iconConfig().int(IconSettingsKeys.KEY_ICON_MOBILE_ROW_STYLE) }
+    internal val settingStatusBarPanelAnim by hookSetting(0) { Preferences.iconConfig().stacked.panelAnim }
     internal val stackedSignal by hookSetting(false) { Preferences.iconConfig().signalStyle == SignalStyle.STACKED }
     internal val duoSignal by hookSetting(false) { Preferences.iconConfig().signalStyle == SignalStyle.DUO }
     internal val settingCcCarrierShowNonDataType by hookSetting(false) {

@@ -35,6 +35,7 @@ import java.util.WeakHashMap
 // Published on settings acceptance; hook callbacks perform no storage reads.
 private val settingCcHideDate by hookSetting(false) { Preferences.iconConfig().controlCenter.hideDate }
 private val settingCcCarrierTwoLine by hookSetting(false) { Preferences.iconConfig().controlCenter.carrierTwoLine }
+private val settingStatusBarPanelAnim by hookSetting(0) { Preferences.iconConfig().stacked.panelAnim }
 
 internal fun prepareDuoPanelHandoverSettings() { settingCcHideDate }
 
@@ -301,6 +302,11 @@ internal class DuoPanelHandover(private val host: Host) {
     private fun movePanelBinding(binding: DuoBinding) {
         binding.panelArrival.observe(host.panelProgress, host.panelVisible)
         fun clearPosition() { clearPanelMotion(binding); clearSignalMotions(binding); restoreProxyPosition(binding) }
+        if (settingStatusBarPanelAnim == 1) {
+            resolutions.remove(binding)
+            clearPosition()
+            return
+        }
         if (PanelHub.state.shadeSwitching) {
             clearPosition()
             return

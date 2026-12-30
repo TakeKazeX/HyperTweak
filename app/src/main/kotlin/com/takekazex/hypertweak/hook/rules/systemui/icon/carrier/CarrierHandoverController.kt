@@ -15,6 +15,10 @@ import com.takekazex.hypertweak.util.logging.DebugLog
 import java.util.IdentityHashMap
 import com.takekazex.hypertweak.util.platform.ResourceLookup
 import androidx.core.view.isVisible
+import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
+import com.takekazex.hypertweak.hook.Preferences
+
+private val settingStatusBarPanelAnim by hookSetting(0) { Preferences.iconConfig().stacked.panelAnim }
 
 internal class CarrierHandoverController(private val host: Host) {
     interface Host {
@@ -49,6 +53,7 @@ internal class CarrierHandoverController(private val host: Host) {
     }
     private val motions = IdentityHashMap<View, LeftPanelMotion>()
     private var progress = 0f
+    private var fadeSettled = false
     private val duoTargets = EndpointTargetLeases(object : EndpointTargetLeases.Host<View, CarrierRowParts> {
         override fun parts(target: View) = host.rowFor(target)
         override fun ready(target: View, parts: CarrierRowParts) = when (target) {
@@ -76,6 +81,14 @@ internal class CarrierHandoverController(private val host: Host) {
             main.post { applyHandoverGuarded(value) }
             return
         }
+        if (settingStatusBarPanelAnim == 1) {
+            if (!fadeSettled) {
+                fadeSettled = true
+                releaseHandover()
+            }
+            return
+        }
+        fadeSettled = false
         val clamped = value.coerceIn(0f, 1f)
         progress = clamped
         if (!host.enabled) {

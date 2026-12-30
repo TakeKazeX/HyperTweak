@@ -2078,6 +2078,12 @@
     <string name="icon_stacked_type_label_style_standalone">独立显示</string>
     <string name="icon_stacked_type_label_style_per_row">逐行显示</string>
     <string name="icon_stacked_bar_gap">信号格间距</string>
+    <string name="icon_panel_anim_section">下拉过渡动画</string>
+    <string name="icon_panel_anim_title">动画样式</string>
+    <string name="icon_stacked_panel_anim_follow">跟随</string>
+    <string name="icon_stacked_panel_anim_fade">渐隐</string>
+    <string name="icon_stacked_panel_anim_follow_summary">模块改绘的状态栏图标随下拉进度移动到控制中心</string>
+    <string name="icon_stacked_panel_anim_fade_summary">所有模块改绘的状态栏图标在状态栏原位淡出，控制中心内淡入（系统原生交叉淡化）</string>
     <string name="icon_stacked_type_gap">类型与信号间距</string>
     <string name="icon_stacked_size">信号图标大小</string>
     <string name="icon_stacked_margin_start">信号图标左边距</string>

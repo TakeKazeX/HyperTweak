@@ -75,6 +75,8 @@ internal object DuoRenderer : IconRenderer() {
     internal val settingDuoClickExpand by hookSetting(true) { Preferences.iconConfig().boolean(IconSettingsKeys.KEY_ICON_DUO_CLICK_EXPAND) }
     internal val settingIconDuoEnabled by hookSetting(false) { Preferences.iconConfig().signalStyle == SignalStyle.DUO }
     internal val settingIconDuoExpanded by hookSetting(1) { Preferences.iconConfig().int(IconSettingsKeys.KEY_ICON_DUO_EXPANDED) }
+    internal val settingStatusBarPanelAnim by hookSetting(0) { Preferences.iconConfig().stacked.panelAnim }
+    private var lastStatusBarPanelAnim = 0
     internal val settingIconDuoSize by hookSetting(DuoLayout.DEFAULT_ICON_SIZE_DP) {
         Preferences.iconConfig().int(IconSettingsKeys.KEY_ICON_DUO_SIZE)
     }
@@ -513,7 +515,22 @@ internal object DuoRenderer : IconRenderer() {
      * control-center options it mirrors to the living bindings in place. The glyph keeps its view,
      * so the next frame simply draws the new options instead of the status bar being rebuilt.
      */
-    fun refreshSettings() = refreshLiveSettings("icon")
+    fun refreshSettings() {
+        refreshLiveSettings("icon")
+        if (lastStatusBarPanelAnim != settingStatusBarPanelAnim) {
+            lastStatusBarPanelAnim = settingStatusBarPanelAnim
+            onMainBlocking {
+                guarded {
+                    bindings.values.toList().forEach { binding ->
+                        panelHandover.clearPanelMotion(binding)
+                        panelHandover.clearSignalMotions(binding)
+                        panelHandover.restoreProxyPosition(binding)
+                    }
+                    panelHandover.clearResolutions()
+                }
+            }
+        }
+    }
 
     internal fun field(type: Class<*>, name: String): Field? = HostAccess.field(type, name)
     internal fun read(owner: Any, name: String): Any? = field(owner.javaClass, name)?.get(owner)

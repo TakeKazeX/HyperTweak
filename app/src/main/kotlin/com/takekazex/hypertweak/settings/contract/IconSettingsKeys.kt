@@ -79,6 +79,8 @@ object IconSettingsKeys {
     const val KEY_ICON_TYPE_MARGIN_START = "icon_cellular_type_margin_start_dp"
     const val KEY_ICON_TYPE_MARGIN_END = "icon_cellular_type_margin_end_dp"
     const val KEY_ICON_STACKED_ENABLED = "icon_stacked_enabled"
+    /** 0: module-drawn status-bar icons follow the pull-down; 1: native crossfade (fade in place). */
+    const val KEY_ICON_STACKED_PANEL_ANIM = "icon_stacked_panel_anim"
     const val KEY_ICON_STACKED_WEIGHT = "icon_tuner_stacked_weight"
     const val KEY_ICON_STACKED_ALPHA_FG = "icon_tuner_stacked_icon_alpha_fg"
     const val KEY_ICON_STACKED_ALPHA_BG = "icon_tuner_stacked_icon_alpha_bg"

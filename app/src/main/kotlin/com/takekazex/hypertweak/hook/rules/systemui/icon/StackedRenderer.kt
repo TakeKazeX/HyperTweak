@@ -68,6 +68,7 @@ internal object StackedRenderer : IconRenderer() {
     }
     private val networkVisibility by hookSetting(NetworkIconVisibility()) { IconTunerOptions.networkVisibility() }
     private val settingIconStackedSignalStyle by hookSetting(0) { Preferences.iconConfig().stacked.stackedSignalStyle }
+    private val settingIconPanelAnim by hookSetting(0) { Preferences.iconConfig().stacked.panelAnim }
     private val settingIconStackedWeight by hookSetting(0f) { Preferences.iconConfig().stacked.stackedWeight }
     private val settingBarGap by hookSetting(StackedSpacing.DEFAULT_BAR_GAP_DP) { Preferences.iconConfig().stacked.barGap }
     private val settingTypeGap by hookSetting(StackedSpacing.DEFAULT_TYPE_GAP_DP) { Preferences.iconConfig().stacked.typeGap }
@@ -131,6 +132,7 @@ internal object StackedRenderer : IconRenderer() {
     private var currentStyle by generationState { -1 }
     private var currentBarGap by generationState { StackedSpacing.DEFAULT_BAR_GAP_DP }
     private var currentSize by generationState { StackedSpacing.DEFAULT_SIZE_PERCENT }
+    private var currentPanelAnim by generationState { 0 }
     private val holderLayout = StackedHolderLayout(this, SLOT_STACKED)
     init { generationCleanup { HostAccess.onMain { holderLayout.retire() } } }
     private val panelMotions = generationMainResource(IdentityHashMap<Any, StackedPanelMotion>()) { it.clear() }
@@ -248,6 +250,11 @@ internal object StackedRenderer : IconRenderer() {
             dataFirst = settingIconMobileRowStyle == 1
             options = IconTunerOptions.snapshot()
             renderStacked = settingIconStackedEnabled && SlotMaskApplier.typeOnlyInstalled
+            if (currentPanelAnim != settingIconPanelAnim) {
+                currentPanelAnim = settingIconPanelAnim
+                panelMotions.values.forEach { it.clear() }
+                panelMotions.clear()
+            }
             // Bar spacing is generated in units of the icon height, so a spacing or size change
             // regenerates the artwork on the next render.
             if (currentStyle != settingIconStackedSignalStyle || currentBarGap != settingBarGap ||
@@ -282,8 +289,10 @@ internal object StackedRenderer : IconRenderer() {
             val owner = PanelHub.motionHost ?: return@subscribe
             val motion = panelMotions.getOrPut(owner) { StackedPanelMotion(owner) }
             runCatching {
+                // Fade mode leaves the pull-down transition to the host's native crossfade
+                // instead of drawing a module follow overlay; a null picture clears the layers.
                 val drawable = publishedSignalPicture.takeIf {
-                    enabled && renderStacked && stackHasHomeSource() && hasPublishedReplacement() &&
+                    settingIconPanelAnim == 0 && enabled && renderStacked && stackHasHomeSource() && hasPublishedReplacement() &&
                         !HandoverCoordinator.shade.ownsSignalHandover() && !PanelHub.state.shadeSwitching &&
                         !(networkVisibility.hideMobileOnWifi && NetworkHub.state.wifiDefault == true)
                 }

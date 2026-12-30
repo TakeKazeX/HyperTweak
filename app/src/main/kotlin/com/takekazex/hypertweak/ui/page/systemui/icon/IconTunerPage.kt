@@ -317,6 +317,10 @@ fun IconTunerPage(
                     position = pref(IconTunerContract.KEY_POSITION, IconSlotPolicyConfig.POSITION_SYSTEM),
                     onNavigateToIconOrder = onNavigateToIconOrder
                 )
+                StatusBarTransitionSection(
+                    panelAnim = pref(IconSettingsKeys.KEY_ICON_STACKED_PANEL_ANIM, 0),
+                    onChange = onChange
+                )
                 LeftContainerSection(
                     mode = leftMode,
                     keyguardCarrier = pref(
