@@ -18,6 +18,7 @@ internal class LeftPresentation(private val host: Host, private val cloner: Left
         /** The container or its clones changed visibility; the lockscreen carrier swap follows. */
         fun presentationApplied(state: LeftState)
         fun releaseCarrierSwap(state: LeftState)
+        val clock: LeftHostClock
     }
     private companion object {
         const val TAG = "IconTuner"
@@ -52,6 +53,7 @@ internal class LeftPresentation(private val host: Host, private val cloner: Left
         }
         parent?.addView(left, index)
         state.leftContainer = left
+        host.clock.apply(state, animate = false)
         DebugLog.i(TAG, "LeftContainer attached")
         return left
     }
@@ -91,6 +93,7 @@ internal class LeftPresentation(private val host: Host, private val cloner: Left
     }
 
     fun teardownState(state: LeftState) {
+        host.clock.cancel(state)
         host.releaseCarrierSwap(state)
         removeClones(state)
         state.leftContainer?.let { left ->

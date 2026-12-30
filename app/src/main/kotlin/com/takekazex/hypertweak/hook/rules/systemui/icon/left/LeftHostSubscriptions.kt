@@ -113,6 +113,7 @@ internal class LeftHostSubscriptions(owner: BaseHooker) : IconRenderComponent(ow
             hookManagerEvents(keyguardManagerClass)
         }
         observeSpeed()
+        observeClock()
 
         // Capture the lockscreen manager only after KeyguardStatusBarViewController has completed
         // onViewAttached(): that is when mTintedIconManager and its group are initialized.
@@ -276,7 +277,28 @@ internal class LeftHostSubscriptions(owner: BaseHooker) : IconRenderComponent(ow
             ?: DebugLog.hookSkipped(LeftRenderer.TAG, "${LeftRenderer.KEYGUARD_ICON_MANAGER_CLASS}#setLight", "method not found")
     }
 
+    /** Recents and other launcher surfaces disable the clock instead of hiding the bar. */
+    private fun observeClock() {
+        val queue = COMMAND_QUEUE_CLASS.toClassOrNull()
+        val int = Int::class.javaPrimitiveType
+        val disable = queue?.let { type ->
+            HostSelect.method(type) { name("disable"); params(int, int, int, Boolean::class.javaPrimitiveType) }
+        }
+        if (disable == null) {
+            DebugLog.hookSkipped(LeftRenderer.TAG, "$COMMAND_QUEUE_CLASS#disable", "method not found")
+            return
+        }
+        // The binder entry may have it inlined.
+        HostSelect.method(queue) { name("disable"); params(int, int, int) }?.let { deoptimize(it) }
+        listOfNotNull(disable, HostSelect.method(queue) { name("disableForAllDisplays"); paramCount(1) }).forEach { method ->
+            method.observe {
+                after { param -> LeftRenderer.syncClock(param.thisObject, animate = true) }
+            }
+        }
+    }
+
     private companion object {
+        const val COMMAND_QUEUE_CLASS = "com.android.systemui.statusbar.CommandQueue"
         const val SPEED_CONTROLLER_CLASS = "com.android.systemui.statusbar.policy.NetworkSpeedController"
     }
 }

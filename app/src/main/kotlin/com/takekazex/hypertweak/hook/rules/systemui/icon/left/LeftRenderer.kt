@@ -76,6 +76,8 @@ internal object LeftRenderer : IconRenderer() {
     override val hostCallbackOrder = 50
     init {
         hostRecovery(HostRecoveryPhase.PRESENTATION, icons = true) {
+            it.component?.let { host -> HostAccess.provider(host, "provideCommandQueueProvider") }
+                ?.let { queue -> syncClock(queue, animate = false) }
             recoverExistingViews(it.views, it.progress, it.visible); logStateSummary("recovery")
         }
     }
@@ -96,7 +98,7 @@ internal object LeftRenderer : IconRenderer() {
         // container drawn at the same place. Which window really shows depends on the foreground.
         private fun handoverSources(): List<Map<String, View>> = synchronized(states) {
             val showing = keyguardShowing()
-            states.values.filter { !it.isKeyguard && LeftVisibilityPolicy.handoverSource(
+            states.values.filter { !it.isKeyguard && !clock.hidden && LeftVisibilityPolicy.handoverSource(
                 visibility(it, showing), panelVisible || panelProgress > 0f, sourceHostDrawn(it), showing, it.islandShowing)
             }.map { it.clones }
         }
@@ -110,12 +112,14 @@ internal object LeftRenderer : IconRenderer() {
         override fun slotOf(view: View) = LeftRenderer.slotOf(view)
     })
     internal val cloner = LeftIconCloner(this)
+    internal val clock = LeftHostClock()
     internal val presentation = LeftPresentation(object : LeftPresentation.Host {
         override val activeSlots get() = LeftRenderer.activeSlots
         override fun cancelSlot(slot: String) = handover.cancelSlot(slot)
         override fun slotOf(view: View) = LeftRenderer.slotOf(view)
         override fun presentationApplied(state: LeftState) = carrierSwap.update(state)
         override fun releaseCarrierSwap(state: LeftState) = carrierSwap.release(state)
+        override val clock get() = LeftRenderer.clock
     }, cloner)
     // Holds only the application context for its screen-on receiver, released per generation.
     @android.annotation.SuppressLint("StaticFieldLeak")
@@ -632,6 +636,17 @@ internal object LeftRenderer : IconRenderer() {
 
     internal fun syncSpeed() = runOnMain {
         if (active) synchronized(states) { states.values.forEach(presentation::syncSpeed) }
+    }
+
+    /** Re-reads the disable flags of the host's CommandQueue. */
+    internal fun syncClock(commandQueue: Any, animate: Boolean) = runOnMain {
+        val changed = runCatching { clock.read(commandQueue) }
+            .onFailure { DebugLog.w(TAG, "host disable flags unavailable", it) }
+            .getOrDefault(false)
+        if (!changed) return@runOnMain
+        DebugLog.d(TAG, "host clock disabled=${clock.hidden}")
+        synchronized(states) { states.values.forEach { clock.apply(it, animate) } }
+        handover.applyHandoverGuarded(panelProgress)
     }
 
     /** Island events update policy inputs; they never independently reveal a container. */

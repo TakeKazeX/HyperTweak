@@ -32,6 +32,8 @@ internal class LeftState(
         var anchorWrapper: LinearLayout? = null
         var islandShowing: Boolean = false
         var islandHandler: Any? = null
+        /** Running fade of [leftContainer] with the host clock; see [LeftHostClock]. */
+        var clockFade: android.animation.Animator? = null
         /** The lockscreen carrier layout sharing [leftHost] with the anchors; keyguard only. */
         override var keyguardCarrier: View? = null
         override val airplaneClone: View? get() = clones[IconSlotPolicy.SLOT_AIRPLANE]
