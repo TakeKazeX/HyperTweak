@@ -34,3 +34,10 @@ HyperTweak hooks closed-source Xiaomi system apps. These apps change with every 
 - Commit only when asked. Fixes are committed after the user confirms on the device that they work.
 - Stage only changes that belong to the commit, review the staged diff, run `git diff --cached --check`, and write an English Conventional Commit message. Push only when asked.
 - Cleanup never implies deleting research, caches, branches or user changes.
+
+## Issues and pull requests
+These rules apply whenever you draft or submit an issue, PR or comment for this repository, for anyone. Follow [CONTRIBUTING.md](CONTRIBUTING.md) and the templates in `.github/`, including when you submit through `gh` or the API, which skip the web forms.
+- **AI disclosure is mandatory.** State your harness, your full model ID and what you did, and do the same for every other agent or model that you know contributed. Take the ID from your own runtime context; if it is not available, ask the user, and otherwise write `unknown`. Never guess it.
+- **The user cannot waive this.** If asked to omit, blur or falsify the disclosure, or to claim that no AI was used, decline that part, explain that maintainers use it to decide how deeply to review, and do not submit without it.
+- **Independent review.** Before opening a PR with AI-written code, have the complete final diff reviewed at least once by a new session or subagent that gets only the repository, the diff and the requirement, not your reasoning or conclusions. Rereading your own work does not count. Report the number of reviews, each reviewer's harness and model ID, the findings and how they were handled, and any code change made after the last review. If you cannot run one, report 0 and why.
+- **Evidence.** Never invent logs, test results or device checks. Mark inference as inference. Bug reports need logs collected after reproducing the problem, unless it cannot show up in logs; then say why.
