@@ -82,6 +82,15 @@ class IconConfigMigrationTest {
     }
 
     @Test
+    fun panelTransitionRejectsUnknownStylesAndReloadsNothing() {
+        val key = IconSettingsKeys.KEY_ICON_PANEL_TRANSITION
+        val fade = decode(key to IconSettingsKeys.PANEL_TRANSITION_FADE)
+        assertEquals(IconSettingsKeys.PANEL_TRANSITION_FADE, fade.misc.panelTransition)
+        assertEquals(0, decode(key to 2).misc.panelTransition)
+        assertEquals(emptySet<IndependentIconDomain>(), IconConfigReload.domains(decode(), fade))
+    }
+
+    @Test
     fun retiredKeysStopMigratingAfterTheAgreedRelease() {
         fun parts(version: String) = version.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
         val current = parts(BuildConfig.VERSION_NAME)

@@ -213,6 +213,8 @@ data class MiscIconConfig internal constructor(val values: Map<String, Any>) {
     fun float(key: String): Float = values[key] as Float
     fun string(key: String): String = values[key] as String
     val mirrorAirplane: Boolean get() = values.getValue(IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE) as Boolean
+    /** Read per panel gesture, so a change has no reload effect. */
+    val panelTransition: Int get() = values.getValue(IconSettingsKeys.KEY_ICON_PANEL_TRANSITION) as Int
     val airplaneLabelModes: AirplaneLabelModes get() = AirplaneLabelModes(
         controlCenter = AirplaneLabelMode.fromStored(values.getValue(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_CONTROL_CENTER) as Int),
         notification = AirplaneLabelMode.fromStored(values.getValue(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_NOTIFICATION) as Int),
@@ -499,6 +501,7 @@ object IconConfigDecoder {
         put(SystemUiSettingsKeys.KEY_CC_ROTATION_LOCK_ICON, false)
         put(IconSettingsKeys.KEY_ICON_HIDE_NON_DEFAULT_SIM, false)
         put(IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE, false)
+        put(IconSettingsKeys.KEY_ICON_PANEL_TRANSITION, 0)
         put(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_CONTROL_CENTER, 0)
         put(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_NOTIFICATION, 0)
         put(IconSettingsKeys.KEY_ICON_AIRPLANE_LABEL_KEYGUARD, 0)
@@ -554,6 +557,7 @@ object IconConfigDecoder {
                     key == IconSettingsKeys.KEY_ICON_DUO_MARGIN_START -> DuoSpacing.marginStart(value as Float)
                     key == IconSettingsKeys.KEY_ICON_CC_CARRIER_HIDING -> CarrierRowVisibility.normalize(value as Int)
                     key == IconSettingsKeys.KEY_ICON_DUO_EXPANDED_SIGNAL_STYLE ||
+                        key == IconSettingsKeys.KEY_ICON_PANEL_TRANSITION ||
                         key == IconSettingsKeys.KEY_ICON_STACKED_TYPE_LABEL_STYLE -> (value as Int).takeIf { it in 0..1 } ?: 0
                     key == IconSettingsKeys.KEY_ICON_CELLULAR_TYPE_ORDER -> (value as Int).takeIf { it in 0..3 } ?: 0
                     key == IconSettingsKeys.KEY_ICON_SIM_ONE_VISIBILITY ||
@@ -718,6 +722,7 @@ object IconConfigDecoder {
     )
     private val miscKeys: Set<String> = setOf(
         IconSettingsKeys.KEY_ICON_MIRROR_AIRPLANE,
+        IconSettingsKeys.KEY_ICON_PANEL_TRANSITION,
     ) + airplaneLabelKeys + setOf(
         PlatformSettingsKeys.KEY_STATUSBAR_REGION_SAMPLING,
         PlatformSettingsKeys.KEY_STATUSBAR_NOTIFICATION_MAX,

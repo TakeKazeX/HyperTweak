@@ -88,6 +88,7 @@ internal val indexedLabels: Map<String, List<Int>> = mapOf(
         R.string.icon_net_speed_unit_prefix, R.string.icon_net_speed_unit_prefix_per_second),
     "icon_net_speed_interval" to listOf(R.string.icon_net_speed_interval_system, R.string.icon_net_speed_interval_1s,
         R.string.icon_net_speed_interval_2s, R.string.icon_net_speed_interval_3s),
+    "icon_panel_transition" to listOf(R.string.icon_panel_transition_follow, R.string.icon_panel_transition_fade),
     "icon_left_container_mode" to listOf(R.string.icon_left_mode_disabled, R.string.icon_left_mode_home, R.string.icon_left_mode_both),
     "icon_left_keyguard_carrier" to listOf(R.string.icon_left_keyguard_carrier_replace, R.string.icon_left_keyguard_carrier_intro),
     "systemui_cc_battery_percent_style" to listOf(R.string.icon_battery_style_system,

@@ -8,6 +8,7 @@ import com.takekazex.hypertweak.hook.base.ViewVisibilityRouter
 import com.takekazex.hypertweak.hook.base.orSkip
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconRenderComponent
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconTunerFlows
+import com.takekazex.hypertweak.hook.rules.systemui.icon.PanelHub
 import com.takekazex.hypertweak.util.logging.DebugLog
 
 /** Registers left-renderer callbacks through persistent host adapters. */
@@ -190,7 +191,8 @@ internal class LeftHostSubscriptions(owner: BaseHooker) : IconRenderComponent(ow
                 ?.let(carrierSwap::update)
         })
         ViewVisibilityRouter.alpha(owner, ViewGroup::class.java, after = { view ->
-            if (!retiring && !reconciling && synchronized(states) { states.snapshot() }.any { it.barRoot === view || it.leftHost === view }) {
+            if (!retiring && !reconciling && (PanelHub.fade && handover.isExpandedRow(view) ||
+                    synchronized(states) { states.snapshot() }.any { it.barRoot === view || it.leftHost === view })) {
                 runOnMain { handover.applyHandoverGuarded(panelProgress) }
             }
         })

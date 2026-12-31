@@ -81,6 +81,10 @@ internal class LeftHandoverController(private val host: Host) {
             settleNativeControlCenterEndpoint()
             return
         }
+        if (PanelHub.fade && (host.panelVisible || clamped > 0f)) {
+            crossfadeWithExpandedRow()
+            return
+        }
         if (clamped <= 0f) {
             if (host.panelVisible) parkHandover() else restoreHandover()
             return
@@ -161,6 +165,32 @@ internal class LeftHandoverController(private val host: Host) {
         }
         releaseEndpointStates(liveSecondaryEndpoints)
     }
+
+    /**
+     * Fade style: the left icons leave exactly as the host fades its expanded row in, and return with
+     * it. The fake row mirrors the home bar without the left placement, so its copies stay hidden.
+     */
+    private fun crossfadeWithExpandedRow() {
+        panelMotions.values.forEach(LeftPanelMotion::clear)
+        panelMotions.clear()
+        val clones = host.sourceClones() ?: return
+        mirrors = host.mirroredSourceClones()
+        val rows = host.rows()
+        val fakeRow = rows.firstOrNull { it.javaClass.name == CC_FAKE_STATUS_ROW_CLASS }
+        val alpha = 1f - (rows.firstOrNull(::isExpandedRow)?.alpha ?: 0f)
+        val hidden = HashSet<View>()
+        clones.forEach { (slot, clone) ->
+            statusRowIcon(fakeRow, slot)?.takeIf { it.isAttachedToWindow }?.let { copy ->
+                hidden += copy
+                suppressEndpoint(copy, ready = true)
+            }
+            sourceAlpha(slot, clone, alpha)
+        }
+        releaseEndpointStates(hidden)
+    }
+
+    /** The control center's own status row, whose alpha the host animates on its own clock. */
+    fun isExpandedRow(view: View): Boolean = view.javaClass.name == CC_STATUS_ROW_CLASS
 
     /** The airplane clone travels into the carrier label's glyph, which then takes over at 1. */
     private fun moveToGlyph(slot: String, clone: View, glyph: AirplaneGlyphTargets.Endpoint, progress: Float): Boolean {

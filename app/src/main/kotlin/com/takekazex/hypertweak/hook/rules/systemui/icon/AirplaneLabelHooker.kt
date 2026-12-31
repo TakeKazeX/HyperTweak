@@ -217,7 +217,7 @@ internal object AirplaneLabelHooker : IconRenderer() {
             val glyphView = glyph?.view
             val leftOwned = IconSlotPolicy.SLOT_AIRPLANE in IconHostPorts.left.homeSlots()
             if (!installed || glyph == null || glyphView == null || leftOwned || state.shadeSwitching ||
-                !(progress > 0f && progress < 1f)) {
+                PanelHub.fade || !(progress > 0f && progress < 1f)) {
                 releaseMotion()
                 return
             }

@@ -679,6 +679,11 @@
     <string name="icon_wifi_padding_summary">Add spacing around the WiFi group</string>
     <string name="icon_wifi_padding_start">WiFi Padding Start</string>
     <string name="icon_wifi_padding_end">WiFi Padding End</string>
+    <string name="icon_panel_transition_section">Pull-down transition</string>
+    <string name="icon_panel_transition_title">Icon animation</string>
+    <string name="icon_panel_transition_summary">How status-bar icons change into the control center\'s icons</string>
+    <string name="icon_panel_transition_follow">Follow the drag</string>
+    <string name="icon_panel_transition_fade">Fade</string>
     <string name="icon_position_title">Icon Order</string>
     <string name="icon_position_summary">Choose the order of the status-bar icons</string>
     <string name="icon_position_system">System Order</string>

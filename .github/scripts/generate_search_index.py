@@ -33,7 +33,7 @@ MAIN_TABS = {
 PAGE_TABS = {
     'CameraWatermark': {'CameraUnlockContent': 0, 'WatermarkUnlockContent': 1},
     'IconTuner': {
-        'PositionSection': 0, 'LeftContainerSection': 0, 'SlotsSection': 0,
+        'PositionSection': 0, 'PanelTransitionSection': 0, 'LeftContainerSection': 0, 'SlotsSection': 0,
         'SignalStyleSection': 1, 'DuoSignalSection': 1, 'CellularIndicatorsSection': 1,
         'CellularTypeSection': 1, 'SimVisibilitySection': 1,
         'WifiSection': 2,

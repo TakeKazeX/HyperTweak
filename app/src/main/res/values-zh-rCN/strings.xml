@@ -675,6 +675,11 @@
     <string name="icon_wifi_padding_summary">在 WiFi 图标两侧增加间距</string>
     <string name="icon_wifi_padding_start">WiFi 起始间距</string>
     <string name="icon_wifi_padding_end">WiFi 结束间距</string>
+    <string name="icon_panel_transition_section">下拉过渡</string>
+    <string name="icon_panel_transition_title">图标动画</string>
+    <string name="icon_panel_transition_summary">下拉控制中心时，状态栏图标如何过渡到控制中心</string>
+    <string name="icon_panel_transition_follow">跟随手势</string>
+    <string name="icon_panel_transition_fade">淡化</string>
     <string name="icon_position_title">图标顺序</string>
     <string name="icon_position_summary">选择状态栏图标的排列顺序</string>
     <string name="icon_position_system">系统顺序</string>

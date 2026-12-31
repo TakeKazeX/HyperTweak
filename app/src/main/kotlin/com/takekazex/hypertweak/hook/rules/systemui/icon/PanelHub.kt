@@ -1,7 +1,10 @@
 package com.takekazex.hypertweak.hook.rules.systemui.icon
 
+import com.takekazex.hypertweak.hook.Preferences
 import com.takekazex.hypertweak.hook.base.BaseHooker
+import com.takekazex.hypertweak.hook.runtime.settings.hookSetting
 import com.takekazex.hypertweak.presentation.icon.PanelState
+import com.takekazex.hypertweak.settings.contract.IconSettingsKeys
 import com.takekazex.hypertweak.util.logging.DebugLog
 import java.lang.ref.WeakReference
 
@@ -24,6 +27,14 @@ internal object PanelHub {
 
     val motionHost: Any? get() = host.get()
     val state: PanelState get() = updates.value
+
+    private val transition by hookSetting(0) { Preferences.iconConfig().misc.panelTransition }
+
+    /**
+     * True when the host's own header crossfade carries the icons. Renderers then start no moving
+     * overlay, but still align their rows and keep a second copy of an icon off screen.
+     */
+    val fade: Boolean get() = transition == IconSettingsKeys.PANEL_TRANSITION_FADE
 
     fun observeHost(value: Any) {
         if (host.get() !== value) host = WeakReference(value)

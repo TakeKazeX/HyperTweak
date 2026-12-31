@@ -129,7 +129,7 @@ internal fun CarrierRenderer.observeBlock(block: CarrierBlock) {
                 presentation.updateRowGeometry(block)
                 IconHostPorts.header.updateCarrierLayout(block.layout, true)
                 syncMask(block)
-                if (!shadeSwitching && panelVisible && progress > 0f && progress < 1f) {
+                if (!shadeSwitching && !PanelHub.fade && panelVisible && progress > 0f && progress < 1f) {
                     handover.applyHandoverGuarded(progress)
                 }
             }.onFailure { DebugLog.w(TAG, "carrier presentation update failed", it) }

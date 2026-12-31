@@ -2,6 +2,7 @@ package com.takekazex.hypertweak.hook.rules.systemui.icon.carrier
 
 import com.takekazex.hypertweak.hook.rules.systemui.icon.EndpointTargetLeases
 import com.takekazex.hypertweak.hook.rules.systemui.icon.IconHostPorts
+import com.takekazex.hypertweak.hook.rules.systemui.icon.PanelHub
 import com.takekazex.hypertweak.hook.rules.systemui.icon.WifiPipelineAdapter
 import com.takekazex.hypertweak.hook.rules.systemui.icon.left.LeftPanelMotion
 import com.takekazex.hypertweak.hook.rules.systemui.icon.HandoverCoordinator
@@ -82,7 +83,7 @@ internal class CarrierHandoverController(private val host: Host) {
             releaseHandover()
             return
         }
-        if (clamped <= 0f || clamped >= 1f) {
+        if (clamped <= 0f || clamped >= 1f || PanelHub.fade) {
             // Shade switching can report only an endpoint. Do not start a second module-owned
             // animation there: the host is already animating the header and native status row.
             releaseHandover()

@@ -281,6 +281,23 @@ internal fun PositionSection(position: Int, onNavigateToIconOrder: () -> Unit) {
     }
 }
 
+/** How the status-bar icons reach the control center while it is pulled down. */
+@Composable
+internal fun PanelTransitionSection(transition: Int, onChange: (String, Any) -> Unit) {
+    AppSection(title = stringResource(R.string.icon_panel_transition_section)) {
+        OverlayDropdownPreference(
+            title = stringResource(R.string.icon_panel_transition_title),
+            summary = stringResource(R.string.icon_panel_transition_summary),
+            items = listOf(
+                stringResource(R.string.icon_panel_transition_follow),
+                stringResource(R.string.icon_panel_transition_fade)
+            ),
+            selectedIndex = transition,
+            onSelectedIndexChange = { onChange(IconSettingsKeys.KEY_ICON_PANEL_TRANSITION, it) }
+        )
+    }
+}
+
 /** The status-bar options outside every icon group. */
 @Composable
 internal fun StatusBarMiscSection(regionSampling: Boolean, onChange: (String, Any) -> Unit) {

@@ -213,6 +213,7 @@ internal val functionKeys = mapOf(
     R.string.icon_notification_max to "statusbar_notif_max",
     R.string.icon_notification_max_value to "statusbar_notif_icon_max",
     R.string.icon_order_mode_title to "icon_tuner_position",
+    R.string.icon_panel_transition_title to "icon_panel_transition",
     R.string.icon_position_reorder_hidden to "icon_tuner_position_reorder",
     R.string.icon_region_sampling to "statusbar_region_sampling",
     R.string.icon_signal_style to "icon_signal_style",

@@ -209,6 +209,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("icon_net_speed_unit", "Int", 0),
         DebugSetting("icon_net_speed_weight", "Int", 630),
         DebugSetting("icon_non_default_sim_visibility", "Int", 0),
+        DebugSetting("icon_panel_transition", "Int", 0),
         DebugSetting("icon_privacy_excluded_apps", "StringSet", emptySet<String>()),
         DebugSetting("icon_privacy_indicator_mode", "Int", com.takekazex.hypertweak.settings.contract.PrivacyIndicatorPolicy.MODE_DEFAULT),
         DebugSetting("icon_signal_style", "Int", 0),

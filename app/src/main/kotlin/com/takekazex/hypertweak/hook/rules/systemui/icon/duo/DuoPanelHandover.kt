@@ -335,10 +335,13 @@ internal class DuoPanelHandover(private val host: Host) {
         val expandedRoot = resolved.expandedRoot
         val target = if (expanded.active) expanded.view else expanded.battery
         if (!target.isLaidOut || target.width <= 0) { clearPosition(); return }
-        if (binding.panelArrival.settled) {
+        if (PanelHub.fade && host.panelProgress >= 1f) binding.panelArrival.arrive()
+        if (binding.panelArrival.settled || PanelHub.fade) {
             // A temporary header endpoint (for example while brightness hides the backdrop)
             // must neither move the proxy home nor replay its Wi-Fi/signal overlays.
-            positionProxy(binding, proxyRoot, home.view, target, expandedRoot, 1f)
+            // The fade style only aligns the proxy; the host crossfades the two rows.
+            positionProxy(binding, proxyRoot, home.view, target, expandedRoot,
+                if (binding.panelArrival.settled) 1f else host.panelProgress)
             clearSignalMotions(binding)
             clearPanelMotion(binding)
             return

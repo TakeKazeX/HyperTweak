@@ -112,6 +112,9 @@ object IconSettingsKeys {
     const val KEY_ICON_LEFT_NFC = "icon_left_nfc"
     const val KEY_ICON_LEFT_VPN = "icon_left_vpn"
     const val KEY_ICON_MIRROR_AIRPLANE = "icon_mirror_airplane"
+    /** How the icons reach the control center: 0 module overlays follow the drag, 1 host crossfade. */
+    const val KEY_ICON_PANEL_TRANSITION = "icon_panel_transition"
+    const val PANEL_TRANSITION_FADE = 1
     const val KEY_ICON_LEFT_AIRPLANE = "icon_left_airplane"
     // The host carrier "airplane mode" label per header; values are `AirplaneLabelMode.storedValue`.
     const val KEY_ICON_AIRPLANE_LABEL_CONTROL_CENTER = "icon_airplane_label_control_center"

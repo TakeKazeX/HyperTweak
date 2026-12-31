@@ -283,7 +283,7 @@ internal object StackedRenderer : IconRenderer() {
             val motion = panelMotions.getOrPut(owner) { StackedPanelMotion(owner) }
             runCatching {
                 val drawable = publishedSignalPicture.takeIf {
-                    enabled && renderStacked && stackHasHomeSource() && hasPublishedReplacement() &&
+                    !PanelHub.fade && enabled && renderStacked && stackHasHomeSource() && hasPublishedReplacement() &&
                         !HandoverCoordinator.shade.ownsSignalHandover() && !PanelHub.state.shadeSwitching &&
                         !(networkVisibility.hideMobileOnWifi && NetworkHub.state.wifiDefault == true)
                 }
