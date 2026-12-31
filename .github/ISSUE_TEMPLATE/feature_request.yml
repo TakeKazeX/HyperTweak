@@ -1,0 +1,58 @@
+name: 功能建议 / Feature request
+description: 新功能或对现有功能的改进 / A new feature or an improvement
+labels: ["enhancement"]
+body:
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认 / Before submitting
+      options:
+        - label: 已搜索现有和已关闭的 issue / I searched open and closed issues
+          required: true
+        - label: 最新版本中没有这个功能 / The latest version does not have this feature
+          required: true
+        - label: 这里只包含一个建议 / This contains a single request
+          required: true
+        - label: 已阅读并同意遵守[贡献指南](https://github.com/TakeKazeX/HyperTweak/blob/main/CONTRIBUTING.md)中的行为准则 / I have read and will follow the code of conduct in the contributing guide
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景 / Use case
+      description: 现在哪里不方便？/ What is inconvenient today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望效果 / Proposed behavior
+      description: 写明在哪个应用、哪个界面，以及开启后的变化。可以附示意图。/ Name the app and screen, and what changes when it is on. Mockups are welcome.
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: 机型与系统版本 / Device and HyperOS version
+      placeholder: Xiaomi 17 Max (byron), 4.0.5.0.XAFCNXM
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: 参考实现 / Existing implementations
+      description: 其他模块或系统已有类似功能时，附上链接；知道许可证的话一并写明。/ Link to modules or systems that already do this, with the license if you know it.
+
+  - type: textarea
+    id: ai
+    attributes:
+      label: AI 使用声明 / AI disclosure
+      description: |
+        没有使用就填「无」。使用过则写明 harness、完整模型代号和用途。
+        Enter "none" if you did not use AI. Otherwise give the harness, the full model ID and what it did.
+      placeholder: Claude Code + claude-opus-5-6，用于撰写正文 / used to draft the text
+    validations:
+      required: true

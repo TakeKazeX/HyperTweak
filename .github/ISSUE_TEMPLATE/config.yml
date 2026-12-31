@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 贡献指南 / Contributing guide
+    url: https://github.com/TakeKazeX/HyperTweak/blob/main/CONTRIBUTING.md
+    about: 日志获取方法、AI 使用声明与行为准则 / How to collect logs, AI disclosure and code of conduct

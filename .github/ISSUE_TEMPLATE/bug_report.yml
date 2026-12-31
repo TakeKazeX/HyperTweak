@@ -1,0 +1,118 @@
+name: 问题反馈 / Bug report
+description: 功能异常、崩溃或显示错误 / Something is broken, crashes or looks wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        一个 issue 只写一个问题。日志获取方法见[贡献指南](https://github.com/TakeKazeX/HyperTweak/blob/main/CONTRIBUTING.md)。
+        One problem per issue. See the [contributing guide](https://github.com/TakeKazeX/HyperTweak/blob/main/CONTRIBUTING.md) for how to collect logs.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认 / Before submitting
+      options:
+        - label: 已更新到最新正式版或 `dev` 构建，问题仍存在 / The problem remains on the latest release or `dev` build
+          required: true
+        - label: 已搜索现有和已关闭的 issue / I searched open and closed issues
+          required: true
+        - label: 已热重载模块或重启作用域后重试 / I retried after a hot reload or scope restart
+          required: true
+        - label: 已阅读并同意遵守贡献指南中的行为准则 / I have read and will follow the code of conduct in the contributing guide
+          required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 机型 / Device
+      placeholder: Xiaomi 17 Max (byron)
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: 完整系统版本 / Full HyperOS version
+      description: 只维护 HyperOS 4 / Android 17。移植包或第三方 ROM 请注明。/ Only HyperOS 4 / Android 17 is maintained. Mention ported or third-party ROMs.
+      placeholder: 4.0.5.0.XAFCNXM / Android 17
+    validations:
+      required: true
+
+  - type: input
+    id: module
+    attributes:
+      label: HyperTweak 版本 / HyperTweak version
+      description: 填写完整版本号，不要写「最新版」。/ Give the full version, not "latest".
+      placeholder: v1.9.3 / dev build 983
+    validations:
+      required: true
+
+  - type: input
+    id: framework
+    attributes:
+      label: 框架与 Root 方案 / Framework and root solution
+      description: 名称和版本 / Names and versions
+      placeholder: LSPosed x.y.z (build), KernelSU x.y.z
+    validations:
+      required: true
+
+  - type: textarea
+    id: modules
+    attributes:
+      label: 其他模块与主题 / Other modules and themes
+      description: 列出修改同一应用或界面的模块和第三方主题，并写明关闭后问题是否还在。没有就填「无」。/ List modules and third-party themes that affect the same app or screen, and whether the problem remains with them off. Enter "none" if there are none.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 写明开启了哪些相关设置，以及是必现还是偶发。/ Include the related settings you turned on and how often it happens.
+      placeholder: |
+        1. 打开「系统界面 → ……」
+        2. ……
+        出现频率 / Frequency:
+    validations:
+      required: true
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 实际现象与预期结果 / Actual and expected behavior
+      description: 如果以前正常，请写明最后一个正常的版本。显示问题请附截图或录屏。/ If it used to work, give the last good version. Attach a screenshot or recording for visual problems.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: log_status
+    attributes:
+      label: 日志 / Logs
+      description: 崩溃、重启、不生效、偶发和性能问题必须附日志。/ Logs are required for crashes, reboots, features that do nothing, intermittent problems and performance.
+      options:
+        - 已附上复现后的日志 / Attached, collected after reproducing
+        - 问题无法从日志看出来 / The problem cannot show up in logs
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志文件，或不附日志的原因 / Log file, or why there is none
+      description: |
+        把诊断包直接拖到这里，并写明问题发生的时间。不附日志时写明原因，并附截图或录屏。内容会公开，上传前请检查隐私信息。
+        Drag the diagnostic bundle here and say when the problem happened. Without logs, explain why and attach a screenshot or recording. This is public, so check for private information first.
+    validations:
+      required: true
+
+  - type: textarea
+    id: ai
+    attributes:
+      label: AI 使用声明 / AI disclosure
+      description: |
+        没有使用就填「无」。使用过则写明 harness、完整模型代号和用途。
+        Enter "none" if you did not use AI. Otherwise give the harness, the full model ID and what it did.
+      placeholder: Claude Code + claude-opus-5-6，用于分析日志 / used to analyze the logs
+    validations:
+      required: true
