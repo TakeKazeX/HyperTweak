@@ -1897,6 +1897,8 @@
     <string name="settings_notification_group_exemptions_hint">Select the app that posts the notifications. Existing notifications also return to their original groups. If the system removed a group summary, notifications may appear separately until the app posts it again.</string>
     <string name="settings_notification_pinned_apps_title">Pin notifications from selected apps</string>
     <string name="settings_notification_pinned_apps_hint">Notifications from selected apps stay above the others, below only heads-up and focus notifications. Pinned apps are ordered by time.</string>
+    <string name="settings_notification_expanded_apps_title">Expand notifications from selected apps</string>
+    <string name="settings_notification_expanded_apps_hint">Notifications and groups from selected apps open expanded in the notification shade. Ones you collapse stay collapsed.</string>
     <string name="settings_notification_sink_silent_title">Move silent notifications to the bottom</string>
     <string name="settings_notification_sink_silent_summary">Order notifications from low-importance channels after the regular ones. Pinned apps are not affected.</string>
     <string name="settings_notification_mini_window_title">Unlock banner mini-window gesture</string>

@@ -29,6 +29,7 @@ sealed interface Route : NavKey {
     data object MediaCard : Route
     data object NotificationHeader : Route
     data object NotificationPinnedApps : Route
+    data object NotificationExpandedApps : Route
     data object NotificationGroupExemptions : Route
     data object DownloadManager : Route
     data object Market : Route
@@ -119,6 +120,7 @@ val Route.saveKey: String
         Route.MediaCard -> "MediaCard"
         Route.NotificationHeader -> "NotificationHeader"
         Route.NotificationPinnedApps -> "NotificationPinnedApps"
+        Route.NotificationExpandedApps -> "NotificationExpandedApps"
         Route.NotificationGroupExemptions -> "NotificationGroupExemptions"
         Route.DownloadManager -> "DownloadManager"
         Route.Market -> "Market"
@@ -204,6 +206,7 @@ fun routeFromSaveKey(key: String): Route? = when (key) {
     "MediaCard" -> Route.MediaCard
     "NotificationHeader" -> Route.NotificationHeader
     "NotificationPinnedApps" -> Route.NotificationPinnedApps
+    "NotificationExpandedApps" -> Route.NotificationExpandedApps
     "NotificationGroupExemptions" -> Route.NotificationGroupExemptions
     "DownloadManager" -> Route.DownloadManager
     "Market" -> Route.Market

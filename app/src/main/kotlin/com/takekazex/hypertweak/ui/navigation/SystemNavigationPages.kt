@@ -19,6 +19,7 @@ import com.takekazex.hypertweak.ui.page.systemui.notification.MediaCardPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationGroupExemptionsPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationHeaderPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationPage
+import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationExpandedAppsPage
 import com.takekazex.hypertweak.ui.page.systemui.notification.NotificationPinnedAppsPage
 import top.yukonga.miuix.kmp.nav.core.NavController
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
@@ -96,6 +97,7 @@ internal fun NavEntryBuilder.systemPages(settings: NavigationSettings, navContro
                 onBack = { navController.pop() },
                 onNavigateToNotificationHeader = { navController.navigateTo(Route.NotificationHeader) },
                 onNavigateToPinnedApps = { navController.navigateTo(Route.NotificationPinnedApps) },
+                onNavigateToExpandedApps = { navController.navigateTo(Route.NotificationExpandedApps) },
                 onNavigateToGroupExemptions = { navController.navigateTo(Route.NotificationGroupExemptions) },
             )
         }
@@ -107,6 +109,9 @@ internal fun NavEntryBuilder.systemPages(settings: NavigationSettings, navContro
         }
         routeEntry<Route.NotificationPinnedApps> {
             NotificationPinnedAppsPage(onBack = { navController.pop() })
+        }
+        routeEntry<Route.NotificationExpandedApps> {
+            NotificationExpandedAppsPage(onBack = { navController.pop() })
         }
         routeEntry<Route.NotificationHeader> {
             NotificationHeaderPage(onBack = { navController.pop() })

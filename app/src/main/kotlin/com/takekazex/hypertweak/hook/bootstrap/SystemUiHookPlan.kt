@@ -36,6 +36,7 @@ import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationFon
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationHeaderClockSecondsHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationHeaderHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationHeaderWeatherHooker
+import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationExpandHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationGroupHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationGroupIdentityHooker
 import com.takekazex.hypertweak.hook.rules.systemui.notification.NotificationMiniWindowHooker
@@ -138,6 +139,7 @@ internal object SystemUiHookPlan {
                 hook { NotificationGroupHooker }
                 hook { NotificationGroupIdentityHooker }
                 hook { NotificationOrderHooker }
+                hook { NotificationExpandHooker }
                 hook { NotificationMiniWindowHooker }
                 hook { SystemUiFreeformHooker }
                 hook { NotificationWhitelistBypassHooker }

@@ -1885,6 +1885,8 @@
     <string name="settings_notification_group_exemptions_hint">请选择实际发布通知的应用。已被系统合并的通知也会恢复原分组。若原分组摘要已被系统移除，通知可能单独显示，直到应用再次发送摘要。</string>
     <string name="settings_notification_pinned_apps_title">置顶特定应用的通知</string>
     <string name="settings_notification_pinned_apps_hint">所选应用的通知排在其他通知之上，仅次于悬浮通知和焦点通知。多个置顶应用之间按时间排列。</string>
+    <string name="settings_notification_expanded_apps_title">自动展开特定应用的通知</string>
+    <string name="settings_notification_expanded_apps_hint">所选应用的通知和通知分组在通知中心默认展开，直接显示完整内容。手动收起后会保持收起。</string>
     <string name="settings_notification_sink_silent_title">静音通知沉底</string>
     <string name="settings_notification_sink_silent_summary">将低重要性渠道的通知排在普通通知之后，不影响已置顶的应用</string>
     <string name="settings_notification_mini_window_title">解锁横幅通知小窗手势</string>

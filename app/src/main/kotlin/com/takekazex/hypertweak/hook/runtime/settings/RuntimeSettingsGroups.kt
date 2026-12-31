@@ -97,6 +97,7 @@ internal object RuntimeSettingsGroups {
     const val NOTIFICATION_GROUPS = "systemui.notification_groups"
     const val NOTIFICATION_GROUP_IDENTITY = "systemui.notification_group_identity"
     const val NOTIFICATION_ORDER = "systemui.notification_order"
+    const val NOTIFICATION_EXPAND = "systemui.notification_expand"
     const val NOTIFICATION_MINI_WINDOW = "systemui.notification_mini_window"
     /** Live floating-notification whitelist switch. */
     const val NOTIFICATION_WHITELIST = "systemui.notification_whitelist"

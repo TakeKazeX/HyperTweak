@@ -321,6 +321,7 @@ internal object DebugSettingsCatalog {
         DebugSetting("notification_badge", "Boolean", false),
         DebugSetting("notification_block_fold", "Boolean", false),
         DebugSetting("notification_expand_groups", "Boolean", false),
+        DebugSetting("notification_expanded_apps", "StringSet", emptySet<String>()),
         DebugSetting("notification_float_whitelist_bypass", "Boolean", false),
         DebugSetting("notification_font_weight", "Boolean", false),
         DebugSetting("notification_group_conversation_icon", "Boolean", false),

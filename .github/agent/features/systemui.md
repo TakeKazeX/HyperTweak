@@ -122,6 +122,11 @@ Part of the [feature reference](../features.md). Search by feature or class name
 - "Keep notifications from each app together" treats the silent tail as a separate section, through `NotificationOrderHooker.sinks`.
 - While the shade is open the host defers moving rows it already shows.
 
+## Default expansion
+`NotificationExpandHooker` (`notification_expanded_apps`) turns the `false` that `RowAppearanceCoordinator` passes to `ExpandableNotificationRow.setSystemExpanded` on every list pass into `true` for selected apps. Rewrite the argument on entry: correcting it afterwards would collapse and re-expand the row each pass. `isExpanded` still puts the user's own choice (`mHasUserChangedExpansion`) and hidden content first; bundles have no entry and are skipped.
+- Groups: a closed group draws `HybridNotificationView` lines, so child expansion shows only once the group is open. `syncGroup` opens it through `GroupExpansionManagerImpl.setGroupExpanded` without touching the row's user flags, so `mHasUserChangedExpansion && !mUserExpanded` still means "closed by the user".
+- Groups open only in an open shade off the keyguard. `getPinnedHeadsUpHeight` of a summary is its children container's height, so a group left open would fill the heads-up. The host's `collapseGroups` on shade close skips groups the user did not open; the hook closes those itself. `collapseAllGroups` runs on sleep and on entering the keyguard's count view.
+
 ## Notification header layout
 - `NotificationHeaderLayoutController` never edits the clock/date constraints. The host's expansion (`NotificationHeaderExpandController`) assumes start-anchored rows: it scales the clock around its start edge, translates by `statusBarClock.x - bigTime.left`, and relayouts at progress 0.5 (text size) and around 1/6 and 1/3 (weight). Constraint-based centering moved `left` at each of those and made the clock jump.
 - After each host `onExpansionChanged`, `render` rewrites the row transforms from absolute host values. `NotificationHeaderPlacement` holds the pure geometry, in terms of text widths at the status-bar and expanded sizes.

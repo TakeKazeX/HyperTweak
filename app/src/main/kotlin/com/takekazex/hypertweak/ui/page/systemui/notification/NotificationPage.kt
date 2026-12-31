@@ -30,6 +30,7 @@ fun NotificationPage(
     onBack: () -> Unit,
     onNavigateToNotificationHeader: () -> Unit,
     onNavigateToPinnedApps: () -> Unit,
+    onNavigateToExpandedApps: () -> Unit,
     onNavigateToGroupExemptions: () -> Unit,
 ) {
     val appSettings = LocalAppSettings.current
@@ -47,11 +48,13 @@ fun NotificationPage(
     var iconLevel by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, settingsStore::putInt) { NotificationIconLevel.normalize(settingsStore.getInt(SystemUiSettingsKeys.KEY_NOTIFICATION_ICON_FILTER_MODE, NotificationIconLevel.NATIVE)) }
     var sinkSilent by rememberStoredSetting(SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT, settingsStore::putBoolean) { settingsStore.getBoolean(SystemUiSettingsKeys.KEY_NOTIFICATION_SINK_SILENT, false) }
     var pinnedApps by remember { mutableStateOf(settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)) }
+    var expandedApps by remember { mutableStateOf(settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_EXPANDED_APPS)) }
     var exemptApps by remember { mutableStateOf(settingsStore.getStringSet(PlatformSettingsKeys.KEY_FORCE_GROUP_EXEMPT_APPS)) }
     // The selection pages edit these sets while this page stays composed below them.
     LifecycleResumeEffect(settingsStore) {
         exemptApps = settingsStore.getStringSet(PlatformSettingsKeys.KEY_FORCE_GROUP_EXEMPT_APPS)
         pinnedApps = settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_PINNED_APPS)
+        expandedApps = settingsStore.getStringSet(SystemUiSettingsKeys.KEY_NOTIFICATION_EXPANDED_APPS)
         onPauseOrDispose {}
     }
     NotificationMenuLayout(stringResource(R.string.settings_system_ui_section_notifications), onBack) {
@@ -140,6 +143,15 @@ fun NotificationPage(
                     pluralStringResource(R.plurals.app_selection_count, pinnedApps.size, pinnedApps.size)
                 },
                 onClick = onNavigateToPinnedApps
+            )
+            ArrowPreference(
+                title = stringResource(R.string.settings_notification_expanded_apps_title),
+                summary = if (expandedApps.isEmpty()) {
+                    stringResource(R.string.app_selection_none)
+                } else {
+                    pluralStringResource(R.plurals.app_selection_count, expandedApps.size, expandedApps.size)
+                },
+                onClick = onNavigateToExpandedApps
             )
             SwitchPreference(
                 checked = sinkSilent,
