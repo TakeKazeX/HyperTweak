@@ -20,6 +20,7 @@ Part of the [feature reference](../features.md). Search by feature or class name
 
 - Ask Screen resolves the `vidcip` thumbnail owner, OMNI eligibility and (on older hosts) the search-box hint model from DEX. Google App 17.84.12+ gates `setHint` directly on eligibility; 17.83.19+ removed the attachment branch; 17.77.19 added the suppression flag among the booleans before `Executor`, so parameter grouping cannot identify fields. Each optional sub-contract fails closed independently.
 - Enable eligibility through the method, never by mutating the coordinator's cached boolean: that leaks `srpToAimEnabled` into Lens and breaks model switching.
+- Remembered model: the default-model method is an instance method on 17.84 and static on 17.86.10+; match its signature and its call to the fallback selector, not its staticness. `modelPersistence=unresolved` in the `HOOK_OK Lensient bridge` log means the choice is neither saved nor restored.
 - Image generation is not unlockable: the client already sends `udm=50`, `imgn=1`, `azm=4` and the server answers with search, so those gates were retired.
 - With a missing hot-reload snapshot, `HotReloadOrchestrator` recovers the living `:googleapp` after verifying package, UID and source path. Settings received during DEX preparation apply at publication.
 - On OS4 the launcher already plays the Circle to Search long-press haptic; SystemUI plays no extra click.

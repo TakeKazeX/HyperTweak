@@ -200,6 +200,33 @@ class AskScreenGraphContractTest {
         assertNotNull("modelPersistence must resolve on 17.84", modelPersistence)
     }
 
+    @Test fun staticDefaultModelMethodStillResolvesPersistenceOn1786() {
+        val apk = artifact("GOOGLE_APP_1786_APK", "8ac167500f2b0d08365d1e56a49d3eb723ed40e825367fd45c1dea3428387bfc")
+        val index = DexOperandIndex(listOf(apk))
+        val modelRegular = AskScreenGraphContract.enumConstantField(
+            index,
+            index.strings("MODEL_MODE_GEMINI_REGULAR"),
+            "MODEL_MODE_GEMINI_REGULAR",
+        )!!
+        assertEquals(
+            AskScreenGraphContract.ModelPersistence(
+                selectItemMethod = "Lggxq;->i(Lggyn;Ljava/lang/String;)V",
+                modelsSectionEnum = "Lggyn;->d:Lggyn;",
+                defaultModelMethod = "Lgfta;->b(Lhste;ZZZZ)Ligbi;",
+                forNumberMethod = "Ligbi;->a(I)Ligbi;",
+                configField = "Lhste;->c:Ligbx;",
+                capabilitiesField = "Ligbx;->c:Ligbt;",
+                supportedModelsField = "Ligbt;->d:Lhxhm;",
+            ),
+            AskScreenGraphContract.resolveModelPersistence(
+                index,
+                modelRegular,
+                index.methods.filter { it.references(Codec.descriptor(modelRegular), "SGET") },
+                callers = { target -> index.methods.filter { it.references(Codec.descriptor(target), "INVOKE") } },
+            ),
+        )
+    }
+
     private fun modelFields(index: DexOperandIndex, graph: AskScreenGraphContract.Match) =
         AskScreenGraphContract.modelFields(index, graph, index.methods.filter { it.references(graph.hint!!, "IGET") })
 }

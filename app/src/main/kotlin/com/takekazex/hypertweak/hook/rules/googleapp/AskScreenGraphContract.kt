@@ -299,9 +299,9 @@ internal object AskScreenGraphContract {
         val capabilitiesField = uniqueInstanceRead(configField.type) ?: return null
         val supportedModelsField = uniqueInstanceRead(capabilitiesField.type) ?: return null
 
+        // Instance method up to 17.84, static from 17.86: R8 decides that, not the contract.
         val defaultModelMethod = callers(fallback).filter { caller ->
-            isStatic(index, caller) == false &&
-                caller.returnType == modelEnumType &&
+            caller.returnType == modelEnumType &&
                 caller.parameterTypes.map(CharSequence::toString) == listOf(configType, "Z", "Z", "Z", "Z")
         }.distinctBy(Codec::descriptor).singleOrNull() ?: return null
 

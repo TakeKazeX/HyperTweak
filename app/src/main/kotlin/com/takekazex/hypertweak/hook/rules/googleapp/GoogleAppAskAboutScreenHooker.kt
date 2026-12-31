@@ -143,7 +143,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
     private data class Prepared(val thumbnail: Method, val deoptimizations: List<Executable>, val full: Targets?)
     internal fun prepareInstall(apk: String, existingHookIds: Set<String>): () -> Unit {
         if (existingHookIds.containsAll(HOOK_IDS)) return {}
-        val prepared = resolveDexContract("googleapp.ask_screen", apk, schema = 10,
+        val prepared = resolveDexContract("googleapp.ask_screen", apk, schema = 11,
             compute = compute@ { bridge ->
                 val thumbnail = resolveThumbnail(bridge) ?: return@compute null
                 val full = resolveTargets(bridge, apk, thumbnail)
@@ -216,7 +216,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
                         require(!Modifier.isStatic(selectMethod.modifiers) && selectMethod.parameterCount == 2 &&
                             selectMethod.parameterTypes[0] == sectionField.type && selectMethod.parameterTypes[1] == String::class.java)
                         require(Modifier.isStatic(sectionField.modifiers))
-                        require(!Modifier.isStatic(defaultMethod.modifiers) && defaultMethod.parameterCount == 5 &&
+                        require(defaultMethod.parameterCount == 5 &&
                             defaultMethod.parameterTypes[0] == configField.declaringClass &&
                             (1..4).all { defaultMethod.parameterTypes[it] == Boolean::class.javaPrimitiveType })
                         require(Modifier.isStatic(forNumberMethod.modifiers) && forNumberMethod.parameterCount == 1 &&
@@ -769,7 +769,7 @@ object GoogleAppAskAboutScreenHooker : StaticHooker() {
             val configField = MethodDescriptorCodec.field(spec.configField, classLoader) ?: return@let null
             val capabilitiesField = MethodDescriptorCodec.field(spec.capabilitiesField, classLoader) ?: return@let null
             val supportedField = MethodDescriptorCodec.field(spec.supportedModelsField, classLoader) ?: return@let null
-            if (Modifier.isStatic(selectMethod.modifiers) || Modifier.isStatic(defaultMethod.modifiers) ||
+            if (Modifier.isStatic(selectMethod.modifiers) ||
                 !Modifier.isStatic(sectionField.modifiers) || !Modifier.isStatic(forNumberMethod.modifiers) ||
                 Modifier.isStatic(configField.modifiers) || Modifier.isStatic(capabilitiesField.modifiers) ||
                 Modifier.isStatic(supportedField.modifiers)
