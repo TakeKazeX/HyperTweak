@@ -176,13 +176,26 @@ void ObserveArbiterStateIntent(void* intent) {
         Log(ANDROID_LOG_WARN, "rejected invalid SystemUI arbiter state");
         return;
     }
+    pthread_mutex_lock(&g_return_home_handoff_lock);
     const int64_t current = AtomicLoad(&g_systemui_arbiter_generation);
-    if (generation < current) return;
+    if (generation < current) {
+        pthread_mutex_unlock(&g_return_home_handoff_lock);
+        return;
+    }
     if (generation != current || !ready ||
             AtomicLoad(&g_contextual_search_enabled) !=
                     (AtomicLoad(&g_contextual_search_enabled) != 0u ? uint32_t{1} : uint32_t{0}))
         g_contextual_motion_gate.invalidate();
-    AtomicStore(&g_systemui_arbiter_generation, generation);
+    auto preview_command = return_home::PreviewCommand::None;
+    if (generation > current) {
+        // The SystemUI generation that owned the preview can no longer cancel it.
+        return_home::invalidate(g_return_home_handoff, g_island_pose);
+        preview_command = return_home::abandonPreview(g_return_home_preview);
+        ClearReturnHomeRouteGuard();
+        AtomicStore(&g_systemui_arbiter_generation, generation);
+    }
+    pthread_mutex_unlock(&g_return_home_handoff_lock);
+    DispatchReturnHomePreview(preview_command);
     AtomicStore(&g_systemui_arbiter_ready, ready ? uint32_t{1} : uint32_t{0});
     AtomicStore(&g_contextual_home_preference,
             ready && AtomicLoad(&g_contextual_search_enabled) != 0u ? uint32_t{1} : uint32_t{0});
@@ -725,7 +738,9 @@ bool SendDartState(miui_home_dart_state::Publisher::Channel channel, uint32_t st
     void* extras = bundle_default == nullptr ? nullptr : bundle_default();
     const char* keys[] = {"drawer_visible", "overview_visible", "launcher_home_surface_visible"};
     return extras != nullptr &&
-        (channel == miui_home_dart_state::Publisher::Owner || AddBundleBool(extras, keys[channel], state == 2u)) &&
+        (channel == miui_home_dart_state::Publisher::Owner
+                ? AddBundleBool(extras, "hypertweak_return_home_launcher_owned_scrim", state != 0u)
+                : AddBundleBool(extras, keys[channel], state == 2u)) &&
         AddBundleI64(extras, kLauncherStateOwnerEpochExtra, static_cast<int64_t>(owner_epoch)) &&
         AddBundleI64(extras, kInputArbiterGenerationExtra, generation) &&
         SendNativeBroadcast(kAcceptedStateAction, extras);

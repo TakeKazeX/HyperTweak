@@ -48,6 +48,7 @@
 #include <sys/mman.h>
 #include "dart_state_worker.h"
 #include "dart_observer_retirement.h"
+#include "return_home_handoff.h"
 #include <unistd.h>
 
 extern "C" {
@@ -89,6 +90,9 @@ extern __attribute__((visibility("hidden"))) volatile uint32_t g_dart_drawer_ret
 extern __attribute__((visibility("hidden"))) volatile uint32_t g_dart_overview_enter_retiring;
 extern __attribute__((visibility("hidden"))) volatile uint32_t g_dart_overview_exit_retiring;
 extern __attribute__((visibility("hidden"))) volatile uint32_t g_dart_editing_retiring;
+extern __attribute__((visibility("hidden"))) uint32_t g_home_surface_interactable_offset;
+extern __attribute__((visibility("hidden"))) uint32_t g_home_surface_type_from_offset;
+extern __attribute__((visibility("hidden"))) return_home::IslandPose g_island_pose;
 extern volatile uint32_t g_dart_remap_pending_mask;
 extern volatile uint32_t g_dart_remap_repair_in_flight;
 extern __attribute__((visibility("hidden"))) volatile int32_t g_dart_state_publish_event_fd;
@@ -164,18 +168,13 @@ extern void* g_original_motion_get_action_masked;
 extern void* g_original_gesture_stub_back_handler;
 extern void* g_original_contextual_long_press_handler;
 extern uint32_t g_contextual_long_press_completion_external;
-// The frozen RETURN_TO_HOME preview pose SystemUI hands over at commit; consumed
-// once by the matching task's CLOSE_TO_HOME start (report 028).
-struct ReturnHomeHandoffRecord {
-    bool valid;
-    int32_t task_id;
-    int64_t sequence;
-    int64_t received_ms;
-    int64_t generation;
-    float left, top, right, bottom;
-};
+// Guards the handoff, the preview session and every writer of g_island_pose. The frozen
+// RETURN_TO_HOME pose SystemUI hands over at commit is consumed once, either by the matching
+// task's SfAnim CLOSE_TO_HOME start or by the launcher's local close flight.
 extern pthread_mutex_t g_return_home_handoff_lock;
-extern ReturnHomeHandoffRecord g_return_home_handoff;
+extern return_home::Record g_return_home_handoff;
+extern return_home::Preview g_return_home_preview;
+extern volatile uint32_t g_return_home_preview_ready;
 extern void* g_dart_app_handle;
 extern uint32_t g_contextual_home_install_in_flight;
 extern volatile uint32_t g_dart_loader_hook_state;
@@ -295,6 +294,14 @@ const miui_home_profiles::LauncherProfile* CurrentDartFeatureProfile();
 int64_t CaptureRuntimeStatusQuery(void* intent);
 bool HandleRuntimeStatusQuery(int64_t nonce);
 bool HandleReturnHomeHandoff(void* intent);
+void InstallReturnHomeDartHooks(uint8_t* dart_base);
+void PrepareReturnHomeSceneSignal(uint8_t* launcher_base);
+void ResetReturnHomePreviewAfterFork();
+bool IslandSpringReady();
+uint64_t ReturnHomePoseDeadline();
+void ArmReturnHomeRouteGuard(uint64_t duration_ms);
+void ClearReturnHomeRouteGuard();
+void DispatchReturnHomePreview(return_home::PreviewCommand command);
 void PublishPendingDartStates(uint64_t owner_epoch);
 bool EnsureDartStatePublisherThread();
 bool WakeDartStatePublisher();

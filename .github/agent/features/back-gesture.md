@@ -34,6 +34,14 @@ overrides the stale launcher overview flag), and
 independent default-off status-bar-follow / return-to-Home-preview switches.
 `SystemUiReturnHomePreviewRuntime` owns only the optional runner/Surface handoff;
 `barfollow/` owns the private App bar graph and authenticated WMS window leases.
+When the launcher advertises its own preview background (see the native reference's
+back-gesture section), the runtime creates no scrim, blur or Home transform: it moves the
+card, keeps the launcher informed, and retires the preview on cancel, timeout, disable
+and hot reload. `RecentsController.start` then runs with a `HomeVisibleTransaction`
+because it writes alpha 0 to the Home wrapper right before applying. Keep that swap
+scoped to the committed CLOSE; never hook `Transaction.setAlpha` globally as upstream does.
+`server_clear_stale_element_transition` clears a task's dynamic-island element once its
+package has none; the host only overwrites it, and a stale one stalls the back transition.
 The private App graph uses the native HOME DarkIconManager, block-list binder and
 MiuiPhoneStatusBarView attachment boundaries, so icon consumers observe it through
 the existing shared host hooks. Do not add a second icon-policy or rendering owner.

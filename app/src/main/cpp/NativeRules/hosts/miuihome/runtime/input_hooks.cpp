@@ -13,7 +13,6 @@ using ContextualLongPressHandlerFn = void (*)(void*, uint32_t);
 using ContextualSearchInvokeFn = uint8_t (*)(uint32_t);
 using PackageManagerHasSystemFeatureFn = NativeResult (*)(
         void*, const char*, size_t, uint32_t);
-constexpr int64_t kReturnHomeHandoffMaxAgeMs = 1500;
 // `contextual_search_enabled` is intentionally not read from the arbiter broadcast;
 // see ObserveArbiterStateIntent for why the launcher's switch is module-owned.
 constexpr char kPlatformContextualSearchFeature[] =
@@ -463,16 +462,11 @@ uint32_t HookSfAnimStartAnimation(void* self, uint8_t* param) {
         if (targets != nullptr && target_count >= 1u) {
             memcpy(&task_id, targets + layout.target_task_id, sizeof(task_id));
         }
-        ReturnHomeHandoffRecord record{};
         pthread_mutex_lock(&g_return_home_handoff_lock);
-        if (g_return_home_handoff.valid && g_return_home_handoff.task_id == task_id &&
-                g_return_home_handoff.generation == AtomicLoad(&g_systemui_arbiter_generation) &&
-                AtomicLoad(&g_systemui_arbiter_ready) != 0u &&
-                MonotonicMillis() - g_return_home_handoff.received_ms <=
-                        kReturnHomeHandoffMaxAgeMs) {
-            record = g_return_home_handoff;
-            g_return_home_handoff.valid = false;
-        }
+        const int64_t generation = AtomicLoad(&g_systemui_arbiter_ready) != 0u
+                ? AtomicLoad(&g_systemui_arbiter_generation) : 0;
+        const auto record = return_home::takeForSfAnim(
+                g_return_home_handoff, g_island_pose, task_id, generation, MonotonicMillis());
         pthread_mutex_unlock(&g_return_home_handoff_lock);
         if (record.valid) {
             WriteSfAnimFloat(param, layout.w_start, record.right - record.left);

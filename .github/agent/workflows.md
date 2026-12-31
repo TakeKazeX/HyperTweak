@@ -48,7 +48,7 @@ Contract tests need the verified host artifacts in environment variables. Probes
 | Native pickers | `PickerRerouteHostContractTest` with `PICKER_APK`, `PICKER_SERVICES`, `PICKER_MIUI_SERVICES`; inspect retained host strings and both scope declarations. Open picker windows must be reopened. |
 | Copy Direct routing | `AicrPanelDispatchHostContractTest` (`AICR_APK`). Isolated probe: `:app:assembleContractProbe`, then `app/src/test/android/aicr/run_panel_dispatch_probe.py <AICR.apk> --module-apk <contractProbe.apk> --browsers <default> [others] --output ../reverse/research/<task>/probe`. The contractProbe APK keeps test-only reflection roots: never install or publish it. |
 | Assistant widget catalog | `AndroidWidgetPickerApkTest` (`PERSONAL_ASSISTANT_APK`); native receiver changes also run `native_rule_settings_dispatch_test.cpp` under ASan/UBSan. |
-| Back gesture | Back-gesture JVM suite, `ServerRecentsStatusReleaseTest`, `BackGesture0130HostContractTest` (SystemUI, services, Shell, `BACK_GESTURE_MIUI_SERVICES_JAR`). Native: `run_backgesture_0130_test.py <libapp_launcher.so> <libapp.so>`, `run_contextual_search_terminal_test.py`, and the status-query, IPC, owner, broadcast and Dart-state harnesses. Layer sampling must use a real up-swipe that starts a task transition. Check the Recents status bar with bar following on and off, and OPEN with Home preview off. |
+| Back gesture | Back-gesture JVM suite, `ServerRecentsStatusReleaseTest`, `BackGesture0130HostContractTest` (SystemUI, services, Shell, `BACK_GESTURE_MIUI_SERVICES_JAR`). Native: `run_backgesture_0130_test.py [--return-home] <libapp_launcher.so> <libapp.so>` (the flag requires the launcher-owned preview targets, for 1029 and newer), `run_contextual_search_terminal_test.py`, and the status-query, IPC, owner, broadcast and Dart-state harnesses. Layer sampling must use a real up-swipe that starts a task transition. Check the Recents status bar with bar following on and off, and OPEN with Home preview off. |
 
 ## Native launcher recipes
 
@@ -68,6 +68,7 @@ Most rules follow one pattern: compile `<rule>_target_test.cpp` with `dart_image
 | Widget stack, assistant widget shim | Target and ABI tests; widget stack also `run_dart_rule_cache_test.py`. |
 | Opened-folder columns | `folder_columns_abi_test.cpp` + `.S` with the production `folder_columns_hook.S`. |
 | Dart state observer / worker | `run_dart_state_abi_test.py <NDK-clang>`; `run_dart_state_worker_test.py --android-compiler <NDK-clang++>` (macOS lacks eventfd). |
+| Return-home preview, island start pose | `run_return_home_preview_abi_test.py`, `run_island_spring_abi_test.py`, `run_return_home_handoff_test.py`. |
 | Preparation, cache, remap | `run_dart_rule_cache_test.py <libapp.so>` and the runtime test below. |
 
 **Settings transport**: a new launcher setting needs a never-used `kSettings` id, the `putExtra` in `NativeRuleStatePublisher`, the snapshot field and ledger slot, then `.github/scripts/check_native_settings_wire.py` and `run_native_settings_test.py`. Table, capture or receive-path changes need a trace comparison against the previous build (`Set*` stubs logging arguments, toggle each key, restart from persisted `rule_settings`).

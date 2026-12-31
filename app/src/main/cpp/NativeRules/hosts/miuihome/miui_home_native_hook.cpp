@@ -92,6 +92,10 @@ __attribute__((used, visibility("hidden")))
 volatile uint32_t g_dart_overview_exit_retiring = 0;
 __attribute__((used, visibility("hidden")))
 volatile uint32_t g_dart_editing_retiring = 0;
+__attribute__((used, visibility("hidden")))
+uint32_t g_home_surface_interactable_offset = 0;
+__attribute__((used, visibility("hidden")))
+uint32_t g_home_surface_type_from_offset = 0;
 volatile uint32_t g_dart_remap_pending_mask = 0;
 volatile uint32_t g_dart_remap_repair_in_flight = 0;
 __attribute__((used, visibility("hidden")))
@@ -144,8 +148,6 @@ void* g_original_motion_get_action_masked = nullptr;
 void* g_original_gesture_stub_back_handler = nullptr;
 void* g_original_contextual_long_press_handler = nullptr;
 uint32_t g_contextual_long_press_completion_external = 0;
-pthread_mutex_t g_return_home_handoff_lock = PTHREAD_MUTEX_INITIALIZER;
-ReturnHomeHandoffRecord g_return_home_handoff{};
 void* g_dart_app_handle = nullptr;
 uint32_t g_contextual_home_install_in_flight = 0;
 volatile uint32_t g_dart_loader_hook_state = 0;
@@ -201,7 +203,8 @@ LauncherInputHookSlot
 
 miui_home_dart_state::Publisher g_state_publications(
     {&g_dart_state_owner_epoch, &g_systemui_arbiter_generation, &g_dart_state_publish_pending,
-     {&g_drawer_state_observation, &g_overview_state_observation, &g_editing_state_observation}},
+     {&g_drawer_state_observation, &g_overview_state_observation, &g_editing_state_observation},
+     &g_return_home_preview_ready},
     {SendDartState, ReportDartState});
 miui_home_dart_state::EventWorker g_state_worker(
     {&g_dart_state_owner_epoch, &g_dart_state_publish_callback_epoch,
@@ -213,6 +216,7 @@ void ResetDartStateOwnerForProcess(int32_t process_pid) {
     AtomicStore(&g_contextual_home_preference, uint32_t{0});
     AtomicStore(&g_contextual_home_action_active_count, uint32_t{0});
     AtomicStore(&g_contextual_home_install_in_flight, uint32_t{0});
+    ResetReturnHomePreviewAfterFork();
     g_state_worker.CloseInherited();
     timespec now{};
     const uint64_t inherited_epoch = AtomicLoad(&g_dart_state_owner_epoch);

@@ -125,6 +125,8 @@ public abstract class HotReloadHookRuntime extends SystemServerHookRuntime {
                 detachAllContextualSearchInputReceiversForHotReload();
         closeHyperOsBackHapticHelper();
         clearSystemUiReturnHomeCommitIdentity(null, 0L, "hotReload");
+        // The replacement generation cannot end this preview, so restore the launcher now.
+        retireReturnHomePreview();
         unregisterMiuiOverviewStateReceiver();
         Object[][] inputState = new Object[nativeInputMonitors.size()][2];
         int index = 0;

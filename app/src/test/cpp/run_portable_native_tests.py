@@ -11,7 +11,8 @@ args = parser.parse_args()
 if args.include_linux_worker and sys.platform != "linux":
     parser.error("--include-linux-worker requires Linux; use the dedicated Bionic runner on macOS")
 tests = ["backgesture_ipc", "backgesture_owner", "backgesture_broadcast",
-         "backgesture_status_query", "broadcast_transport", "native_settings", "owned_inline_hook"]
+         "backgesture_status_query", "broadcast_transport", "native_settings", "owned_inline_hook",
+         "return_home_handoff"]
 if args.include_linux_worker:
     tests.append("dart_state_worker")
 for name in tests:

@@ -9,8 +9,8 @@ def native_include_flags(root):
 
 # Groups split out of the launcher entry TU, in their original source order.
 ENTRY_GROUPS = ("transport/broadcast_bridge.cpp", "runtime/back_gesture_bridge.cpp",
-                "runtime/input_hooks.cpp", "runtime/dart_state_hooks.cpp",
-                "runtime/launcher_hooks.cpp")
+                "runtime/return_home_preview.cpp", "runtime/input_hooks.cpp",
+                "runtime/dart_state_hooks.cpp", "runtime/launcher_hooks.cpp")
 
 
 def entry_source(entry):

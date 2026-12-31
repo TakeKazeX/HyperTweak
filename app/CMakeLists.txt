@@ -78,11 +78,13 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/platform/lsposed_hook_backend.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/resolver/runtime_profile_resolver.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/resolver/dart_runtime_resolver.cpp"
+    "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/resolver/return_home_blur_resolver.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/miui_home_native_hook.cpp"
 "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/transport/broadcast_bridge.cpp"
 "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/dart_state_hooks.cpp"
 "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/input_hooks.cpp"
 "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/back_gesture_bridge.cpp"
+"${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/return_home_preview.cpp"
 "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/launcher_hooks.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/dart_state_publisher.cpp"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/dart_state_worker.cpp"
@@ -121,6 +123,7 @@ add_library(${HYPERTWEAK_NATIVE_TARGET} SHARED
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/transport/broadcast_options_tail_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/transport/broadcast_send_capture_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/dart_state_hooks.S"
+    "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/island_spring_hook.S"
     "${HYPERTWEAK_NATIVE_DIR}/hosts/miuihome/runtime/contextual_home_action_hook.S"
 )
 

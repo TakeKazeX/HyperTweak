@@ -82,6 +82,15 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
                         TransitionInfo.class, TransitionInfo.Change.class, int.class,
                         SurfaceControl.Transaction.class);
                 registerHook(createLeash, "systemui_return_home_close_leash", this::placeReturnHomeCloseLeash);
+                Class<?> recentsController = Class.forName(
+                        "com.android.wm.shell.recents.RecentsTransitionHandler$RecentsController",
+                        false, classLoader);
+                Method recentsStart = requireExactDeclaredMethod(recentsController, "start",
+                        "boolean", "android.window.TransitionInfo",
+                        "android.view.SurfaceControl$Transaction",
+                        "android.view.SurfaceControl$Transaction",
+                        "com.android.wm.shell.transition.Transitions$TransitionFinishCallback");
+                registerHook(recentsStart, "systemui_return_home_recents_start", this::startReturnHomeRecents);
             }
             moduleLog(Log.INFO, TAG, "Hooked RETURN_TO_HOME handoff"
                     + ", capture=" + installCapture + ", transfer=" + installTransfer
@@ -134,7 +143,55 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
 
     protected static final String EXTRA_RETURN_HOME_HANDOFF = "hypertweak_return_home_handoff";
 
+    protected static final String EXTRA_RETURN_HOME_LAUNCHER_OWNED_SCRIM =
+            "hypertweak_return_home_launcher_owned_scrim";
+
     protected static final long RETURN_HOME_HANDOFF_TIMEOUT_MS = 1500L;
+
+    /** The launcher drops an active preview it stops hearing about; stay well inside that. */
+    protected static final long RETURN_HOME_PREVIEW_HEARTBEAT_MS = 400L;
+
+    protected volatile boolean miuiLauncherOwnsReturnHomeScrim;
+
+    protected volatile long miuiLauncherOwnedScrimGeneration;
+
+    protected volatile long miuiLauncherOwnedScrimOwnerEpoch;
+
+    /** The running preview's background is the launcher's own; SystemUI only moves the card. */
+    protected volatile boolean returnHomePreviewLauncherOwned;
+
+    /** Identifies one launcher-owned preview from its start through commit, cancel or timeout. */
+    protected volatile long returnHomePreviewSequence;
+
+    protected volatile Context returnHomePreviewContext;
+
+    protected volatile Handler returnHomePreviewHeartbeatHandler;
+
+    protected final Runnable returnHomePreviewHeartbeat = new Runnable() {
+        @Override
+        public void run() {
+            Handler handler = returnHomePreviewHeartbeatHandler;
+            if (!returnHomePreviewLauncherOwned || handler == null) {
+                return;
+            }
+            sendReturnHomePreview(true);
+            handler.postDelayed(this, RETURN_HOME_PREVIEW_HEARTBEAT_MS);
+        }
+    };
+
+    /**
+     * RecentsController.start() zeroes the Home wrapper's alpha just before it applies its
+     * start transaction. Swapping that one transaction keeps Home visible without hooking
+     * Transaction.setAlpha for every animation in SystemUI.
+     */
+    protected static final class HomeVisibleTransaction extends SurfaceControl.Transaction {
+        SurfaceControl home;
+
+        @Override
+        public SurfaceControl.Transaction setAlpha(SurfaceControl surface, float alpha) {
+            return super.setAlpha(surface, surface == home ? 1f : alpha);
+        }
+    }
 
     protected static final class ReturnHomeHandoff {
         final Object animation;
@@ -143,6 +200,7 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
         final Rect startTaskRect;
         final float cornerRadius;
         final long sequence;
+        final boolean launcherOwnedScrim;
         boolean transferred;
         TransitionInfo closeInfo;
         boolean placed;
@@ -151,13 +209,14 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
         final Looper looper = Looper.myLooper();
 
         ReturnHomeHandoff(Object animation, int taskId, RectF rect, Rect startTaskRect,
-                float cornerRadius, long sequence) {
+                float cornerRadius, long sequence, boolean launcherOwnedScrim) {
             this.animation = animation;
             this.taskId = taskId;
             this.rect = rect;
             this.startTaskRect = startTaskRect;
             this.cornerRadius = cornerRadius;
             this.sequence = sequence;
+            this.launcherOwnedScrim = launcherOwnedScrim;
         }
     }
 
@@ -198,6 +257,7 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
                         && owner.getClass() == crossTask.getClass()) {
                     invokeAnyMethod(definitions, "remove",
                             new Object[]{Integer.valueOf(TYPE_RETURN_TO_HOME)});
+                    retireReturnHomePreview();
                     returnHomePreviewAnimation = null;
                     moduleLog(Log.INFO, TAG, "Removed RETURN_TO_HOME preview runner");
                     return true;
@@ -399,15 +459,64 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
         if (!scrim.root.isValid()) {
             return;
         }
+        // Removing only the root left its effect layers alive until their handles were collected.
+        SurfaceControl[] layers = {scrim.dim, scrim.blur, scrim.root};
         SurfaceControl.Transaction t = new SurfaceControl.Transaction();
-        invokeMethod(t, "remove", new Class<?>[]{SurfaceControl.class},
-                new Object[]{scrim.root});
+        for (SurfaceControl layer : layers) {
+            invokeMethod(t, "remove", new Class<?>[]{SurfaceControl.class},
+                    new Object[]{layer});
+        }
         t.apply();
+        for (SurfaceControl layer : layers) {
+            layer.release();
+        }
+    }
+
+    protected boolean isLauncherOwnedReturnHomeScrimActive() {
+        return miuiLauncherOwnsReturnHomeScrim
+                && miuiLauncherOwnedScrimGeneration == systemUiInputArbiterGeneration
+                && miuiLauncherOwnedScrimOwnerEpoch > 0L
+                && miuiLauncherOwnedScrimOwnerEpoch == miuiLauncherDartStateOwnerEpoch;
+    }
+
+    /** Asks the launcher to hold, or drop, its own app-state background behind the card. */
+    protected void sendReturnHomePreview(boolean active) {
+        try {
+            sendReturnHomeIntent(returnHomePreviewContext,
+                    returnHomeIntent(returnHomePreviewSequence)
+                            .putExtra("hypertweak_return_home_preview", true)
+                            .putExtra("hypertweak_return_home_preview_active", active));
+        } catch (Throwable throwable) {
+            moduleLog(Log.WARN, TAG, "Failed to send RETURN_TO_HOME preview state"
+                    + ", active=" + active, throwable);
+        }
+    }
+
+    protected void stopReturnHomePreviewHeartbeat() {
+        Handler handler = returnHomePreviewHeartbeatHandler;
+        returnHomePreviewHeartbeatHandler = null;
+        if (handler != null) {
+            handler.removeCallbacks(returnHomePreviewHeartbeat);
+        }
+    }
+
+    /** Ends a launcher-owned preview; only a CLOSE that took the task over keeps its background. */
+    protected void retireReturnHomePreview() {
+        stopReturnHomePreviewHeartbeat();
+        if (!returnHomePreviewLauncherOwned) {
+            return;
+        }
+        returnHomePreviewLauncherOwned = false;
+        ReturnHomeHandoff handoff = returnHomeHandoff;
+        if (handoff == null || !handoff.transferred) {
+            sendReturnHomePreview(false);
+        }
     }
 
     protected Object finishReturnHomePreview(XposedInterface.Chain chain) throws Throwable {
         Object animation = chain.getThisObject();
         if (animation == returnHomePreviewAnimation) {
+            retireReturnHomePreview();
             ReturnHomeScrim scrim = returnHomeScrim;
             ReturnHomeHandoff handoff = returnHomeHandoff;
             if (handoff == null || !handoff.placed) {
@@ -456,6 +565,23 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
         returnHomePreviewRect.set(startTaskRect);
         removeReturnHomeScrim(returnHomeScrim);
         resetReturnHomeTaskLeash(null);
+        stopReturnHomePreviewHeartbeat();
+        boolean launcherOwned = isLauncherOwnedReturnHomeScrimActive();
+        returnHomePreviewLauncherOwned = launcherOwned;
+        if (launcherOwned) {
+            // Full app state at once, as in Xiaomi's own swipe up: the first exposed
+            // wallpaper frames must not flash bright and sharp.
+            returnHomePreviewContext = (Context) readField(animation, "mContext");
+            returnHomePreviewSequence = returnHomeHandoffSequence.incrementAndGet();
+            sendReturnHomePreview(true);
+            Handler handler = new Handler(Looper.myLooper());
+            returnHomePreviewHeartbeatHandler = handler;
+            handler.postDelayed(returnHomePreviewHeartbeat, RETURN_HOME_PREVIEW_HEARTBEAT_MS);
+            moduleLog(Log.INFO, TAG, "Started launcher-owned RETURN_TO_HOME preview"
+                    + ", taskId=" + closing.taskId + ", bounds=" + startTaskRect
+                    + ", sequence=" + returnHomePreviewSequence);
+            return null;
+        }
         try {
             RemoteAnimationTarget entering =
                     (RemoteAnimationTarget) readField(animation, "mEnteringTarget");
@@ -521,6 +647,15 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
         float top = (height - scaledHeight) / 2f + shift;
         returnHomePreviewRect.set(left, top, left + scaledWidth, top + scaledHeight);
 
+        if (returnHomePreviewLauncherOwned) {
+            invokeAnyMethod(animation, "applyTransform", new Object[]{
+                    closing.leash, returnHomePreviewRect, Float.valueOf(cornerRadius)});
+            invokeAnyMethod(animation, "applyTransaction", new Object[0]);
+            ((RectF) readField(animation, "mClosingCurrentRect")).set(returnHomePreviewRect);
+            writeField(animation, "mGestureProgress", Float.valueOf(progress));
+            return null;
+        }
+
         // Ease Home into Xiaomi's app state so nothing jumps when Xiaomi takes over.
         float amount = Math.min(1f, progress / RETURN_HOME_SCRIM_FULL_PROGRESS);
         SurfaceControl homeTask = returnHomeTaskLeash;
@@ -566,13 +701,17 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
                 new RectF(returnHomePreviewRect),
                 new Rect((Rect) readField(animation, "mStartTaskRect")),
                 (Float) readField(animation, "mCornerRadius"),
-                returnHomeHandoffSequence.incrementAndGet());
+                returnHomePreviewLauncherOwned
+                        ? returnHomePreviewSequence : returnHomeHandoffSequence.incrementAndGet(),
+                returnHomePreviewLauncherOwned);
         returnHomeHandoff = handoff;
+        stopReturnHomePreviewHeartbeat();
         moduleLog(Log.INFO, TAG, "Committed RETURN_TO_HOME preview"
                 + ", taskId=" + handoff.taskId
                 + ", rect=" + handoff.rect.toShortString()
-                + ", sequence=" + handoff.sequence);
-        sendReturnHomeHandoff((Context) readField(animation, "mContext"), handoff);
+                + ", sequence=" + handoff.sequence
+                + ", launcherOwnedScrim=" + handoff.launcherOwnedScrim);
+        sendReturnHomeHandoff((Context) readField(animation, "mContext"), handoff, null);
         // A CLOSE that never reaches the merge must not leave the card frozen.
         new Handler(Looper.myLooper()).postDelayed(() -> {
             if (returnHomeHandoff != handoff || handoff.transferred) {
@@ -591,31 +730,55 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
         return null;
     }
 
-    protected void sendReturnHomeHandoff(Context context, ReturnHomeHandoff handoff) {
+    protected Intent returnHomeIntent(long sequence) {
+        return new Intent(systemUiInputArbiterStateAction())
+                .setPackage(MIUI_HOME)
+                // The native receiver also consumes marked intents as arbiter
+                // state updates; carry the current state unchanged.
+                .putExtra(EXTRA_INPUT_ARBITER_READY,
+                        systemUiInputArbiterMonitorCount.get() > 0)
+                .putExtra(EXTRA_INPUT_ARBITER_GENERATION, systemUiInputArbiterGeneration)
+                .putExtra(EXTRA_CONTEXTUAL_SEARCH_ENABLED,
+                        isContextualSearchLongPressRuntimeEnabled())
+                .putExtra("sender_uid", Process.myUid())
+                .putExtra("hypertweak_return_home_sequence", sequence);
+    }
+
+    protected void sendReturnHomeIntent(Context context, Intent intent) {
+        Bundle options = BroadcastOptions.makeBasic()
+                .setShareIdentityEnabled(true)
+                .toBundle();
+        context.getApplicationContext().sendBroadcast(intent, null, options);
+    }
+
+    /**
+     * Sends the frozen geometry twice: at commit without a wrapper, so it beats the launcher's
+     * CLOSE, and again once Shell has created the CLOSE wrapper that the launcher will animate.
+     */
+    protected void sendReturnHomeHandoff(Context context, ReturnHomeHandoff handoff,
+            SurfaceControl wrapper) {
         try {
-            Context application = context.getApplicationContext();
-            Intent intent = new Intent(systemUiInputArbiterStateAction())
-                    .setPackage(MIUI_HOME)
-                    // The native receiver also consumes marked intents as arbiter
-                    // state updates; carry the current state unchanged.
-                    .putExtra(EXTRA_INPUT_ARBITER_READY,
-                            systemUiInputArbiterMonitorCount.get() > 0)
-                    .putExtra(EXTRA_INPUT_ARBITER_GENERATION, systemUiInputArbiterGeneration)
-                    .putExtra(EXTRA_CONTEXTUAL_SEARCH_ENABLED,
-                            isContextualSearchLongPressRuntimeEnabled())
-                    .putExtra("sender_uid", Process.myUid())
-                    .putExtra(EXTRA_RETURN_HOME_HANDOFF, true)
-                    .putExtra("hypertweak_return_home_sequence", handoff.sequence)
+            int layerId = wrapper == null ? 0 : (Integer) invokeMethod(wrapper,
+                    "getLayerId", new Class<?>[0], new Object[0]);
+            if (wrapper != null && layerId <= 0) {
+                moduleLog(Log.WARN, TAG, "RETURN_TO_HOME CLOSE wrapper has no layer id"
+                        + ", taskId=" + handoff.taskId);
+                return;
+            }
+            Intent intent = returnHomeIntent(handoff.sequence)
+                    .putExtra(EXTRA_RETURN_HOME_HANDOFF, wrapper == null)
                     .putExtra("hypertweak_return_home_task_id", handoff.taskId)
                     .putExtra("hypertweak_return_home_left_x100", Math.round(handoff.rect.left * 100f))
                     .putExtra("hypertweak_return_home_top_x100", Math.round(handoff.rect.top * 100f))
                     .putExtra("hypertweak_return_home_right_x100", Math.round(handoff.rect.right * 100f))
                     .putExtra("hypertweak_return_home_bottom_x100",
                             Math.round(handoff.rect.bottom * 100f));
-            Bundle options = BroadcastOptions.makeBasic()
-                    .setShareIdentityEnabled(true)
-                    .toBundle();
-            application.sendBroadcast(intent, null, options);
+            if (wrapper != null) {
+                intent.putExtra("hypertweak_return_home_layer_id", layerId)
+                        .putExtra("hypertweak_return_home_width", handoff.startTaskRect.width())
+                        .putExtra("hypertweak_return_home_height", handoff.startTaskRect.height());
+            }
+            sendReturnHomeIntent(context, intent);
         } catch (Throwable throwable) {
             moduleLog(Log.WARN, TAG, "Failed to send RETURN_TO_HOME handoff", throwable);
         }
@@ -722,7 +885,11 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
                 setReturnHomeRelativeLayer(t, scrim.root, wrapper);
             }
             handoff.placed = true;
-            scheduleReturnHomeBackgroundFallback(handoff);
+            if (!handoff.launcherOwnedScrim) {
+                scheduleReturnHomeBackgroundFallback(handoff);
+            }
+            sendReturnHomeHandoff((Context) readField(handoff.animation, "mContext"),
+                    handoff, wrapper);
             moduleLog(Log.INFO, TAG, "Placed RETURN_TO_HOME card on CLOSE wrapper leash"
                     + ", taskId=" + handoff.taskId + ", wrapper=" + wrapper
                     + ", rect=" + handoff.rect.toShortString());
@@ -734,14 +901,46 @@ public abstract class SystemUiReturnHomePreviewRuntime extends SystemUiAnimation
             // scrim (layer trace + screen record). Keep Home visible under the scrim
             // through the CLOSE start; the scrim leaves once Home is in its app state.
             t.setAlpha(wrapper, 1f);
-            resetReturnHomeTaskLeash(t);
             handoff.homeWrapper = wrapper;
-            new Handler(handoff.looper).postDelayed(
-                    () -> releaseReturnHomeBackground(handoff), RETURN_HOME_HOME_REVEAL_MS);
+            if (handoff.launcherOwnedScrim) {
+                // Nothing of ours covers Home here, so it must also survive start()'s own alpha 0.
+                if (t instanceof HomeVisibleTransaction) {
+                    ((HomeVisibleTransaction) t).home = wrapper;
+                }
+                t.setVisibility(wrapper, true);
+                SurfaceControl home = change.getLeash();
+                t.setAlpha(home, 1f);
+                t.setVisibility(home, true);
+                handoff.backgroundReleased = true;
+            } else {
+                resetReturnHomeTaskLeash(t);
+                new Handler(handoff.looper).postDelayed(
+                        () -> releaseReturnHomeBackground(handoff), RETURN_HOME_HOME_REVEAL_MS);
+            }
             moduleLog(Log.INFO, TAG, "Kept RETURN_TO_HOME Home visible beneath the scrim"
-                    + ", homeTaskId=" + task.taskId + ", homeWrapper=" + wrapper);
+                    + ", homeTaskId=" + task.taskId + ", homeWrapper=" + wrapper
+                    + ", launcherOwnedScrim=" + handoff.launcherOwnedScrim
+                    + ", alphaKept=" + (t instanceof HomeVisibleTransaction));
         }
         return result;
+    }
+
+    protected Object startReturnHomeRecents(XposedInterface.Chain chain) throws Throwable {
+        ReturnHomeHandoff handoff = returnHomeHandoff;
+        if (handoff == null || !handoff.launcherOwnedScrim || !handoff.transferred
+                || chain.getArg(0) != handoff.closeInfo) {
+            return chain.proceed();
+        }
+        SurfaceControl.Transaction original = (SurfaceControl.Transaction) chain.getArg(1);
+        HomeVisibleTransaction replacement = new HomeVisibleTransaction();
+        replacement.merge(original);
+        Object started = chain.proceed(new Object[]{
+                chain.getArg(0), replacement, chain.getArg(2), chain.getArg(3)});
+        if (!Boolean.TRUE.equals(started)) {
+            // Declined: whoever handles the transition next applies the original.
+            original.merge(replacement);
+        }
+        return started;
     }
 
     protected Object onReturnHomeWillFinishToHome(XposedInterface.Chain chain)

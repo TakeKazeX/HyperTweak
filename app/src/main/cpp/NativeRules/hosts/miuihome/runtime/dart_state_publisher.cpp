@@ -30,14 +30,20 @@ void Publisher::Publish(Channel channel) {
     transport_.report(channel, sent, state, generation);
     __atomic_store_n(&receipt.in_flight, uint32_t{0}, __ATOMIC_RELEASE);
 }
+bool Publisher::OwnerPublished(uint64_t epoch, int64_t generation, uint32_t owned_scrim) const {
+    return Load(&owner_published_epoch) == epoch && Load(&owner_published_generation) == generation &&
+        Load(&owner_published_scrim) == owned_scrim;
+}
 bool Publisher::PublishOwner(uint64_t epoch) {
     const int64_t generation = Load(inputs_.generation);
     if (epoch == 0 || Load(inputs_.owner) != epoch || generation <= 0) return false;
-    if (Load(&owner_published_epoch) == epoch && Load(&owner_published_generation) == generation) return true;
-    const bool sent = transport_.send(Owner, 0, generation, epoch);
+    const uint32_t owned_scrim = Load(inputs_.owned_scrim);
+    if (OwnerPublished(epoch, generation, owned_scrim)) return true;
+    const bool sent = transport_.send(Owner, owned_scrim, generation, epoch);
     if (sent && Load(inputs_.owner) == epoch && Load(inputs_.generation) == generation) {
         __atomic_store_n(&owner_published_epoch, epoch, __ATOMIC_RELEASE);
         __atomic_store_n(&owner_published_generation, generation, __ATOMIC_RELEASE);
+        __atomic_store_n(&owner_published_scrim, owned_scrim, __ATOMIC_RELEASE);
         return true;
     }
     if (!sent) transport_.report(Owner, false, 0, generation);
@@ -52,7 +58,7 @@ void Publisher::Drain(uint64_t epoch) {
     if (Load(inputs_.owner) != epoch) return;
     const int64_t generation = Load(inputs_.generation);
     uint32_t retry = (pending & 8u) &&
-        (Load(&owner_published_epoch) != epoch || Load(&owner_published_generation) != generation) ? 8u : 0u;
+        !OwnerPublished(epoch, generation, Load(inputs_.owned_scrim)) ? 8u : 0u;
     for (uint32_t i = 0; i < 3; ++i) {
         const uint64_t observed = Load(inputs_.observations[i]);
         if ((pending & (1u << i)) && (observed >> 2u) == epoch &&
@@ -63,5 +69,6 @@ void Publisher::Drain(uint64_t epoch) {
 void Publisher::ResetOwner() {
     __atomic_store_n(&owner_published_epoch, uint64_t{0}, __ATOMIC_RELEASE);
     __atomic_store_n(&owner_published_generation, int64_t{0}, __ATOMIC_RELEASE);
+    __atomic_store_n(&owner_published_scrim, uint32_t{0}, __ATOMIC_RELEASE);
 }
 } // namespace miui_home_dart_state

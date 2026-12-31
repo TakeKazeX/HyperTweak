@@ -211,6 +211,7 @@ bool InstallClaimedBusinessHooksForProfile(void* app_entry_point, bool repair) {
         // Optional return-home continuity; Xiaomi's flight stays unchanged.
         Log(ANDROID_LOG_WARN, "continuing without SfAnim start rewrite");
     }
+    PrepareReturnHomeSceneSignal(base);
     const auto* dart_profile = CurrentDartFeatureProfile();
     if (!InstallDrawerStateHook(
                        base, dart_profile != nullptr ? dart_profile : profile)) {

@@ -87,6 +87,7 @@ bool TryInstallDartContextualHomeAction(
         AtomicStore(&g_contextual_home_action_ready, uint32_t{0});
         return finish(false);
     }
+    InstallReturnHomeDartHooks(base);
     if (g_contextual_home_hook_state == 5u) return finish(false);
     if (g_contextual_home_hook_state == 3u) {
         const auto offset = g_contextual_home_site.offset;
@@ -333,6 +334,28 @@ bool TryInstallDartOverviewStateHook(
     return true;
 }
 
+// notifyBackGestureStatus keeps its closure context in five slots, or in three on
+// 8.01.03.1675. Each layout fixes both return epilogues and the two fields the hook reads.
+bool MatchesHomeSurfaceLayout(const miui_home_profiles::LauncherProfile* profile) {
+    struct Layout {
+        uint32_t words, inactive_word, published_word, interactable, type_from;
+    };
+    constexpr Layout kLayouts[] = {{113u, 53u, 109u, 27u, 31u}, {111u, 45u, 107u, 19u, 23u}};
+    const uintptr_t notify = profile->dart_home_surface_notify_offset;
+    for (const Layout& layout : kLayouts) {
+        if (profile->dart_home_surface_notify_code_size == layout.words * 4u &&
+                profile->dart_home_surface_inactive_epilogue_offset ==
+                        notify + layout.inactive_word * 4u &&
+                profile->dart_home_surface_published_epilogue_offset ==
+                        notify + layout.published_word * 4u &&
+                profile->dart_home_surface_interactable_offset == layout.interactable &&
+                profile->dart_home_surface_type_from_offset == layout.type_from) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool TryInstallDartEditingStateHook(
         void* dart_handle,
         const miui_home_profiles::LauncherProfile* profile) {
@@ -352,9 +375,7 @@ bool TryInstallDartEditingStateHook(
     bool valid = ResolveDartProfileBase(dart_handle, profile, &dart_base) &&
             profile->dart_home_surface_notify_offset != 0u &&
             profile->dart_home_surface_notify_code != nullptr &&
-            profile->dart_home_surface_notify_code_size == 113u * 4u &&
-            sites[0] == profile->dart_home_surface_notify_offset + 53u * 4u &&
-            sites[1] == profile->dart_home_surface_notify_offset + 109u * 4u &&
+            MatchesHomeSurfaceLayout(profile) &&
             MatchesCode(dart_base, profile->dart_home_surface_notify_offset,
                         profile->dart_home_surface_notify_code,
                         profile->dart_home_surface_notify_code_size) &&
@@ -379,6 +400,8 @@ bool TryInstallDartEditingStateHook(
             "Dart Home-surface route rejected complete notify frame");
         return false;
     }
+    g_home_surface_interactable_offset = profile->dart_home_surface_interactable_offset;
+    g_home_surface_type_from_offset = profile->dart_home_surface_type_from_offset;
     void* hooks[] = {
             reinterpret_cast<void*>(MiuiHomeHyosDartHomeSurfaceInactiveEpilogueHook),
             reinterpret_cast<void*>(MiuiHomeHyosDartHomeSurfacePublishedEpilogueHook)};

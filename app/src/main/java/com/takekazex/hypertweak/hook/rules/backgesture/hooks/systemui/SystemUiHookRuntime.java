@@ -715,6 +715,9 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
                         setMiuiOverviewVisible(false);
                         miuiLauncherEditing = false;
                         miuiLauncherHomeSurfaceVisible = false;
+                        miuiLauncherOwnsReturnHomeScrim = false;
+                        miuiLauncherOwnedScrimGeneration = 0L;
+                        miuiLauncherOwnedScrimOwnerEpoch = 0L;
                         miuiOverviewDismissPendingUntilUptime = 0L;
                         moduleLog(Log.INFO, TAG,
                                 "Adopted native launcher-state owner"
@@ -775,6 +778,20 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
                             + ", visible=" + miuiFolderVisible
                             + ", uid=" + senderUid
                             + ", package=" + senderPackage);
+                }
+                if (Build.VERSION.SDK_INT >= ANDROID_17_API_LEVEL
+                        && intent.hasExtra(EXTRA_RETURN_HOME_LAUNCHER_OWNED_SCRIM)) {
+                    boolean owned = intent.getBooleanExtra(
+                            EXTRA_RETURN_HOME_LAUNCHER_OWNED_SCRIM, false);
+                    miuiLauncherOwnsReturnHomeScrim = owned;
+                    miuiLauncherOwnedScrimGeneration =
+                            owned ? systemUiInputArbiterGeneration : 0L;
+                    miuiLauncherOwnedScrimOwnerEpoch =
+                            owned ? miuiLauncherDartStateOwnerEpoch : 0L;
+                    moduleLog(Log.INFO, TAG, "Launcher-owned return-home scrim changed"
+                            + ", owned=" + owned
+                            + ", generation=" + systemUiInputArbiterGeneration
+                            + ", ownerEpoch=" + miuiLauncherDartStateOwnerEpoch);
                 }
                 if (Build.VERSION.SDK_INT >= ANDROID_17_API_LEVEL
                         && intent.hasExtra(EXTRA_LAUNCHER_HOME_SURFACE_VISIBLE)) {

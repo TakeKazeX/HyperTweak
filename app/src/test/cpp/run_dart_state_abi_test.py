@@ -2,6 +2,7 @@
 """Execute the production Dart state observer and validate task-card exit and ABI."""
 import argparse
 import pathlib
+import re
 import struct
 import subprocess
 import tempfile
@@ -33,6 +34,12 @@ def main():
         for name in ("g_overview_dart_enter_count", "g_overview_dart_exit_count",
                      "g_editing_dart_observe_count"):
             declarations[name] = (4, 0)
+        declarations["g_home_surface_interactable_offset"] = (4, 0)
+        declarations["g_home_surface_type_from_offset"] = (4, 0)
+        # The return-home driver shares this file and has its own test.
+        text = source.read_text()
+        for name in set(re.findall(r"\b(g_\w+)", text)) - declarations.keys():
+            declarations[name] = (8, 0)
         globals_file = folder / "globals.S"
         globals_file.write_text(".data\n" + "\n".join(
             f".global {name}\n.balign {size}\n{name}: "
@@ -50,7 +57,7 @@ def main():
                         for s in elf.iter_segments() if s["p_type"] == "PT_LOAD"]
 
         def run(source_name="typefrom_home", value=False, readable=True, cid=94,
-                source_pointer=None, retiring=False, overview=22, editing=21):
+                source_pointer=None, retiring=False, overview=22, editing=21, fields=(27, 31)):
             uc = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
             pages = set()
             for address, size, data in segments:
@@ -76,14 +83,16 @@ def main():
             uc.mem_write(fp - 16, struct.pack("<QQ", 0x50000001, 0x12345))
             uc.mem_write(0x50000010, struct.pack("<I", 0x12345 if readable else 0x12346))
             decision = null + (0x20 if value is True else 0x30 if value is False else 0x40)
-            uc.mem_write(0x5000001C, struct.pack("<I", decision))
-            uc.mem_write(0x50000020, struct.pack("<I", source_pointer if source_pointer is not None else 0x53000001))
+            uc.mem_write(0x50000001 + fields[0], struct.pack("<I", decision))
+            uc.mem_write(0x50000001 + fields[1], struct.pack("<I", source_pointer if source_pointer is not None else 0x53000001))
             uc.mem_write(0x53000000, struct.pack("<Q", cid << 12))
             uc.mem_write(0x53000008, struct.pack("<Q", len(source_name) * 2))
             uc.mem_write(0x53000010, source_name.encode())
             uc.mem_write(symbols["g_overview_state_observation"], struct.pack("<Q", overview))
             uc.mem_write(symbols["g_editing_state_observation"], struct.pack("<Q", editing))
             uc.mem_write(symbols["g_dart_editing_retiring"], struct.pack("<I", retiring))
+            for name, field in zip(("interactable", "type_from"), fields):
+                uc.mem_write(symbols[f"g_home_surface_{name}_offset"], struct.pack("<I", field))
             before = [uc.reg_read(reg(i)) for i in range(31)]
             vector_before = [uc.reg_read(UC_ARM64_REG_Q0 + i) for i in range(32)]
             wakes = []
@@ -116,12 +125,15 @@ def main():
         assert run(overview=26) == (26, 21, 0, 0)  # A newer owner cannot be overwritten.
         assert run(source_name="typefrom_home_sub", value=True) == (22, 22, 4, 1)
         assert run(source_name="typefrom_home_sub", value=False) == (22, 21, 0, 0)
+        # 8.01.03.1675 keeps three closure slots, so both fields sit eight bytes earlier.
+        assert run(fields=(19, 23)) == (21, 21, 2, 1)
+        assert run(source_name="typefrom_home_sub", value=True, fields=(19, 23)) == (22, 22, 4, 1)
         for options in (dict(value=True), dict(value=None), dict(readable=False),
                         dict(source_name="typefrom_homX"), dict(source_name="other_source"),
                         dict(cid=95), dict(source_pointer=0x55000001), dict(source_pointer=2),
                         dict(retiring=True)):
             assert run(**options) == (22, 21, 0, 0), options
-        print("Dart state ABI: 15 scenarios passed; owner fencing, independent exit publication, registers and NZCV preserved")
+        print("Dart state ABI: 17 scenarios passed; owner fencing, independent exit publication, registers and NZCV preserved")
 
 
 if __name__ == "__main__":

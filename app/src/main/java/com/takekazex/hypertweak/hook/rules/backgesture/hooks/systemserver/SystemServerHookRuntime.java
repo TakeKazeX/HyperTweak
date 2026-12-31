@@ -95,6 +95,7 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
                 hookScheduleAnimationPrepareTransition(serverClassLoader);
             }
             hookReturnHomeTouchOcclusion(serverClassLoader);
+            hookStaleElementTransition(serverClassLoader);
             restoreNativeSideGestureExclusion(serverClassLoader);
             hookRecentsStatusRelease(serverClassLoader, Collections.emptySet());
             hookServerBarLifetime(serverClassLoader, Collections.emptySet());
@@ -1504,6 +1505,70 @@ public abstract class SystemServerHookRuntime extends NativeLauncherBridgeRuntim
         } catch (Throwable throwable) {
             moduleLog(Log.WARN, TAG, "Failed to hook ScheduleAnimationBuilder.prepareTransitionIfNeeded",
                     throwable);
+        }
+    }
+
+    /**
+     * DynamicIslandService only ever writes a task's element transition; it returns early when
+     * the package no longer has an island, so the task keeps the dead one and its next back
+     * transition stalls on it.
+     */
+    protected void hookStaleElementTransition(ClassLoader classLoader) {
+        try {
+            Class<?> serviceClass = Class.forName(
+                    "com.android.server.wm.DynamicIslandService", false, classLoader);
+            Class<?> taskClass = Class.forName(
+                    "com.android.server.wm.Task", false, classLoader);
+            Class<?> elementClass = Class.forName(
+                    "android.app.ElementSurfaceTransition", false, classLoader);
+            Method getForPackage = serviceClass.getDeclaredMethod(
+                    "getElementTransitionForTaskInternal", String.class);
+            getForPackage.setAccessible(true);
+            Method getPackage = findAnyMethod(taskClass, "getBasePackageName", 0);
+            Field stubField = taskClass.getDeclaredField("mTaskStub");
+            stubField.setAccessible(true);
+            Method getElement = findAnyMethod(
+                    stubField.getType(), "getElementSurfaceTransition", 0);
+            Method setElement = findAnyMethod(
+                    stubField.getType(), "setElementSurfaceTransition", 1);
+            Method getType = findAnyMethod(elementClass, "getElementTransitionType", 0);
+            for (Method method : new Method[]{getPackage, getElement, setElement, getType}) {
+                method.setAccessible(true);
+            }
+            Method setForTask = serviceClass.getDeclaredMethod(
+                    "setElementTransitionForTask", taskClass);
+            setForTask.setAccessible(true);
+            registerHook(setForTask, "server_clear_stale_element_transition", chain -> {
+                Object result = chain.proceed();
+                Object task = chain.getArg(0);
+                if (task == null) {
+                    return result;
+                }
+                try {
+                    Object stub = stubField.get(task);
+                    Object element = getElement.invoke(stub);
+                    // Type 1 is kept by the service itself.
+                    if (element == null || ((Number) getType.invoke(element)).intValue() == 1) {
+                        return result;
+                    }
+                    String packageName = (String) getPackage.invoke(task);
+                    if (packageName == null || packageName.isEmpty()
+                            || getForPackage.invoke(chain.getThisObject(), packageName) != null) {
+                        return result;
+                    }
+                    setElement.invoke(stub, new Object[]{null});
+                    moduleLog(Log.INFO, TAG, "Cleared stale element transition"
+                            + ", task=" + shortObject(task));
+                } catch (Throwable throwable) {
+                    moduleLog(Log.WARN, TAG,
+                            "Failed to clear stale element transition", throwable);
+                }
+                return result;
+            });
+            moduleLog(Log.INFO, TAG, "Hooked stale element transition cleanup");
+        } catch (Throwable throwable) {
+            moduleLog(Log.WARN, TAG,
+                    "Failed to hook stale element transition cleanup", throwable);
         }
     }
 

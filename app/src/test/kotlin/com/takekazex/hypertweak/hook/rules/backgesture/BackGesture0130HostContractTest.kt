@@ -92,6 +92,35 @@ class BackGesture0130HostContractTest {
             it.parameterTypes.map(CharSequence::toString) == listOf("F", "Landroid/window/BackEvent;") })
     }
 
+    @Test fun recentsStartAppliesItsOwnTransactionAfterCreatingTheHomeWrapper() {
+        val controller = classes("BACK_GESTURE_SHELL_JAR")
+            .getValue("Lcom/android/wm/shell/recents/RecentsTransitionHandler\$RecentsController;")
+        val transaction = "Landroid/view/SurfaceControl\$Transaction;"
+        val start = controller.methods.single { it.name == "start" }
+        assertEquals(listOf("Landroid/window/TransitionInfo;", transaction, transaction,
+            "Lcom/android/wm/shell/transition/Transitions\$TransitionFinishCallback;"),
+            start.parameterTypes.map(CharSequence::toString))
+        val calls = start.implementation!!.instructions.filterIsInstance<ReferenceInstruction>()
+            .mapNotNull { it.reference as? MethodReference }.toList()
+        val create = calls.indexOfFirst { it.name == "newTarget" && transaction in it.parameterTypes.map(CharSequence::toString) }
+        val apply = calls.indexOfFirst { it.definingClass == transaction && it.name == "apply" }
+        assertTrue(create >= 0 && calls.drop(create).take(apply - create)
+            .any { it.definingClass == transaction && it.name == "setAlpha" })
+    }
+
+    @Test fun islandServiceStillLeavesTheOldElementWhenThePackageHasNone() {
+        val service = classes("BACK_GESTURE_MIUI_SERVICES_JAR")
+            .getValue("Lcom/android/server/wm/DynamicIslandService;")
+        val calls = service.methods.single { it.name == "setElementTransitionForTask" }.also {
+            assertEquals(listOf("Lcom/android/server/wm/Task;"), it.parameterTypes.map(CharSequence::toString))
+        }.implementation!!.instructions.filterIsInstance<ReferenceInstruction>()
+            .mapNotNull { it.reference as? MethodReference }.map { it.name }.toList()
+        // One write clears for split screen, one stores a found element; none covers "not found".
+        assertEquals(2, calls.count { it == "setElementSurfaceTransition" })
+        assertTrue(calls.containsAll(listOf("getBasePackageName", "getElementTransitionForTaskInternal",
+            "getElementSurfaceTransition", "getElementTransitionType")))
+    }
+
     @Test fun nativeSnapshotStateHasAnIsolatedStatusAlphaWriteAndIndependentNavigationWork() {
         val host = classes("BACK_GESTURE_MIUI_SERVICES_JAR")
         val runnable = host.getValue("Lcom/android/server/wm/BarFollowAnimationImpl\$8;")

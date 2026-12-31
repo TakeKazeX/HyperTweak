@@ -60,7 +60,7 @@ The launcher native payload (`app/src/main/cpp/NativeRules/`): structure, struct
 - **Patch windows**: decode every direct branch in the containing function and reject any landing inside a patched window. An inline backend may clobber x16/x17, so shim ABI tests alone do not prove a native branch entry safe.
 - **Passive shims**: disable clears readiness and keeps the shim installed, so an executing trampoline is never freed. Fork clears readiness; the next apply revalidates owned bytes.
 - **Probe**: from `app/src/main/cpp/NativeRules`, `clang++ -std=c++17 -O2 -Wall -Wextra -Werror -I dart -I hosts/miuihome/resolver -I hosts/miuihome/rules -o /tmp/dart_probe tools/dart_probe.cpp dart/dart_image.cpp dart/dart_target_spec.cpp hosts/miuihome/resolver/dart_targets.cpp`, then `dart_probe <libapp.so>` with `--expect site=0xADDR`, `--mutate 0xADDR` (negative control) or `--classes 0xADDR`.
-- `dart_runtime_resolver.cpp` stays byte-identical to upstream (`840946f`). `runtime_profile_resolver.cpp` keeps upstream's structural algorithms without the fixed-address fallback.
+- `dart_runtime_resolver.cpp` stays byte-identical to upstream (`c13511e`, 0.17.0). `runtime_profile_resolver.cpp` keeps upstream's structural algorithms without the fixed-address fallback.
 - **Side boundary** (Rust `libapp_launcher.so` back-gesture handler): found by an AAPCS64 callee-save prologue of any shape (801030308 added d12–d14), the `ldrb w20, [x0, #edge]` flag before the first MotionEvent call, and the ordered actionMasked/actionIndex/rawX/actionIndex/rawY imports with no earlier `ret`. When it rejects (`stage=103`), input hooks, business hooks and the native broadcast runtime are all absent: back gestures, haptics and settings delivery fail together. Gate: `run_launcher_profile_target_test.py`.
 - **Support floor** (2026-12-02): `desktop_grid_pipeline` accepts only 9209+ shapes; the October 2026 builds now reject the grid rule.
 - **801030308 lesson**: register reallocation and inserted calls broke every whole-function pattern. Prefer role decoding (tails, call contracts, shared stubs) over long literal bodies.
@@ -156,9 +156,15 @@ Pairs the two `MamlLifecycleGuard` transitions and matches 时钟 / 時鐘 / Clo
 - The dispatch shim writes the side marker into the serialized `triggered_by` slot (the compiler folded both arguments to constants). SystemUI accepts it only from the verified Launcher Binder call and strips it before host code.
 - A non-active assistant is launched by temporarily switching `assistant` / `voice_interaction_service` under a bounded `hypertweak_temp_assist_until` lease (so `DefaultAssistantHooker` defers) and restoring on `onVoiceSessionHidden` or timeout.
 
-### Back gesture 0.16.2 integration
+### Back gesture 0.17.0 integration
 
 The runtime resolver keeps HyperTweak's broadcast profile, structural side prologue and SfAnim task metadata. The settings table (`contextual_search`) is the only writer of the contextual-search switch. The native Fn completes its own state: never replace its marker with an offset write or treat its callback as cleanup. XiaoAi supports both direct and owned-string-adapter graphs and rejects ambiguity. Parse borrowed Intent data before forwarding the OEM receiver. Payload changes need the HYOS process refresh; Java hot reload cannot replace them.
+
+**Launcher-owned return-home preview** (`runtime/return_home_preview.cpp`): a Dart hook drives the launcher's own swipe-up background while SystemUI moves only the card. It is advertised to SystemUI (`hypertweak_return_home_launcher_owned_scrim`) only when both the Dart target and the scene signal resolved, and is withdrawn if the hook bytes are remapped away. Otherwise SystemUI keeps drawing its own scrim: 801030308 and 9239 do not resolve. Local message keys are `hypertweak_return_home_*`, so upstream's module can coexist.
+- SystemUI sends preview (active true/false, repeated as a heartbeat), then the commit handoff, then the CLOSE wrapper's layer id. All three carry one sequence. `HandleReturnHomeHandoff` authenticates them once.
+- `return_home_blur_resolver.cpp` covers launchers whose `LauncherBlurGetxController.setTo` lost its third argument (1029); without it the preview opens one frame unblurred.
+- `runtime/island_spring_hook.S` starts the launcher's widget and dynamic-island close flights from the frozen card pose. The pose is one-shot and expires.
+- `MatchesHomeSurfaceLayout` accepts the 113-word layout (offsets 27/31) and the 111-word one (19/23, 8.01.03.1675).
 
 ### Recents haptics (`recents_card_haptic`)
 

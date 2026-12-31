@@ -48,6 +48,84 @@ int64_t MonotonicMillis() {
     return static_cast<int64_t>(now.tv_sec) * 1000 + now.tv_nsec / 1000000;
 }
 
+// Three missed SystemUI heartbeats, and the time a committed close may take to start.
+constexpr uint64_t kReturnHomePreviewGuardMs = 1200u;
+constexpr uint64_t kReturnHomeCommitGuardMs = 600u;
+
+static void ObserveReturnHomePreview(int64_t generation, int64_t sequence, bool active) {
+    if (AtomicLoad(&g_return_home_preview_ready) == 0u) return;
+    pthread_mutex_lock(&g_return_home_handoff_lock);
+    const auto command = active
+            ? return_home::startPreview(g_return_home_preview, generation, sequence)
+            : return_home::cancelPreview(g_return_home_preview, generation, sequence);
+    if (active && g_return_home_preview.state == return_home::Preview::Active &&
+            g_return_home_preview.matches(generation, sequence)) {
+        // Each heartbeat renews the route guard, so a lost owner lets it lapse.
+        ArmReturnHomeRouteGuard(kReturnHomePreviewGuardMs);
+    } else if (command == return_home::PreviewCommand::Close) {
+        ClearReturnHomeRouteGuard();
+    }
+    pthread_mutex_unlock(&g_return_home_handoff_lock);
+    DispatchReturnHomePreview(command);
+}
+
+// Binds an accepted handoff to the CLOSE wrapper layer once SystemUI has created it, which
+// lets the launcher's local close flight find its surface. A late or repeated notification
+// can neither create a handoff nor rearm a consumed one.
+static void BindReturnHomeLayer(const return_home::Record& next, int32_t width, int32_t height) {
+    pthread_mutex_lock(&g_return_home_handoff_lock);
+    auto& record = g_return_home_handoff;
+    auto& pose = g_island_pose;
+    const bool bound = record.valid && record.layer == 0 && record.task_id == next.task_id &&
+            record.sequence == next.sequence && record.generation == next.generation &&
+            next.received_ms - record.received_ms <= return_home::kMaxAgeMs &&
+            record.left == next.left && record.top == next.top &&
+            record.right == next.right && record.bottom == next.bottom &&
+            record.right - record.left <= width && record.bottom - record.top <= height &&
+            pose.tryLock();
+    if (bound) {
+        record.layer = next.layer;
+        pose.layer = next.layer;
+        pose.owner = AtomicLoad(&g_dart_state_owner_epoch);
+        pose.task = next.task_id;
+        pose.cx = (record.left + record.right) / (2.0 * width);
+        pose.cy = (record.top + record.bottom) / (2.0 * height);
+        pose.width = (record.right - record.left) / static_cast<double>(width);
+        pose.height = (record.bottom - record.top) / static_cast<double>(height);
+        pose.deadline = record.deadline;
+        AtomicStore(&pose.phase, uint32_t{return_home::IslandPose::Bound});
+        pose.unlock();
+        ArmReturnHomeRouteGuard(kReturnHomeCommitGuardMs);
+    }
+    pthread_mutex_unlock(&g_return_home_handoff_lock);
+    if (bound) {
+        __android_log_print(ANDROID_LOG_INFO, kLogTag,
+                "bound RETURN_TO_HOME task=%d layer=%d sequence=%lld",
+                next.task_id, next.layer, static_cast<long long>(next.sequence));
+    }
+}
+
+static void AcceptReturnHomeHandoff(return_home::Record next) {
+    next.deadline = ReturnHomePoseDeadline();
+    pthread_mutex_lock(&g_return_home_handoff_lock);
+    const bool accepted = return_home::accept(g_return_home_handoff, g_island_pose, next,
+                                              AtomicLoad(&g_systemui_arbiter_generation));
+    if (accepted) {
+        return_home::commitPreview(g_return_home_preview, next.generation, next.sequence);
+        ArmReturnHomeRouteGuard(kReturnHomeCommitGuardMs);
+    }
+    pthread_mutex_unlock(&g_return_home_handoff_lock);
+    if (accepted) {
+        __android_log_print(ANDROID_LOG_INFO, kLogTag,
+                "accepted RETURN_TO_HOME handoff task=%d sequence=%lld rect=%.2f,%.2f,%.2f,%.2f",
+                next.task_id, static_cast<long long>(next.sequence),
+                static_cast<double>(next.left), static_cast<double>(next.top),
+                static_cast<double>(next.right), static_cast<double>(next.bottom));
+    }
+}
+
+// One authenticated carrier, three messages: preview start/heartbeat/cancel, the frozen pose
+// at commit, and that pose's wrapper layer. Returns whether the intent was one of them.
 bool HandleReturnHomeHandoff(void* intent) {
     IntentGetSenderPackageFn get_sender =
             ResolveLauncherSymbol<IntentGetSenderPackageFn>(
@@ -58,25 +136,42 @@ bool HandleReturnHomeHandoff(void* intent) {
         return false;
     }
     void* extras = get_extras(intent);
-    bool handoff = false;
-    if (!ReadNativeBool(extras, "hypertweak_return_home_handoff", &handoff) || !handoff) {
-        return false;
-    }
+    bool preview = false, handoff = false;
+    int32_t layer = 0;
+    ReadNativeBool(extras, "hypertweak_return_home_preview", &preview);
+    ReadNativeBool(extras, "hypertweak_return_home_handoff", &handoff);
+    ReadNativeI32(extras, "hypertweak_return_home_layer_id", &layer);
+    if (!preview && !handoff && layer <= 0) return false;
+
     const BorrowedROptionRString sender = get_sender(intent);
     int32_t sender_uid = -1;
-    int64_t sequence = 0, generation = 0;
-    int32_t task_id = -1;
-    int32_t left = 0, top = 0, right = 0, bottom = 0;
+    return_home::Record next{};
     if (sender.tag != 0u || sender.data == nullptr ||
             sender.length != ConstStringLength(kSystemUiPackage) ||
             memcmp(sender.data, kSystemUiPackage, sender.length) != 0 ||
             !ReadNativeI32(extras, "sender_uid", &sender_uid) ||
             !VerifySystemUiUid(sender_uid) ||
-            !ReadNativeI64(extras, kInputArbiterGenerationExtra, &generation) || generation <= 0 ||
-            generation != AtomicLoad(&g_systemui_arbiter_generation) ||
+            !ReadNativeI64(extras, kInputArbiterGenerationExtra, &next.generation) ||
+            next.generation <= 0 ||
+            next.generation != AtomicLoad(&g_systemui_arbiter_generation) ||
             AtomicLoad(&g_systemui_arbiter_ready) == 0u ||
-            !ReadNativeI64(extras, "hypertweak_return_home_sequence", &sequence) || sequence <= 0 ||
-            !ReadNativeI32(extras, "hypertweak_return_home_task_id", &task_id) || task_id <= 0 ||
+            !ReadNativeI64(extras, "hypertweak_return_home_sequence", &next.sequence) ||
+            next.sequence <= 0) {
+        Log(ANDROID_LOG_WARN, "rejected RETURN_TO_HOME message");
+        return true;
+    }
+    if (preview) {
+        bool active = false;
+        if (!ReadNativeBool(extras, "hypertweak_return_home_preview_active", &active)) {
+            Log(ANDROID_LOG_WARN, "rejected RETURN_TO_HOME preview");
+            return true;
+        }
+        ObserveReturnHomePreview(next.generation, next.sequence, active);
+        return true;
+    }
+    int32_t left = 0, top = 0, right = 0, bottom = 0;
+    if (!ReadNativeI32(extras, "hypertweak_return_home_task_id", &next.task_id) ||
+            next.task_id <= 0 ||
             !ReadNativeI32(extras, "hypertweak_return_home_left_x100", &left) ||
             !ReadNativeI32(extras, "hypertweak_return_home_top_x100", &top) ||
             !ReadNativeI32(extras, "hypertweak_return_home_right_x100", &right) ||
@@ -85,17 +180,25 @@ bool HandleReturnHomeHandoff(void* intent) {
         Log(ANDROID_LOG_WARN, "rejected RETURN_TO_HOME handoff");
         return true;
     }
-    pthread_mutex_lock(&g_return_home_handoff_lock);
-    if (g_return_home_handoff.generation == generation && sequence <= g_return_home_handoff.sequence) {
-        pthread_mutex_unlock(&g_return_home_handoff_lock);
+    next.valid = true;
+    next.received_ms = MonotonicMillis();
+    next.left = left / 100.0f;
+    next.top = top / 100.0f;
+    next.right = right / 100.0f;
+    next.bottom = bottom / 100.0f;
+    if (handoff) {
+        AcceptReturnHomeHandoff(next);
         return true;
     }
-    g_return_home_handoff = {true, task_id, sequence, MonotonicMillis(), generation,
-            left / 100.0f, top / 100.0f, right / 100.0f, bottom / 100.0f};
-    pthread_mutex_unlock(&g_return_home_handoff_lock);
-    __android_log_print(ANDROID_LOG_INFO, kLogTag,
-            "accepted RETURN_TO_HOME handoff task=%d sequence=%lld rect=%d,%d,%d,%d (x100)",
-            task_id, static_cast<long long>(sequence), left, top, right, bottom);
+    int32_t width = 0, height = 0;
+    if (!ReadNativeI32(extras, "hypertweak_return_home_width", &width) || width <= 0 ||
+            !ReadNativeI32(extras, "hypertweak_return_home_height", &height) || height <= 0) {
+        Log(ANDROID_LOG_WARN, "rejected RETURN_TO_HOME layer");
+        return true;
+    }
+    if (!IslandSpringReady()) return true;
+    next.layer = layer;
+    BindReturnHomeLayer(next, width, height);
     return true;
 }
 
