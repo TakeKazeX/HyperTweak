@@ -4,6 +4,7 @@ import com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.MiuiHaptic
 import com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.MiuiStyleBackArrowOverlay;
 
 import com.takekazex.hypertweak.hook.Preferences;
+import com.takekazex.hypertweak.hook.base.HostAccess;
 import com.takekazex.hypertweak.hook.base.PrivilegedRunningTasks;
 
 import android.app.ActivityManager;
@@ -18,6 +19,7 @@ import android.window.BackMotionEvent;
 import android.window.BackNavigationInfo;
 import android.window.BackTouchTracker;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,6 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Drives an accepted native input stream through the Shell owner session. */
 public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRuntime {
     protected abstract boolean isRecentsRetryInputAllowed(Object handler);
+    protected abstract void onBackSessionFinished(Object handler);
     protected abstract void sendAuthenticatedMiuiHomeOpenBreakCommand(
             Context context, long generation, long attemptId,
             SystemUiBackGestureDriver driver, Object releaseController);
@@ -187,6 +190,12 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
         protected boolean miuiStyleHapticsActive;
         protected Boolean lastIndicatorRequested;
         protected Boolean lastIndicatorApplied;
+        private Class<?> cachedEdgePluginClass;
+        private Method cachedSetIsLeftPanelMethod;
+        private Method cachedOnMotionEventMethod;
+        private Object lastAppliedEdgePlugin;
+        private boolean lastAppliedLeftPanel;
+        private final Object[] singlePluginArg = new Object[1];
 
         SystemUiBackGestureDriver(Context context, Object edgeBackGestureHandler,
                                   Object controller, Object backAnimationImpl,
@@ -851,6 +860,10 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
                 inputMonitorAttached = false;
                 inputMonitorEpoch.incrementAndGet();
             }
+            lastAppliedEdgePlugin = null;
+            cachedEdgePluginClass = null;
+            cachedSetIsLeftPanelMethod = null;
+            cachedOnMotionEventMethod = null;
             teardownMiuiStyleIndicator();
             if (pendingLauncherOpenBreakAttemptId != 0L) {
                 decrementLauncherOpenBreakCommandsInFlight();
@@ -1897,6 +1910,7 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
             clearSystemUiReturnHomeCommitIdentity(
                     session.controller, session.id,
                     "shellFinished:" + reason);
+            onBackSessionFinished(edgeBackGestureHandler);
         }
 
         /**
@@ -2712,13 +2726,32 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
                         miuiStyleOverlay.setHapticsForGesture(miuiStyleHapticsActive);
                     }
                 }
-                invokeMethod(plugin, "setIsLeftPanel",
-                        new Class<?>[]{boolean.class},
-                        new Object[]{Boolean.valueOf(edge == EDGE_LEFT)});
-                screenEvent = MotionEvent.obtain(event);
-                screenEvent.setLocation(event.getRawX(), event.getRawY());
-                invokeMethod(plugin, "onMotionEvent",
-                        new Class<?>[]{MotionEvent.class}, new Object[]{screenEvent});
+                boolean isLeft = edge == EDGE_LEFT;
+                Class<?> pluginClass = plugin.getClass();
+                if (cachedEdgePluginClass != pluginClass) {
+                    cachedSetIsLeftPanelMethod = HostAccess.INSTANCE.requirePublicMethodArray(
+                            pluginClass, "setIsLeftPanel", new Class<?>[]{boolean.class});
+                    cachedOnMotionEventMethod = HostAccess.INSTANCE.requirePublicMethodArray(
+                            pluginClass, "onMotionEvent", new Class<?>[]{MotionEvent.class});
+                    cachedEdgePluginClass = pluginClass;
+                    lastAppliedEdgePlugin = null;
+                }
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                        || lastAppliedEdgePlugin != plugin
+                        || lastAppliedLeftPanel != isLeft) {
+                    singlePluginArg[0] = Boolean.valueOf(isLeft);
+                    cachedSetIsLeftPanelMethod.invoke(plugin, singlePluginArg);
+                    lastAppliedEdgePlugin = plugin;
+                    lastAppliedLeftPanel = isLeft;
+                }
+                MotionEvent dispatchEvent = event;
+                if (event.getX() != event.getRawX() || event.getY() != event.getRawY()) {
+                    screenEvent = MotionEvent.obtain(event);
+                    screenEvent.setLocation(event.getRawX(), event.getRawY());
+                    dispatchEvent = screenEvent;
+                }
+                singlePluginArg[0] = dispatchEvent;
+                cachedOnMotionEventMethod.invoke(plugin, singlePluginArg);
                 if (miuiStyleGestureActive) {
                     driveMiuiStyleIndicator(event, edge);
                 }
@@ -2728,6 +2761,7 @@ public abstract class SystemUiInputDriverRuntime extends SystemUiInputPolicyRunt
                         throwable);
                 return false;
             } finally {
+                singlePluginArg[0] = null;
                 if (screenEvent != null) {
                     screenEvent.recycle();
                 }

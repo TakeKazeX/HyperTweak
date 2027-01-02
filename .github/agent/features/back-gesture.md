@@ -19,8 +19,16 @@ for the reproduced conflict, actual-image contracts and delivery evidence.
 
 The vendored Android-17 back runtime is split under `hooks/systemui/` into input
 policy/driver/monitor, open-transition tracking, navigation lifecycle, prepared
-transitions, and animation rendering/commit. `NativeLauncherBridgeRuntime` owns
-SystemUI's authenticated native launcher messages; the unused Java launcher
+transitions, and animation rendering/commit. `miui-aosp-back` monitors are created
+and recovered only while back gesture is enabled, and retire once any owned gesture
+or Shell session finishes. Each monitor receives events through `BackInputPump` on a
+dedicated `HT-BackInput` thread (`URGENT_DISPLAY`) that acknowledges `finishInputEvent`
+immediately, drops non-edge touches via a conservative display-observer-invalidated
+`EdgeBand`, coalesces queued `ACTION_MOVE` samples via `MotionEvent.addBatch`, and uses
+an event-driven stall watchdog (no idle polling) that withdraws readiness on external
+main-thread freezes without interrupting in-callback gestures. `NativeLauncherBridgeRuntime`
+serializes and coalesces all SystemUI arbiter-state broadcasts on `HT-BackReady` (shut
+down on hot reload) and owns SystemUI's authenticated native launcher messages; the unused Java launcher
 controller hierarchy and Android-16 back adapters have been removed. Material and
 back-haptic mute are choices in the indicator/haptic dropdowns and join the shared
 Boolean snapshot (both default off). Each dropdown commits its two flags together; mute preserves

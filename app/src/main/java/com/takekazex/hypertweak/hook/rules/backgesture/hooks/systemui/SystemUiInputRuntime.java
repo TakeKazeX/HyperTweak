@@ -2,6 +2,7 @@ package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui;
 
 import com.takekazex.hypertweak.hook.Preferences;
 import com.takekazex.hypertweak.hook.base.PrivilegedRunningTasks;
+import com.takekazex.hypertweak.hook.preferences.BackGesturePrefs;
 
 import android.app.ActivityManager;
 import android.content.ComponentName;
@@ -10,17 +11,18 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.database.ContentObserver;
 import android.graphics.Rect;
 import android.graphics.Region;
+import android.hardware.display.DisplayManager;
 import android.hardware.input.InputManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
-import android.view.InputChannel;
-import android.view.InputEvent;
-import android.view.InputEventReceiver;
 import android.view.InputMonitor;
 import android.view.MotionEvent;
 import android.view.WindowInsets;
@@ -30,16 +32,50 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
-/** Owns per-display input monitors and admission on the input thread. */
+/** Main-thread gesture state, fed by a per-display input receiver. */
 public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
+    private static final float EDGE_PREFILTER_SAFETY_DP = 28.0f;
+    private static final Rect[] EMPTY_SIDEBAR_BOUNDS = new Rect[0];
+    // Distinct non-zero length prevents R8 from folding this sentinel with EMPTY_SIDEBAR_BOUNDS.
+    private static final Rect[] INVALID_SIDEBAR_BOUNDS = new Rect[1];
+
     protected final Map<Object, NativeBackInputMonitor> nativeInputMonitors =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    protected boolean backInputReady() {
+        if (!acceptingBackInputInstalls || !BackGesturePrefs.backGestureEnabled()) return false;
+        synchronized (nativeInputMonitors) {
+            for (NativeBackInputMonitor monitor : nativeInputMonitors.values()) {
+                BackInputPump monitorPump = monitor.pump;
+                if (monitor.arbiterAttached && monitorPump != null && !monitorPump.isStalled()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    protected void refreshInputMonitors(boolean enabled) {
+        if (!enabled) acceptedInputToken.set(null);
+        for (NativeBackInputMonitor monitor : new ArrayList<>(nativeInputMonitors.values())) {
+            monitor.retiring = !enabled;
+            monitor.retireIfIdle();
+        }
+    }
+
+    @Override protected void onBackSessionFinished(Object handler) {
+        NativeBackInputMonitor monitor = nativeInputMonitors.get(handler);
+        if (monitor != null) monitor.retireIfIdle();
+    }
+
     @Override
     protected boolean isRecentsRetryInputAllowed(Object handler) {
         NativeBackInputMonitor monitor = nativeInputMonitors.get(handler);
@@ -51,25 +87,15 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
                                                                   Object edgeBackGestureHandler, Object controller, Object backAnimationImpl)
             throws Exception {
         InputManager inputManager = context.getSystemService(InputManager.class);
-        int displayId = readIntFieldOrDefault(
-                edgeBackGestureHandler, "mDisplayId", 0);
-        Object monitor = invokeAnyMethod(inputManager, "monitorGestureInput",
-                new Object[]{"miui-aosp-back", Integer.valueOf(displayId)});
-        if (!(monitor instanceof InputMonitor)) {
-            throw new IllegalStateException("monitorGestureInput returned "
-                    + shortObject(monitor));
-        }
-        Object inputChannel = ((InputMonitor) monitor).getInputChannel();
-        if (!(inputChannel instanceof InputChannel)) {
-            throw new IllegalStateException("InputMonitor channel is "
-                    + shortObject(inputChannel));
-        }
-        return new NativeBackInputMonitor(context, edgeBackGestureHandler, controller,
-                backAnimationImpl, (InputMonitor) monitor, (InputChannel) inputChannel,
-                displayId);
+        int displayId = (int) readField(edgeBackGestureHandler, "mMainDisplayId");
+        SystemUiBackGestureDriver driver = new SystemUiBackGestureDriver(context,
+                edgeBackGestureHandler, controller, backAnimationImpl, displayId);
+        InputMonitor monitor = (InputMonitor) invokeAnyMethod(inputManager, "monitorGestureInput",
+                new Object[]{"miui-aosp-back", displayId});
+        return new NativeBackInputMonitor(context, edgeBackGestureHandler, driver, monitor, displayId);
     }
 
-    protected final class NativeBackInputMonitor extends InputEventReceiver {
+    protected final class NativeBackInputMonitor implements BackInputPump.Client {
         protected final Context context;
         protected final Object edgeBackGestureHandler;
         protected final InputMonitor inputMonitor;
@@ -85,7 +111,20 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
         protected boolean miuiHomeInputAccepted;
         protected boolean pilfered;
         protected boolean waitingForTransientBarsAtDown;
-        protected boolean arbiterAttached;
+        private volatile boolean arbiterAttached;
+        private volatile BackInputPump pump;
+        private volatile boolean retiring;
+        private volatile BackInputPump.EdgeBand cachedEdgeBand;
+        private final AtomicReference<DisplayManager.DisplayListener> displayListenerRef =
+                new AtomicReference<>();
+        private final AtomicReference<ContentObserver> sidebarObserverRef =
+                new AtomicReference<>();
+        private volatile boolean sidebarObserverActive;
+        private volatile Rect[] cachedSidebarBounds;
+        private float cachedSidebarDensity = -1.0f;
+        private long cachedHomeEpoch;
+        private ComponentName cachedHomeDeclared;
+        private ComponentName cachedHomeTarget;
         protected final AtomicBoolean detachStarted = new AtomicBoolean();
         protected int activeEdge;
         protected int downEventId;
@@ -99,67 +138,205 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
         protected MotionEvent pendingDownEvent;
         protected MotionEvent pendingMotionEvent;
 
-        protected NativeBackInputMonitor(Context context, Object edgeBackGestureHandler,
-                                         Object controller, Object backAnimationImpl, InputMonitor inputMonitor,
-                                         InputChannel inputChannel, int displayId)
-                throws Exception {
-            super(inputChannel, Looper.getMainLooper());
+        NativeBackInputMonitor(Context context, Object edgeBackGestureHandler,
+                               SystemUiBackGestureDriver driver, InputMonitor inputMonitor, int displayId) {
             this.context = context;
             this.edgeBackGestureHandler = edgeBackGestureHandler;
             this.inputMonitor = inputMonitor;
             this.displayId = displayId;
-            this.driver = new SystemUiBackGestureDriver(context, edgeBackGestureHandler,
-                    controller, backAnimationImpl, displayId);
+            this.driver = driver;
         }
 
         void attach() {
-            if (!arbiterAttached) {
-                arbiterAttached = true;
-                driver.onInputMonitorAttached();
-                onSystemUiInputMonitorAttached(context);
+            pump = new BackInputPump(inputMonitor.getInputChannel(), this);
+        }
+
+        @Override public boolean mayStartGesture(MotionEvent down) {
+            if (retiring || detachStarted.get() || down.getPointerCount() != 1) {
+                return false;
             }
+            BackInputPump.EdgeBand band = cachedEdgeBand;
+            return band == null || band.mayBeEdge(down.getRawX());
+        }
+
+        @Override public void onConnected() {
+            boolean attached = false;
+            synchronized (backInputLifecycleLock) {
+                if (acceptingBackInputInstalls && !detachStarted.get() && !arbiterAttached) {
+                    arbiterAttached = true;
+                    driver.onInputMonitorAttached();
+                    onSystemUiInputMonitorAttached(context);
+                    attached = true;
+                }
+            }
+            if (!attached) return;
+            refreshEdgeBand();
+            registerCacheObservers();
             moduleLog(Log.INFO, TAG, "Native SystemUI back input receiver attached"
                     + ", inputModel=miuihome-accepted-token");
         }
 
-        public void detach() {
-            if (!detachStarted.compareAndSet(false, true)) {
-                return;
-            }
-            if (arbiterAttached) {
-                arbiterAttached = false;
-                onSystemUiInputMonitorDetached(context);
-            }
-            Runnable disposeOnOwner = () -> {
-                resetCandidate();
-                driver.detach();
-                try {
-                    dispose();
-                } catch (Throwable throwable) {
-                    moduleLog(Log.WARN, TAG,
-                            "Failed to dispose native back input receiver", throwable);
+        @Override public void onFailure(Throwable error) {
+            moduleLog(Log.ERROR, TAG, "Back input receiver failed", error);
+            if (!detachStarted.get()) remove();
+        }
+
+        private void remove() {
+            synchronized (backInputLifecycleLock) {
+                if (acceptingBackInputInstalls && nativeInputMonitors.remove(edgeBackGestureHandler, this)) {
+                    detach();
                 }
-                try {
-                    inputMonitor.dispose();
-                } catch (Throwable throwable) {
-                    moduleLog(Log.WARN, TAG,
-                            "Failed to dispose native back input monitor", throwable);
-                }
-                moduleLog(Log.INFO, TAG,
-                        "Native SystemUI back input receiver detached on owner Looper");
-            };
-            if (Looper.myLooper() == Looper.getMainLooper()) {
-                disposeOnOwner.run();
-            } else {
-                // InputEventReceiver enforces owner-Looper disposal on Android 17.
-                // Hot reload runs from an LSPosed Binder thread, and its later
-                // restoration is also queued to main, so FIFO ordering disposes
-                // this old receiver before a replacement monitor is attached.
-                new Handler(Looper.getMainLooper()).post(disposeOnOwner);
             }
         }
 
+        private void retireIfIdle() {
+            if (retiring && !miuiHomeInputAccepted && !driver.blocksHotReload()) remove();
+        }
+
+        private void registerCacheObservers() {
+            if (detachStarted.get()) return;
+            BackInputPump activePump = pump;
+            DisplayManager displayManager = context.getSystemService(DisplayManager.class);
+            if (displayManager != null && activePump != null) {
+                DisplayManager.DisplayListener listener = new DisplayManager.DisplayListener() {
+                    @Override public void onDisplayAdded(int id) {}
+                    @Override public void onDisplayRemoved(int id) {}
+                    @Override public void onDisplayChanged(int id) {
+                        if (id == displayId) {
+                            cachedEdgeBand = null;
+                        }
+                    }
+                };
+                try {
+                    displayManager.registerDisplayListener(listener, activePump.inputHandler());
+                    if (!displayListenerRef.compareAndSet(null, listener)) {
+                        displayManager.unregisterDisplayListener(listener);
+                    } else if (detachStarted.get()) {
+                        DisplayManager.DisplayListener stale = displayListenerRef.getAndSet(null);
+                        if (stale != null) displayManager.unregisterDisplayListener(stale);
+                    }
+                } catch (Throwable throwable) {
+                    moduleLog(Log.WARN, TAG, "Failed to register back edge display listener", throwable);
+                }
+            }
+            if (detachStarted.get()) return;
+            try {
+                Uri uri = Settings.Secure.getUriFor(MIUI_SIDEBAR_BOUNDS);
+                if (uri != null) {
+                    ContentObserver observer = new ContentObserver(new Handler(Looper.getMainLooper())) {
+                        @Override public void onChange(boolean selfChange) {
+                            cachedSidebarBounds = null;
+                        }
+                    };
+                    context.getContentResolver().registerContentObserver(uri, false, observer);
+                    if (!sidebarObserverRef.compareAndSet(null, observer)) {
+                        context.getContentResolver().unregisterContentObserver(observer);
+                    } else if (detachStarted.get()) {
+                        ContentObserver stale = sidebarObserverRef.getAndSet(null);
+                        if (stale != null) context.getContentResolver().unregisterContentObserver(stale);
+                    } else {
+                        sidebarObserverActive = true;
+                        cachedSidebarBounds = null;
+                    }
+                }
+            } catch (Throwable throwable) {
+                sidebarObserverActive = false;
+                moduleLog(Log.WARN, TAG, "Failed to observe MIUI sidebar bounds", throwable);
+            }
+        }
+
+        private void unregisterCacheObservers() {
+            sidebarObserverActive = false;
+            cachedSidebarBounds = null;
+            cachedEdgeBand = null;
+            DisplayManager.DisplayListener listener = displayListenerRef.getAndSet(null);
+            if (listener != null) {
+                try {
+                    DisplayManager displayManager = context.getSystemService(DisplayManager.class);
+                    if (displayManager != null) displayManager.unregisterDisplayListener(listener);
+                } catch (Throwable throwable) {
+                    moduleLog(Log.WARN, TAG, "Failed to unregister back edge display listener", throwable);
+                }
+            }
+            ContentObserver observer = sidebarObserverRef.getAndSet(null);
+            if (observer != null) {
+                try {
+                    context.getContentResolver().unregisterContentObserver(observer);
+                } catch (Throwable throwable) {
+                    moduleLog(Log.WARN, TAG, "Failed to unregister MIUI sidebar bounds observer", throwable);
+                }
+            }
+        }
+
+        private void refreshEdgeBand() {
+            try {
+                float density = context.getResources().getDisplayMetrics().density;
+                float displayWidth = currentDisplayWidth();
+                EdgeWidthSnapshot widths = readEdgeWidthSnapshot(edgeBackGestureHandler, density);
+                cachedEdgeBand = new BackInputPump.EdgeBand(
+                        displayWidth,
+                        widths.leftTouchWidth,
+                        widths.rightTouchWidth,
+                        EDGE_PREFILTER_SAFETY_DP * density);
+            } catch (Throwable ignored) {
+                cachedEdgeBand = null;
+            }
+        }
+
+        @Override public void onStalled() {
+            if (!detachStarted.get()) {
+                publishSystemUiInputArbiterState(context, false, "mainResponsiveness");
+            }
+        }
+
+        @Override public void onResumed() {
+            acceptedInputToken.set(null);
+            if (miuiHomeInputAccepted) {
+                MotionEvent cancel = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(),
+                        MotionEvent.ACTION_CANCEL, downX, downY, 0);
+                try {
+                    onMotion(cancel);
+                } finally {
+                    cancel.recycle();
+                }
+            } else {
+                resetCandidate();
+            }
+            if (!detachStarted.get()) {
+                publishSystemUiInputArbiterState(context, true, "mainResponsiveness");
+            }
+        }
+
+        public void detach() {
+            synchronized (backInputLifecycleLock) {
+                if (!detachStarted.compareAndSet(false, true)) return;
+                if (arbiterAttached) {
+                    arbiterAttached = false;
+                    onSystemUiInputMonitorDetached(context);
+                }
+            }
+            unregisterCacheObservers();
+            Runnable release = () -> {
+                try {
+                    inputMonitor.dispose();
+                    moduleLog(Log.INFO, TAG, "Native SystemUI back input receiver detached on owner Looper");
+                } catch (Throwable throwable) {
+                    moduleLog(Log.WARN, TAG, "Failed to dispose native back input monitor", throwable);
+                }
+            };
+            BackInputPump activePump = pump;
+            if (activePump != null) activePump.close(release);
+            else release.run();
+            Runnable cleanup = () -> {
+                resetCandidate();
+                driver.detach();
+            };
+            if (Looper.myLooper() == Looper.getMainLooper()) cleanup.run();
+            else new Handler(Looper.getMainLooper()).post(cleanup);
+        }
+
         public void refreshIndicatorIfIdle() {
+            cachedEdgeBand = null;
             if (!gestureCandidate && !driver.blocksHotReload()) driver.teardownMiuiStyleIndicator();
         }
 
@@ -184,19 +361,15 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
                     navigation, finishCallback, reason);
         }
 
-        @Override
-        public void onInputEvent(InputEvent event) {
-            boolean handled = false;
+        @Override public boolean onMotion(MotionEvent event) {
             try {
-                if (event instanceof MotionEvent) {
-                    handled = handleMotionEvent((MotionEvent) event);
-                }
+                if (acceptingBackInputInstalls && !detachStarted.get()) handleMotionEvent(event);
             } catch (Throwable throwable) {
                 moduleLog(Log.ERROR, TAG, "Native SystemUI back input failed", throwable);
                 resetCandidate();
-            } finally {
-                finishInputEvent(event, handled);
             }
+            retireIfIdle();
+            return gestureCandidate;
         }
 
         protected boolean handleMotionEvent(MotionEvent event) {
@@ -227,7 +400,7 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
 
         protected boolean onNativeDown(MotionEvent event) {
             resetCandidate();
-            if (!com.takekazex.hypertweak.hook.preferences.BackGesturePrefs.backGestureEnabled()) return false;
+            if (retiring || !BackGesturePrefs.backGestureEnabled()) return false;
             int edge = edgeForDown(event);
             if (edge < 0 || !canStartBackGesture(event, edge)) {
                 return false;
@@ -387,7 +560,10 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
         }
 
         protected boolean matchesMiuiHomeInput(MiuiHomeAcceptedInputToken token) {
+            BackInputPump activePump = pump;
             return token != null
+                    && !retiring && arbiterAttached
+                    && activePump != null && !activePump.isStalled()
                     && !token.isExpired()
                     && gestureCandidate
                     && !miuiHomeInputAccepted
@@ -513,10 +689,14 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
 
         protected int edgeForDown(MotionEvent event) {
             float x = event.getRawX();
+            float density = context.getResources().getDisplayMetrics().density;
             float displayWidth = currentDisplayWidth();
-            EdgeWidthSnapshot widths = readEdgeWidthSnapshot(
-                    edgeBackGestureHandler,
-                    context.getResources().getDisplayMetrics().density);
+            EdgeWidthSnapshot widths = readEdgeWidthSnapshot(edgeBackGestureHandler, density);
+            cachedEdgeBand = new BackInputPump.EdgeBand(
+                    displayWidth,
+                    widths.leftTouchWidth,
+                    widths.rightTouchWidth,
+                    EDGE_PREFILTER_SAFETY_DP * density);
             if (x < widths.leftTouchWidth) {
                 return EDGE_LEFT;
             }
@@ -928,6 +1108,11 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
         }
 
         protected boolean isLauncherHomeComponent(ComponentName topActivity) {
+            long ownerEpoch = miuiLauncherDartStateOwnerEpoch;
+            if (ownerEpoch > 0L && ownerEpoch == cachedHomeEpoch && cachedHomeDeclared != null) {
+                return topActivity.equals(cachedHomeDeclared)
+                        || (cachedHomeTarget != null && topActivity.equals(cachedHomeTarget));
+            }
             try {
                 Intent homeIntent = new Intent(Intent.ACTION_MAIN)
                         .addCategory(displayId == 0
@@ -948,10 +1133,16 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
                 }
                 ComponentName declared = new ComponentName(
                         activityInfo.packageName, activityInfo.name);
+                ComponentName target = activityInfo.targetActivity != null
+                        ? new ComponentName(activityInfo.packageName, activityInfo.targetActivity)
+                        : null;
+                if (ownerEpoch > 0L) {
+                    cachedHomeEpoch = ownerEpoch;
+                    cachedHomeDeclared = declared;
+                    cachedHomeTarget = target;
+                }
                 return topActivity.equals(declared)
-                        || (activityInfo.targetActivity != null
-                        && topActivity.equals(new ComponentName(
-                        activityInfo.packageName, activityInfo.targetActivity)));
+                        || (target != null && topActivity.equals(target));
             } catch (Throwable throwable) {
                 moduleLog(Log.WARN, TAG, "Failed to distinguish MiuiHome Activity from launcher Home"
                         + ", topActivity=" + topActivity.flattenToShortString()
@@ -1038,24 +1229,49 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
         }
 
         protected boolean isInMiuiSidebarRegion(MotionEvent event) {
+            float density = context.getResources().getDisplayMetrics().density;
+            Rect[] bounds = cachedSidebarBounds;
+            if (!sidebarObserverActive || bounds == null || cachedSidebarDensity != density) {
+                bounds = loadMiuiSidebarBounds(density);
+                if (sidebarObserverActive) {
+                    cachedSidebarDensity = density;
+                    cachedSidebarBounds = bounds;
+                }
+            }
+            if (bounds == INVALID_SIDEBAR_BOUNDS) {
+                return true;
+            }
+            if (bounds.length == 0) {
+                return false;
+            }
+            int x = Math.round(event.getRawX());
+            int y = Math.round(event.getRawY());
+            for (Rect rect : bounds) {
+                if (rect.contains(x, y)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private Rect[] loadMiuiSidebarBounds(float density) {
             String encoded;
             try {
                 encoded = Settings.Secure.getString(context.getContentResolver(),
                         MIUI_SIDEBAR_BOUNDS);
             } catch (Throwable throwable) {
                 moduleLog(Log.WARN, TAG, "Failed to read MIUI sidebar bounds", throwable);
-                return true;
+                return INVALID_SIDEBAR_BOUNDS;
             }
             if (encoded == null || encoded.trim().isEmpty()) {
-                return false;
+                return EMPTY_SIDEBAR_BOUNDS;
             }
-            int x = Math.round(event.getRawX());
-            int y = Math.round(event.getRawY());
-            int padding = Math.max(0, Math.round(dp(MIUI_SIDEBAR_EXCLUSION_PADDING_DP)));
+            int padding = Math.max(0, Math.round(MIUI_SIDEBAR_EXCLUSION_PADDING_DP * density));
             try {
-                JSONArray bounds = new JSONArray(encoded);
-                for (int i = 0; i < bounds.length(); i++) {
-                    JSONObject item = bounds.optJSONObject(i);
+                JSONArray array = new JSONArray(encoded);
+                ArrayList<Rect> rects = new ArrayList<>(array.length());
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject item = array.optJSONObject(i);
                     if (item == null) {
                         continue;
                     }
@@ -1065,16 +1281,14 @@ public abstract class SystemUiInputRuntime extends SystemUiInputDriverRuntime {
                         continue;
                     }
                     rect.inset(-padding, -padding);
-                    if (rect.contains(x, y)) {
-                        return true;
-                    }
+                    rects.add(rect);
                 }
+                return rects.isEmpty() ? EMPTY_SIDEBAR_BOUNDS : rects.toArray(new Rect[0]);
             } catch (Throwable throwable) {
                 moduleLog(Log.WARN, TAG, "Failed to parse MIUI sidebar bounds: " + encoded,
                         throwable);
-                return true;
+                return INVALID_SIDEBAR_BOUNDS;
             }
-            return false;
         }
 
         protected void resetCandidate() {

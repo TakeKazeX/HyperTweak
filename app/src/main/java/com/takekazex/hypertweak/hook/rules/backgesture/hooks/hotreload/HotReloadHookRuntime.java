@@ -20,12 +20,9 @@ public abstract class HotReloadHookRuntime extends SystemServerHookRuntime {
         new Handler(context.getMainLooper()).post(() -> {
             if (!acceptingBackInputInstalls || miuiOverviewReceiverContext != context) return;
             ensureContextualSearchStatePreferenceListener(context);
-            if (!com.takekazex.hypertweak.hook.preferences.BackGesturePrefs.upstreamBackGestureOwnsInput()
-                    && nativeInputMonitors.isEmpty()) {
-                recoverCurrentSystemUiBackInput(runtimeClassLoader);
-            }
+            reconcileBackInput();
             notifyOverviewVisibilityListener();
-            for (NativeBackInputMonitor monitor : nativeInputMonitors.values()) {
+            for (NativeBackInputMonitor monitor : new ArrayList<>(nativeInputMonitors.values())) {
                 monitor.refreshIndicatorIfIdle();
                 if (!monitor.blocksHotReload()) ensureAospBackAnimations(monitor.driver.currentController(), "preferences");
             }
@@ -37,7 +34,7 @@ public abstract class HotReloadHookRuntime extends SystemServerHookRuntime {
     /** A preference change applies to the next gesture; an owned session finishes normally. */
     public boolean shouldRunBackGestureHooks() {
         if (com.takekazex.hypertweak.hook.preferences.BackGesturePrefs.backGestureEnabled()) return true;
-        for (NativeBackInputMonitor monitor : nativeInputMonitors.values()) {
+        for (NativeBackInputMonitor monitor : new ArrayList<>(nativeInputMonitors.values())) {
             if (monitor.blocksHotReload()) return true;
         }
         return false;
@@ -142,6 +139,7 @@ public abstract class HotReloadHookRuntime extends SystemServerHookRuntime {
             monitor.detach();
         }
         nativeInputMonitors.clear();
+        shutdownArbiterPublisher();
         destroySystemUiPlatformImpl();
         return new Object[]{
                 inputState, Boolean.valueOf(savedMiuiOverviewVisible),

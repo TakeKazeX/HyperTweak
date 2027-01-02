@@ -8,6 +8,7 @@ import com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.SystemUiAn
 import com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui.SystemUiPlatformImpl;
 
 import com.takekazex.hypertweak.settings.contract.BackGestureKeys;
+import com.takekazex.hypertweak.hook.preferences.BackGesturePrefs;
 import com.takekazex.hypertweak.hook.base.HostApplicationContext;
 
 import android.app.ActivityThread;
@@ -70,7 +71,10 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
                         refreshContextualSearchInputReceivers();
                         return;
                     }
-                    for (NativeBackInputMonitor monitor : nativeInputMonitors.values()) {
+                    if (key == null || BackGestureKeys.KEY_BACK_GESTURE_ENABLED.equals(key)) {
+                        reconcileBackInput();
+                    }
+                    for (NativeBackInputMonitor monitor : new ArrayList<>(nativeInputMonitors.values())) {
                         monitor.refreshIndicatorIfIdle();
                     }
                     publishSystemUiInputArbiterState(context,
@@ -963,8 +967,7 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
             return;
         }
         pendingModuleStatusNonce.set(nonce);
-        boolean ready = systemUiInputArbiterMonitorCount.get() > 0
-                && com.takekazex.hypertweak.hook.preferences.BackGesturePrefs.backGestureEnabled();
+        boolean ready = backInputReady();
         sendModuleRuntimeStatusReply(context, nonce, false, ready,
                 "systemUiResponse", null);
         try {
@@ -1013,9 +1016,7 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
             return;
         }
         pendingModuleStatusNonce.compareAndSet(nonce, 0L);
-        sendModuleRuntimeStatusReply(context, nonce, true,
-                systemUiInputArbiterMonitorCount.get() > 0
-                        && com.takekazex.hypertweak.hook.preferences.BackGesturePrefs.backGestureEnabled(),
+        sendModuleRuntimeStatusReply(context, nonce, true, backInputReady(),
                 "nativeResponse", intent);
     }
 
@@ -1344,12 +1345,22 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
                 + ", restoredOverviewVisible=true");
     }
 
+    protected void reconcileBackInput() {
+        if (!acceptingBackInputInstalls) return;
+        boolean enabled = BackGesturePrefs.backGestureEnabled();
+        refreshInputMonitors(enabled);
+        if (enabled && nativeInputMonitors.isEmpty()) recoverCurrentSystemUiBackInput(runtimeClassLoader);
+    }
+
     protected void installBackInputDriver(Object edgeBackGestureHandler, Object backAnimationImpl) {
-        if (!acceptingBackInputInstalls
-                || com.takekazex.hypertweak.hook.preferences.BackGesturePrefs.upstreamBackGestureOwnsInput()) {
+        if (!acceptingBackInputInstalls || BackGesturePrefs.upstreamBackGestureOwnsInput()) return;
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            new Handler(Looper.getMainLooper()).post(
+                    () -> installBackInputDriver(edgeBackGestureHandler, backAnimationImpl));
             return;
         }
         ensureLauncherConnection(edgeBackGestureHandler);
+        if (!BackGesturePrefs.backGestureEnabled()) return;
         try {
             if (edgeBackGestureHandler == null || backAnimationImpl == null) {
                 return;
@@ -1408,6 +1419,7 @@ public abstract class SystemUiHookRuntime extends com.takekazex.hypertweak.hook.
             return;
         }
         ensureLauncherConnection(edgeBackGestureHandler);
+        if (!BackGesturePrefs.backGestureEnabled()) return;
         try {
             if (nativeInputMonitors.containsKey(edgeBackGestureHandler)) {
                 return;

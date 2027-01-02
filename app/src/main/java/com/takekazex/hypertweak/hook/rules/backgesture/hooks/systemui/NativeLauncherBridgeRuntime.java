@@ -1,5 +1,7 @@
 package com.takekazex.hypertweak.hook.rules.backgesture.hooks.systemui;
 
+import com.takekazex.hypertweak.hook.base.HookExecutors;
+
 import android.app.BroadcastOptions;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -15,9 +17,17 @@ import android.view.MotionEvent;
 import android.window.TransitionInfo;
 
 import java.lang.reflect.Method;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 
 /** SystemUI side of the authenticated native launcher protocol. */
 public abstract class NativeLauncherBridgeRuntime extends SystemUiHookRuntime {
+    private final ExecutorService arbiterPublisher = HookExecutors.serial("HT-BackReady");
+    private final Object arbiterPublishLock = new Object();
+    private boolean arbiterPublishScheduled;
+    private boolean arbiterPublisherClosed;
+    private Context pendingArbiterContext;
+    private String pendingArbiterReason;
 
     protected Method requireExactDeclaredMethod(
             Class<?> owner, String methodName, String returnTypeName,
@@ -177,8 +187,58 @@ public abstract class NativeLauncherBridgeRuntime extends SystemUiHookRuntime {
         if (context == null) {
             return;
         }
+        Context appContext = context.getApplicationContext();
+        synchronized (arbiterPublishLock) {
+            if (arbiterPublisherClosed) {
+                return;
+            }
+            pendingArbiterContext = appContext;
+            pendingArbiterReason = reason;
+            if (arbiterPublishScheduled) {
+                return;
+            }
+            arbiterPublishScheduled = true;
+        }
         try {
-            ready = ready && com.takekazex.hypertweak.hook.preferences.BackGesturePrefs.backGestureEnabled();
+            arbiterPublisher.execute(this::drainArbiterStatePublication);
+        } catch (RejectedExecutionException ignored) {
+            synchronized (arbiterPublishLock) {
+                arbiterPublishScheduled = false;
+                pendingArbiterContext = null;
+                pendingArbiterReason = null;
+            }
+        }
+    }
+
+    protected void shutdownArbiterPublisher() {
+        synchronized (arbiterPublishLock) {
+            arbiterPublisherClosed = true;
+        }
+        arbiterPublisher.shutdown();
+    }
+
+    private void drainArbiterStatePublication() {
+        while (true) {
+            Context appContext;
+            String reason;
+            synchronized (arbiterPublishLock) {
+                appContext = pendingArbiterContext;
+                reason = pendingArbiterReason;
+                pendingArbiterContext = null;
+                pendingArbiterReason = null;
+                if (appContext == null) {
+                    arbiterPublishScheduled = false;
+                    return;
+                }
+            }
+            sendArbiterStateBroadcast(appContext, reason);
+        }
+    }
+
+    private void sendArbiterStateBroadcast(Context appContext, String reason) {
+        try {
+            int monitors = systemUiInputArbiterMonitorCount.get();
+            boolean ready = monitors > 0 && backInputReady();
             boolean contextualSearchEnabled =
                     isContextualSearchLongPressRuntimeEnabled();
             Intent stateIntent = new Intent(systemUiInputArbiterStateAction());
@@ -192,12 +252,12 @@ public abstract class NativeLauncherBridgeRuntime extends SystemUiHookRuntime {
             Bundle options = BroadcastOptions.makeBasic()
                     .setShareIdentityEnabled(true)
                     .toBundle();
-            context.getApplicationContext().sendBroadcast(stateIntent, null, options);
+            appContext.sendBroadcast(stateIntent, null, options);
             moduleLog(Log.INFO, TAG, "Published SystemUI input-arbiter state"
                     + ", ready=" + ready
                     + ", contextualSearch=" + contextualSearchEnabled
                     + ", generation=" + systemUiInputArbiterGeneration
-                    + ", monitors=" + systemUiInputArbiterMonitorCount.get()
+                    + ", monitors=" + monitors
                     + ", reason=" + reason);
         } catch (Throwable throwable) {
             moduleLog(Log.WARN, TAG, "Failed to publish SystemUI input-arbiter state"
